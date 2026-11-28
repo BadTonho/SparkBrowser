@@ -35,7 +35,9 @@ O valor salvo do Gelo continua sendo `frosted`, então a escolha feita em versõ
 
 As Configurações rápidas têm contornos mais marcados e rótulos com maior contraste nos dois temas. As opções selecionadas usam a cor de destaque da paleta atual.
 
-Todos os controles estão disponíveis na seção **Aparência e disposição** nas Configurações:
+Em **Configurações rápidas**, selecione **Barra superior** ou **Lateral direita** em **Posição da barra de ações**. O Spark memoriza essa escolha independentemente da disposição das abas. Use **Botões da barra** para escolher quais ações aparecem nas duas posições. Para reorganizá-las, segure um botão por meio segundo e arraste. Na lateral direita, a engrenagem fica no rodapé e os outros botões podem ser rolados quando há pouco espaço.
+
+Os controles da superfície das janelas estão disponíveis em **Aparência e disposição** nas Configurações:
 
 1. **Estilo do fundo das janelas (`settings.window_surface_style`)**:
    - Alternância rápida entre **Fosco**, **Vidro** e **Gelo** (Fosco vem ativado por padrão).

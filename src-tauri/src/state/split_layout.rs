@@ -249,6 +249,7 @@ mod tests {
             y: 20.0,
             width: 380.0,
             height: 600.0,
+            right_inset: 0.0,
         };
         let panes = pane_bounds(rect, &layout);
         assert_eq!(panes[0].1.width, 100.0);

@@ -22,22 +22,26 @@
   import { isQrCodeOpen, openQrCode } from "../../stores/qrCodeStore";
   import { isVideoDownloadOpen, openVideoDownload } from "../../stores/videoDownloadStore";
   import { isResourcesOpen, openResourcesPanel } from "../../stores/resourcesPopoverStore";
-import { invoke } from "../../services/tauri-bridge";
+  import { invoke } from "../../services/tauri-bridge";
+  import { logIgnored } from "../../services/ignored-error";
+  import { readPanelAnchor } from "../../services/panel-presentation";
+
+  let { vertical = false }: { vertical?: boolean } = $props();
 
   let root = $state<HTMLDivElement>(null!);
+  let scrollArea = $state<HTMLDivElement>();
   let preview = $state<ActionDragPreview | null>(null);
   let drag: ReturnType<typeof createActionDrag> | undefined;
   // The standalone WhatsApp window ships on Windows first; elsewhere the button stays hidden.
   const supportsWhatsApp = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
   const openWhatsApp = async (button: HTMLButtonElement) => {
-    const rect = button.getBoundingClientRect();
-    const anchor = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    const anchor = readPanelAnchor(button);
     if (get(isWhatsAppWindowOpen)) {
       try {
         await invoke("toggle_whatsapp_popover", { anchor, mode: get(activeWhatsAppDisplayMode) });
         isWhatsAppWindowOpen.set(false);
       } catch (error) {
-        console.error("WhatsApp window failed", error);
+        logIgnored(new Error(`Failed to close the WhatsApp window: ${String(error)}`));
       }
       return;
     }
@@ -47,22 +51,27 @@ import { invoke } from "../../services/tauri-bridge";
     isWhatsAppWindowOpen.set(true);
     await tick();
     try {
-      await invoke("toggle_whatsapp_popover", { anchor, mode });
+      const slot = document.querySelector(".whatsapp-panel-slot")?.getBoundingClientRect();
+      const sidePanel = mode === "side_panel" && slot ? { x: slot.x, y: slot.y, width: slot.width, height: slot.height } : null;
+      await invoke("toggle_whatsapp_popover", { anchor, mode, sidePanel });
     } catch (error) {
       isWhatsAppWindowOpen.set(false);
-      console.error("WhatsApp window failed", error);
+      logIgnored(new Error(`Failed to open the WhatsApp window: ${String(error)}`));
     }
   };
   const visible = $derived($titlebarActionOrder.filter(id => $shownTitlebarActions.includes(id) && (id !== "bookmarks" || $tabLayout === "horizontal") && (id !== "whatsapp" || supportsWhatsApp)));
-  $effect(() => { $tabLayout; drag?.cancel(); });
+  $effect(() => { void visible; drag?.cancel(); });
 
   onMount(() => {
+    const host = root;
+    const list = scrollArea ?? host;
     let pointerTarget: HTMLButtonElement | null = null;
     drag = createActionDrag({
-      items: () => [...root.querySelectorAll<HTMLButtonElement>("[data-action]")].map(button => ({
+      axis: vertical ? "y" : "x",
+      items: () => [...list.querySelectorAll<HTMLButtonElement>("[data-action]")].map(button => ({
         id: button.dataset.action as TitlebarAction, ...rect(button.getBoundingClientRect()),
       })),
-      bounds: () => root.getBoundingClientRect(),
+      bounds: () => list.getBoundingClientRect(),
       capture: id => pointerTarget?.setPointerCapture(id),
       release: id => { if (pointerTarget?.hasPointerCapture(id)) pointerTarget.releasePointerCapture(id); },
       preview: value => { preview = value; },
@@ -70,7 +79,7 @@ import { invoke } from "../../services/tauri-bridge";
     });
     const down = (event: PointerEvent) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-action]") : null;
-      if (!button || event.button !== 0 || !event.isPrimary) return;
+      if (!button || !list.contains(button) || event.button !== 0 || !event.isPrimary) return;
       // Prevent Tauri's ancestor drag region from treating the gesture as a window drag.
       event.stopPropagation();
       pointerTarget = button;
@@ -81,30 +90,32 @@ import { invoke } from "../../services/tauri-bridge";
     const up = (event: PointerEvent) => drag!.up(event);
     const cancel = () => drag!.cancel();
     const click = (event: MouseEvent) => {
-      if (drag!.consumeClick(event)) { event.preventDefault(); event.stopImmediatePropagation(); }
+      if (list.contains(event.target as Node) && drag!.consumeClick(event)) { event.preventDefault(); event.stopImmediatePropagation(); }
     };
     const keys = (event: KeyboardEvent) => {
       if (event.key === "Escape" && drag!.isTracking()) { event.preventDefault(); event.stopImmediatePropagation(); cancel(); }
     };
-    root.addEventListener("pointerdown", down);
-    root.addEventListener("mousedown", mouseDown);
-    root.addEventListener("pointermove", move);
-    root.addEventListener("pointerup", up);
-    root.addEventListener("pointercancel", cancel);
-    root.addEventListener("lostpointercapture", cancel);
-    root.addEventListener("click", click, true);
+    host.addEventListener("pointerdown", down);
+    host.addEventListener("mousedown", mouseDown);
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerup", up);
+    host.addEventListener("pointercancel", cancel);
+    host.addEventListener("lostpointercapture", cancel);
+    host.addEventListener("click", click, true);
+    scrollArea?.addEventListener("scroll", cancel);
     window.addEventListener("keydown", keys, true);
     window.addEventListener("blur", cancel);
     window.addEventListener("resize", cancel);
     return () => {
       cancel();
-      root.removeEventListener("pointerdown", down);
-      root.removeEventListener("mousedown", mouseDown);
-      root.removeEventListener("pointermove", move);
-      root.removeEventListener("pointerup", up);
-      root.removeEventListener("pointercancel", cancel);
-      root.removeEventListener("lostpointercapture", cancel);
-      root.removeEventListener("click", click, true);
+      host.removeEventListener("pointerdown", down);
+      host.removeEventListener("mousedown", mouseDown);
+      host.removeEventListener("pointermove", move);
+      host.removeEventListener("pointerup", up);
+      host.removeEventListener("pointercancel", cancel);
+      host.removeEventListener("lostpointercapture", cancel);
+      host.removeEventListener("click", click, true);
+      if (vertical) list.removeEventListener("scroll", cancel);
       window.removeEventListener("keydown", keys, true);
       window.removeEventListener("blur", cancel);
       window.removeEventListener("resize", cancel);
@@ -114,18 +125,19 @@ import { invoke } from "../../services/tauri-bridge";
   function rect(value: DOMRect) {
     return { left: value.left, right: value.right, top: value.top, bottom: value.bottom };
   }
+  function dragTranslation(id: TitlebarAction) {
+    if (preview?.id !== id) return undefined;
+    return vertical ? `0 ${preview.offset}px` : `${preview.offset}px 0`;
+  }
 </script>
 
-<div class="titlebar-actions" class:reordering={Boolean(preview)} bind:this={root} role="group" aria-label={$t("titlebar.quick_actions")}>
-  <span id="titlebar-reorder-hint" class="sr-only">{$t("titlebar.reorder_hint")}</span>
-  <span id="titlebar-download-progress" class="sr-only">{$downloadProgressText}</span>
-  {#each visible as id (id)}
+{#snippet actionButton(id: TitlebarAction)}
     {#if id === "tools"}
       <button
         data-action="tools"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "tools"}
-        style:translate={preview?.id === "tools" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         use:prepares={"tools"}
         onclick={event => openTools("sessions", event.currentTarget)}
@@ -141,7 +153,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="bookmarks"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "bookmarks"}
-        style:translate={preview?.id === "bookmarks" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         class:active={$showBookmarksBar}
         onclick={toggleBookmarksBar}
@@ -157,7 +169,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="commands"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "commands"}
-        style:translate={preview?.id === "commands" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         onclick={() => openCommandBar()}
         title={($t("titlebar.open_command_bar_p0_cf83", { p0: $keyboardShortcuts && shortcutLabel("command-bar") })) + " · " + $t("titlebar.reorder_hint")}
@@ -171,7 +183,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="history"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "history"}
-        style:translate={preview?.id === "history" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         use:prepares={"history"}
         onclick={openHistoryDrawer}
@@ -186,7 +198,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="downloads"
         aria-describedby="titlebar-reorder-hint titlebar-download-progress"
         class:dragging={preview?.id === "downloads"}
-        style:translate={preview?.id === "downloads" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         use:prepares={"downloads"}
         onclick={event => openDownloadsDrawer(event.currentTarget)}
@@ -203,7 +215,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="privacy"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "privacy"}
-        style:translate={preview?.id === "privacy" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn shield-btn"
         class:shield-on={$privacyStats.shield_enabled}
         use:prepares={"privacy"}
@@ -221,7 +233,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="extensions"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "extensions"}
-        style:translate={preview?.id === "extensions" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         class:active={$isExtensionsModalOpen}
         onclick={() => void toggleExtensionsModal()}
@@ -234,13 +246,13 @@ import { invoke } from "../../services/tauri-bridge";
     {#if id === "settings"}
       <button
         data-action="settings"
-        aria-describedby="titlebar-reorder-hint"
+        aria-describedby={vertical ? undefined : "titlebar-reorder-hint"}
         class:dragging={preview?.id === "settings"}
-        style:translate={preview?.id === "settings" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         use:prepares={["quick-settings", "settings"]}
         onclick={event => openSettingsQuickMenu(event.currentTarget)}
-        title={($t("titlebar.settings_shortcuts_p0_82b9", { p0: $keyboardShortcuts && shortcutLabel("settings") })) + " · " + $t("titlebar.reorder_hint")}
+        title={$t("titlebar.settings_shortcuts_p0_82b9", { p0: $keyboardShortcuts && shortcutLabel("settings") }) + (vertical ? "" : " · " + $t("titlebar.reorder_hint"))}
         data-testid="open-settings" aria-label={$t("titlebar.settings_74a8")} aria-haspopup="dialog" aria-expanded={$isSettingsQuickOpen}
       >
         <TitlebarActionIcon action={id} />
@@ -251,7 +263,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="zen"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "zen"}
-        style:translate={preview?.id === "zen" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         onclick={toggleZenMode}
         title={($t("titlebar.enter_zen_focus_mode_p0_d689", { p0: $keyboardShortcuts && shortcutLabel("zen") })) + " · " + $t("titlebar.reorder_hint")}
@@ -265,7 +277,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="qr"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "qr"}
-        style:translate={preview?.id === "qr" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         onclick={openQrCode}
         title={$t("qr_code.title") + " · " + $t("titlebar.reorder_hint")}
@@ -280,7 +292,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="video"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "video"}
-        style:translate={preview?.id === "video" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         class:active={$isVideoDownloadOpen}
         use:prepares={"video-download"}
@@ -296,7 +308,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="resources"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "resources"}
-        style:translate={preview?.id === "resources" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         class:active={$isResourcesOpen}
         use:prepares={"resources"}
@@ -312,7 +324,7 @@ import { invoke } from "../../services/tauri-bridge";
         data-action="whatsapp"
         aria-describedby="titlebar-reorder-hint"
         class:dragging={preview?.id === "whatsapp"}
-        style:translate={preview?.id === "whatsapp" ? `${preview.offset}px 0` : undefined}
+        style:translate={dragTranslation(id)}
         class="icon-btn"
         onclick={event => openWhatsApp(event.currentTarget)}
         title={$t("whatsapp.open") + " · " + $t("titlebar.reorder_hint")}
@@ -321,17 +333,64 @@ import { invoke } from "../../services/tauri-bridge";
         <TitlebarActionIcon action={id} />
       </button>
     {/if}
-  {/each}
-  {#if preview?.marker != null}
-    <span class="insertion-marker" aria-hidden="true" style:left="{preview.marker - root.getBoundingClientRect().left - 2}px"></span>
+{/snippet}
+
+<div class="titlebar-actions" class:vertical class:reordering={Boolean(preview)} data-action-bar={vertical ? "right" : "top"} bind:this={root} role="group" aria-label={$t("titlebar.quick_actions")}>
+  <span id="titlebar-reorder-hint" class="sr-only">{$t("titlebar.reorder_hint")}</span>
+  <span id="titlebar-download-progress" class="sr-only">{$downloadProgressText}</span>
+  {#if vertical}
+    <div class="action-list" bind:this={scrollArea}>
+      {#each visible.filter(id => id !== "settings") as id (id)}
+        {@render actionButton(id)}
+      {/each}
+      {#if preview?.marker != null && scrollArea}
+        <span class="insertion-marker" aria-hidden="true" style:top="{preview.marker - scrollArea.getBoundingClientRect().top + scrollArea.scrollTop - 2}px"></span>
+      {/if}
+    </div>
+    {@render actionButton("settings")}
+  {:else}
+    {#each visible as id (id)}
+      {@render actionButton(id)}
+    {/each}
+    {#if preview?.marker != null}
+      <span class="insertion-marker" aria-hidden="true" style:left="{preview.marker - root.getBoundingClientRect().left - 2}px"></span>
+    {/if}
   {/if}
   <span class="sr-only" role="status">{preview ? $t("titlebar.reordering") : ""}</span>
 </div>
 
 <style>
   .titlebar-actions { position: relative; display: flex; align-items: center; gap: var(--titlebar-control-gap, 3px); height: var(--titlebar-actions-height, 32px); touch-action: none; user-select: none; }
+  .titlebar-actions.vertical {
+    box-sizing: border-box;
+    flex: 0 0 38px;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 4px 2px;
+    border-left: 1px solid var(--border-subtle);
+    background: var(--bg-glass-primary);
+    touch-action: pan-y;
+    --titlebar-control-width: 30px;
+    --titlebar-control-height: 30px;
+  }
+  .action-list {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+    min-height: 0;
+    padding-block: 2px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .insertion-marker { position: absolute; top: 2px; bottom: 2px; width: 2px; border-radius: 2px; background: var(--accent-primary); pointer-events: none; }
+  .vertical .insertion-marker { left: 3px; right: 3px; bottom: auto; width: auto; height: 2px; }
   .reordering .icon-btn { cursor: grabbing; }
   .icon-btn.dragging { z-index: 1; opacity: .75; background: var(--bg-glass-hover); border-color: var(--accent-primary); box-shadow: 0 2px 8px #0006; pointer-events: none; }
   .icon-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readPanelAnchor, samePanelAnchor, type PanelAnchor } from "../../services/panel-presentation";
   import { toolsPosition } from "../../services/tools-presentation";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { mountToolsHost } from "./tools-host";
@@ -17,15 +18,18 @@
   const sections: { id: ToolsSection; label: string }[] = $derived([{ id: "diagnostics", label: $t("diagnostics.heading") }, { id: "sessions", label: $t("tools.sessions_6fa3") }, { id: "tabs", label: $t("tools.tabs_8e5e") }, { id: "notes", label: $t("tools.notes_8a75") }, { id: "feeds", label: $t("tools.feeds") }, { id: "closed", label: $t("closed.heading") }]);
   const native = isTauriRuntime();
   let viewport = $state({ width: innerWidth, height: innerHeight });
-  let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   const position = $derived(toolsPosition(anchor, viewport.width, viewport.height));
   function host(node: HTMLElement) {
     const stop = mountToolsHost(node, native);
     const focus = native ? undefined : focusDialog(node, { onEscape: () => closeTools(true) });
     let frame = 0;
     const measure = () => {
-      const r = $toolsSession?.anchor.getBoundingClientRect();
-      if (r && (anchor.left !== r.left || anchor.top !== r.top || anchor.width !== r.width || anchor.height !== r.height)) anchor = { left:r.left, top:r.top, width:r.width, height:r.height };
+      const trigger = $toolsSession?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(anchor, measured)) anchor = measured;
+      }
       frame = requestAnimationFrame(measure);
     };
     if (!native) measure();

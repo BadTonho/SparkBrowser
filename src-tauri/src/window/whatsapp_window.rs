@@ -1,4 +1,4 @@
-//! WhatsApp Web hosted as a child WebView anchored under the titlebar button (Windows).
+//! WhatsApp Web hosted as a child WebView anchored to its action button (Windows).
 //! The child has no IPC grants and shares the default WebView2 profile, so the login
 //! survives restarts. It is hidden rather than destroyed, so the connection stays alive.
 use crate::commands::whatsapp::{Anchor, DisplayMode};
@@ -27,14 +27,24 @@ static OPEN: AtomicBool = AtomicBool::new(false);
 static ACTIVE_MODE: AtomicU8 = AtomicU8::new(MODE_POPOVER);
 static LAST_ANCHOR: Mutex<Option<Anchor>> = Mutex::new(None);
 
-pub fn toggle(app: &AppHandle, anchor: Anchor, mode: DisplayMode) -> Result<(), String> {
+pub fn toggle(
+    app: &AppHandle,
+    anchor: Anchor,
+    mode: DisplayMode,
+    side_panel: Option<ViewportBounds>,
+) -> Result<(), String> {
     if OPEN.load(Ordering::Acquire) {
         return hide(app);
     }
-    show(app, anchor, mode)
+    show(app, anchor, mode, side_panel)
 }
 
-fn show(app: &AppHandle, anchor: Anchor, mode: DisplayMode) -> Result<(), String> {
+fn show(
+    app: &AppHandle,
+    anchor: Anchor,
+    mode: DisplayMode,
+    side_panel: Option<ViewportBounds>,
+) -> Result<(), String> {
     let main = app.get_window("main").ok_or("Main window not found")?;
     let scale = main.scale_factor().map_err(|error| error.to_string())?;
     let window = main
@@ -43,11 +53,23 @@ fn show(app: &AppHandle, anchor: Anchor, mode: DisplayMode) -> Result<(), String
         .to_logical::<f64>(scale);
     let (x, y, width, height) = match mode {
         DisplayMode::Popover => {
-            let (width, height) = size(window.width, window.height);
+            let (width, height) = popover_size(anchor, window.width, window.height);
             let (x, y) = position(anchor, width, height, window.width, window.height);
             (x, y, width, height)
         }
-        DisplayMode::SidePanel => side_panel_from_anchor(anchor, window.width, window.height),
+        DisplayMode::SidePanel => match side_panel {
+            Some(bounds)
+                if [bounds.x, bounds.y, bounds.width, bounds.height]
+                    .iter()
+                    .all(|value| value.is_finite() && *value >= 0.0)
+                    && bounds.width > 0.0
+                    && bounds.height > 0.0 =>
+            {
+                (bounds.x, bounds.y, bounds.width, bounds.height)
+            }
+            Some(_) => return Err("Invalid WhatsApp side panel bounds".into()),
+            None => side_panel_from_anchor(anchor, window.width, window.height),
+        },
     };
 
     let view = match app.get_webview(LABEL) {
@@ -93,8 +115,9 @@ pub fn resize(app: &AppHandle, viewport: ViewportBounds) -> Result<(), String> {
                 top: 0.0,
                 width: 0.0,
                 height: 0.0,
+                right_rail: false,
             });
-        let (width, height) = size(window.width, window.height);
+        let (width, height) = popover_size(anchor, window.width, window.height);
         let (x, y) = position(anchor, width, height, window.width, window.height);
         (x, y, width, height)
     };
@@ -173,10 +196,11 @@ fn side_panel_from_viewport(
     window_height: f64,
 ) -> (f64, f64, f64, f64) {
     let width = side_panel_width(window_width);
+    let right = (window_width - viewport.right_inset - MARGIN).max(MARGIN);
     let x = (viewport.x + viewport.width + SIDE_PANEL_GAP)
-        .min(window_width - MARGIN)
+        .min(right)
         .max(MARGIN);
-    let actual_width = (window_width - x - MARGIN).max(MARGIN).min(width);
+    let actual_width = (right - x).max(0.0).min(width);
     let y = viewport.y.max(MARGIN);
     let height = (window_height - y - MARGIN)
         .max(MARGIN)
@@ -192,7 +216,16 @@ fn size(window_width: f64, window_height: f64) -> (f64, f64) {
     )
 }
 
-/// Right-aligns the popover with the button, below it when there is room, otherwise above.
+fn popover_size(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, f64) {
+    let available = if anchor.right_rail {
+        window_width.min(anchor.left - GAP + MARGIN)
+    } else {
+        window_width
+    };
+    size(available, window_height)
+}
+
+/// Right-aligns a titlebar popover and opens a sidebar popover to the button's left.
 fn position(
     anchor: Anchor,
     width: f64,
@@ -201,6 +234,13 @@ fn position(
     window_height: f64,
 ) -> (f64, f64) {
     let max_x = (window_width - width - MARGIN).max(MARGIN);
+    if anchor.right_rail {
+        let max_y = (window_height - height - MARGIN).max(MARGIN);
+        return (
+            (anchor.left - width - GAP).clamp(MARGIN, max_x),
+            anchor.top.clamp(MARGIN, max_y),
+        );
+    }
     let x = (anchor.left + anchor.width - width).clamp(MARGIN, max_x);
     let below = anchor.top + anchor.height + GAP;
     let y = if below + height + MARGIN <= window_height {
@@ -228,6 +268,7 @@ mod tests {
             y: 80.0,
             width: 556.0,
             height: 700.0,
+            right_inset: 0.0,
         };
         assert_eq!(side_panel_width(1000.0), 420.0);
         assert_eq!(
@@ -235,5 +276,15 @@ mod tests {
             (572.0, 80.0, 420.0, 700.0)
         );
         assert_eq!(side_panel_width(600.0), 380.0);
+        let narrow = ViewportBounds {
+            x: 276.0,
+            width: 104.0,
+            right_inset: 38.0,
+            ..viewport
+        };
+        assert_eq!(
+            side_panel_from_viewport(narrow, 680.0, 800.0),
+            (388.0, 80.0, 246.0, 700.0)
+        );
     }
 }

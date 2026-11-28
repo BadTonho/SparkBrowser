@@ -13,6 +13,8 @@ pub struct ViewportBounds {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    #[serde(default)]
+    pub right_inset: f64,
 }
 
 impl Default for ViewportBounds {
@@ -22,6 +24,7 @@ impl Default for ViewportBounds {
             y: 46.0,
             width: 996.0,
             height: 766.0,
+            right_inset: 0.0,
         }
     }
 }

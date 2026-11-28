@@ -17,8 +17,25 @@ export type PanelViewAction =
   | { kind: "keyboard"; target: number; key: string; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }
   | { kind: "mouse"; target: number; button: number; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }
   | { kind: "dismiss"; reason: "escape" | "outside" | "trigger" | "blur" };
+export interface PanelAnchor {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  rightRail?: boolean;
+}
+
+export function readPanelAnchor(element: HTMLElement): PanelAnchor {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { left, top, width, height, rightRail: Boolean(element.closest('[data-action-bar="right"]')) };
+}
+
+export function samePanelAnchor(a: PanelAnchor, b: PanelAnchor): boolean {
+  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height && a.rightRail === b.rightRail;
+}
+
 export interface PanelPresentation {
-  anchor: { left: number; top: number; width: number; height: number };
+  anchor: PanelAnchor;
   tree: PanelViewNode;
   theme: Record<string, string>;
   locale: string;
@@ -86,6 +103,13 @@ export function createPanelProjection(root: HTMLElement) {
 }
 
 export function panelPosition(anchor: PanelPresentation["anchor"], width: number, height: number, panel = { width: 640, maxHeight: 640 }) {
+  if (anchor.rightRail) {
+    const right = Math.max(8, Math.min(anchor.left - 8, width - 8));
+    const panelWidth = Math.min(panel.width, right - 8);
+    const maxHeight = Math.max(0, Math.min(panel.maxHeight, height - 16));
+    const top = Math.max(8, Math.min(anchor.top, height - maxHeight - 8));
+    return { left: right - panelWidth, top, width: panelWidth, maxHeight };
+  }
   const panelWidth = Math.max(0, Math.min(panel.width, width - 16));
   const top = Math.max(8, anchor.top + anchor.height + 8);
   return { left: Math.max(8, Math.min(anchor.left + anchor.width - panelWidth, width - panelWidth - 8)),

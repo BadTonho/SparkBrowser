@@ -9,6 +9,10 @@ export const isSettingsQuickOpen = writable(false);
 export const settingsQuickSession = writable<SettingsQuickSession | null>(null);
 let revision = 0;
 
+export function quickSettingsTrigger(): HTMLButtonElement | undefined {
+  return document.querySelector<HTMLButtonElement>('[data-action="settings"]') ?? undefined;
+}
+
 export async function openSettingsQuickMenu(anchor?: HTMLButtonElement): Promise<void> {
   if (get(isSettingsQuickOpen)) {
     await closeSettingsQuickMenu(true);
@@ -18,7 +22,7 @@ export async function openSettingsQuickMenu(anchor?: HTMLButtonElement): Promise
   await tick();
   if (request !== revision) return;
   const visible = (button: HTMLButtonElement | null | undefined) => button?.isConnected && button.getClientRects().length ? button : undefined;
-  const reference = visible(anchor) ?? visible(document.querySelector<HTMLButtonElement>('.titlebar-actions [data-action="settings"]'));
+  const reference = visible(anchor) ?? visible(quickSettingsTrigger());
   if (!reference) return;
   notifyOpening("settings-quick");
   if (request !== revision || get(isSettingsQuickOpen)) return;

@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { tick } from "svelte";
+  import { actionBarPosition, setActionBarPosition, type ActionBarPosition } from "../../stores/actionBarPositionStore";
+  import { logIgnored } from "../../services/ignored-error";
   import AppIcon from "../icons/AppIcon.svelte";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { focusDialog } from "../../actions/focusDialog";
-  import { panelPosition } from "../../services/panel-presentation";
+  import { readPanelAnchor, samePanelAnchor, type PanelAnchor, panelPosition } from "../../services/panel-presentation";
   import { mountSettingsQuickHost } from "./settings-quick-host";
   import { t, type MessageKey } from "../../i18n";
   import {
     isSettingsQuickOpen,
     settingsQuickSession,
     closeSettingsQuickMenu,
+    quickSettingsTrigger,
   } from "../../stores/settingsQuickPopoverStore";
   import {
     openSettingsModal,
@@ -25,7 +29,7 @@
 
   const native = isTauriRuntime();
   let viewport = $state({ width: innerWidth, height: innerHeight });
-  let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 300, maxHeight: 560 }));
 
   function host(node: HTMLElement) {
@@ -33,9 +37,10 @@
     const focus = native ? undefined : focusDialog(node, { onEscape: () => closeSettingsQuickMenu(true) });
     let frame = 0;
     const measure = () => {
-      const rect = $settingsQuickSession?.anchor.getBoundingClientRect();
-      if (rect && (anchor.left !== rect.left || anchor.top !== rect.top || anchor.width !== rect.width || anchor.height !== rect.height)) {
-        anchor = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      const trigger = $settingsQuickSession?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(anchor, measured)) anchor = measured;
       }
       frame = requestAnimationFrame(measure);
     };
@@ -57,6 +62,15 @@
 
   function openAllSettings() {
     void openSettingsModal();
+  }
+
+  async function changeActionBarPosition(position: ActionBarPosition) {
+    if (position === $actionBarPosition || !$isSettingsQuickOpen) return;
+    const closing = closeSettingsQuickMenu(true);
+    setActionBarPosition(position);
+    await closing.catch(error => logIgnored(new Error(`Failed to close Quick Settings after moving the action bar: ${String(error)}`)));
+    await tick();
+    if (!$isSettingsQuickOpen && $actionBarPosition === position) quickSettingsTrigger()?.focus({ preventScroll: true });
   }
 </script>
 
@@ -105,6 +119,14 @@
           <div class="settings-quick-options" role="group" aria-label={$t("settings.browser_layout_28d1")}>
             <button class:active={$tabLayout === "horizontal"} aria-pressed={$tabLayout === "horizontal"} data-testid="settings-quick-layout-horizontal" onclick={() => setTabLayout("horizontal")}>{$t("settings.horizontal_9b55")}</button>
             <button class:active={$tabLayout === "vertical"} aria-pressed={$tabLayout === "vertical"} data-testid="settings-quick-layout-vertical" onclick={() => setTabLayout("vertical")}>{$t("settings.vertical_b6d6")}</button>
+          </div>
+        </div>
+
+        <div class="settings-quick-section" aria-labelledby="settings-quick-action-bar-label">
+          <h3 id="settings-quick-action-bar-label">{$t("settings.action_bar_position")}</h3>
+          <div class="settings-quick-options" role="group" aria-labelledby="settings-quick-action-bar-label">
+            <button aria-pressed={$actionBarPosition === "top"} data-testid="settings-quick-action-bar-top" onclick={() => changeActionBarPosition("top")}>{$t("settings.action_bar_top")}</button>
+            <button aria-pressed={$actionBarPosition === "right"} data-testid="settings-quick-action-bar-right" onclick={() => changeActionBarPosition("right")}>{$t("settings.action_bar_right")}</button>
           </div>
         </div>
 

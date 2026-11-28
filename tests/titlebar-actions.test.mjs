@@ -66,16 +66,20 @@ test('hidden bookmarks retain their saved slot; unavailable storage still update
   assert.deepEqual(f.current(), before);
 });
 
-function dragFixture() {
+function dragFixture(axis = 'x') {
   let now = 0, callback, due, preview;
   const commits = [], captures = [], releases = [];
   const { createActionDrag } = load('src/lib/services/titlebar-action-drag.ts', {}, {
     setTimeout: (fn, ms) => { callback = fn; due = now + ms; return 1; }, clearTimeout: () => { callback = null; },
   });
   const point = (x = 15, y = 16, pointerId = 1) => ({ pointerId, clientX: x, clientY: y });
+  const vertical = axis === 'y';
   const drag = createActionDrag({
-    items: () => defaults.map((id, i) => ({ id, left: i * 30, right: i * 30 + 27, top: 0, bottom: 32 })),
-    bounds: () => ({ left: 0, right: defaults.length * 30, top: 0, bottom: 32 }),
+    axis,
+    items: () => defaults.map((id, i) => vertical
+      ? { id, left: 0, right: 32, top: i * 30, bottom: i * 30 + 27 }
+      : { id, left: i * 30, right: i * 30 + 27, top: 0, bottom: 32 }),
+    bounds: () => ({ left: 0, right: vertical ? 32 : defaults.length * 30, top: 0, bottom: vertical ? defaults.length * 30 : 32 }),
     capture: id => captures.push(id), release: id => releases.push(id),
     preview: value => preview = value, commit: (...args) => commits.push(plain(args)),
   });
@@ -111,6 +115,17 @@ test('a held action can move to either end, with a visible insertion marker', ()
     assert.deepEqual(f.commits, [[id, before, defaults]]);
     assert.deepEqual(f.captures, [1]); assert.deepEqual(f.releases, [1]);
   }
+});
+
+test('sidebar drag uses the vertical axis for the preview and drop', () => {
+  const f = dragFixture('y');
+  f.down(); f.tick(500);
+  f.drag.move(f.point(15, 42));
+  assert.deepEqual(plain(f.preview()), { id: 'tools', offset: 26, before: 'bookmarks', marker: 30 });
+  f.drag.move(f.point(15, 107));
+  assert.deepEqual(plain(f.preview()), { id: 'tools', offset: 91, before: 'zen', marker: 120 });
+  f.drag.up(f.point(15, 107));
+  assert.deepEqual(f.commits, [['tools', 'zen', defaults]]);
 });
 
 test('more than 6px before activation cancels the hold and blocks the accidental click', () => {

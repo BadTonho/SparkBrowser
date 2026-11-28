@@ -80,6 +80,19 @@ test('quick settings menu uses a compact width and clamps below the toolbar anch
   }
 });
 
+test('a sidebar panel fits to the left of its trigger, including a gear near the bottom', () => {
+  const { panelPosition } = load('src/lib/services/panel-presentation.ts');
+  const panel = { width: 300, maxHeight: 560 };
+  for (const [width, height] of [[280, 420], [680, 480], [1280, 820]]) {
+    const anchor = { left: width - 34, top: height - 34, width: 30, height: 30, rightRail: true };
+    const position = panelPosition(anchor, width, height, panel);
+    assert.equal(position.left + position.width, anchor.left - 8);
+    assert.equal(position.top + position.maxHeight, height - 8);
+    assert.equal(position.width, Math.min(300, anchor.left - 16));
+    assert.equal(position.maxHeight, Math.min(560, height - 16));
+  }
+});
+
 test('presentation excludes executable markup and opaque controls reject removed or disabled targets', () => {
   class Element {
     constructor(tag, attrs = {}, children = []) { this.localName = tag; this.attributes = Object.entries(attrs).map(([name, value]) => ({ name, value })); this.childNodes = children; this.isConnected = true; this.clicks = 0; }

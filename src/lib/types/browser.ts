@@ -13,6 +13,7 @@ export interface PermissionSnapshot { supported: boolean; message: string; setti
 export interface ViewportBounds {
   split_ratio?: number;
   split_key?: string;
+  right_inset?: number;
   x: number;
   y: number;
   width: number;

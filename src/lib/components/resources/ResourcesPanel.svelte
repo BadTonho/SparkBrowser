@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { focusDialog } from "../../actions/focusDialog";
-  import { panelPosition } from "../../services/panel-presentation";
+  import { readPanelAnchor, samePanelAnchor, type PanelAnchor, panelPosition } from "../../services/panel-presentation";
   import { mountPanelHost } from "../panels/panel-host";
   import { onResourcesPopoverAction, setResourcesPopover } from "../../services/bridge/resources-popover";
   import { t, type MessageKey } from "../../i18n";
@@ -35,7 +35,7 @@
 
   const native = isTauriRuntime();
   let viewport = $state({ width: innerWidth, height: innerHeight });
-  let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 340, maxHeight: 560 }));
 
   let view = $state<"main" | "clean">("main");
@@ -129,9 +129,10 @@
     const focus = native ? undefined : focusDialog(node, { onEscape: () => closeResourcesPanel(true) });
     let frame = 0;
     const measure = () => {
-      const rect = $resourcesSession?.anchor.getBoundingClientRect();
-      if (rect && (anchor.left !== rect.left || anchor.top !== rect.top || anchor.width !== rect.width || anchor.height !== rect.height)) {
-        anchor = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      const trigger = $resourcesSession?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(anchor, measured)) anchor = measured;
       }
       frame = requestAnimationFrame(measure);
     };

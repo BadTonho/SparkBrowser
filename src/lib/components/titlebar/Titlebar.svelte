@@ -8,6 +8,11 @@
   import WebStoreInstallButton from "./WebStoreInstallButton.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import TitlebarActions from "./TitlebarActions.svelte";
+  import TitlebarActionIcon from "./TitlebarActionIcon.svelte";
+  import { actionBarPosition } from "../../stores/actionBarPositionStore";
+  import { isSettingsQuickOpen, openSettingsQuickMenu } from "../../stores/settingsQuickPopoverStore";
+  import { prepares } from "../../actions/preparePanel";
+  import { logIgnored } from "../../services/ignored-error";
   import DownloadProgressIndicator from "../downloads/DownloadProgressIndicator.svelte";
   import { downloadProgressText } from "../../stores/downloadsStore";
   import { t } from "../../i18n";
@@ -286,14 +291,20 @@
 
     <!-- Top-Right Controls: Quick Tools, Settings & Window Controls -->
     <div class="titlebar-controls">
-      {#if responsiveCompact}
+      {#if $actionBarPosition === "top" && responsiveCompact}
         <button class="icon-btn" data-testid="open-titlebar-menu" aria-label={$t("titlebar.more")} aria-describedby="more-download-progress" title={$t("titlebar.more") + ($downloadProgressText ? " · " + $downloadProgressText : "")} aria-haspopup="menu" aria-expanded={Boolean($titlebarMenu)} onclick={event => openTitlebarMenu(event.currentTarget)} onkeydown={event => { if (event.key === "ArrowDown") { event.preventDefault(); void openTitlebarMenu(event.currentTarget); } }}>⋯<DownloadProgressIndicator /></button>
         <span id="more-download-progress" class="sr-only">{$downloadProgressText}</span>
-      {:else}
+        <button class="icon-btn" data-action="settings" data-testid="open-settings"
+          use:prepares={["quick-settings", "settings"]} onclick={event => openSettingsQuickMenu(event.currentTarget).catch(logIgnored)}
+          title={$t("settings.quick_settings")} aria-label={$t("settings.quick_settings")}
+          aria-haspopup="dialog" aria-expanded={$isSettingsQuickOpen}>
+          <TitlebarActionIcon action="settings" />
+        </button>
+      {:else if $actionBarPosition === "top"}
         <TitlebarActions />
       {/if}
       {#if $tabLayout === "vertical" || splitHorizontal}
-        <div class="divider"></div>
+        {#if $actionBarPosition === "top"}<div class="divider"></div>{/if}
         <WindowControls />
       {/if}
     </div>

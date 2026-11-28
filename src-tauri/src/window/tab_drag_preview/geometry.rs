@@ -72,6 +72,7 @@ mod tests {
                             y: 80.0,
                             width: 720.0,
                             height: 600.0,
+                            right_inset: 0.0,
                         },
                     ] {
                         let preview = DockGeometry::new(bounds, &next, side);

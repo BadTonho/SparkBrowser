@@ -10,15 +10,20 @@
   import { onOverlayOpening } from "../../services/bridge/overlays";
   import { onPrivacyPopoverAction, setPrivacyPopover } from "../../services/bridge/privacy-popover";
   import { describeError } from "../../services/user-errors.js";
+  import { panelPosition, readPanelAnchor, samePanelAnchor, type PanelAnchor } from "../../services/panel-presentation";
 
   const native = isTauriRuntime();
   const active = $derived($tabs.find(tab => tab.is_active));
-  let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
+  let viewport = $state({ width: innerWidth, height: innerHeight });
+  let panelHeight = $state(0);
+  const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 300, maxHeight: panelHeight }));
   let sending = false;
   function measure() {
-    const r = $privacyPopover?.anchor.getBoundingClientRect();
-    if (r && (r.left !== anchor.left || r.top !== anchor.top || r.width !== anchor.width || r.height !== anchor.height))
-      anchor = { left: r.left, top: r.top, width: r.width, height: r.height };
+    const trigger = $privacyPopover?.anchor;
+    if (!trigger) return;
+    const measured = readPanelAnchor(trigger);
+    if (!samePanelAnchor(anchor, measured)) anchor = measured;
   }
   async function change(action: string, value: boolean) {
     if (sending || $privacyBusy) return;
@@ -71,13 +76,13 @@
   });
 </script>
 
-<svelte:window onresize={measure} onkeydown={event => { if (event.key === "Escape") void closePrivacy(true); }} />
+<svelte:window onresize={() => { viewport = { width: innerWidth, height: innerHeight }; measure(); }} onkeydown={event => { if (event.key === "Escape") void closePrivacy(true); }} />
 
 {#if !native && $privacyPopover}
   <div class="preview-dismiss" role="presentation" onclick={() => closePrivacy()}>
-    <div class="privacy-preview" role="dialog" aria-label={$t("privacy.controls")} tabindex="-1"
-      style:left={`${Math.max(8, Math.min(anchor.left + anchor.width - 300, window.innerWidth - 308))}px`}
-      style:top={`${anchor.top + anchor.height + 6}px`} onclick={event => event.stopPropagation()} onkeydown={event => { if (event.key === "Escape") void closePrivacy(true); }}>
+    <div class="privacy-preview" role="dialog" aria-label={$t("privacy.controls")} tabindex="-1" bind:offsetHeight={panelHeight}
+      style:left={`${position.left}px`} style:width={`${position.width}px`}
+      style:top={`${anchor.rightRail ? position.top : anchor.top + anchor.height + 6}px`} onclick={event => event.stopPropagation()} onkeydown={event => { if (event.key === "Escape") void closePrivacy(true); }}>
       <strong>{$t("privacy.controls")}</strong>
       <label>{$t("privacy.adblock")}<input type="checkbox" role="switch" checked={$privacyStats.shield_enabled} disabled={$privacyBusy} onchange={event => change("shield", event.currentTarget.checked)} /></label>
       <small>{$t("privacy.blocked", { count: $privacyStats.blocked_count })}</small>

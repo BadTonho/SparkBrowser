@@ -119,6 +119,8 @@ pub struct Anchor {
     top: f64,
     width: f64,
     height: f64,
+    #[serde(default, rename = "rightRail")]
+    right_rail: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]

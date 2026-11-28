@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { isTauriRuntime } from "../../services/bridge/runtime";
-  import { panelPosition } from "../../services/panel-presentation";
+  import { readPanelAnchor, samePanelAnchor, type PanelAnchor, panelPosition } from "../../services/panel-presentation";
   import { mountPanelHost } from "../panels/panel-host";
   import { onVideoDownloadPopoverAction, setVideoDownloadPopover } from "../../services/bridge/video-download";
   import { t, type MessageKey } from "../../i18n";
@@ -102,7 +102,7 @@
 
   const native = isTauriRuntime();
   let viewport = $state({ width: innerWidth, height: innerHeight });
-  let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 360, maxHeight: 560 }));
 
   /** The panel stays in the shell; the native popover draws a copy of it above the page. */
@@ -117,9 +117,10 @@
     const focus = native ? undefined : focusDialog(node, { onEscape: () => closeVideoDownload(true) });
     let frame = 0;
     const measure = () => {
-      const rect = $videoDownloadSession?.anchor.getBoundingClientRect();
-      if (rect && (anchor.left !== rect.left || anchor.top !== rect.top || anchor.width !== rect.width || anchor.height !== rect.height)) {
-        anchor = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      const trigger = $videoDownloadSession?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(anchor, measured)) anchor = measured;
       }
       frame = requestAnimationFrame(measure);
     };

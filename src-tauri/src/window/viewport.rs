@@ -155,6 +155,7 @@ pub(super) fn sync_changed_content_geometry(
                 y: 0.0,
                 width: size.width,
                 height: size.height,
+                right_inset: 0.0,
             }),
             None => pane.filter(|_| !hidden),
         };

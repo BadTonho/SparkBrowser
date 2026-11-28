@@ -1,9 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
 import { invoke, isTauriRuntime } from "./runtime";
+import type { PanelAnchor } from "../panel-presentation";
 
 export interface PrivacyPopoverPresentation {
   tabId: string; url: string;
-  anchor: { left: number; top: number; width: number; height: number };
+  anchor: PanelAnchor;
   shield: boolean; autoSkip: boolean; busy: boolean; error: string;
   blocked: string; adblockLabel: string; autoSkipLabel: string; description: string;
   label: string; locale: string;

@@ -35,7 +35,9 @@ The saved value of Ice is still `frosted`, so a choice made in an earlier versio
 
 Quick Settings uses more pronounced outlines and higher-contrast labels in both themes. Selected options use the current palette’s accent color.
 
-All controls are accessible under **Appearance & Layout** in Browser Settings:
+In **Quick Settings**, select **Top toolbar** or **Right sidebar** under **Action bar position**. Spark remembers this selection independently of the tab layout. Use **Toolbar buttons** to choose which actions appear in either position. To reorder them, hold a button for half a second and drag. In the right sidebar, the settings gear stays at the bottom and the other buttons scroll when space is limited.
+
+The window surface controls are available under **Appearance & Layout** in Browser Settings:
 
 1. **Window Background Style (`settings.window_surface_style`)**:
    - Switch between **Matte**, **Glass** and **Ice** (Matte is enabled by default).

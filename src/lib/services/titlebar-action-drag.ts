@@ -10,6 +10,7 @@ export interface ActionDragPreview {
   marker: number | null;
 }
 interface Options {
+  axis?: "x" | "y";
   items: () => ActionRect[];
   bounds: () => Bounds;
   capture: (pointerId: number) => void;
@@ -23,12 +24,16 @@ export function createActionDrag(options: Options) {
   let session: { id: TitlebarAction; start: Point; active: boolean; blocked: boolean; items: ActionRect[] } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let suppressClick = false;
+  const vertical = options.axis === "y";
+  const coordinate = (p: Point) => vertical ? p.clientY : p.clientX;
+  const startEdge = (rect: Bounds) => vertical ? rect.top : rect.left;
+  const endEdge = (rect: Bounds) => vertical ? rect.bottom : rect.right;
   const inside = (p: Point) => {
     const b = options.bounds();
     return p.clientX >= b.left && p.clientX <= b.right && p.clientY >= b.top && p.clientY <= b.bottom;
   };
   const target = (p: Point) => session!.items.filter(item => item.id !== session!.id)
-    .find(item => p.clientX < (item.left + item.right) / 2) ?? null;
+    .find(item => coordinate(p) < (startEdge(item) + endEdge(item)) / 2) ?? null;
   function cancel() {
     clearTimeout(timer);
     const previous = session;
@@ -65,8 +70,8 @@ export function createActionDrag(options: Options) {
       }
       const before = target(event);
       const last = session.items.filter(item => item.id !== session!.id).at(-1);
-      options.preview({ id: session.id, offset: event.clientX - session.start.clientX,
-        before: before?.id ?? null, marker: inside(event) ? before?.left ?? last?.right ?? null : null });
+      options.preview({ id: session.id, offset: coordinate(event) - coordinate(session.start),
+        before: before?.id ?? null, marker: inside(event) ? (before ? startEdge(before) : last ? endEdge(last) : null) : null });
     },
     up(event: Point) {
       if (!session || event.pointerId !== session.start.pointerId) return;
@@ -74,7 +79,7 @@ export function createActionDrag(options: Options) {
       clearTimeout(timer);
       if (previous.active && inside(event)) {
         // A stationary long press consumes the click without changing the order.
-        if (Math.abs(event.clientX - previous.start.clientX) > 6)
+        if (Math.abs(coordinate(event) - coordinate(previous.start)) > 6)
           options.commit(previous.id, target(event)?.id ?? null, previous.items.map(item => item.id));
       }
       session = null;

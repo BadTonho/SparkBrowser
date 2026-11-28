@@ -7,7 +7,7 @@
   import { t } from "../../i18n";
   import { focusDialog } from "../../actions/focusDialog";
   import { isTauriRuntime } from "../../services/bridge/runtime";
-  import { panelPosition, isPanelTrigger } from "../../services/panel-presentation";
+  import { readPanelAnchor, samePanelAnchor, type PanelAnchor, panelPosition, isPanelTrigger } from "../../services/panel-presentation";
   import { mountDownloadsHost } from "./downloads-host";
   import { downloads, downloadTasks, downloadsLoadError, downloadsSession, isDownloadsDrawerOpen, closeDownloadsDrawer, startDownloadFromUrl, wipeDownloads, acknowledgeDownloadNotices } from "../../stores/downloadsStore";
   import { currentUrl } from "../../stores/browserStore";
@@ -21,7 +21,7 @@
   let isDownloading = $state(false);
   let downloadError = $state("");
   let viewport = $state({ width: innerWidth, height: innerHeight });
-  let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 480, maxHeight: 560 }));
   const history = $derived($downloads.filter(item => !$downloadTasks.some(task => task.save_path === item.save_path)));
   const clearable = $derived($downloads.length > 0 || $downloadTasks.some(task => ["Completed", "Cancelled", "Failed"].includes(task.status)));
@@ -39,8 +39,11 @@
     if (!native) queueMicrotask(() => node.querySelector<HTMLElement>('[data-testid="download-add-toggle"]')?.focus());
     let frame = 0;
     const measure = () => {
-      const r = $downloadsSession?.anchor.getBoundingClientRect();
-      if (r && (anchor.left !== r.left || anchor.top !== r.top || anchor.width !== r.width || anchor.height !== r.height)) anchor = { left: r.left, top: r.top, width: r.width, height: r.height };
+      const trigger = $downloadsSession?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(anchor, measured)) anchor = measured;
+      }
       frame = requestAnimationFrame(measure);
     };
     if (!native) measure();

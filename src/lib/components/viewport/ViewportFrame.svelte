@@ -18,9 +18,11 @@
   import { titlebarMenu } from "../../stores/titlebarMenuStore";
   import { syncViewportBounds, isTauriRuntime } from "../../services/tauri-bridge";
   import { createViewportSync } from "../../services/viewport-sync.js";
+  import { logIgnored } from "../../services/ignored-error";
   import { isWhatsAppWindowOpen, activeWhatsAppDisplayMode } from "../../stores/whatsappStore";
 
   let viewportEl: HTMLDivElement | undefined = $state();
+  let viewportShell: HTMLElement | undefined = $state();
   const inTauri = isTauriRuntime();
   let sidePanelOpen = $derived($isWhatsAppWindowOpen && $activeWhatsAppDisplayMode === "side_panel");
 
@@ -52,8 +54,9 @@
       y,
       width: Math.max(100, width),
       height: Math.max(100, height),
+      right_inset: viewportShell ? Math.max(0, Math.round(innerWidth - viewportShell.getBoundingClientRect().right)) : 0,
     };
-  }, syncViewportBounds, (error) => console.error("Viewport resize failed", error));
+  }, syncViewportBounds, error => logIgnored(new Error(`Failed to resize the browser viewport: ${String(error)}`)));
   const measureAndSync = () => viewportSync.schedule();
 
   $effect(() => {
@@ -85,7 +88,7 @@
   });
 </script>
 
-<main class="viewport-shell" class:zen={$isZenMode} class:framed={$roundedContentFrame}>
+<main class="viewport-shell" class:zen={$isZenMode} class:framed={$roundedContentFrame} bind:this={viewportShell}>
   <div class="viewport-frame" class:framed={$roundedContentFrame} bind:this={viewportEl}>
     {#if inTauri && !anyOverlayOpen && viewportEl && $splitLayout}<SplitDivider frame={viewportEl} flush={viewportSync.flush} />{/if}
     {#if !inTauri || blockingOverlayOpen}
@@ -114,6 +117,7 @@
 <style>
   .viewport-shell {
     flex: 1;
+    min-width: 0;
     height: 100%;
     padding: 0;
     background: var(--bg-glass-primary);
@@ -143,7 +147,7 @@
   }
 
   .whatsapp-panel-slot {
-    flex: 0 0 min(420px, max(100px, calc(100vw - 220px)));
+    flex: 0 0 clamp(100px, calc(100% - 110px), 420px);
     height: 100%;
     margin-left: 8px;
     border-radius: var(--radius-md);

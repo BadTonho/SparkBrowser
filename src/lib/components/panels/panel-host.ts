@@ -1,6 +1,6 @@
 import { get } from "svelte/store";
 import { tick } from "svelte";
-import { createPanelProjection, type PanelPresentation } from "../../services/panel-presentation";
+import { createPanelProjection, readPanelAnchor, type PanelPresentation } from "../../services/panel-presentation";
 import type { Readable } from "svelte/store";
 import type { PanelViewAction } from "../../services/panel-presentation";
 import { onOverlayOpening } from "../../services/bridge/overlays";
@@ -68,8 +68,7 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
   const publish = () => {
     if (disposed || !listening || get(sessionStore) !== session) return;
     if (!session.anchor.isConnected || !session.anchor.getClientRects().length) { void close(); return; }
-    const r = session.anchor.getBoundingClientRect();
-    const meta = { anchor: { left: r.left, top: r.top, width: r.width, height: r.height },
+    const meta = { anchor: readPanelAnchor(session.anchor),
       theme: readTheme(), locale: get(locale), ack };
     const encoded = JSON.stringify(meta);
     if (!dirty && encoded === last) return;

@@ -64,6 +64,7 @@ fn mix(from: ViewportBounds, to: ViewportBounds, t: f64) -> ViewportBounds {
         y: lerp(from.y, to.y),
         width: lerp(from.width, to.width),
         height: lerp(from.height, to.height),
+        right_inset: to.right_inset,
     }
 }
 
@@ -212,6 +213,7 @@ mod tests {
             y: 80.0,
             width,
             height: 500.0,
+            right_inset: 0.0,
         }
     }
 

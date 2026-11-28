@@ -5,8 +5,10 @@
   function position() {
     if (!state) return;
     const a = state.anchor;
-    panel.style.left = `${Math.max(8, Math.min(a.left + a.width - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
-    panel.style.top = `${Math.max(8, Math.min(a.top + a.height + 6, innerHeight - panel.offsetHeight - 8))}px`;
+    const right = a.rightRail ? a.left - 8 : a.left + a.width;
+    const top = a.rightRail ? a.top : a.top + a.height + 6;
+    panel.style.left = `${Math.max(8, Math.min(right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
+    panel.style.top = `${Math.max(8, Math.min(top, innerHeight - panel.offsetHeight - 8))}px`;
   }
   function send(action, value, reason = '') {
     if (!state || closing || (action !== 'dismiss' && (pending || state.busy))) return;

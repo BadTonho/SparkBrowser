@@ -47,6 +47,8 @@
   import QrCodePanel from "./lib/components/titlebar/QrCodePanel.svelte";
   import { isVideoDownloadOpen } from "./lib/stores/videoDownloadStore";
   import Sidebar from "./lib/components/sidebar/Sidebar.svelte";
+  import TitlebarActions from "./lib/components/titlebar/TitlebarActions.svelte";
+  import { actionBarPosition } from "./lib/stores/actionBarPositionStore";
   import ViewportFrame from "./lib/components/viewport/ViewportFrame.svelte";
   import CommandBar from "./lib/components/commandbar/CommandBar.svelte";
   import TabSelectionActions from "./lib/components/tabs/TabSelectionActions.svelte";
@@ -477,6 +479,9 @@
       <Sidebar />
     {/if}
     <ViewportFrame />
+    {#if $actionBarPosition === "right" && !$isZenMode}
+      <TitlebarActions vertical />
+    {/if}
   </div>
   <ShutdownDialog />
   <TitlebarMenu />
@@ -513,6 +518,7 @@
 
   .browser-body {
     flex: 1;
+    min-height: 0;
     display: flex;
     width: 100%;
     overflow: hidden;

@@ -1,5 +1,9 @@
 # Spark 0.1.7
 
+## Novas funcionalidades
+
+- Mova os botões de ação da barra superior para a lateral direita em **Configurações rápidas**. As duas posições compartilham os botões ativados e a ordem personalizada. A lateral mantém a engrenagem de configurações no rodapé.
+
 ## Correções
 
 - Apertar **Alt+S** (ou um botão do modo split) várias vezes seguidas não abre mais vários splits ao mesmo tempo nem cria um monte de guias em branco. Os toques feitos enquanto o split ainda está abrindo ou fechando são ignorados.

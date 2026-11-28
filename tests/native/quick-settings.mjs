@@ -97,4 +97,78 @@ export async function checkQuickSettings(context) {
   await until(() => inside(() => script('return !document.querySelector("[data-testid=settings-quick-menu]")')), 'narrow menu closes');
   await wait(100);
   assert.equal(fixture.loads.get('quick-settings'), loads, 'quick settings never reload the page');
+
+  await checkRightActionBar(context);
+}
+
+async function checkRightActionBar(context) {
+  const { click, focusWindow, resizeWindow, restart, screenshot, script, until, withWebview } = context;
+  const gear = '[data-action="settings"]';
+  const menu = '[data-testid="settings-quick-menu"]';
+  const inside = action => withWebview('/index.html?surface=settings-quick', action);
+  const exists = selector => script('return Boolean(document.querySelector(arguments[0]))', selector);
+  const box = selector => script(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: innerHeight };`, selector);
+  const open = async () => {
+    await click(gear);
+    await until(() => inside(() => exists(menu)), 'quick settings opens from the active action bar');
+  };
+  const change = async position => {
+    await inside(() => click(`[data-testid="settings-quick-action-bar-${position}"]`));
+    await until(() => exists(`[data-action-bar="${position}"]`), `action bar moves to ${position}`);
+    await until(() => inside(async () => !await exists(menu)), 'position change closes quick settings');
+    await until(() => script('return document.activeElement?.dataset.action === "settings"'), 'focus returns to the new gear');
+  };
+
+  await resizeWindow(900, 500);
+  await focusWindow();
+  const viewport = '.viewport-frame';
+  const originalRight = (await box(viewport)).right;
+  const originalLayout = await script('return localStorage.getItem("spark_tab_layout")');
+  await open();
+  await inside(() => click('[data-testid="settings-quick-toolbar-resources"]'));
+  await until(() => exists('[data-action="resources"]'), 'resources is enabled before moving the bar');
+  await change('right');
+  assert.equal(await script('return localStorage.getItem("spark_tab_layout")'), originalLayout);
+  assert.equal(await exists('[data-action-bar="top"]'), false);
+  const sidebar = await box('[data-action-bar="right"]');
+  assert.ok(originalRight - (await box(viewport)).right >= 37, 'the page shrinks to reserve the sidebar');
+  assert.ok(sidebar.bottom - (await box(gear)).bottom < 8, 'gear stays at the bottom');
+
+  await open();
+  const gearBox = await box(gear);
+  const menuBox = await inside(() => box(menu));
+  assert.ok(menuBox.right <= gearBox.left - 6 && menuBox.top >= 0 && menuBox.bottom <= menuBox.height, 'menu fits to the left of the bottom gear');
+  await inside(() => screenshot('right-sidebar-quick-settings'));
+  await change('top');
+  await open();
+  await change('right');
+  await open();
+  await inside(() => click('[data-testid="settings-quick-layout-vertical"]'));
+  await until(() => exists('.sidebar [role="region"]'), 'vertical tabs coexist with the right action bar');
+  assert.equal(await exists('[data-action-bar="right"] [data-action="bookmarks"]'), false, 'bookmarks button follows the tab layout');
+  await inside(() => click('[data-testid="settings-quick-layout-horizontal"]'));
+  await until(() => exists('[data-action-bar="right"] [data-action="bookmarks"]'), 'horizontal tabs restore the toolbar bookmark action');
+  await inside(() => script('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))'));
+  await until(() => inside(async () => !await exists(menu)), 'menu closes before restart');
+
+  await restart();
+  await focusWindow();
+  await until(() => exists('[data-action-bar="right"] [data-action="resources"]'), 'position and enabled buttons survive restart');
+  for (const [action, path, dialog] of [
+    ['resources', '/index.html?surface=resources', '[data-testid="resources-panel"]'],
+    ['video', '/index.html?surface=video-download', '[data-testid="video-download-dialog"]'],
+    ['downloads', '/index.html?surface=downloads', '[data-testid="downloads-dialog"]'],
+    ['privacy', '/privacy-popover.html', '#privacy-popover'],
+  ]) {
+    const trigger = `[data-action="${action}"]`;
+    await click(trigger);
+    const anchor = await box(trigger);
+    await withWebview(path, async () => {
+      await until(() => script('return !!document.querySelector(arguments[0])?.getClientRects().length', dialog), `${action} opens from the sidebar`);
+      assert.ok((await box(dialog)).right <= anchor.left - 6, `${action} opens to the left of its button`);
+      await script('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))');
+      await until(() => script('return !document.querySelector(arguments[0])?.getClientRects().length', dialog), `${action} closes`);
+    });
+  }
 }

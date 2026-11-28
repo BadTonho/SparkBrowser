@@ -58,11 +58,18 @@ pub async fn sync_viewport_bounds(
     split_ratio: Option<f64>,
     split_key: Option<String>,
 ) -> Result<(), String> {
-    if ![bounds.x, bounds.y, bounds.width, bounds.height]
-        .iter()
-        .all(|v| v.is_finite())
+    if ![
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height,
+        bounds.right_inset,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
         || bounds.width < 100.0
         || bounds.height < 100.0
+        || bounds.right_inset < 0.0
     {
         return Err("Invalid viewport bounds".into());
     }
