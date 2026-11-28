@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import AppIcon from "../icons/AppIcon.svelte";
   import { t } from "../../i18n";
   import {
@@ -46,9 +47,72 @@
     }
     dropTargetWsId = null;
   }
+
+  // Sliding highlight behind the active workspace.
+  type Indicator = { x: number; y: number; w: number; h: number; primary: string; secondary: string };
+
+  let barEl = $state<HTMLDivElement | null>(null);
+  let indicator = $state<Indicator | null>(null);
+  // Off for the first placement and while the bar is resized, so the highlight
+  // only slides when the active workspace changes.
+  let animateIndicator = $state(false);
+
+  function measureIndicator() {
+    const id = $activeWorkspaceId;
+    const ws = $workspaces.find((w) => w.id === id);
+    const pill = ws
+      ? barEl?.querySelector<HTMLElement>(`.ws-pill[data-ws-id="${CSS.escape(ws.id)}"]`)
+      : null;
+    if (!ws || !pill || pill.offsetWidth === 0) {
+      indicator = null;
+      return;
+    }
+    indicator = {
+      x: pill.offsetLeft,
+      y: pill.offsetTop,
+      w: pill.offsetWidth,
+      h: pill.offsetHeight,
+      primary: ws.accent_primary,
+      secondary: ws.accent_secondary,
+    };
+  }
+
+  $effect(() => {
+    // Only the active workspace and the list should re-run this; reading or
+    // writing `indicator` here must not, or the effect loops on itself.
+    void $activeWorkspaceId;
+    void $workspaces;
+    untrack(() => {
+      const hadIndicator = indicator !== null;
+      measureIndicator();
+      if (!hadIndicator && indicator) {
+        requestAnimationFrame(() => (animateIndicator = true));
+      }
+    });
+  });
+
+  $effect(() => {
+    if (!barEl) return;
+    const observer = new ResizeObserver(() => {
+      animateIndicator = false;
+      measureIndicator();
+      requestAnimationFrame(() => (animateIndicator = true));
+    });
+    observer.observe(barEl);
+    for (const child of barEl.children) observer.observe(child);
+    return () => observer.disconnect();
+  });
 </script>
 
-<div class="workspace-bar" class:horizontal>
+<div class="workspace-bar" class:horizontal bind:this={barEl}>
+  {#if indicator}
+    <span
+      class="ws-indicator"
+      class:animate={animateIndicator}
+      aria-hidden="true"
+      style="transform: translate({indicator.x}px, {indicator.y}px); width: {indicator.w}px; height: {indicator.h}px; --ind-primary: {indicator.primary}; --ind-secondary: {indicator.secondary};"
+    ></span>
+  {/if}
   {#each $workspaces as ws, index (ws.id)}
     <button
       class="ws-pill"
@@ -72,6 +136,7 @@
 
 <style>
   .workspace-bar {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     max-height: 150px;
@@ -107,8 +172,34 @@
 
   .workspace-bar.horizontal .ws-pill { flex: 0 0 auto; }
 
+  .ws-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: var(--radius-sm);
+    pointer-events: none;
+    background-color: color-mix(in srgb, var(--ind-primary) 26%, transparent);
+    background-image: linear-gradient(
+      135deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ind-secondary) 14%, transparent) 100%
+    );
+    box-shadow: inset 0 0 0 1px var(--ind-primary);
+  }
+
+  .ws-indicator.animate {
+    transition:
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.32s ease,
+      box-shadow 0.32s ease;
+  }
+
   .ws-pill {
     position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -137,14 +228,13 @@
     transform: scale(1.05);
   }
 
+  /* The highlight itself is drawn by .ws-indicator so it can slide. */
   .ws-pill.active {
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--ws-primary) 28%, transparent) 0%,
-      color-mix(in srgb, var(--ws-secondary) 22%, transparent) 100%
-    );
     color: var(--text-primary);
-    box-shadow: inset 0 0 0 1px var(--ws-primary);
+  }
+
+  .ws-pill.active:hover {
+    background: transparent;
   }
 
   .workspace-bar.horizontal .ws-pill {
@@ -178,7 +268,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ws-pill {
+    .ws-pill,
+    .ws-indicator.animate {
       transition: none !important;
     }
 
