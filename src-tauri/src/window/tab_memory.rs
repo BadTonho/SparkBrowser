@@ -78,7 +78,16 @@ fn complete_once(
 ) {
     if let Ok(mut slot) = completion.lock() {
         if let Some(sender) = slot.take() {
-            crate::error_log::ignored(sender.send(value));
+            // The only way this send fails is that `measure_webview_memory` stopped waiting
+            // (its 500 ms limit ran out), so the late reading is dropped.
+            if let Err(late) = sender.send(value) {
+                let reading = late
+                    .map(|bytes| format!("{} MB", bytes / (1024 * 1024)))
+                    .unwrap_or_else(|| "no value".into());
+                crate::error_log::warn(&format!(
+                    "Tab memory (tab_memory::complete_once): WebView2 answered the renderer memory                      reading ({reading}) after the 500 ms wait ended, so this reading was dropped"
+                ));
+            }
         }
     }
 }

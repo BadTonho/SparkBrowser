@@ -11,3 +11,4 @@
 ## Fixes
 
 - Pressing **Alt+S** (or a split view button) many times in a row no longer opens several splits at once or creates a pile of blank tabs. Presses made while the split is still opening or closing are ignored.
+- The volume and Picture-in-Picture controls no longer stop working on pages where one embedded frame (often an ad) is slow to answer. That frame is now skipped instead of failing the whole tab.

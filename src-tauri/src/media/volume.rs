@@ -58,6 +58,10 @@ fn validate_document(expected: &str, actual: &str, owned_pip: bool) -> Result<()
 async fn reports(app: &AppHandle, id: &str) -> Result<(String, Vec<FrameMedia>), String> {
     let (token, contexts) = super::protocol::contexts(app, id).await?;
     let mut frames = Vec::new();
+    // A frame that does not answer (a busy or throttled iframe, often an ad) must not fail the
+    // whole tab: skip it and keep the frames that did answer. Only when no frame answered is
+    // its failure returned.
+    let mut first_failure: Option<String> = None;
     for context in contexts {
         match super::protocol::evaluate(app, id, &token, &context, json!({"kind":"report"}), false)
             .await
@@ -69,11 +73,16 @@ async fn reports(app: &AppHandle, id: &str) -> Result<(String, Vec<FrameMedia>),
                 }
             }
             Err(e) if e == "media.unavailable" || e == "media.stale" => {}
-            Err(e) => return Err(e),
+            Err(e) => {
+                crate::error_log::warn(&format!(
+                    "Media report (media::volume::reports): frame {context} of tab {id} was skipped: {e}"
+                ));
+                first_failure.get_or_insert(e);
+            }
         }
     }
     if frames.is_empty() {
-        return Err("media.unavailable".into());
+        return Err(first_failure.unwrap_or_else(|| "media.unavailable".into()));
     }
     Ok((token, frames))
 }
