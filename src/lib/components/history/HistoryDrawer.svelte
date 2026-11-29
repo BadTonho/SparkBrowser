@@ -80,11 +80,14 @@
     const root = document.documentElement;
     const style = getComputedStyle(root);
     const light = root.dataset.theme === "light";
+    const translucent = root.dataset.windowStyle && root.dataset.windowStyle !== "solid";
     return {
       surface: asTab
         ? (light ? "#f6f7f9" : "#121212")
-        : (style.getPropertyValue("--bg-permission-popover").trim() || (light ? "#fff" : "#1c1c1c")),
-      border: style.getPropertyValue("--border-subtle").trim() || (light ? "#0000001a" : "#ffffff17"),
+        : ((translucent ? style.getPropertyValue("--suggestions-surface-bg").trim() : "")
+            || style.getPropertyValue("--bg-permission-popover").trim()
+            || (light ? "#fff" : "#1c1c1c")),
+      border: style.getPropertyValue("--window-surface-edge").trim() || style.getPropertyValue("--border-subtle").trim() || (light ? "#0000001a" : "#ffffff17"),
       text: style.getPropertyValue("--text-primary").trim() || (light ? "#171717" : "#f5f5f5"),
       muted: style.getPropertyValue("--text-secondary").trim() || (light ? "#525252" : "#a3a3a3"),
       accent: style.getPropertyValue("--accent-primary").trim() || (light ? "#171717" : "#e5e5e5"),

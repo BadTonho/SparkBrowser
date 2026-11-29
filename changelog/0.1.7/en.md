@@ -38,3 +38,4 @@
 - Fixed the Protection popover showing the page sharply through it in Liquid glass / Glass modes and updated its option cards, borders, glow and switches to match the active window style and theme.
 - Fixed toggling per-workspace isolation logging a normal page reload as an error instead of an informational entry, and clarified late hover-card screenshot messages in the error log.
 - Fixed the sticky header on the History tab (`spark://history`) appearing transparent while scrolling in Glass / Liquid glass modes so scrolled entries no longer bleed behind the title, search bar and Clear all button.
+- Improved the contrast of the History pop-up surface and its **Clear all** and close (`×`) buttons in Glass / Liquid glass modes so the toolbar behind the pop-up no longer bleeds through.
