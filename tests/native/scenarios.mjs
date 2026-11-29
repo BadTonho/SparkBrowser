@@ -45,6 +45,7 @@ import { checkPermissions } from './permissions.mjs';
 import { checkFeatures } from './features.mjs';
 import { checkWorkspaceSwitcher } from './workspace-switcher.mjs';
 import { checkQuickSettings } from './quick-settings.mjs';
+import { checkThemedTabBars } from './themed-tab-bars.mjs';
 import { checkFullPageCaptureProbe } from './capture-probe.mjs';
 import { checkDarkModeProbe } from './dark-mode-probe.mjs';
 import { checkForcedDark } from './forced-dark.mjs';
@@ -90,6 +91,7 @@ export const scenarios = {
   'panel-idle-release': checkPanelIdleRelease,
   'downloads-popover': checkDownloadsPopover,
   'quick-settings': checkQuickSettings,
+  'themed-tab-bars': checkThemedTabBars,
   'downloads-list': checkDownloadsList,
   'tab-dividers': checkTabDividers,
   'titlebar-actions': checkTitlebarActions,

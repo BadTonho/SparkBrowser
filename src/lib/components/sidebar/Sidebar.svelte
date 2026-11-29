@@ -26,7 +26,7 @@
 </script>
 
 <aside
-  class="sidebar"
+  class="sidebar browser-bar-surface"
   style="width: {Math.max(0, $sidebarWidth)}px; opacity: {Math.min(1, $sidebarWidth / 180)};"
 >
   <div class="sidebar-inner">
@@ -103,9 +103,9 @@
     height: 100%;
     overflow: hidden;
     flex-shrink: 0;
-    background: var(--bg-glass-primary);
-    border-right: 1px solid var(--border-subtle);
-    backdrop-filter: blur(24px);
+    background: var(--browser-bar-bg, var(--bg-glass-primary));
+    border-right: 1px solid var(--browser-bar-edge, var(--border-subtle));
+    backdrop-filter: var(--browser-bar-filter, blur(24px));
     will-change: width, opacity;
   }
 

@@ -4,7 +4,8 @@
   --modal-surface-blur: 20px;
   --modal-surface-bg: #18181b;
   --modal-surface-filter: none;
-  --modal-surface-border: 1px solid rgba(255, 255, 255, 0.08);
+  --window-surface-edge: rgba(255, 255, 255, 0.08);
+  --modal-surface-border: 1px solid var(--window-surface-edge);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   --settings-backdrop-bg: rgba(8, 8, 8, 0.62);
   --settings-tab-bg: var(--modal-surface-bg);
@@ -110,7 +111,7 @@ button {
 /* Light Mode Overrides */
 html[data-theme="light"] {
   --modal-surface-bg: rgba(255, 255, 255, var(--modal-surface-opacity));
-  --modal-surface-border: 1px solid rgba(0, 0, 0, 0.12);
+  --window-surface-edge: rgba(0, 0, 0, 0.12);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
   --settings-backdrop-bg: rgba(0, 0, 0, 0.32);
   --settings-control-scheme: light;
@@ -189,7 +190,7 @@ html[data-window-style="frosted"],
 :root[data-window-style="frosted"] {
   --modal-surface-bg: rgba(22, 22, 28, var(--modal-surface-opacity));
   --modal-surface-filter: blur(var(--modal-surface-blur)) saturate(160%);
-  --modal-surface-border: 1px solid rgba(255, 255, 255, 0.12);
+  --window-surface-edge: rgba(255, 255, 255, 0.12);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --bg-permission-popover: var(--modal-surface-bg);
   --bg-downloads-panel: var(--modal-surface-bg);
@@ -199,7 +200,7 @@ html[data-theme="light"][data-window-style="frosted"],
 :root[data-theme="light"][data-window-style="frosted"] {
   --modal-surface-bg: rgba(255, 255, 255, var(--modal-surface-opacity));
   --modal-surface-filter: blur(var(--modal-surface-blur)) saturate(160%);
-  --modal-surface-border: 1px solid rgba(0, 0, 0, 0.12);
+  --window-surface-edge: rgba(0, 0, 0, 0.12);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
   --bg-permission-popover: var(--modal-surface-bg);
   --bg-downloads-panel: var(--modal-surface-bg);
@@ -209,7 +210,7 @@ html[data-theme="light"][data-window-style="frosted"],
 :root[data-window-style="glass"] {
   --modal-surface-bg: rgb(0 0 0 / calc(0.16 + var(--modal-surface-opacity) * 0.25));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.45)) brightness(0.64);
-  --modal-surface-border: 1px solid rgb(255 255 255 / 0.40);
+  --window-surface-edge: rgb(255 255 255 / 0.40);
   --modal-surface-shadow: 0 14px 40px rgb(0 0 0 / 0.27);
   --settings-backdrop-bg: rgb(0 0 0 / 0.29);
   --settings-tab-bg: #000;
@@ -222,7 +223,7 @@ html[data-theme="light"][data-window-style="frosted"],
 :root[data-theme="light"][data-window-style="glass"] {
   --modal-surface-bg: rgb(255 255 255 / calc(0.27 + var(--modal-surface-opacity) * 0.31));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.45)) contrast(0.65) brightness(1.22);
-  --modal-surface-border: 1px solid rgb(0 0 0 / 0.24);
+  --window-surface-edge: rgb(0 0 0 / 0.24);
   --modal-surface-shadow: 0 14px 38px rgb(0 0 0 / 0.16);
   --settings-backdrop-bg: rgb(0 0 0 / 0.16);
   --settings-tab-bg: #fff;
@@ -235,10 +236,11 @@ html[data-theme="light"][data-window-style="frosted"],
 :root[data-window-style="glass"][data-glass-variant="liquid"] {
   --modal-surface-bg: rgb(20 20 30 / calc(0.08 + var(--modal-surface-opacity) * 0.30));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(190%) brightness(1.08);
-  --modal-surface-border: 1px solid rgb(255 255 255 / 0.30);
-  --modal-surface-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(255 255 255 / 0.14),
+  --window-surface-edge: rgb(255 255 255 / 0.30);
+  --window-surface-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(255 255 255 / 0.14),
     inset 1px 0 0 rgb(255 255 255 / 0.18), inset -1px 0 0 rgb(255 255 255 / 0.10),
-    inset 0 0 28px rgb(255 255 255 / 0.07), 0 18px 48px rgb(0 0 0 / 0.32);
+    inset 0 0 28px rgb(255 255 255 / 0.07);
+  --modal-surface-shadow: var(--window-surface-inner-glow), 0 18px 48px rgb(0 0 0 / 0.32);
   --settings-row-bg: rgb(255 255 255 / 0.07);
   --settings-row-border: rgb(255 255 255 / 0.28);
 }
@@ -246,9 +248,10 @@ html[data-theme="light"][data-window-style="frosted"],
 :root[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] {
   --modal-surface-bg: rgb(255 255 255 / calc(0.14 + var(--modal-surface-opacity) * 0.30));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(180%) brightness(1.06);
-  --modal-surface-border: 1px solid rgb(255 255 255 / 0.70);
-  --modal-surface-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(0 0 0 / 0.08),
-    inset 0 0 28px rgb(255 255 255 / 0.30), 0 16px 42px rgb(0 0 0 / 0.18);
+  --window-surface-edge: rgb(255 255 255 / 0.70);
+  --window-surface-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(0 0 0 / 0.08),
+    inset 0 0 28px rgb(255 255 255 / 0.30);
+  --modal-surface-shadow: var(--window-surface-inner-glow), 0 16px 42px rgb(0 0 0 / 0.18);
   --settings-row-bg: rgb(255 255 255 / 0.40);
   --settings-row-border: rgb(0 0 0 / 0.12);
 }
@@ -270,7 +273,7 @@ html[data-window-style="solid"],
 :root[data-window-style="solid"] {
   --modal-surface-bg: #18181b;
   --modal-surface-filter: none;
-  --modal-surface-border: 1px solid rgba(255, 255, 255, 0.08);
+  --window-surface-edge: rgba(255, 255, 255, 0.08);
   --bg-permission-popover: #18181b;
   --bg-downloads-panel: #18181b;
 }
@@ -279,9 +282,16 @@ html[data-theme="light"][data-window-style="solid"],
 :root[data-theme="light"][data-window-style="solid"] {
   --modal-surface-bg: #ffffff;
   --modal-surface-filter: none;
-  --modal-surface-border: 1px solid rgba(0, 0, 0, 0.12);
+  --window-surface-edge: rgba(0, 0, 0, 0.12);
   --bg-permission-popover: #ffffff;
   --bg-downloads-panel: #ffffff;
+}
+
+:root[data-themed-browser-bars] .browser-bar-surface {
+  --browser-bar-bg: var(--modal-surface-bg);
+  --browser-bar-filter: var(--modal-surface-filter);
+  --browser-bar-edge: var(--window-surface-edge);
+  box-shadow: var(--window-surface-inner-glow, none);
 }
 
 /* The copy of a tab that follows the pointer while the tab is dragged. */

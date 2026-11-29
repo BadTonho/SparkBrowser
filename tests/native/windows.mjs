@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
-// Opens a second browser window and returns a function that runs commands from its shell.
-async function openSecondWindow({ invoke, until, request, sessionId }) {
+// Opens a second browser window and returns helpers that run in its shell.
+export async function openSecondWindow({ invoke, until, request, sessionId }) {
   const base = () => `/session/${sessionId()}`;
   const handles = () => request('GET', `${base()}/window/handles`);
   const before = await handles();
@@ -20,27 +20,27 @@ async function openSecondWindow({ invoke, until, request, sessionId }) {
     }
     return null;
   }, 'second shell appears');
-  const invokeIn = async (command, args = {}) => {
+  const executeIn = async (mode, script, args) => {
     await request('POST', `${base()}/window`, { handle: second });
     try {
-      const result = await request('POST', `${base()}/execute/async`, {
-        script: 'const done = arguments[arguments.length - 1]; window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then(value => done({ value }), error => done({ error: String(error) }));',
-        args: [command, args],
-      });
-      if (result.error) throw new Error(`${command}: ${result.error}`);
-      return result.value;
+      return await request('POST', `${base()}/execute/${mode}`, { script, args });
     } finally { await request('POST', `${base()}/window`, { handle: previous }); }
+  };
+  const invokeIn = async (command, args = {}) => {
+    const result = await executeIn('async', 'const done = arguments[arguments.length - 1]; window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then(value => done({ value }), error => done({ error: String(error) }));', [command, args]);
+    if (result.error) throw new Error(`${command}: ${result.error}`);
+    return result.value;
   };
   let lastError = '';
   try { await until(async () => { try { return (await invokeIn('get_tabs')).tabs.length === 1; } catch (error) { lastError = String(error); return false; } }, 'second shell is ready'); } catch (error) { throw new Error(`${error.message}: ${lastError}`); }
-  return invokeIn;
+  return { invokeIn, scriptIn: (script, ...args) => executeIn('sync', script, args) };
 }
 
 // A second browser window has its own shell, tabs and selection; the profile is shared.
 export async function checkBrowserWindows(context) {
   const { invoke, until, fixture, wait } = context;
   const firstTab = (await invoke('get_tabs')).tabs.find(tab => tab.is_active).id;
-  const invokeIn = await openSecondWindow(context);
+  const { invokeIn } = await openSecondWindow(context);
   const other = await invokeIn('get_tabs');
   assert.equal(other.window_id, 'window-2');
   assert.notEqual(other.tabs[0].id, firstTab);
@@ -82,7 +82,7 @@ export async function checkBrowserWindows(context) {
 // Every window of the last session comes back with its own tabs, also after a crash.
 export async function checkWindowRestore(context) {
   const { invoke, until, fixture, restart } = context;
-  const invokeIn = await openSecondWindow(context);
+  const { invokeIn } = await openSecondWindow(context);
   await invokeIn('create_tab', { url: fixture.origin + '/page/b' });
   const mainTabs = (await invoke('get_tabs')).tabs.map(tab => tab.id);
   const secondTabs = (await invokeIn('get_tabs')).tabs.map(tab => tab.id);

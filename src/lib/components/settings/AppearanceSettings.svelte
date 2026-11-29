@@ -36,6 +36,8 @@ import {
   setWindowSurfaceOpacity,
   windowSurfaceBlurPx,
   setWindowSurfaceBlurPx,
+  themedBrowserBars,
+  setThemedBrowserBars,
   wideAddressBar,
   setWideAddressBar,
   showFullUrls,
@@ -271,6 +273,16 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
         </div>
       </div>
     {/if}
+    <label class="setting-row" id="setting-themed-browser-bars" tabindex="-1">
+      <div class="row-text">
+        <span class="row-label">{$t("settings.themed_browser_bars")}</span>
+        <span class="row-desc">{$t("settings.themed_browser_bars_desc")}</span>
+      </div>
+      <input type="checkbox" role="switch" checked={$themedBrowserBars} onchange={(event) => {
+        const control = event.currentTarget;
+        if (!setThemedBrowserBars(control.checked)) control.checked = $themedBrowserBars;
+      }} />
+    </label>
     <div class="setting-row" id="setting-background-blur" tabindex="-1">
       <div class="row-text">
         <span class="row-label">{$t("settings.background_blur_c21c")}</span>

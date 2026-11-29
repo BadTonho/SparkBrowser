@@ -48,13 +48,15 @@ Os controles da superfície das janelas estão disponíveis em **Aparência e di
 3. **Desfoque das janelas (`settings.window_surface_blur`)**:
    - Ajusta o raio de difusão do desfoque de **0 px** a **32 px** (apenas Vidro e Gelo).
    - Valor padrão: **20 px**.
-4. **Desfoque atrás de diálogos (`settings.background_blur_c21c`)**:
+4. **Aplicar estilo às barras do navegador**:
+   - Aplica o fundo escolhido à barra horizontal de guias, à barra lateral esquerda, à barra de endereços e à barra de ações nas duas posições. Vidro e Gelo seguem os controles de opacidade e desfoque. A opção começa desligada.
+5. **Desfoque atrás de diálogos (`settings.background_blur_c21c`)**:
    - Controla o desfoque separado aplicado ao plano de fundo da tela inteira quando um diálogo modal está aberto (0 a 24 px).
 
 ---
 
 ## 3. Persistência e Compatibilidade Multiplataforma
 
-- **Persistência:** Os valores são armazenados no `safeStorage` sob as chaves `spark_window_surface_style`, `spark_glass_variant`, `spark_window_surface_opacity` e `spark_window_surface_blur_px`, sendo mantidos entre reinicializações do navegador.
+- **Persistência:** O Spark mantém os controles de fundo das janelas e a opção das barras do navegador entre sessões. As janelas abertas do mesmo perfil compartilham essas escolhas.
 - **Multiplataforma:** O Vidro usa CSS para a superfície translúcida e o desfoque. A parte do fundo que uma WebView consegue desfocar depende do motor de renderização e das superfícies que ele compõe juntas.
 

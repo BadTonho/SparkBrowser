@@ -2,6 +2,7 @@
 
 ## New features
 
+- Apply the selected window background, including Liquid glass, to the tab, address and action bars in **Appearance & Layout**.
 - Move the browser's action buttons from the top toolbar to the right sidebar in **Quick Settings**. Both positions share your enabled buttons and custom order. The sidebar keeps the settings gear at the bottom.
 
 ## Improvements

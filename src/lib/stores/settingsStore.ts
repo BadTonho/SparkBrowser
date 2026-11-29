@@ -309,6 +309,8 @@ const WINDOW_SURFACE_OPACITY_STORAGE_KEY = "spark_window_surface_opacity";
 export const DEFAULT_WINDOW_SURFACE_BLUR_PX = 20;
 export const MAX_WINDOW_SURFACE_BLUR_PX = 32;
 const WINDOW_SURFACE_BLUR_STORAGE_KEY = "spark_window_surface_blur_px";
+// Keep the original key so choices saved when only the tab bars were themed still apply.
+const THEMED_BROWSER_BARS_STORAGE_KEY = "spark_themed_tab_bars";
 
 function getInitialWindowSurfaceStyle(): WindowSurfaceStyle {
   if (typeof safeStorage === "undefined") return DEFAULT_WINDOW_SURFACE_STYLE;
@@ -466,6 +468,52 @@ export function setWindowSurfaceBlurPx(value: number): void {
     }
   }
 }
+
+export const themedBrowserBars = writable(safeStorage.getItem(THEMED_BROWSER_BARS_STORAGE_KEY) === "true");
+
+themedBrowserBars.subscribe(enabled => {
+  if (typeof document !== "undefined") {
+    document.documentElement.toggleAttribute("data-themed-browser-bars", enabled);
+  }
+});
+
+export function setThemedBrowserBars(enabled: boolean): boolean {
+  if (!safeStorage.setItem(THEMED_BROWSER_BARS_STORAGE_KEY, String(enabled))) {
+    logIgnored(new Error("Could not save the browser bar appearance preference"));
+    return false;
+  }
+  themedBrowserBars.set(enabled);
+  repaintWindowSurfaces();
+  return true;
+}
+
+if (typeof window !== "undefined") window.addEventListener("storage", event => {
+  if (event.key === THEMED_BROWSER_BARS_STORAGE_KEY || event.key === null) {
+    themedBrowserBars.set(safeStorage.getItem(THEMED_BROWSER_BARS_STORAGE_KEY) === "true");
+  }
+  if (event.key === WINDOW_SURFACE_OPACITY_STORAGE_KEY || event.key === null) {
+    const opacity = getInitialWindowSurfaceOpacity();
+    windowSurfaceOpacity.set(opacity);
+    applyWindowSurfaceOpacity(opacity);
+  }
+  if (event.key === WINDOW_SURFACE_BLUR_STORAGE_KEY || event.key === null) {
+    const blur = getInitialWindowSurfaceBlurPx();
+    windowSurfaceBlurPx.set(blur);
+    applyWindowSurfaceBlurPx(blur);
+  }
+  if (event.key === WINDOW_SURFACE_STYLE_STORAGE_KEY || event.key === null) {
+    const style = getInitialWindowSurfaceStyle();
+    windowSurfaceStyle.set(style);
+    applyWindowSurfaceStyle(style);
+  }
+  if (event.key === GLASS_VARIANT_STORAGE_KEY || event.key === null) {
+    const variant = getInitialGlassVariant();
+    glassVariant.set(variant);
+    applyGlassVariant(variant);
+  }
+  if (event.key === THEMED_BROWSER_BARS_STORAGE_KEY || event.key === WINDOW_SURFACE_STYLE_STORAGE_KEY ||
+      event.key === GLASS_VARIANT_STORAGE_KEY || event.key === null) repaintWindowSurfaces();
+});
 
 export type SettingsCategory =
   | "data_backup"

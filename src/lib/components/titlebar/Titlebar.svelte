@@ -154,7 +154,7 @@
 </script>
 
 {#if !$isZenMode}
-  <header class="titlebar" class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={$tabLayout === "vertical" || splitHorizontal ? "" : undefined} use:focusShellOnDrag>
+  <header class="titlebar browser-bar-surface" class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={$tabLayout === "vertical" || splitHorizontal ? "" : undefined} use:focusShellOnDrag>
     <div class="titlebar-left">
       {#if $tabLayout === "horizontal"}
         <!-- Horizontal tabs have no split buttons in their list, so the toggle sits in the corner. -->
@@ -329,9 +329,9 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 8px 0 10px;
-    background: var(--bg-glass-primary);
-    border-bottom: 1px solid var(--border-subtle);
-    backdrop-filter: blur(20px);
+    background: var(--browser-bar-bg, var(--bg-glass-primary));
+    border-bottom: 1px solid var(--browser-bar-edge, var(--border-subtle));
+    backdrop-filter: var(--browser-bar-filter, blur(20px));
     z-index: 20;
     gap: 10px;
   }

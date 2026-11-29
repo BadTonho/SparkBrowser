@@ -68,6 +68,14 @@ export const searchableSettings: SearchEntry[] = [
     keywords: "horizontal vertical tabs sidebar workspaces bookmarks",
   },
   {
+    id: "themed-browser-bars",
+    title: "Apply window style to browser bars",
+    description: "Use the selected window background on the tab, address and action bars.",
+    category: "appearance_layout",
+    targetId: "setting-themed-browser-bars",
+    keywords: "tabs address search actions sidebar glass ice matte guias abas pesquisa endereços ações lateral vidro líquido gelo fosco",
+  },
+  {
     id: "background-blur",
     title: "Background Blur",
     description: "Control the blur intensity behind browser overlays.",

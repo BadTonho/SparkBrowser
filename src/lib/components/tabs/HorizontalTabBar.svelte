@@ -12,7 +12,7 @@
   const geometry = $derived($viewportBounds && $splitLayout ? splitHeaderGeometry($viewportBounds, $splitDragRatio ?? $splitLayout.ratio) : null);
   onDestroy(cancelTabDrag);
 </script>
-<div class="h-tabbar" class:split={Boolean($splitLayout)} data-tauri-drag-region use:focusShellOnDrag>
+<div class="h-tabbar browser-bar-surface" class:split={Boolean($splitLayout)} data-tauri-drag-region use:focusShellOnDrag>
   {#if $splitLayout && geometry}
     <div class="pane-tabs" data-testid="split-tabs-left" class:focused={$splitLayout.focused_tab_id === $splitLayout.left_tab_id} style:left="{geometry.left}px" style:width="{geometry.leftWidth}px">
       <HorizontalTabList items={workspaceTabs.filter(tab => $splitLayout!.left_tab_ids.includes(tab.id))} selectedId={$splitLayout.left_tab_id} side="left" />
@@ -27,7 +27,21 @@
   {#if !$splitLayout}<div class="window-controls-host"><WindowControls /></div>{/if}
 </div>
 <style>
-  .h-tabbar { height:38px; flex:0 0 38px; width:100%; position:relative; display:flex; align-items:center; padding:0 114px 0 10px; background:var(--bg-glass-primary); border-bottom:1px solid var(--border-subtle); backdrop-filter:blur(20px); z-index:18; user-select:none; gap:8px; }
+  .h-tabbar {
+    height: 38px;
+    flex: 0 0 38px;
+    width: 100%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 114px 0 10px;
+    background: var(--browser-bar-bg, var(--bg-glass-primary));
+    border-bottom: 1px solid var(--browser-bar-edge, var(--border-subtle));
+    backdrop-filter: var(--browser-bar-filter, blur(20px));
+    z-index: 18;
+    user-select: none;
+    gap: 8px;
+  }
   .h-tabbar.split { padding:0; }
   .drag-spacer { flex:1; height:100%; min-width:20px; }
   .pane-tabs { position:absolute; top:0; height:100%; min-width:0; display:flex; border-bottom:2px solid transparent; }

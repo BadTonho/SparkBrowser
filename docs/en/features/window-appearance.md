@@ -48,13 +48,15 @@ The window surface controls are available under **Appearance & Layout** in Brows
 3. **Window Blur (`settings.window_surface_blur`)**:
    - Adjusts the diffusion radius from **0 px** to **32 px** (Glass and Ice only).
    - Default value: **20 px**.
-4. **Dialog Backdrop Blur (`settings.background_blur_c21c`)**:
+4. **Apply window style to browser bars**:
+   - Applies the selected background to the horizontal tab bar, the left sidebar, the address bar and the action bar in either position. Glass and Ice follow the opacity and blur controls. The option is off by default.
+5. **Dialog Backdrop Blur (`settings.background_blur_c21c`)**:
    - Controls the separate full-viewport background dimming blur applied behind open dialog overlays (0 to 24 px).
 
 ---
 
 ## 3. Persistence & Platform Compatibility
 
-- **Persistence:** Values are stored in `safeStorage` under `spark_window_surface_style`, `spark_glass_variant`, `spark_window_surface_opacity`, and `spark_window_surface_blur_px`, persisting across browser sessions.
+- **Persistence:** Spark keeps the window background controls and browser bar setting across sessions. Open browser windows in the same profile share these choices.
 - **Cross-Platform:** Glass uses CSS for the translucent surface and blur. How much of the background a WebView can blur depends on the rendering engine and which surfaces it composites together.
 

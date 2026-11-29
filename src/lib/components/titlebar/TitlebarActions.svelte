@@ -335,7 +335,7 @@
     {/if}
 {/snippet}
 
-<div class="titlebar-actions" class:vertical class:reordering={Boolean(preview)} data-action-bar={vertical ? "right" : "top"} bind:this={root} role="group" aria-label={$t("titlebar.quick_actions")}>
+<div class="titlebar-actions" class:vertical class:browser-bar-surface={vertical} class:reordering={Boolean(preview)} data-action-bar={vertical ? "right" : "top"} bind:this={root} role="group" aria-label={$t("titlebar.quick_actions")}>
   <span id="titlebar-reorder-hint" class="sr-only">{$t("titlebar.reorder_hint")}</span>
   <span id="titlebar-download-progress" class="sr-only">{$downloadProgressText}</span>
   {#if vertical}
@@ -368,8 +368,9 @@
     height: 100%;
     min-height: 0;
     padding: 4px 2px;
-    border-left: 1px solid var(--border-subtle);
-    background: var(--bg-glass-primary);
+    border-left: 1px solid var(--browser-bar-edge, var(--border-subtle));
+    background: var(--browser-bar-bg, var(--bg-glass-primary));
+    backdrop-filter: var(--browser-bar-filter, none);
     touch-action: pan-y;
     --titlebar-control-width: 30px;
     --titlebar-control-height: 30px;
