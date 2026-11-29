@@ -56,6 +56,7 @@ h2 { margin:0;font-size:14px;font-weight:700;white-space:nowrap; }
 .empty-state { padding:48px 16px;text-align:center;color:var(--muted,#888);font-size:13px; }
 .more { flex:none;align-self:center;margin:2px 0 4px;padding:8px 22px;border:1px solid var(--border,#333);border-radius:999px;background:var(--field,#1c1c1c);font-weight:600; }
 .more:hover { background:var(--hover,#ffffff14); }
+.load-sentinel { height:1px;flex:none; }
 
 /* The menu of one row. */
 #menu { position:fixed;z-index:10;min-width:190px;padding:6px 0;border-radius:10px;background:var(--surface,#1f1f1f);border:1px solid var(--border,#333);box-shadow:0 12px 32px #0008; }

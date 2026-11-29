@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
   const menu = $('menu');
   let state = null, sequence = 0, closing = false, inputTimer = 0;
+  let moreObserver = null, autoLoadSentForCount = -1;
   /** Checked visits (ids). Kept across paints while those visits are still shown. */
   const selected = new Set();
   let lastChecked = null, menuEntry = null, menuButton = null;
@@ -154,9 +155,28 @@
         list.append(row(entry, labels, payload.icons || {}));
       }
     }
+    if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
     if (payload.hasMore) {
-      const more = document.createElement('button'); more.className = 'more'; more.type = 'button'; more.textContent = labels.loadMore; more.disabled = payload.busy;
-      more.addEventListener('click', () => send('load-more')); entries.append(more);
+      if (payload.error) {
+        const more = document.createElement('button'); more.className = 'more'; more.type = 'button'; more.textContent = labels.loadMore; more.disabled = payload.busy;
+        more.addEventListener('click', () => { autoLoadSentForCount = -1; send('load-more'); });
+        entries.append(more);
+      } else {
+        const sentinel = document.createElement('div');
+        sentinel.className = 'load-sentinel';
+        sentinel.setAttribute('aria-hidden', 'true');
+        entries.append(sentinel);
+        if (typeof IntersectionObserver === 'function') {
+          moreObserver = new IntersectionObserver(items => {
+            if (!items.some(item => item.isIntersecting)) return;
+            if (!state || !state.hasMore || state.busy || state.error) return;
+            if (autoLoadSentForCount === state.entries.length) return;
+            autoLoadSentForCount = state.entries.length;
+            send('load-more');
+          }, { root: tabSurface ? null : entries, rootMargin: '320px 0px' });
+          moreObserver.observe(sentinel);
+        }
+      }
     }
     entries.scrollTop = scroll;
     paintSelection();
@@ -165,11 +185,17 @@
 
   window.__sparkSetHistoryOverlay = payload => {
     if (!payload.visible) {
-      if (!state || state.sessionId <= payload.sessionId) { state = null; panel.hidden = true; closing = false; selected.clear(); closeMenu(); }
+      if (!state || state.sessionId <= payload.sessionId) {
+        if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
+        state = null; panel.hidden = true; closing = false; autoLoadSentForCount = -1; selected.clear(); closeMenu();
+      }
       return;
     }
     if (state && state.sessionId > payload.sessionId) return;
     const opening = state?.sessionId !== payload.sessionId;
+    if (opening || payload.error || (state && state.entries.length !== payload.entries.length)) {
+      autoLoadSentForCount = -1;
+    }
     state = payload;
     if (opening) { sequence = 0; closing = false; selected.clear(); lastChecked = null; }
     render(payload);

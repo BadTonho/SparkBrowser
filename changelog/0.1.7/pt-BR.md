@@ -21,6 +21,7 @@
 - O modo compacto agora também controla o tamanho da barra horizontal de guias: ativado mantém a altura compacta (`38 px` na barra / `28 px` nas guias), enquanto desativado usa guias um pouco maiores (`44 px` na barra / `34 px` nas guias).
 - Ícone do WhatsApp na barra de ações redesenhado, popover do WhatsApp melhorado (`780 × 700` sem corte horizontal, alinhado à direita abaixo da barra com cantos arredondados) e painel lateral do WhatsApp agora redimensionável ao arrastar sua borda esquerda (com largura padrão maior de `520 px` e tamanho salvo).
 - Visual de **Workspaces e tema** e **Contêineres de contas** redesenhado nas Configurações, com criação inline de contêineres, cartões de workspace com faixa de cor, prévia ao vivo, seletor visual de ícones com 1 clique e seletores compactos de cores com combinações prontas.
+- O Histórico (tanto em guia quanto no pop-up) agora carrega registros mais antigos automaticamente ao rolar perto do fim da lista em vez de exigir cliques em **Carregar mais**, mantendo o botão apenas como alternativa se ocorrer erro.
 
 ## Correções
 
