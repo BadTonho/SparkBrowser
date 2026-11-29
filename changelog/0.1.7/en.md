@@ -20,6 +20,7 @@
 - The New Tab search bar, shortcut cards, widgets and **Customize New Tab** panel now follow the selected window background style (Matte, Glass, Liquid glass or Ice), opacity and blur.
 - Compact mode now also controls the horizontal tab bar size: turning it on keeps the compact tab height (`38 px` bar / `28 px` tabs), while turning it off uses a slightly taller tab bar (`44 px` bar / `34 px` tabs).
 - Refreshed the WhatsApp action bar icon, improved the WhatsApp popover (`780 × 700` layout without horizontal clipping, right-aligned below the toolbar with rounded corners), and made the WhatsApp side panel resizable by dragging its left edge (with a wider `520 px` default and saved width).
+- Redesigned **Workspaces & Theme** and **Account containers** in Settings with an inline container creator, color-accented workspace cards, live workspace preview, a 1-click icon picker, and compact color swatches with presets.
 
 ## Fixes
 
