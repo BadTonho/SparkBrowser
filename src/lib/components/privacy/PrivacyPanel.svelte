@@ -6,6 +6,7 @@
   import { privacyPopover, closePrivacy } from "../../stores/privacyPopoverStore";
   import { mediaPopover } from "../../stores/mediaPopoverStore";
   import { privacyStats, privacyBusy, privacyError, flipAdblockShield, setAutoSkipAds } from "../../stores/privacyStore";
+  import { colorPalette, glassVariant, themeMode, windowSurfaceOpacity, windowSurfaceStyle } from "../../stores/settingsStore";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { onOverlayOpening } from "../../services/bridge/overlays";
   import { onPrivacyPopoverAction, setPrivacyPopover } from "../../services/bridge/privacy-popover";
@@ -52,15 +53,37 @@
   });
   $effect(() => {
     const session = $privacyPopover;
+    void $themeMode;
+    void $colorPalette;
+    void $windowSurfaceStyle;
+    void $glassVariant;
+    void $windowSurfaceOpacity;
     if (!native || !session || !anchor.width) return;
     const style = getComputedStyle(document.documentElement);
+    const translucent = $windowSurfaceStyle !== "solid";
+    const background = (translucent
+      ? style.getPropertyValue("--suggestions-surface-bg").trim()
+      : style.getPropertyValue("--modal-surface-bg").trim())
+      || style.getPropertyValue("--bg-downloads-panel").trim()
+      || "#1c1c1c";
     void setPrivacyPopover(true, session.id, {
       tabId: session.tabId, url: session.url, anchor,
       shield: $privacyStats.shield_enabled, autoSkip: $privacyStats.auto_skip_ads_enabled,
       busy: $privacyBusy, error: $privacyError,
       label: $t("privacy.controls"), adblockLabel: $t("privacy.adblock"), autoSkipLabel: $t("privacy.auto_skip"),
       blocked: $t("privacy.blocked", { count: $privacyStats.blocked_count }), description: $t("privacy.auto_skip_description"), locale: $locale,
-      theme: { background: style.getPropertyValue("--bg-downloads-panel").trim() || "#1c1c1c", border: style.getPropertyValue("--border-subtle").trim(), accent: style.getPropertyValue("--accent-primary").trim() },
+      theme: {
+        background,
+        border: style.getPropertyValue("--window-surface-edge").trim() || style.getPropertyValue("--border-subtle").trim(),
+        accent: style.getPropertyValue("--accent-primary").trim(),
+        shadow: style.getPropertyValue("--modal-surface-shadow").trim(),
+        text: style.getPropertyValue("--text-primary").trim(),
+        muted: style.getPropertyValue("--text-secondary").trim(),
+        accentFg: style.getPropertyValue("--accent-foreground").trim(),
+        rowBg: style.getPropertyValue("--settings-row-bg").trim(),
+        rowBorder: style.getPropertyValue("--settings-row-border").trim(),
+        scheme: style.getPropertyValue("--settings-control-scheme").trim() || ($themeMode === "light" ? "light" : "dark"),
+      },
     }).catch(error => { if ($privacyPopover?.id === session.id) { privacyError.set(describeError(error)); void closePrivacy(); } });
   });
   onMount(() => {

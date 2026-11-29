@@ -36,7 +36,12 @@
     shield.checked = payload.shield; autoSkip.checked = payload.autoSkip;
     shield.disabled = autoSkip.disabled = payload.busy;
     document.getElementById('privacy-error').hidden = !payload.error;
-    for (const [key, value] of Object.entries(payload.theme || {})) panel.style.setProperty(`--popover-${key}`, value);
+    for (const [key, value] of Object.entries(payload.theme || {})) {
+      if (value) panel.style.setProperty(`--popover-${key.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}`, value);
+    }
+    if (payload.theme?.scheme && document.documentElement?.style) {
+      document.documentElement.style.colorScheme = payload.theme.scheme;
+    }
     panel.hidden = false; position();
     if (opening) (shield.disabled ? panel : shield).focus({ preventScroll: true });
   };

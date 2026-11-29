@@ -32,3 +32,4 @@
 - Corrigido o alinhamento do painel lateral do WhatsApp, que abria com folgas na direita/base e cortado horizontalmente quando os cantos arredondados do conteúdo estavam desativados.
 - Corrigida a falta de rolagem na barra lateral de categorias das Configurações em janelas mais baixas, que impedia acessar as opções inferiores.
 - Corrigido o acesso às abas horizontais em janelas menores: os botões de nova aba permanecem sempre visíveis e setas de rolagem esquerda/direita aparecem automaticamente quando há mais guias do que cabe na largura.
+- Corrigida a visibilidade do popover de Proteção nos modos Vidro líquido e Vidro (que deixava o conteúdo atrás atravessar sem contraste), agora com cartões de opções, bordas, brilho e interruptores seguindo o estilo de janela e tema ativos.

@@ -8,7 +8,18 @@ export interface PrivacyPopoverPresentation {
   shield: boolean; autoSkip: boolean; busy: boolean; error: string;
   blocked: string; adblockLabel: string; autoSkipLabel: string; description: string;
   label: string; locale: string;
-  theme: { background: string; border: string; accent: string };
+  theme: {
+    background: string;
+    border: string;
+    accent: string;
+    shadow?: string;
+    text?: string;
+    muted?: string;
+    accentFg?: string;
+    rowBg?: string;
+    rowBorder?: string;
+    scheme?: string;
+  };
 }
 export interface PrivacyPopoverAction {
   sessionId: number; tabId: string; url: string;

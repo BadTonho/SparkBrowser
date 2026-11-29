@@ -20,10 +20,25 @@ pub struct Anchor {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Theme {
     background: String,
     border: String,
     accent: String,
+    #[serde(default)]
+    shadow: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    muted: String,
+    #[serde(default)]
+    accent_fg: String,
+    #[serde(default)]
+    row_bg: String,
+    #[serde(default)]
+    row_border: String,
+    #[serde(default)]
+    scheme: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
