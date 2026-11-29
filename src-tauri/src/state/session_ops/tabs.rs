@@ -88,9 +88,18 @@ pub fn open_user_link(app: AppHandle, source_tab: String, generation: String, ur
     });
 }
 
-/// Web pop-ups open as normal browser tabs; internal PiP windows are handled separately.
-pub fn open_popup_url(app: AppHandle, source_tab: String, generation: String, url: tauri::Url) {
-    if !popup_target_allowed(app.state::<BrowserState>().policies().allow_popups(), &url) {
+/// Normal new-tab links (`<a target="_blank">`, with no explicit popup size or position) open as
+/// tabs while still respecting the ad/tracker shield; sized/positioned pop-up windows also require
+/// the `allow_popups` setting. Internal PiP windows are handled separately.
+pub fn open_popup_url(
+    app: AppHandle,
+    source_tab: String,
+    generation: String,
+    url: tauri::Url,
+    is_popup_window: bool,
+) {
+    let allowed = !is_popup_window || app.state::<BrowserState>().policies().allow_popups();
+    if !popup_target_allowed(allowed, &url) {
         return;
     }
     tauri::async_runtime::spawn(async move {
@@ -100,7 +109,19 @@ pub fn open_popup_url(app: AppHandle, source_tab: String, generation: String, ur
         if !crate::window::navigation_state::is_current_generation(&app, &label, &generation) {
             return;
         }
-        if !popup_target_allowed(state.policies().allow_popups(), &url) {
+        let allowed = !is_popup_window || state.policies().allow_popups();
+        if !popup_target_allowed(allowed, &url) {
+            return;
+        }
+        let shield = state
+            .policies()
+            .shield_enabled()
+            .lock()
+            .map(|v| *v)
+            .unwrap_or(true);
+        if crate::privacy::adblock_engine::site_is_protected(&state, url.as_str())
+            && crate::privacy::adblock_engine::should_block_url(url.as_str(), shield)
+        {
             return;
         }
         let source = state

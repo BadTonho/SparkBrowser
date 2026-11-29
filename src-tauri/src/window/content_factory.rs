@@ -200,9 +200,16 @@ pub(super) fn create_tab_webview(
         let id = tab_id.to_string();
         let token = keyboard_bridge_token.clone();
         webview_builder.on_new_window(move |url, features| {
+            let is_popup_window = features.size().is_some() || features.position().is_some();
             let response = crate::media::pip_window::new_window(&app, &id, &token, &url, features);
             if matches!(&response, tauri::webview::NewWindowResponse::Deny) {
-                crate::commands::tabs::open_popup_url(app.clone(), id.clone(), token.clone(), url);
+                crate::commands::tabs::open_popup_url(
+                    app.clone(),
+                    id.clone(),
+                    token.clone(),
+                    url,
+                    is_popup_window,
+                );
             }
             response
         })
@@ -213,8 +220,15 @@ pub(super) fn create_tab_webview(
         let app = app.clone();
         let id = tab_id.to_string();
         let token = keyboard_bridge_token.clone();
-        webview_builder.on_new_window(move |url, _features| {
-            crate::commands::tabs::open_popup_url(app.clone(), id.clone(), token.clone(), url);
+        webview_builder.on_new_window(move |url, features| {
+            let is_popup_window = features.size().is_some() || features.position().is_some();
+            crate::commands::tabs::open_popup_url(
+                app.clone(),
+                id.clone(),
+                token.clone(),
+                url,
+                is_popup_window,
+            );
             tauri::webview::NewWindowResponse::Deny
         })
     };

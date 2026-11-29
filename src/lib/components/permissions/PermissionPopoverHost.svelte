@@ -104,7 +104,7 @@
   }
   async function handleAction(action: PermissionPopoverAction) {
     const request = $permissionRequests[0];
-    if (action.sessionId !== sessionId || !activeTab || action.tabId !== activeTab.id || action.url !== $currentUrl || action.origin !== origin) return;
+    if (action.sessionId !== sessionId || !activeTab || action.tabId !== activeTab.id || action.origin !== origin) return;
     error = "";
     try {
       switch (action.action) {

@@ -66,12 +66,16 @@ pub(super) fn navigation(app: &AppHandle, url: &Url) {
     if session.closing
         || parameters.get("token") != Some(&session.token)
         || sequence <= session.sequence
-        || !valid_context(
-            app,
-            &app.state::<crate::state::browser_state::BrowserState>(),
-            session,
-        )
     {
+        return;
+    }
+    if !valid_context(
+        app,
+        &app.state::<crate::state::browser_state::BrowserState>(),
+        session,
+    ) {
+        drop(inner);
+        super::dismiss(app);
         return;
     }
     let request = session.presentation.request.as_ref();

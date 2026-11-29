@@ -120,8 +120,11 @@ fn valid_context(app: &AppHandle, state: &BrowserState, session: &Session) -> bo
         .active_workspace_of_tab(&session.presentation.tab_id)
         .is_some_and(|id| id == session.workspace);
     let page = state.session().tabs().lock().is_ok_and(|tabs| {
-        tabs.iter()
-            .any(|tab| tab.id == session.presentation.tab_id && tab.url == session.presentation.url)
+        tabs.iter().any(|tab| {
+            tab.id == session.presentation.tab_id
+                && crate::site_permissions::origin(&tab.url).ok().as_deref()
+                    == Some(session.presentation.origin.as_str())
+        })
     });
     let expected_origin =
         crate::site_permissions::origin(&session.presentation.url).unwrap_or_default();
@@ -325,7 +328,7 @@ pub fn set(
             .as_ref()
             .ok_or("Missing permission popover session")?;
         if previous.presentation.tab_id != session.presentation.tab_id
-            || previous.presentation.url != session.presentation.url
+            || previous.presentation.origin != session.presentation.origin
         {
             return Err("Permission popover context changed".into());
         }

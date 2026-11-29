@@ -47,3 +47,5 @@
 - Corrigida a legibilidade dos menus suspensos nas Configurações (como DNS sobre HTTPS e retenção de histórico), que exibiam texto claro sobre fundo branco no tema escuro.
 - Corrigido o pop-up das Configurações para desfocar de verdade a página aberta atrás dele quando o **Desfoque das janelas** (Vidro, Vidro líquido ou Gelo) ou o **Desfoque atrás de diálogos** estiverem ativos.
 - Corrigido o diálogo de **QR Code** da barra de ações, que abria atrás da WebView da página ativa em vez de aparecer por cima.
+- Corrigido o pop-up de **Pedido de permissão do site**, que mostrava `undefined` no lugar do domínio e travava os botões e a página atrás quando o site mudava de rota na mesma origem (como no Gemini), além de permitir fechar o pedido pelo botão `×` ou clicando fora.
+- Corrigidos os links que abrem em nova guia (`target="_blank"`) dentro de sites (como Gemini, Google e GitHub), que eram bloqueados por padrão pelo bloqueador de pop-ups; agora abrem em uma nova guia respeitando o bloqueador de anúncios, mantendo janelas pop-up dimensionadas sujeitas à configuração **Permitir pop-ups**.

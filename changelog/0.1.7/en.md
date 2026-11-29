@@ -46,3 +46,5 @@
 - Fixed dropdown menus in Settings (such as DNS over HTTPS and History retention) rendering white text on a white background in dark mode.
 - Fixed the Settings pop-up showing the active page sharply behind it when **Window blur** (Glass, Liquid glass or Ice) or **Backdrop blur behind dialogs** is enabled.
 - Fixed the **QR Code** dialog from the action bar opening behind the active page WebView instead of appearing on top.
+- Fixed the **Site permission request** popover showing `undefined` instead of the site domain and locking its buttons and the page behind it when the site changed routes on the same origin (such as Gemini), and allowed dismissing requests via the `×` button or clicking outside.
+- Fixed links inside websites that open in a new tab (`target="_blank"`, such as on Gemini, Google and GitHub) being blocked by default by the pop-up blocker; they now open in a new tab while still respecting the ad/tracker shield, keeping sized/positioned pop-up windows gated by **Allow pop-ups**.

@@ -43,7 +43,7 @@
   }
   function renderRequest(payload) {
     const request = payload.request, labels = payload.labels;
-    setText('description', `${request.originLabel} ${labels.wantsToUse} ${labels.kinds[request.kind]}.`);
+    setText('description', `${request.displayOrigin || request.origin} ${labels.wantsToUse} ${labels.kinds[request.kind]}.`);
     setText('details-label', labels.moreDetails); setText('remember-label', labels.rememberBlock);
     setText('block', labels.block); setText('allow-once', labels.allowOnce); setText('allow-always', labels.allowAlways);
     const details = $('details-content'); details.replaceChildren();
@@ -71,12 +71,12 @@
     setText('origin', payload.mode === 'settings' ? payload.origin : payload.request.displayOrigin);
     setText('error', payload.error); $('error').hidden = !payload.error;
     $('description').hidden = payload.mode !== 'request'; $('settings').hidden = payload.mode !== 'settings'; $('request').hidden = payload.mode !== 'request';
-    $('close').hidden = payload.mode !== 'settings'; $('close').setAttribute('aria-label', payload.labels.close);
+    $('close').hidden = false; $('close').setAttribute('aria-label', payload.labels.close);
     if (payload.mode === 'settings') renderSettings(payload); else renderRequest(payload);
     panel.hidden = false; position();
     if (opening) (payload.mode === 'settings' ? $('close') : $('block')).focus({ preventScroll: true });
   };
-  $('close').addEventListener('click', () => send('dismiss', {}, 'trigger'));
+  $('close').addEventListener('click', () => state?.mode === 'request' ? send('respond', { decision: 'block' }) : send('dismiss', {}, 'trigger'));
   $('refresh').addEventListener('click', () => send('refresh'));
   $('reload').addEventListener('click', () => send('reload'));
   $('confirm-reload').addEventListener('click', () => send('confirm-reload'));
@@ -86,7 +86,7 @@
   $('allow-always').addEventListener('click', () => send('respond', { decision: 'allow_always' }));
   document.addEventListener('pointerdown', event => {
     if (!state || panel.contains(event.target)) return;
-    if (state.mode === 'request') return;
+    if (state.mode === 'request') { send('respond', { decision: 'block' }); return; }
     const a = state.anchor, trigger = event.clientX >= a.left && event.clientX <= a.left + a.width && event.clientY >= a.top && event.clientY <= a.top + a.height;
     send('dismiss', {}, trigger ? 'trigger' : 'outside');
   }, true);
