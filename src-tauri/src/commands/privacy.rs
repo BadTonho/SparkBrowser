@@ -1,3 +1,7 @@
+use crate::database::{
+    executor,
+    preferences_repo::{self, ADBLOCK_SHIELD_KEY, AUTO_SKIP_ADS_KEY},
+};
 use crate::privacy::adblock_engine::PrivacyStats;
 use crate::state::browser_state::BrowserState;
 #[cfg(not(windows))]
@@ -175,20 +179,42 @@ pub async fn set_auto_skip_ads(
     app: AppHandle,
     state: State<'_, BrowserState>,
     enabled: bool,
+    from_legacy_storage: Option<bool>,
 ) -> Result<PrivacyStats, String> {
     let _operation = state.session().operation().await;
+    if from_legacy_storage == Some(true)
+        && executor::run(app.clone(), |conn| {
+            preferences_repo::load(conn, AUTO_SKIP_ADS_KEY)
+        })
+        .await?
+        .is_some()
+    {
+        return Ok(state.snapshot_privacy_stats());
+    }
     let previous = state.policies().auto_skip_ads_enabled();
     state.policies().set_auto_skip_ads_enabled(enabled);
-    if let Err(error) = crate::privacy::auto_skip::apply(&app, enabled) {
+    let update = match crate::privacy::auto_skip::apply(&app, enabled) {
+        Ok(()) => {
+            executor::run(app.clone(), move |conn| {
+                preferences_repo::store(
+                    conn,
+                    AUTO_SKIP_ADS_KEY,
+                    if enabled { "true" } else { "false" },
+                )
+            })
+            .await
+        }
+        Err(error) => Err(error),
+    };
+    if update.is_err() {
         state.policies().set_auto_skip_ads_enabled(previous);
-        if crate::privacy::auto_skip::apply(&app, previous).is_err() {
+        if let Err(restore_error) = crate::privacy::auto_skip::apply(&app, previous) {
             crate::error_log::ignored(crate::security::emit_shell(
                 &app,
                 "browser-error",
-                "Could not fully restore auto skip policy",
+                format!("Could not fully restore auto skip policy: {restore_error}"),
             ));
         }
-        return Err(error);
     }
     let stats = state.snapshot_privacy_stats();
     crate::error_log::ignored(crate::security::emit_shell(
@@ -196,7 +222,7 @@ pub async fn set_auto_skip_ads(
         "privacy-stats-updated",
         &stats,
     ));
-    Ok(stats)
+    update.map(|()| stats)
 }
 
 /// Darkens pages that are light. Held in memory only: the interface owns the preference and sends it at
@@ -223,21 +249,28 @@ pub async fn toggle_adblock_shield(
         .lock()
         .map_err(|e| e.to_string())?;
     let enabled = !previous;
+    let encoded = if enabled { "true" } else { "false" };
     #[cfg(windows)]
     {
-        // The live policy does not change session metadata. Fail persistence before
-        // touching either current documents or their future-document scripts.
+        // Flush pending session writes before updating current and future documents.
         state.persist_session()?;
-        if let Err(error) = crate::window::shield_policy::apply_content_policy(&app, enabled).await
-        {
-            if crate::window::shield_policy::apply_content_policy(&app, previous)
+        let update = match crate::window::shield_policy::apply_content_policy(&app, enabled).await {
+            Ok(()) => {
+                executor::run(app.clone(), move |conn| {
+                    preferences_repo::store(conn, ADBLOCK_SHIELD_KEY, encoded)
+                })
                 .await
-                .is_err()
+            }
+            Err(error) => Err(error),
+        };
+        if let Err(error) = update {
+            if let Err(restore_error) =
+                crate::window::shield_policy::apply_content_policy(&app, previous).await
             {
                 crate::error_log::ignored(crate::security::emit_shell(
                     &app,
                     "browser-error",
-                    "Could not fully restore the shield policy",
+                    format!("Could not fully restore the shield policy: {restore_error}"),
                 ));
             }
             return Err(error);
@@ -260,9 +293,7 @@ pub async fn toggle_adblock_shield(
         {
             return Err("Save edited forms and finish media/downloads before changing the shield on this engine".into());
         }
-        crate::state::tab_checkpoint::TabCheckpoint::commit(&state, || {
-            crate::window::webview_manager::prepare_content_reset(&state, enabled)
-        })?;
+        state.commit_content_policy(ADBLOCK_SHIELD_KEY, encoded, enabled)?;
         state
             .policies()
             .set_shield_enabled(enabled)

@@ -493,6 +493,7 @@ pub fn run() {
             let conn = init_database(app.handle()).map_err(std::io::Error::other)?;
             database::preferences_repo::initialize_preferences_table(&conn)
                 .map_err(std::io::Error::other)?;
+            state.load_protection_preferences(&conn);
             if app_lock::ops::is_enabled(&conn).map_err(std::io::Error::other)? {
                 app.state::<app_lock::AppLockService>().set_locked(true);
             }

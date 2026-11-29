@@ -28,7 +28,6 @@ export async function toggleAdblockShield(): Promise<PrivacyStats> {
   return await invoke<PrivacyStats>("toggle_adblock_shield");
 }
 
-export async function setNativeAutoSkipAds(enabled: boolean): Promise<PrivacyStats> {
-  if (!isTauriRuntime()) return { ...(await fetchPrivacyStats()), auto_skip_ads_enabled: enabled };
-  return invoke<PrivacyStats>("set_auto_skip_ads", { enabled });
+export async function setNativeAutoSkipAds(enabled: boolean, fromLegacyStorage = false): Promise<PrivacyStats> {
+  return invoke<PrivacyStats>("set_auto_skip_ads", { enabled, fromLegacyStorage });
 }

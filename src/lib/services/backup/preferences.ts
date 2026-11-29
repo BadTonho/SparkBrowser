@@ -8,7 +8,6 @@ import { setImportedUpdateChannel, updateState } from "../../stores/updatesStore
 import type { BackupPreferences } from "../../types/backup";
 import {pipWindowShadow,setPipWindowShadow} from "../../stores/pipAppearanceStore";
 import {setAutoSkipAds,privacyStats} from "../../stores/privacyStore";
-import {AUTO_SKIP_STORAGE_KEY} from "../auto-skip-preference.js";
 import { workspaceIsolation, setWorkspaceIsolationEnabled } from "../../stores/settingsStore";
 import { settingsDisplayMode, restoreSettingsDisplayMode } from "../../stores/settingsStore";
 import {PIP_SHADOW_STORAGE_KEY} from "../pip-shadow-preference.js";
@@ -32,7 +31,6 @@ export async function applyBackupPreferences(p: BackupPreferences): Promise<void
   setWorkspaceSwitcherDisplay(p.workspace_switcher_display); setDefaultSearchEngine(p.default_search_engine); setAutoHibernateMode(p.auto_hibernate_mode);
   await setHibernationExemptions(p.hibernation_exemptions ?? []); await setAskDownloadDestination(p.ask_download_destination ?? true);
   await setAutoSkipAds(p.auto_skip_ads_enabled??false);
-  if (safeStorage.getItem(AUTO_SKIP_STORAGE_KEY)!==String(p.auto_skip_ads_enabled??false)) throw new UserError("storage.failed", "Auto skip preference remains pending");
   await setPipWindowShadow(p.pip_window_shadow??false);
   if (safeStorage.getItem(PIP_SHADOW_STORAGE_KEY)!==String(p.pip_window_shadow??false)) throw new UserError("storage.failed", "Floating window preference remains pending");
   await setWorkspaceIsolationEnabled(p.workspace_isolation??false);

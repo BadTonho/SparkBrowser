@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { withScenarioDatabase } from './persistence/database.mjs';
 
 export async function checkPrivacy(context) {
   console.log('Privacy: fixture setup');
-  const { invoke, fixture, until, click, script, withWebview, restart, resizeWindow, wait, request, sessionId } = context;
+  const { invoke, fixture, until, click, script, withWebview, restart, resizeWindow, wait, request, sessionId, directory } = context;
+  await script('localStorage.setItem("spark_auto_skip_ads", "true")');
+  await restart();
+  await until(() => script('return localStorage.getItem("spark_auto_skip_ads") === null'), 'legacy Auto skip ads choice migrated');
+  assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true);
+  await invoke('set_auto_skip_ads', { enabled: false });
   await invoke('navigate_to', { input: fixture.origin + '/page/privacy' });
   await until(() => fixture.reports.has('privacy'), 'privacy fixture');
   const a = (await invoke('get_tabs')).tabs.find(t => t.is_active);
@@ -34,11 +40,16 @@ export async function checkPrivacy(context) {
   console.log('Privacy: auto skip enabled');
   await inside(() => until(() => script('return document.querySelector("#auto-skip").checked && !document.querySelector("#auto-skip").disabled'), 'confirmed checkbox'));
   assert.equal((await invoke('get_privacy_stats')).shield_enabled, stats.shield_enabled, 'independent controls');
-  await script(`window.fixtureStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='spark_auto_skip_ads')throw Error('fixture storage failure');return window.fixtureStorageSet.call(this,key,value);}`);
-  await inside(() => script('document.querySelector("#auto-skip").click()'));
-  await inside(() => until(() => script('return !document.querySelector("#privacy-error").hidden && document.querySelector("#auto-skip").checked && !document.querySelector("#auto-skip").disabled'), 'storage failure restores checkbox'));
-  assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true, 'storage failure rolls native policy back');
-  await script('Storage.prototype.setItem=window.fixtureStorageSet;delete window.fixtureStorageSet;');
+  await withScenarioDatabase(directory, async db => {
+    db.exec("CREATE TRIGGER fail_auto_skip BEFORE UPDATE ON app_preferences WHEN NEW.key='auto_skip_ads_enabled' BEGIN SELECT RAISE(ABORT,'injected Auto skip ads write failure'); END");
+    try {
+      await inside(() => script('document.querySelector("#auto-skip").click()'));
+      await inside(() => until(() => script('return !document.querySelector("#privacy-error").hidden && document.querySelector("#auto-skip").checked && !document.querySelector("#auto-skip").disabled'), 'storage failure restores checkbox'));
+      assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true, 'storage failure rolls native policy back');
+    } finally {
+      db.exec('DROP TRIGGER fail_auto_skip');
+    }
+  });
   await inside(() => script('location.href="spark-internal://privacy-popover/auto-skip?token=invalid&sequence=999&value=false"'));
   await wait(100);
   assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true, 'unauthenticated popup action rejected');
@@ -131,4 +142,18 @@ export async function checkPrivacy(context) {
   }
   await restart();
   await until(async () => (await invoke('get_privacy_stats')).auto_skip_ads_enabled, 'auto skip persists after restart');
+  const bothDisabled = () => inside(() => until(() => script('return ["#adblock", "#auto-skip"].every(id => { const control = document.querySelector(id); return !control.checked && !control.disabled; })'), 'both protection controls confirmed off'));
+  await open();
+  await inside(() => script('document.querySelector("#adblock").click()'));
+  await inside(() => until(() => script('return !document.querySelector("#adblock").checked && !document.querySelector("#adblock").disabled'), 'Adblock confirmed off'));
+  await inside(() => script('document.querySelector("#auto-skip").click()'));
+  await bothDisabled();
+  await script('localStorage.setItem("spark_auto_skip_ads", "true")');
+  await restart();
+  await until(() => script('return localStorage.getItem("spark_auto_skip_ads") === null'), 'stale legacy preference cleared');
+  const restored = await invoke('get_privacy_stats');
+  assert.equal(restored.shield_enabled, false);
+  assert.equal(restored.auto_skip_ads_enabled, false);
+  await open();
+  await bothDisabled();
 }

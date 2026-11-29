@@ -242,6 +242,10 @@
       if (disposed) fn(); else unlistenBrowserShortcut = fn;
     });
 
+    void Promise.all([session.ready, privacyListener]).then(() => {
+      if (!disposed) return initializePrivacyStats();
+    });
+
     void Promise.all([session.ready, privacyListener, shortcutListener]).then(async () => {
       if (disposed) return;
       void syncForcedDarkPages();
@@ -251,7 +255,7 @@
       window.setTimeout(() => preparePanel("commands"), 2500);
       await setHibernationExemptions(get(hibernationExemptions));
       await setAskDownloadDestination(get(askDownloadDestination));
-      await Promise.all([setResidentTabLimit(get(residentTabLimit)), loadBookmarks(), initializePrivacyStats(), initializeKeyboardShortcuts()]);
+      await Promise.all([setResidentTabLimit(get(residentTabLimit)), loadBookmarks(), initializeKeyboardShortcuts()]);
     });
 
     const stopWorkspaceHibernation = initializeWorkspaceHibernation();

@@ -68,7 +68,6 @@ export async function checkBackup(context) {
   assert.equal(await script(`return localStorage.getItem('spark_language')`), 'en');
   assert.equal(await script(`return localStorage.getItem('spark_overlay_blur_px')`), '5');
   assert.equal(await script('return localStorage.getItem("spark_pip_window_shadow");'),'true','preference retry applies imported shadow');
-  assert.equal(await script('return localStorage.getItem("spark_auto_skip_ads");'),'true','preference retry applies imported auto skip');
   assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true);
   assert.equal((await invoke('get_update_state')).channel, 'beta');
   await script(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));`);

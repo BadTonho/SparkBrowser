@@ -1,8 +1,9 @@
 import { writable, derived } from "svelte/store";
 import { safeStorage } from "../services/storage.js";
-import { createAutoSkipPreference } from "../services/auto-skip-preference.js";
+import { AUTO_SKIP_STORAGE_KEY, readLegacyAutoSkip } from "../services/auto-skip-preference.js";
 import { setNativeAutoSkipAds } from "../services/bridge/privacy";
-import { describeError } from "../services/user-errors.js";
+import { logIgnored } from "../services/ignored-error";
+import { describeError, UserError } from "../services/user-errors.js";
 import type { PrivacyStats } from "../types/browser";
 import {
   fetchPrivacyStats,
@@ -19,35 +20,46 @@ const confirmedPrivacyStats = writable<PrivacyStats>({
 });
 export const privacyStats = { subscribe: confirmedPrivacyStats.subscribe };
 
-const autoSkipBusy = writable(false);
+const autoSkipPending = writable(0);
 const shieldBusy = writable(false);
-export const privacyBusy = derived([autoSkipBusy, shieldBusy], values => values.some(Boolean));
+export const privacyBusy = derived([autoSkipPending, shieldBusy], ([pending, shield]) => pending > 0 || shield);
 export const privacyError = writable("");
-const autoSkip = createAutoSkipPreference({
-  storage: safeStorage,
-  apply: async (enabled: boolean) => {
-    const stats = await setNativeAutoSkipAds(enabled);
-    confirmedPrivacyStats.set(stats);
-    return stats.auto_skip_ads_enabled;
-  },
-  changed: (value: boolean, busy: boolean) => {
-    confirmedPrivacyStats.update(stats => ({ ...stats, auto_skip_ads_enabled: value }));
-    autoSkipBusy.set(busy);
-  },
-});
 
 export async function setAutoSkipAds(enabled: boolean): Promise<void> {
   privacyError.set("");
-  try { await autoSkip.set(enabled); }
+  autoSkipPending.update(pending => pending + 1);
+  try {
+    if (isTauriRuntime()) {
+      applyPrivacyStats(await setNativeAutoSkipAds(enabled));
+    } else {
+      if (!safeStorage.setItem(AUTO_SKIP_STORAGE_KEY, String(enabled))) {
+        throw new UserError("storage.failed", "Could not save Auto skip ads preference");
+      }
+      confirmedPrivacyStats.update(stats => ({ ...stats, auto_skip_ads_enabled: enabled }));
+    }
+  }
   catch (error) { privacyError.set(describeError(error)); throw error; }
+  finally { autoSkipPending.update(pending => pending - 1); }
 }
 
 export async function initializePrivacyStats(): Promise<void> {
   const revision = privacyRevision;
   const initial = await fetchPrivacyStats();
   if (privacyRevision === revision) applyPrivacyStats(initial);
-  try { await autoSkip.initialize(); }
-  catch (error) { privacyError.set(describeError(error)); }
+  const legacy = readLegacyAutoSkip(safeStorage);
+  if (legacy === undefined) return;
+  if (!isTauriRuntime()) {
+    confirmedPrivacyStats.update(stats => ({ ...stats, auto_skip_ads_enabled: legacy }));
+    return;
+  }
+  autoSkipPending.update(pending => pending + 1);
+  try {
+    applyPrivacyStats(await setNativeAutoSkipAds(legacy, true));
+    if (!safeStorage.removeItem(AUTO_SKIP_STORAGE_KEY)) {
+      logIgnored(new Error("Could not remove the migrated Auto skip ads preference from local storage"));
+    }
+  } catch (error) { privacyError.set(describeError(error)); }
+  finally { autoSkipPending.update(pending => pending - 1); }
 }
 
 export async function flipAdblockShield(): Promise<void> {
@@ -59,7 +71,7 @@ export async function flipAdblockShield(): Promise<void> {
       return;
     }
     const updated = await toggleAdblockShield();
-    confirmedPrivacyStats.set(updated);
+    applyPrivacyStats(updated);
   } catch (error) { privacyError.set(describeError(error)); throw error; }
   finally { shieldBusy.set(false); }
 }

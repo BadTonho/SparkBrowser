@@ -27,3 +27,5 @@ O modo somente HTTPS e o DNS sobre HTTPS vêm desligados; a sessão Tor está ad
 A configuração de pop-ups controla se páginas web podem abrir destinos HTTP ou HTTPS em novas guias do Spark. Ela começa desativada para preservar o comportamento atual de bloqueio do navegador. A janela de picture-in-picture do próprio Spark é tratada separadamente e continua disponível quando pop-ups de páginas estão desativados.
 
 O escudo contra rastreadores e as decisões salvas de permissões de sites também ficam nesta categoria. As permissões de sites abrangem os tipos de permissão expostos pela plataforma e pelo runtime do navegador atual.
+
+O painel **Proteção** salva separadamente as opções **Adblock** e **Auto skip ads** de cada perfil do navegador. O Spark restaura as duas escolhas quando você reabre o navegador.

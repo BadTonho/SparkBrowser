@@ -27,3 +27,5 @@ HTTPS-only mode and DNS over HTTPS are off by default; the Tor session is deferr
 The pop-up setting controls whether web pages may open HTTP or HTTPS destinations as new Spark tabs. It is off by default, preserving the browser's existing blocked behavior. Spark's own picture-in-picture window is handled separately and remains available when web pop-ups are disabled.
 
 The tracker shield and saved site permission decisions are managed in this category as well. Site permissions cover the permission types exposed by the current platform and browser runtime.
+
+The **Protection** panel saves the **Adblock** and **Auto skip ads** switches independently for each browser profile. Spark restores both choices when you reopen the browser.
