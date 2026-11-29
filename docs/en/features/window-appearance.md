@@ -2,7 +2,7 @@
 
 > 🌍 **Language:** **English** | [Português (pt-BR)](../../pt-BR/features/window-appearance.md)
 
-Spark Browser provides extensive control over the visual surface and transparency of floating windows, dialogs, popovers, and drawers (such as **Browser Settings**, **Quick Settings**, **Customize New Tab**, **Extensions Manager**, and **History/Downloads Drawers**).
+Spark Browser provides extensive control over the visual surface and transparency of floating windows, dialogs, popovers, drawers, and the New Tab page (such as **Browser Settings**, **Quick Settings**, **Customize New Tab**, the New Tab search bar, shortcut cards and widgets, **Extensions Manager**, and **History/Downloads Drawers**).
 
 ---
 

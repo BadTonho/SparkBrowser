@@ -2,7 +2,7 @@
 
 > 🌍 **Idioma:** [English](../../en/features/window-appearance.md) | **Português (pt-BR)**
 
-O Spark Browser oferece controle abrangente sobre a superfície visual e transparência das janelas flutuantes, diálogos, popovers e gavetas (como **Configurações do Navegador**, **Configurações Rápidas**, **Personalizar Nova Guia**, **Gerenciador de Extensões** e as **Gavetas de Histórico e Downloads**).
+O Spark Browser oferece controle abrangente sobre a superfície visual e transparência das janelas flutuantes, diálogos, popovers, gavetas e da página Nova Guia (como **Configurações do Navegador**, **Configurações Rápidas**, **Personalizar Nova Guia**, a barra de pesquisa, os cartões de atalho e os widgets da Nova Guia, **Gerenciador de Extensões** e as **Gavetas de Histórico e Downloads**).
 
 ---
 

@@ -17,12 +17,49 @@
       else root.removeAttribute('data-palette');
     } catch (error) { window.__sparkLogIgnored?.(error); }
   };
+  // Window background style (Matte, Glass, Liquid glass, Ice), opacity, and blur shared from browser settings.
+  const WINDOW_STYLES = ['solid', 'glass', 'frosted'];
+  const SURFACE_KEYS = new Set([
+    'spark_window_surface_style',
+    'spark_glass_variant',
+    'spark_window_surface_opacity',
+    'spark_window_surface_blur_px',
+    'spark_overlay_blur_px',
+  ]);
+  const readInt = (key, fallback, min, max) => {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (raw === null || raw.trim() === '') return fallback;
+    const value = Number(raw);
+    return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+  };
+  const applyWindowSurface = () => {
+    try {
+      const root = document.documentElement;
+      if (!root || typeof root.setAttribute !== 'function') return;
+      const savedStyle = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_window_surface_style') : null;
+      const style = WINDOW_STYLES.includes(savedStyle) ? savedStyle : 'solid';
+      const savedVariant = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_glass_variant') : null;
+      const variant = savedVariant === 'liquid' ? 'liquid' : 'classic';
+      const opacity = readInt('spark_window_surface_opacity', 70, 30, 100);
+      const blur = readInt('spark_window_surface_blur_px', 20, 0, 32);
+      const overlayBlur = readInt('spark_overlay_blur_px', 16, 0, 24);
+      root.setAttribute('data-window-style', style);
+      root.setAttribute('data-glass-variant', variant);
+      if (root.style && typeof root.style.setProperty === 'function') {
+        root.style.setProperty('--nt-surface-opacity', (opacity / 100).toFixed(2));
+        root.style.setProperty('--nt-surface-blur', `${blur}px`);
+        root.style.setProperty('--nt-overlay-blur', `${overlayBlur}px`);
+      }
+    } catch (error) { window.__sparkLogIgnored?.(error); }
+  };
   applyTheme();
   applyPalette();
+  applyWindowSurface();
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', event => {
       if (event.key === 'spark_theme_mode') applyTheme();
       if (event.key === 'spark_color_palette') applyPalette();
+      if (event.key === null || SURFACE_KEYS.has(event.key)) applyWindowSurface();
     });
   }
   const input = document.querySelector('#search');
@@ -37,6 +74,7 @@
   window.addEventListener('spark-new-tab', event => {
     applyTheme();
     applyPalette();
+    applyWindowSurface();
     const { labels, preferences, sites, error, autofocus, private: isPrivate } = event.detail;
     document.documentElement.lang = preferences.language;
     document.title = labels['newtab.title'];

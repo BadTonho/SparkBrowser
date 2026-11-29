@@ -1,0 +1,142 @@
+/* Applies the browser's Window Background preference (Matte, Glass, Liquid glass, Ice, opacity and blur)
+   to the New Tab search bar, shortcut cards, widgets and Customize New Tab panel. */
+:root {
+  --nt-surface-opacity: 0.70;
+  --nt-surface-blur: 20px;
+  --nt-overlay-blur: 16px;
+}
+
+/* Ice (strong blur) */
+html[data-window-style="frosted"] {
+  --nt-surface-bg: rgba(22, 22, 28, var(--nt-surface-opacity));
+  --nt-surface-filter: blur(var(--nt-surface-blur)) saturate(160%);
+  --nt-surface-edge: rgba(255, 255, 255, 0.14);
+  --nt-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --nt-card-shadow: 0 8px 28px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --nt-row-bg: rgba(255, 255, 255, 0.045);
+  --nt-row-border: rgba(255, 255, 255, 0.14);
+  --nt-suggestions-bg: rgb(14 14 20 / calc(0.86 + var(--nt-surface-opacity) * 0.12));
+}
+
+html[data-theme="light"][data-window-style="frosted"] {
+  --nt-surface-bg: rgba(255, 255, 255, var(--nt-surface-opacity));
+  --nt-surface-filter: blur(var(--nt-surface-blur)) saturate(160%);
+  --nt-surface-edge: rgba(0, 0, 0, 0.12);
+  --nt-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  --nt-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --nt-row-bg: rgba(0, 0, 0, 0.035);
+  --nt-row-border: rgba(0, 0, 0, 0.12);
+  --nt-suggestions-bg: rgb(255 255 255 / calc(0.88 + var(--nt-surface-opacity) * 0.10));
+}
+
+/* Classic Glass */
+html[data-window-style="glass"] {
+  --nt-surface-bg: rgb(0 0 0 / calc(0.16 + var(--nt-surface-opacity) * 0.25));
+  --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.45)) brightness(0.64);
+  --nt-surface-edge: rgb(255 255 255 / 0.36);
+  --nt-surface-shadow: 0 14px 40px rgb(0 0 0 / 0.27);
+  --nt-card-shadow: 0 8px 28px rgb(0 0 0 / 0.24);
+  --nt-row-bg: rgb(255 255 255 / 0.05);
+  --nt-row-border: rgb(255 255 255 / 0.22);
+  --nt-suggestions-bg: rgb(14 14 20 / calc(0.86 + var(--nt-surface-opacity) * 0.12));
+}
+
+html[data-theme="light"][data-window-style="glass"] {
+  --nt-surface-bg: rgb(255 255 255 / calc(0.27 + var(--nt-surface-opacity) * 0.31));
+  --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.45)) contrast(0.65) brightness(1.22);
+  --nt-surface-edge: rgb(0 0 0 / 0.22);
+  --nt-surface-shadow: 0 14px 38px rgb(0 0 0 / 0.16);
+  --nt-card-shadow: 0 8px 24px rgb(0 0 0 / 0.10);
+  --nt-row-bg: rgb(0 0 0 / 0.035);
+  --nt-row-border: rgb(0 0 0 / 0.16);
+  --nt-suggestions-bg: rgb(255 255 255 / calc(0.88 + var(--nt-surface-opacity) * 0.10));
+}
+
+/* Liquid Glass */
+html[data-window-style="glass"][data-glass-variant="liquid"] {
+  --nt-surface-bg: rgb(20 20 30 / calc(0.08 + var(--nt-surface-opacity) * 0.30));
+  --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.9)) saturate(190%) brightness(1.08);
+  --nt-surface-edge: rgb(255 255 255 / 0.30);
+  --nt-liquid-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1px 0 rgb(255 255 255 / 0.14),
+    inset 1px 0 0 rgb(255 255 255 / 0.18),
+    inset -1px 0 0 rgb(255 255 255 / 0.10),
+    inset 0 0 28px rgb(255 255 255 / 0.07);
+  --nt-surface-shadow: var(--nt-liquid-inner-glow), 0 18px 48px rgb(0 0 0 / 0.32);
+  --nt-card-shadow: var(--nt-liquid-inner-glow), 0 10px 30px rgb(0 0 0 / 0.28);
+  --nt-row-bg: rgb(255 255 255 / 0.07);
+  --nt-row-border: rgb(255 255 255 / 0.24);
+}
+
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] {
+  --nt-surface-bg: rgb(255 255 255 / calc(0.14 + var(--nt-surface-opacity) * 0.30));
+  --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.9)) saturate(180%) brightness(1.06);
+  --nt-surface-edge: rgb(255 255 255 / 0.70);
+  --nt-liquid-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(0 0 0 / 0.08),
+    inset 0 0 28px rgb(255 255 255 / 0.30);
+  --nt-surface-shadow: var(--nt-liquid-inner-glow), 0 16px 42px rgb(0 0 0 / 0.18);
+  --nt-card-shadow: var(--nt-liquid-inner-glow), 0 10px 28px rgb(0 0 0 / 0.12);
+  --nt-row-bg: rgb(255 255 255 / 0.40);
+  --nt-row-border: rgb(0 0 0 / 0.12);
+}
+
+/* Search bar, shortcut cards, widgets and Customize button */
+html:is([data-window-style="glass"], [data-window-style="frosted"]) :is(#search-form, .recent-site, .widget, #customization .icon-button),
+html:is([data-window-style="glass"], [data-window-style="frosted"]) body.has-wallpaper :is(#search-form, .recent-site, .widget, #customization .icon-button) {
+  background: var(--nt-surface-bg);
+  backdrop-filter: var(--nt-surface-filter);
+  -webkit-backdrop-filter: var(--nt-surface-filter);
+  border-color: var(--nt-surface-edge);
+  box-shadow: var(--nt-card-shadow);
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #search-form:focus-within,
+html:is([data-window-style="glass"], [data-window-style="frosted"]) body.has-wallpaper #search-form:focus-within {
+  border-color: var(--nt-form-focus-border);
+  box-shadow: var(--nt-card-shadow), 0 0 0 3px var(--nt-form-focus-glow);
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) .recent-site:hover {
+  border-color: color-mix(in srgb, var(--nt-accent) 45%, var(--nt-surface-edge));
+}
+
+/* Search suggestions dropdown keeps a higher-contrast frosted surface */
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #suggestions {
+  background: var(--nt-suggestions-bg);
+  backdrop-filter: var(--nt-surface-filter);
+  -webkit-backdrop-filter: var(--nt-surface-filter);
+  border-color: var(--nt-surface-edge);
+}
+
+/* Customize New Tab panel (compact and centered layouts) */
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel {
+  background: var(--nt-surface-bg);
+  backdrop-filter: var(--nt-surface-filter);
+  -webkit-backdrop-filter: var(--nt-surface-filter);
+  border-color: var(--nt-surface-edge);
+  box-shadow: var(--nt-surface-shadow);
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]::backdrop {
+  backdrop-filter: blur(var(--nt-overlay-blur));
+  -webkit-backdrop-filter: blur(var(--nt-overlay-blur));
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel :is(
+  .settings-menu-item,
+  .settings-view > .toggle,
+  .settings-view [role="tabpanel"] > .toggle,
+  #audio-background-settings > .toggle,
+  .segmented-options,
+  .wallpaper-preset,
+  .wallpaper-customize,
+  #audio-style-grid .style-card
+) {
+  background: var(--nt-row-bg);
+  border-color: var(--nt-row-border);
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel .settings-menu-item:hover {
+  border-color: color-mix(in srgb, var(--nt-accent) 40%, var(--nt-row-border));
+}
