@@ -19,12 +19,30 @@
   import { syncViewportBounds, isTauriRuntime } from "../../services/tauri-bridge";
   import { createViewportSync } from "../../services/viewport-sync.js";
   import { logIgnored } from "../../services/ignored-error";
-  import { isWhatsAppWindowOpen, activeWhatsAppDisplayMode } from "../../stores/whatsappStore";
+  import {
+    isWhatsAppWindowOpen,
+    activeWhatsAppDisplayMode,
+    whatsappSidePanelWidth,
+    setWhatsAppSidePanelWidth,
+    DEFAULT_WHATSAPP_SIDE_PANEL_WIDTH,
+    MIN_WHATSAPP_SIDE_PANEL_WIDTH,
+    MAX_WHATSAPP_SIDE_PANEL_WIDTH,
+  } from "../../stores/whatsappStore";
 
   let viewportEl: HTMLDivElement | undefined = $state();
   let viewportShell: HTMLElement | undefined = $state();
   const inTauri = isTauriRuntime();
   let sidePanelOpen = $derived($isWhatsAppWindowOpen && $activeWhatsAppDisplayMode === "side_panel");
+  let resizingWhatsApp = $state(false);
+
+  function resizeWhatsAppPanel(clientX: number): void {
+    if (!viewportShell) return;
+    const shell = viewportShell.getBoundingClientRect();
+    const pad = $roundedContentFrame && !$isZenMode ? 8 : 0;
+    const maxAllowed = Math.max(MIN_WHATSAPP_SIDE_PANEL_WIDTH, Math.min(MAX_WHATSAPP_SIDE_PANEL_WIDTH, Math.round(shell.width - pad * 2 - 108)));
+    const next = Math.round(shell.right - pad - clientX - 4);
+    setWhatsAppSidePanelWidth(Math.max(MIN_WHATSAPP_SIDE_PANEL_WIDTH, Math.min(maxAllowed, next)));
+  }
 
   let anyOverlayOpen = $derived(
     $isSitePermissionsOpen || $permissionRequests.length > 0 || $isCommandBarOpen ||
@@ -65,6 +83,7 @@
     void $sidebarWidth;
     void $isZenMode;
     void sidePanelOpen;
+    void $whatsappSidePanelWidth;
     measureAndSync();
   });
 
@@ -110,7 +129,51 @@
     {/if}
   </div>
   {#if sidePanelOpen}
-    <div class="whatsapp-panel-slot" aria-hidden="true"></div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="whatsapp-panel-divider"
+      class:dragging={resizingWhatsApp}
+      role="separator"
+      aria-label={$t("viewport.resize_whatsapp_panel")}
+      aria-orientation="vertical"
+      aria-valuemin={MIN_WHATSAPP_SIDE_PANEL_WIDTH}
+      aria-valuemax={MAX_WHATSAPP_SIDE_PANEL_WIDTH}
+      aria-valuenow={$whatsappSidePanelWidth}
+      tabindex="0"
+      onpointerdown={(event) => {
+        resizingWhatsApp = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        resizeWhatsAppPanel(event.clientX);
+      }}
+      onpointermove={(event) => {
+        if (resizingWhatsApp) resizeWhatsAppPanel(event.clientX);
+      }}
+      onpointerup={() => {
+        if (resizingWhatsApp) {
+          resizingWhatsApp = false;
+          void viewportSync.flush();
+        }
+      }}
+      onpointercancel={() => {
+        resizingWhatsApp = false;
+      }}
+      onkeydown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === "Home") {
+          setWhatsAppSidePanelWidth(DEFAULT_WHATSAPP_SIDE_PANEL_WIDTH);
+        } else {
+          setWhatsAppSidePanelWidth($whatsappSidePanelWidth + (event.key === "ArrowLeft" ? 24 : -24));
+        }
+        void viewportSync.flush();
+      }}
+    ></div>
+    <div
+      class="whatsapp-panel-slot"
+      class:framed={$roundedContentFrame}
+      style:flex-basis="clamp(100px, min({$whatsappSidePanelWidth}px, calc(100% - 108px)), calc(100% - 108px))"
+      aria-hidden="true"
+    ></div>
   {/if}
 </main>
 
@@ -146,12 +209,48 @@
     position: relative;
   }
 
-  .whatsapp-panel-slot {
-    flex: 0 0 clamp(100px, calc(100% - 110px), 420px);
+  .whatsapp-panel-divider {
+    flex: 0 0 8px;
     height: 100%;
-    margin-left: 8px;
-    border-radius: var(--radius-md);
+    cursor: col-resize;
+    touch-action: none;
+    position: relative;
+    background: transparent;
+  }
+
+  .whatsapp-panel-divider::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 2px;
+    height: 36px;
+    border-radius: 99px;
+    background: var(--border-subtle, rgba(255, 255, 255, 0.16));
+    transition: background 0.15s ease, height 0.15s ease;
+  }
+
+  .whatsapp-panel-divider:hover::after,
+  .whatsapp-panel-divider.dragging::after {
+    background: var(--accent-primary, #a99aff);
+    height: 56px;
+  }
+
+  .whatsapp-panel-divider:focus-visible {
+    outline: 2px solid var(--accent-primary, #a99aff);
+    outline-offset: -2px;
+  }
+
+  .whatsapp-panel-slot {
+    flex: 0 0 520px;
+    height: 100%;
+    border-radius: 0;
     background: var(--bg-viewport-frame, #101010);
+  }
+
+  .whatsapp-panel-slot.framed {
+    border-radius: var(--radius-md);
   }
 
   .viewport-frame.framed {

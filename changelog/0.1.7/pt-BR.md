@@ -18,6 +18,7 @@
 - Melhorado o contraste de textos, guias, barra de endereço e botões nas barras horizontais do navegador ao usar o modo Vidro líquido.
 - A barra de pesquisa, os cartões de atalho, os widgets e o painel **Personalizar nova guia** agora acompanham o estilo de fundo das janelas escolhido (Fosco, Vidro, Vidro líquido ou Gelo), além da opacidade e do desfoque.
 - O modo compacto agora também controla o tamanho da barra horizontal de guias: ativado mantém a altura compacta (`38 px` na barra / `28 px` nas guias), enquanto desativado usa guias um pouco maiores (`44 px` na barra / `34 px` nas guias).
+- Ícone do WhatsApp na barra de ações redesenhado, popover do WhatsApp melhorado (`780 × 700` sem corte horizontal, alinhado à direita abaixo da barra com cantos arredondados) e painel lateral do WhatsApp agora redimensionável ao arrastar sua borda esquerda (com largura padrão maior de `520 px` e tamanho salvo).
 
 ## Correções
 
@@ -28,3 +29,4 @@
 - Apertar **Alt+S** (ou um botão do modo split) várias vezes seguidas não abre mais vários splits ao mesmo tempo nem cria um monte de guias em branco. Os toques feitos enquanto o split ainda está abrindo ou fechando são ignorados.
 - Os controles de volume e de Picture-in-Picture não param mais de funcionar em páginas onde um frame embutido (geralmente um anúncio) demora para responder. Esse frame agora é ignorado em vez de fazer a guia inteira falhar.
 - Definir o seletor de workspaces como **Flutuante** agora também oculta os botões de workspace na barra lateral vertical, e não apenas na barra horizontal.
+- Corrigido o alinhamento do painel lateral do WhatsApp, que abria com folgas na direita/base e cortado horizontalmente quando os cantos arredondados do conteúdo estavam desativados.

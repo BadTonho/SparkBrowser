@@ -12,14 +12,17 @@ use tauri::{
 
 pub const LABEL: &str = "whatsapp-popover-webview";
 const START_URL: &str = "https://web.whatsapp.com/";
-const WIDTH: f64 = 560.0;
-const HEIGHT: f64 = 680.0;
-const SIDE_PANEL_WIDTH: f64 = 420.0;
+const WIDTH: f64 = 780.0;
+const HEIGHT: f64 = 700.0;
+const SIDE_PANEL_WIDTH: f64 = 520.0;
 const MIN_PAGE_WIDTH: f64 = 100.0;
+const MIN_POPOVER_SIZE: f64 = 160.0;
 const WINDOW_SPACE_FOR_PANEL: f64 = 220.0;
-const GAP: f64 = 6.0;
+const GAP: f64 = 8.0;
 const SIDE_PANEL_GAP: f64 = 8.0;
 const MARGIN: f64 = 8.0;
+const POPOVER_MARGIN: f64 = 12.0;
+const POPOVER_CORNER_RADIUS: f64 = 14.0;
 const MODE_POPOVER: u8 = 0;
 const MODE_SIDE_PANEL: u8 = 1;
 
@@ -52,11 +55,7 @@ fn show(
         .map_err(|error| error.to_string())?
         .to_logical::<f64>(scale);
     let (x, y, width, height) = match mode {
-        DisplayMode::Popover => {
-            let (width, height) = popover_size(anchor, window.width, window.height);
-            let (x, y) = position(anchor, width, height, window.width, window.height);
-            (x, y, width, height)
-        }
+        DisplayMode::Popover => popover_rect(anchor, window.width, window.height),
         DisplayMode::SidePanel => match side_panel {
             Some(bounds)
                 if [bounds.x, bounds.y, bounds.width, bounds.height]
@@ -76,11 +75,8 @@ fn show(
         Some(view) => view,
         None => create(app, &main, x, y, width, height)?,
     };
-    view.set_bounds(Rect {
-        position: LogicalPosition::new(x, y).into(),
-        size: LogicalSize::new(width, height).into(),
-    })
-    .map_err(|error| error.to_string())?;
+    set_bounds(&view, (x, y, width, height))?;
+    apply_popover_corners(&main, &view, matches!(mode, DisplayMode::Popover), width, height, scale);
     view.show().map_err(|error| error.to_string())?;
     view.set_focus().map_err(|error| error.to_string())?;
     *LAST_ANCHOR.lock().map_err(|error| error.to_string())? = Some(anchor);
@@ -104,7 +100,8 @@ pub fn resize(app: &AppHandle, viewport: ViewportBounds) -> Result<(), String> {
         .inner_size()
         .map_err(|error| error.to_string())?
         .to_logical::<f64>(scale);
-    let rect = if ACTIVE_MODE.load(Ordering::Acquire) == MODE_SIDE_PANEL {
+    let is_popover = ACTIVE_MODE.load(Ordering::Acquire) != MODE_SIDE_PANEL;
+    let rect = if !is_popover {
         side_panel_from_viewport(viewport, window.width, window.height)
     } else {
         let anchor = LAST_ANCHOR
@@ -117,11 +114,11 @@ pub fn resize(app: &AppHandle, viewport: ViewportBounds) -> Result<(), String> {
                 height: 0.0,
                 right_rail: false,
             });
-        let (width, height) = popover_size(anchor, window.width, window.height);
-        let (x, y) = position(anchor, width, height, window.width, window.height);
-        (x, y, width, height)
+        popover_rect(anchor, window.width, window.height)
     };
-    set_bounds(&view, rect)
+    set_bounds(&view, rect)?;
+    apply_popover_corners(&main, &view, is_popover, rect.2, rect.3, scale);
+    Ok(())
 }
 
 fn create(
@@ -195,60 +192,97 @@ fn side_panel_from_viewport(
     window_width: f64,
     window_height: f64,
 ) -> (f64, f64, f64, f64) {
-    let width = side_panel_width(window_width);
-    let right = (window_width - viewport.right_inset - MARGIN).max(MARGIN);
+    let y = viewport.y.max(0.0);
+    let height = viewport
+        .height
+        .max(MARGIN)
+        .min((window_height - y).max(MARGIN));
+    // Match the viewport frame padding: 8px when framed, 0px when edge-to-edge.
+    let frame_pad = (window_height - (y + height)).clamp(0.0, MARGIN);
+    let right = (window_width - viewport.right_inset - frame_pad).max(0.0);
     let x = (viewport.x + viewport.width + SIDE_PANEL_GAP)
         .min(right)
-        .max(MARGIN);
-    let actual_width = (right - x).max(0.0).min(width);
-    let y = viewport.y.max(MARGIN);
-    let height = (window_height - y - MARGIN)
-        .max(MARGIN)
-        .min(viewport.height.max(MARGIN));
+        .max(0.0);
+    let actual_width = (right - x).max(0.0);
     (x, y, actual_width, height)
 }
 
-/// Preferred popover size, shrunk only when the browser window is too small to hold it.
-fn size(window_width: f64, window_height: f64) -> (f64, f64) {
-    (
-        WIDTH.min(window_width - 2.0 * MARGIN).max(MARGIN),
-        HEIGHT.min(window_height - 2.0 * MARGIN).max(MARGIN),
-    )
-}
-
-fn popover_size(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, f64) {
-    let available = if anchor.right_rail {
-        window_width.min(anchor.left - GAP + MARGIN)
-    } else {
-        window_width
-    };
-    size(available, window_height)
-}
-
-/// Right-aligns a titlebar popover and opens a sidebar popover to the button's left.
-fn position(
-    anchor: Anchor,
+/// Rounds the child WebView host HWND in popover mode and resets it in side-panel mode.
+fn apply_popover_corners(
+    main: &tauri::Window,
+    view: &tauri::Webview,
+    rounded: bool,
     width: f64,
     height: f64,
-    window_width: f64,
-    window_height: f64,
-) -> (f64, f64) {
-    let max_x = (window_width - width - MARGIN).max(MARGIN);
+    scale: f64,
+) {
+    let Ok(main_hwnd) = main.hwnd() else { return };
+    let main_raw = main_hwnd.0 as isize;
+    let phys_w = (width * scale).round().max(1.0) as i32;
+    let phys_h = (height * scale).round().max(1.0) as i32;
+    let diameter = ((POPOVER_CORNER_RADIUS * scale).round().max(1.0) as i32) * 2;
+    crate::error_log::ignored(view.with_webview(move |platform| unsafe {
+        #[link(name = "gdi32")]
+        unsafe extern "system" {
+            fn CreateRoundRectRgn(
+                x1: i32,
+                y1: i32,
+                x2: i32,
+                y2: i32,
+                w: i32,
+                h: i32,
+            ) -> *mut std::ffi::c_void;
+            fn DeleteObject(obj: *mut std::ffi::c_void) -> i32;
+        }
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn SetWindowRgn(
+                hwnd: *mut std::ffi::c_void,
+                hrgn: *mut std::ffi::c_void,
+                redraw: i32,
+            ) -> i32;
+        }
+        let mut parent = Default::default();
+        if platform.controller().ParentWindow(&mut parent).is_err() {
+            return;
+        }
+        let child_raw = parent.0 as isize;
+        // Guard: never clip the main browser window itself.
+        if child_raw == 0 || child_raw == main_raw {
+            return;
+        }
+        if rounded {
+            let rgn = CreateRoundRectRgn(0, 0, phys_w + 1, phys_h + 1, diameter, diameter);
+            if !rgn.is_null() && SetWindowRgn(child_raw as *mut std::ffi::c_void, rgn, 1) == 0 {
+                DeleteObject(rgn);
+            }
+        } else {
+            SetWindowRgn(child_raw as *mut std::ffi::c_void, std::ptr::null_mut(), 1);
+        }
+    }));
+}
+
+/// Computes popover bounds anchored cleanly below the top toolbar (right-aligned to the window)
+/// or to the left of the right action rail, never overlapping the toolbar or clipping off-screen.
+fn popover_rect(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, f64, f64, f64) {
     if anchor.right_rail {
-        let max_y = (window_height - height - MARGIN).max(MARGIN);
-        return (
-            (anchor.left - width - GAP).clamp(MARGIN, max_x),
-            anchor.top.clamp(MARGIN, max_y),
-        );
+        let available_w = (anchor.left - GAP - POPOVER_MARGIN).max(MIN_POPOVER_SIZE);
+        let width = WIDTH.min(available_w);
+        let available_h = (window_height - 2.0 * POPOVER_MARGIN).max(MIN_POPOVER_SIZE);
+        let height = HEIGHT.min(available_h);
+        let x = (anchor.left - width - GAP).max(POPOVER_MARGIN);
+        let max_y = (window_height - height - POPOVER_MARGIN).max(POPOVER_MARGIN);
+        let y = anchor.top.clamp(POPOVER_MARGIN, max_y);
+        return (x, y, width, height);
     }
-    let x = (anchor.left + anchor.width - width).clamp(MARGIN, max_x);
-    let below = anchor.top + anchor.height + GAP;
-    let y = if below + height + MARGIN <= window_height {
-        below
-    } else {
-        (anchor.top - GAP - height).max(MARGIN)
-    };
-    (x, y)
+    let y = (anchor.top + anchor.height + GAP)
+        .clamp(POPOVER_MARGIN, (window_height - POPOVER_MARGIN).max(POPOVER_MARGIN));
+    let available_w = (window_width - 2.0 * POPOVER_MARGIN).max(MIN_POPOVER_SIZE.min(window_width));
+    let available_h = (window_height - y - POPOVER_MARGIN).max(MIN_POPOVER_SIZE.min(window_height));
+    let width = WIDTH.min(available_w);
+    let height = HEIGHT.min(available_h);
+    let x = (window_width - width - POPOVER_MARGIN).max(POPOVER_MARGIN);
+    (x, y, width, height)
 }
 
 #[cfg(test)]
@@ -257,34 +291,66 @@ mod tests {
 
     #[test]
     fn compact_popover_uses_reference_size_and_shrinks_to_window() {
-        assert_eq!(size(1200.0, 900.0), (560.0, 680.0));
-        assert_eq!(size(400.0, 500.0), (384.0, 484.0));
+        let top_anchor = Anchor {
+            left: 900.0,
+            top: 44.0,
+            width: 32.0,
+            height: 30.0,
+            right_rail: false,
+        };
+        assert_eq!(
+            popover_rect(top_anchor, 1280.0, 900.0),
+            (488.0, 82.0, 780.0, 700.0)
+        );
+        // Smaller window stays below the toolbar and shrinks width/height cleanly.
+        assert_eq!(
+            popover_rect(top_anchor, 1280.0, 720.0),
+            (488.0, 82.0, 780.0, 626.0)
+        );
+        assert_eq!(
+            popover_rect(top_anchor, 400.0, 500.0),
+            (12.0, 82.0, 376.0, 406.0)
+        );
     }
 
     #[test]
     fn side_panel_matches_the_reserved_column_and_keeps_page_space() {
-        let viewport = ViewportBounds {
+        // Framed viewport (8px padding on edges) with default 520px panel width.
+        let framed = ViewportBounds {
             x: 8.0,
             y: 80.0,
-            width: 556.0,
-            height: 700.0,
+            width: 456.0,
+            height: 712.0,
             right_inset: 0.0,
         };
-        assert_eq!(side_panel_width(1000.0), 420.0);
+        assert_eq!(side_panel_width(1000.0), 520.0);
         assert_eq!(
-            side_panel_from_viewport(viewport, 1000.0, 800.0),
-            (572.0, 80.0, 420.0, 700.0)
+            side_panel_from_viewport(framed, 1000.0, 800.0),
+            (472.0, 80.0, 520.0, 712.0)
         );
+        // Unframed viewport (0px padding) resized to a custom 640px panel width.
+        let unframed_wide = ViewportBounds {
+            x: 0.0,
+            y: 88.0,
+            width: 352.0,
+            height: 712.0,
+            right_inset: 0.0,
+        };
+        assert_eq!(
+            side_panel_from_viewport(unframed_wide, 1000.0, 800.0),
+            (360.0, 88.0, 640.0, 712.0)
+        );
+        // Narrow window with left sidebar and right action bar.
         assert_eq!(side_panel_width(600.0), 380.0);
         let narrow = ViewportBounds {
             x: 276.0,
             width: 104.0,
             right_inset: 38.0,
-            ..viewport
+            ..framed
         };
         assert_eq!(
             side_panel_from_viewport(narrow, 680.0, 800.0),
-            (388.0, 80.0, 246.0, 700.0)
+            (388.0, 80.0, 246.0, 712.0)
         );
     }
 }

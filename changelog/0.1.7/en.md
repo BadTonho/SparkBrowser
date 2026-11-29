@@ -18,6 +18,7 @@
 - Improved text, tab, address bar and button contrast on the horizontal browser bars when using Liquid glass.
 - The New Tab search bar, shortcut cards, widgets and **Customize New Tab** panel now follow the selected window background style (Matte, Glass, Liquid glass or Ice), opacity and blur.
 - Compact mode now also controls the horizontal tab bar size: turning it on keeps the compact tab height (`38 px` bar / `28 px` tabs), while turning it off uses a slightly taller tab bar (`44 px` bar / `34 px` tabs).
+- Refreshed the WhatsApp action bar icon, improved the WhatsApp popover (`780 × 700` layout without horizontal clipping, right-aligned below the toolbar with rounded corners), and made the WhatsApp side panel resizable by dragging its left edge (with a wider `520 px` default and saved width).
 
 ## Fixes
 
@@ -28,3 +29,4 @@
 - Pressing **Alt+S** (or a split view button) many times in a row no longer opens several splits at once or creates a pile of blank tabs. Presses made while the split is still opening or closing are ignored.
 - The volume and Picture-in-Picture controls no longer stop working on pages where one embedded frame (often an ad) is slow to answer. That frame is now skipped instead of failing the whole tab.
 - Setting the workspace switcher to **Popup** (floating) now also hides the workspace buttons in the vertical sidebar instead of only in the horizontal bar.
+- Fixed the WhatsApp side panel aligning with unwanted right/bottom gaps and clipping horizontally when the content frame is unframed.

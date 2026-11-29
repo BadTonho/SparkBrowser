@@ -4,8 +4,8 @@ A barra de título tem um botão monocromático do WhatsApp, disponível no Wind
 
 ## Comportamento
 
-* **Popover compacto** é o formato padrão. Ele abre abaixo do botão, alinhado à direita quando possível, com até 560 × 680 pixels CSS e se reduz para caber na janela do navegador.
-* **Painel lateral** abre abaixo da barra de título, junto à borda direita. A página, inclusive painéis divididos, é redimensionada para abrir espaço e volta ao tamanho anterior quando o painel fecha.
+* **Popover compacto** é o formato padrão. Ele abre abaixo da barra de ferramentas, alinhado à direita com cantos arredondados, com até 780 × 700 pixels CSS, reduzindo-se automaticamente em janelas menores sem cobrir a barra superior.
+* **Painel lateral** abre abaixo da barra de título, alinhado à borda direita da área de conteúdo. A página, inclusive painéis divididos, é redimensionada para abrir espaço e volta ao tamanho anterior quando o painel fecha. Arraste o divisor na borda esquerda do painel (ou use as teclas Seta esquerda/direita/Home com ele focado) para ajustar a largura; o tamanho escolhido fica salvo após reiniciar.
 * Clique no botão para mostrar ou ocultar o WhatsApp.
 * Leia o QR code uma vez. O login fica no perfil padrão do navegador e continua após reiniciar.
 * Ocultar o popover mantém a conexão e as notificações ativas.
