@@ -11,6 +11,48 @@
     padding: 24px;
   }
 
+  .settings-backdrop.settings-with-backdrop {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .settings-backdrop-tiles {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .settings-backdrop-tile {
+    position: absolute;
+    overflow: hidden;
+    background: var(--settings-quick-backdrop-base, #18181b);
+  }
+
+  .settings-backdrop-tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .settings-backdrop-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: var(--settings-backdrop-bg);
+    backdrop-filter: blur(var(--overlay-backdrop-blur, 16px));
+    -webkit-backdrop-filter: blur(var(--overlay-backdrop-blur, 16px));
+    pointer-events: none;
+  }
+
+  .settings-backdrop.settings-with-backdrop > .settings-modal {
+    position: relative;
+    z-index: 2;
+  }
+
   .settings-tab-surface { width: 100vw; height: 100dvh; background: var(--settings-tab-bg); }
   .profile-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .settings-tab-surface > .settings-modal { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; }

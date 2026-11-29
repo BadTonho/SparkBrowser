@@ -44,3 +44,4 @@
 - Corrigido o cabeçalho fixo da guia de Histórico (`spark://history`), que ficava transparente ao rolar nos modos Vidro e Vidro líquido e deixava os itens passarem atrás do título, da busca e do botão Limpar tudo.
 - Melhorado o contraste do fundo do Histórico em pop-up e dos botões **Limpar tudo** e fechar (`×`) nos modos Vidro e Vidro líquido para evitar que a barra atrás do painel atravesse o cabeçalho.
 - Corrigida a legibilidade dos menus suspensos nas Configurações (como DNS sobre HTTPS e retenção de histórico), que exibiam texto claro sobre fundo branco no tema escuro.
+- Corrigido o pop-up das Configurações para desfocar de verdade a página aberta atrás dele quando o **Desfoque das janelas** (Vidro, Vidro líquido ou Gelo) ou o **Desfoque atrás de diálogos** estiverem ativos.

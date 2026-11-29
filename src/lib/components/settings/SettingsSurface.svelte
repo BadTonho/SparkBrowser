@@ -20,9 +20,12 @@
     }
   });
 
-  type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; animate?: boolean; document?: string; focus?: boolean };
+  type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; animate?: boolean; document?: string; focus?: boolean; backdropRevision?: number };
+  type BackdropTile = { image: string; bounds: { x: number; y: number; width: number; height: number } };
   const tabMode = new URLSearchParams(location.search).get("surface") === "settings-tab";
   let presentation = $state<Payload | null>(null);
+  let backdropTiles = $state<BackdropTile[]>([]);
+  let viewport = { width: innerWidth, height: innerHeight };
   let closing = $state(false);
   let loadTimedOut = $state(false);
   let root = $state<HTMLDivElement>();
@@ -99,11 +102,12 @@
         resetProfileDialog();
         outbox.length = 0; inFlight = null;
         if (value.animate && presentation?.sessionId === value.sessionId) closing = true;
-        else { closing = false; presentation = null; }
+        else { closing = false; presentation = null; backdropTiles = []; }
         return;
       }
       if (value.sessionId <= closedSession || (presentation && value.sessionId < presentation.sessionId) || (presentation?.sessionId === value.sessionId && value.revision < presentation.revision)) return;
       const opening = presentation?.sessionId !== value.sessionId;
+      if (opening || presentation?.backdropRevision !== value.backdropRevision) backdropTiles = [];
       if (opening) { resetProfileDialog(); closing = false; sequence = 0; highlighted = ""; pending.clear(); outbox.length = 0; inFlight = null; }
       presentation = value;
       if (inFlight !== null && value.ack >= inFlight) inFlight = null;
@@ -128,6 +132,13 @@
       } else if (!target) highlighted = "";
     };
     (window as unknown as Record<string, typeof set>).__sparkSetSettingsPopover = set;
+    const setBackdrop = (sessionId: number, revision: number, tiles: BackdropTile[]) => {
+      if (!tabMode && !closing && presentation?.sessionId === sessionId && presentation.backdropRevision === revision) {
+        backdropTiles = tiles;
+      }
+    };
+    const bridge = window as Window & { __sparkSetSettingsBackdrop?: typeof setBackdrop };
+    if (!tabMode) bridge.__sparkSetSettingsBackdrop = setBackdrop;
     const click = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target.closest<HTMLElement>("button[data-panel-control],summary[data-panel-control]") : null;
       if (!target || target.matches(":disabled")) return;
@@ -182,11 +193,33 @@
     };
     document.addEventListener("click", click, true); document.addEventListener("input", edit); document.addEventListener("change", edit); document.addEventListener("keydown", key, true); document.addEventListener("mousedown", mouse, true);
     document.addEventListener("focusout", searchBlur);
-    return () => { resetProfileDialog(); clearTimeout(loadTimer); document.removeEventListener("click", click, true); document.removeEventListener("input", edit); document.removeEventListener("change", edit); document.removeEventListener("keydown", key, true); document.removeEventListener("mousedown", mouse, true); document.removeEventListener("focusout", searchBlur); };
+    return () => { if (!tabMode) delete bridge.__sparkSetSettingsBackdrop; resetProfileDialog(); clearTimeout(loadTimer); document.removeEventListener("click", click, true); document.removeEventListener("input", edit); document.removeEventListener("change", edit); document.removeEventListener("keydown", key, true); document.removeEventListener("mousedown", mouse, true); document.removeEventListener("focusout", searchBlur); };
   });
 </script>
+<svelte:window onresize={() => {
+  if (viewport.width !== innerWidth || viewport.height !== innerHeight) backdropTiles = [];
+  viewport = { width: innerWidth, height: innerHeight };
+}} />
 {#if presentation}
-  <div class={tabMode ? "settings-tab-surface" : "settings-backdrop settings-motion"} class:settings-closing={closing} inert={closing} role="presentation" onclick={event => { if (!tabMode && event.target === event.currentTarget) send({ kind: "dismiss", reason: "outside" }); }} bind:this={root}>
+  <div class={tabMode ? "settings-tab-surface" : "settings-backdrop settings-motion settings-with-backdrop"} class:settings-closing={closing} inert={closing} role="presentation" onclick={event => { if (!tabMode && event.target === event.currentTarget) send({ kind: "dismiss", reason: "outside" }); }} bind:this={root}>
+    {#if !tabMode}
+      {#if backdropTiles.length > 0}
+        <div class="settings-backdrop-tiles" aria-hidden="true">
+          {#each backdropTiles as tile}
+            <div
+              class="settings-backdrop-tile"
+              style:left={`${tile.bounds.x}px`}
+              style:top={`${tile.bounds.y}px`}
+              style:width={`${tile.bounds.width}px`}
+              style:height={`${tile.bounds.height}px`}
+            >
+              <img src={tile.image} alt="" draggable={false} />
+            </div>
+          {/each}
+        </div>
+      {/if}
+      <div class="settings-backdrop-scrim" aria-hidden="true"></div>
+    {/if}
     <PanelViewNode node={presentation.tree} {pending} ack={presentation.ack} />
   </div>
 {:else if tabMode}

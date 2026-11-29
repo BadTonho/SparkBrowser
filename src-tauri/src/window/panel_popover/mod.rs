@@ -33,6 +33,8 @@ pub trait Panel: Send + Sync + 'static {
     const TAKES_FOCUS: bool = true;
     /// How long the web view is kept after the panel closes, so the next open is instant.
     const RETAIN_SECS: u64 = 30;
+    /// Global JS callback that receives captured tab thumbnails for backdrop blur, when supported.
+    const BACKDROP_SETTER: Option<&'static str> = None;
 }
 #[derive(Default)]
 pub struct Tools;
@@ -91,6 +93,7 @@ impl Panel for Settings {
     const HOST: &'static str = "settings-popover";
     const SETTER: &'static str = "__sparkSetSettingsPopover";
     const EVENT: &'static str = "settings-popover-action";
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetSettingsBackdrop");
 }
 impl Panel for Tools {
     const LABEL: &'static str = "tools-popover-webview";
@@ -112,6 +115,7 @@ impl Panel for QuickSettings {
     const HOST: &'static str = "settings-quick-popover";
     const SETTER: &'static str = "__sparkSetQuickSettingsPopover";
     const EVENT: &'static str = "quick-settings-popover-action";
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetQuickSettingsBackdrop");
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -552,7 +556,9 @@ pub fn set<P: Panel>(
         return Err("Panel popover context changed".into());
     }
     let mut capture = None;
-    if P::LABEL == QuickSettings::LABEL && backdrop::enabled(&session.presentation.theme) {
+    let backdrop_active = P::BACKDROP_SETTER.is_some()
+        && backdrop::enabled(&session.presentation.theme, P::LABEL == Settings::LABEL);
+    if backdrop_active {
         match backdrop::Request::new(&state, window_id, session.presentation.revision) {
             Ok(request) => {
                 let previous = inner
@@ -570,7 +576,7 @@ pub fn set<P: Panel>(
                 );
             }
             Err(error) => {
-                crate::error_log::warn(&format!("Quick Settings backdrop geometry: {error}"))
+                crate::error_log::warn(&format!("{} backdrop geometry: {error}", P::HOST))
             }
         }
     }
@@ -578,12 +584,16 @@ pub fn set<P: Panel>(
     payload["visible"] = true.into();
     payload["sessionId"] = session_id.into();
     payload["token"] = session.token.clone().into();
-    if P::LABEL == QuickSettings::LABEL && backdrop::enabled(&session.presentation.theme) {
-        payload["quickBackdropRevision"] = session
+    if backdrop_active {
+        let rev = session
             .backdrop
             .as_ref()
-            .map_or(0, |request| request.revision)
-            .into();
+            .map_or(0, |request| request.revision);
+        if P::LABEL == QuickSettings::LABEL {
+            payload["quickBackdropRevision"] = rev.into();
+        } else {
+            payload["backdropRevision"] = rev.into();
+        }
     }
     inner.session = Some(session);
     inner.close_generation += 1;
@@ -633,7 +643,7 @@ pub fn set<P: Panel>(
     if result.is_err() {
         dismiss::<P>(app);
     } else if let Some(request) = capture {
-        backdrop::capture(app.clone(), window_id.to_owned(), session_id, request);
+        backdrop::capture::<P>(app.clone(), window_id.to_owned(), session_id, request);
     }
     result
 }

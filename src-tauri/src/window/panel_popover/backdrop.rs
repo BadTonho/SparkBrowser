@@ -1,4 +1,4 @@
-use super::{Panel, Popover, QuickSettings};
+use super::{Panel, Popover};
 use crate::state::{
     browser_state::{BrowserState, ViewportBounds},
     tab_model::webview_label_for_tab,
@@ -8,15 +8,20 @@ use serde::Serialize;
 use std::collections::HashMap;
 use tauri::{AppHandle, Manager};
 
-pub(super) fn enabled(theme: &HashMap<String, String>) -> bool {
+fn blur_at_least_one_px(theme: &HashMap<String, String>, key: &str) -> bool {
     theme
+        .get(key)
+        .and_then(|value| value.strip_suffix("px"))
+        .and_then(|value| value.parse::<f64>().ok())
+        .is_some_and(|value| value >= 1.0)
+}
+
+pub(super) fn enabled(theme: &HashMap<String, String>, include_overlay_blur: bool) -> bool {
+    let modal_blur = theme
         .get("--modal-surface-filter")
         .is_some_and(|value| value.starts_with("blur("))
-        && theme
-            .get("--modal-surface-blur")
-            .and_then(|value| value.strip_suffix("px"))
-            .and_then(|value| value.parse::<f64>().ok())
-            .is_some_and(|value| value >= 1.0)
+        && blur_at_least_one_px(theme, "--modal-surface-blur");
+    modal_blur || (include_overlay_blur && blur_at_least_one_px(theme, "--overlay-backdrop-blur"))
 }
 
 #[derive(Clone)]
@@ -44,8 +49,8 @@ struct Tile {
     image: String,
 }
 
-fn still_current(app: &AppHandle, session_id: u64, revision: u64) -> bool {
-    app.state::<Popover<QuickSettings>>()
+fn still_current<P: Panel>(app: &AppHandle, session_id: u64, revision: u64) -> bool {
+    app.state::<Popover<P>>()
         .0
         .guard()
         .session
@@ -55,11 +60,19 @@ fn still_current(app: &AppHandle, session_id: u64, revision: u64) -> bool {
         .is_some_and(|backdrop| backdrop.revision == revision)
 }
 
-pub(super) fn capture(app: AppHandle, window_id: String, session_id: u64, request: Request) {
+pub(super) fn capture<P: Panel>(
+    app: AppHandle,
+    window_id: String,
+    session_id: u64,
+    request: Request,
+) {
+    let Some(setter) = P::BACKDROP_SETTER else {
+        return;
+    };
     tauri::async_runtime::spawn(async move {
         let mut tiles = Vec::new();
         for (tab_id, bounds) in &request.panes {
-            if !still_current(&app, session_id, request.revision) {
+            if !still_current::<P>(&app, session_id, request.revision) {
                 return;
             }
             let Some(view) = app.get_webview(&webview_label_for_tab(tab_id)) else {
@@ -70,15 +83,16 @@ pub(super) fn capture(app: AppHandle, window_id: String, session_id: u64, reques
                     bounds: *bounds,
                     image,
                 }),
-                Ok(_) => crate::error_log::warn(
-                    "Quick Settings backdrop capture exceeded the size limit",
-                ),
+                Ok(_) => crate::error_log::warn(&format!(
+                    "{} backdrop capture exceeded the size limit",
+                    P::HOST
+                )),
                 Err(error) => {
-                    crate::error_log::warn(&format!("Quick Settings backdrop capture: {error}"))
+                    crate::error_log::warn(&format!("{} backdrop capture: {error}", P::HOST))
                 }
             }
         }
-        if tiles.is_empty() || !still_current(&app, session_id, request.revision) {
+        if tiles.is_empty() || !still_current::<P>(&app, session_id, request.revision) {
             return;
         }
         let state = app.state::<BrowserState>();
@@ -87,24 +101,25 @@ pub(super) fn capture(app: AppHandle, window_id: String, session_id: u64, reques
             Ok(_) => return,
             Err(error) => {
                 crate::error_log::warn(&format!(
-                    "Quick Settings backdrop geometry changed: {error}"
+                    "{} backdrop geometry changed: {error}",
+                    P::HOST
                 ));
                 return;
             }
         }
         let Some(panel) = app
-            .get_webview(QuickSettings::LABEL)
+            .get_webview(P::LABEL)
             .filter(|panel| panel.window().label() == window_id)
         else {
             return;
         };
         match serde_json::to_string(&tiles) {
             Ok(payload) => crate::error_log::ignored(panel.eval(format!(
-                "window.__sparkSetQuickSettingsBackdrop?.({session_id},{},{payload});",
+                "window.{setter}?.({session_id},{},{payload});",
                 request.revision
             ))),
             Err(error) => {
-                crate::error_log::warn(&format!("Quick Settings backdrop payload: {error}"))
+                crate::error_log::warn(&format!("{} backdrop payload: {error}", P::HOST))
             }
         }
     });
