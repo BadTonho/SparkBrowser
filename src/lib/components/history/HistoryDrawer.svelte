@@ -76,12 +76,14 @@
     return date;
   }
 
-  function nativeTheme(): HistoryOverlayPresentation["theme"] {
+  function nativeTheme(asTab = false): HistoryOverlayPresentation["theme"] {
     const root = document.documentElement;
     const style = getComputedStyle(root);
     const light = root.dataset.theme === "light";
     return {
-      surface: style.getPropertyValue("--bg-permission-popover").trim() || (light ? "#fff" : "#1c1c1c"),
+      surface: asTab
+        ? (light ? "#f6f7f9" : "#121212")
+        : (style.getPropertyValue("--bg-permission-popover").trim() || (light ? "#fff" : "#1c1c1c")),
       border: style.getPropertyValue("--border-subtle").trim() || (light ? "#0000001a" : "#ffffff17"),
       text: style.getPropertyValue("--text-primary").trim() || (light ? "#171717" : "#f5f5f5"),
       muted: style.getPropertyValue("--text-secondary").trim() || (light ? "#525252" : "#a3a3a3"),
@@ -122,7 +124,7 @@
   }
 
   /** The rows and texts of the history page, for the panel or the tab. */
-  function presentation(tabId: string, url: string): HistoryOverlayPresentation {
+  function presentation(tabId: string, url: string, asTab = false): HistoryOverlayPresentation {
     const rows = historyRows($historyEntries, Date.now(), siteKey);
     const icons: Record<string, string> = {};
     for (const row of rows) {
@@ -150,7 +152,7 @@
         menu: $t("history.entry_actions"),
         select: $t("history.select_entry"),
       },
-      theme: nativeTheme(),
+      theme: nativeTheme(asTab),
       query: filterQuery,
       entries: rows.map(({ visitedAt, relative, dayKey: _day, ...row }) => ({ ...row, time: formatTime(visitedAt), day: dayLabel(visitedAt, relative) })),
       icons,
@@ -164,7 +166,7 @@
   async function pushHistoryTab(force = false) {
     const tab = historyTab;
     if (!tab) return;
-    const payload = presentation(tab.id, HISTORY_URL);
+    const payload = presentation(tab.id, HISTORY_URL, true);
     const serialized = JSON.stringify(payload);
     if (!force && serialized === lastTabPresentation) return;
     lastTabPresentation = serialized;

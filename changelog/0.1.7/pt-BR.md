@@ -36,3 +36,4 @@
 - Corrigido o acesso às abas horizontais em janelas menores: os botões de nova aba permanecem sempre visíveis e setas de rolagem esquerda/direita aparecem automaticamente quando há mais guias do que cabe na largura.
 - Corrigida a visibilidade do popover de Proteção nos modos Vidro líquido e Vidro (que deixava o conteúdo atrás atravessar sem contraste), agora com cartões de opções, bordas, brilho e interruptores seguindo o estilo de janela e tema ativos.
 - Corrigido o registro da recarga normal de páginas ao alternar o isolamento por workspace, que aparecia como erro em vez de informação no log, e melhorada a mensagem de capturas tardias de prévia de abas.
+- Corrigido o cabeçalho fixo da guia de Histórico (`spark://history`), que ficava transparente ao rolar nos modos Vidro e Vidro líquido e deixava os itens passarem atrás do título, da busca e do botão Limpar tudo.

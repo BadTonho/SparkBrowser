@@ -76,7 +76,7 @@ html[data-surface="tab"] #entries { padding:8px 20px 24px; }
 html[data-surface="tab"] { overflow-x:hidden;overflow-y:auto; }
 html[data-surface="tab"] body { height:auto;min-height:100%;overflow:visible; }
 html[data-surface="tab"] #history-panel { display:block;height:auto;min-height:100vh;overflow:visible; }
-html[data-surface="tab"] header { position:sticky;top:0;z-index:5;background:var(--surface,#161616); }
+html[data-surface="tab"] header { position:sticky;top:0;z-index:5;background:var(--surface,#121212);border-bottom:1px solid var(--border,rgba(255,255,255,0.08)); }
 html[data-surface="tab"] #entries { overflow:visible; }
 
 /* A thin rounded scroll bar in the theme's colors, without arrow buttons. */
