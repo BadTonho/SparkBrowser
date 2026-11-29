@@ -15,6 +15,7 @@
 
 - Liquid glass keeps the outline on exposed browser bar edges and removes the bright lines where the bars meet.
 - Switching workspaces now slides the highlight from the old workspace to the new one instead of jumping.
+- Improved text, tab, address bar and button contrast on the horizontal browser bars when using Liquid glass.
 
 ## Fixes
 

@@ -15,6 +15,7 @@
 
 - O Vidro líquido mantém o contorno nas bordas expostas e remove as linhas brilhantes onde as barras do navegador se encontram.
 - Ao trocar de workspace, o destaque agora desliza do workspace antigo para o novo em vez de pular.
+- Melhorado o contraste de textos, guias, barra de endereço e botões nas barras horizontais do navegador ao usar o modo Vidro líquido.
 
 ## Correções
 

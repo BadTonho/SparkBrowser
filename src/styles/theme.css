@@ -307,9 +307,74 @@ html[data-theme="light"][data-window-style="solid"],
   }
 
   & .browser-bar-surface {
+    --browser-bar-bg: rgb(16 18 26 / calc(0.24 + var(--modal-surface-opacity) * 0.34));
+    --text-primary: #ffffff;
+    --text-secondary: #e5e7eb;
+    --text-muted: #c4c9d4;
+    --border-subtle: rgb(255 255 255 / 0.16);
+    --bg-glass-hover: rgb(255 255 255 / 0.14);
     box-shadow: inset 0 1.5px 0 var(--browser-bar-top-glow, var(--liquid-glass-top-glow)),
       inset 0 -1px 0 var(--browser-bar-bottom-glow, var(--liquid-glass-bottom-glow)),
       var(--liquid-glass-side-glow), var(--liquid-glass-soft-glow);
+  }
+
+  & .h-tabbar,
+  & .titlebar {
+    & .tab-title,
+    & .omnibox-input,
+    & .ws-name,
+    & .brand {
+      text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+    }
+
+    & .h-tab:not(.active):not(.is-dragging) {
+      background: rgb(10 12 18 / 0.30);
+      border-color: rgb(255 255 255 / 0.16);
+    }
+
+    & .h-tab.active {
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent-primary) 28%, rgb(16 18 26 / 0.42)) 0%,
+        color-mix(in srgb, var(--accent-secondary) 18%, rgb(16 18 26 / 0.36)) 100%
+      );
+      border-color: color-mix(in srgb, var(--accent-primary) 55%, rgb(255 255 255 / 0.25));
+    }
+
+    & .h-tab.hibernated {
+      opacity: 0.86;
+      border-color: rgb(255 255 255 / 0.22);
+    }
+
+    & .h-tab.hibernated:hover {
+      opacity: 1;
+    }
+
+    & .sleep-badge {
+      color: #ddd6fe;
+      background: rgb(139 92 246 / 0.24);
+      border-color: rgb(196 181 253 / 0.38);
+    }
+
+    & .omnibox-wrapper:not(:focus-within) {
+      background: rgb(10 12 18 / 0.36);
+      border-color: rgb(255 255 255 / 0.20);
+    }
+
+    & .omnibox-wrapper:hover:not(:focus-within) {
+      background: rgb(10 12 18 / 0.46);
+      border-color: rgb(255 255 255 / 0.28);
+    }
+
+    & .omnibox-icon {
+      opacity: 0.92;
+    }
+
+    & .nav-btn,
+    & .new-tab-btn {
+      background: rgb(10 12 18 / 0.26);
+      border-color: rgb(255 255 255 / 0.14);
+    }
   }
 
   /* The ordinary tab strip is above the title bar. In split view it moves below
@@ -350,6 +415,67 @@ html[data-theme="light"][data-window-style="solid"],
         box-shadow: 0 -1px 0 var(--liquid-glass-bottom-glow);
         pointer-events: none;
       }
+    }
+  }
+}
+
+:root[data-theme="light"][data-themed-browser-bars][data-glass-variant="liquid"][data-window-style="glass"] {
+  & .browser-bar-surface {
+    --browser-bar-bg: rgb(255 255 255 / calc(0.34 + var(--modal-surface-opacity) * 0.34));
+    --text-primary: #0a0a0c;
+    --text-secondary: #26262b;
+    --text-muted: #4b5563;
+    --border-subtle: rgb(0 0 0 / 0.16);
+    --bg-glass-hover: rgb(0 0 0 / 0.08);
+  }
+
+  & .h-tabbar,
+  & .titlebar {
+    & .tab-title,
+    & .omnibox-input,
+    & .ws-name,
+    & .brand {
+      text-shadow: 0 1px 2px rgb(255 255 255 / 0.55);
+    }
+
+    & .h-tab:not(.active):not(.is-dragging) {
+      background: rgb(255 255 255 / 0.42);
+      border-color: rgb(0 0 0 / 0.14);
+    }
+
+    & .h-tab.active {
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent-primary) 16%, rgb(255 255 255 / 0.68)) 0%,
+        color-mix(in srgb, var(--accent-secondary) 10%, rgb(255 255 255 / 0.58)) 100%
+      );
+      border-color: color-mix(in srgb, var(--accent-primary) 42%, rgb(0 0 0 / 0.16));
+    }
+
+    & .h-tab.hibernated {
+      border-color: rgb(0 0 0 / 0.20);
+    }
+
+    & .sleep-badge {
+      color: #5b21b6;
+      background: rgb(139 92 246 / 0.14);
+      border-color: rgb(124 58 237 / 0.30);
+    }
+
+    & .omnibox-wrapper:not(:focus-within) {
+      background: rgb(255 255 255 / 0.52);
+      border-color: rgb(0 0 0 / 0.16);
+    }
+
+    & .omnibox-wrapper:hover:not(:focus-within) {
+      background: rgb(255 255 255 / 0.66);
+      border-color: rgb(0 0 0 / 0.24);
+    }
+
+    & .nav-btn,
+    & .new-tab-btn {
+      background: rgb(255 255 255 / 0.38);
+      border-color: rgb(0 0 0 / 0.12);
     }
   }
 }
