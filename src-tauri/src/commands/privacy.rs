@@ -74,10 +74,7 @@ pub async fn set_site_protection(
     // Reload the active tab if it matches this host so script/fingerprint/cookie policies apply right away.
     let active_tab_id = state.session().tabs().lock().ok().and_then(|tabs| {
         tabs.iter()
-            .find(|t| {
-                t.is_active
-                    && normalize_site_host(&t.url).as_deref() == Some(host.as_str())
-            })
+            .find(|t| t.is_active && normalize_site_host(&t.url).as_deref() == Some(host.as_str()))
             .map(|t| t.id.clone())
     });
     if let Some(tab_id) = active_tab_id {

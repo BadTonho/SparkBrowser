@@ -140,8 +140,7 @@ use commands::persistence::{
 use commands::privacy::{
     get_filter_lists_status, get_gpc, get_privacy_stats, get_shield_exceptions,
     get_site_protection, get_tracking_cleaning, set_auto_skip_ads, set_forced_dark_mode, set_gpc,
-    set_shield_exceptions, set_site_protection, set_tracking_cleaning,
-    toggle_adblock_shield,
+    set_shield_exceptions, set_site_protection, set_tracking_cleaning, toggle_adblock_shield,
 };
 use commands::privacy_settings::{
     allow_http_once, get_privacy_settings, set_history_retention, set_https_only,

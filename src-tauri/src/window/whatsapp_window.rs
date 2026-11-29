@@ -76,7 +76,14 @@ fn show(
         None => create(app, &main, x, y, width, height)?,
     };
     set_bounds(&view, (x, y, width, height))?;
-    apply_popover_corners(&main, &view, matches!(mode, DisplayMode::Popover), width, height, scale);
+    apply_popover_corners(
+        &main,
+        &view,
+        matches!(mode, DisplayMode::Popover),
+        width,
+        height,
+        scale,
+    );
     view.show().map_err(|error| error.to_string())?;
     view.set_focus().map_err(|error| error.to_string())?;
     *LAST_ANCHOR.lock().map_err(|error| error.to_string())? = Some(anchor);
@@ -275,8 +282,10 @@ fn popover_rect(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, 
         let y = anchor.top.clamp(POPOVER_MARGIN, max_y);
         return (x, y, width, height);
     }
-    let y = (anchor.top + anchor.height + GAP)
-        .clamp(POPOVER_MARGIN, (window_height - POPOVER_MARGIN).max(POPOVER_MARGIN));
+    let y = (anchor.top + anchor.height + GAP).clamp(
+        POPOVER_MARGIN,
+        (window_height - POPOVER_MARGIN).max(POPOVER_MARGIN),
+    );
     let available_w = (window_width - 2.0 * POPOVER_MARGIN).max(MIN_POPOVER_SIZE.min(window_width));
     let available_h = (window_height - y - POPOVER_MARGIN).max(MIN_POPOVER_SIZE.min(window_height));
     let width = WIDTH.min(available_w);

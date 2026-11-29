@@ -48,7 +48,10 @@ pub(super) fn navigation(app: &AppHandle, url: &Url) {
             | "site-forget"
     );
     let is_cookie_action = name == "site-cookies"
-        && matches!(reason.as_str(), "block_third_party" | "allow_all" | "block_all");
+        && matches!(
+            reason.as_str(),
+            "block_third_party" | "allow_all" | "block_all"
+        );
     let is_nav_action = matches!(name, "open-filter-lists" | "open-global-settings");
     let is_dismiss =
         name == "dismiss" && matches!(reason.as_str(), "escape" | "tab" | "outside" | "trigger");

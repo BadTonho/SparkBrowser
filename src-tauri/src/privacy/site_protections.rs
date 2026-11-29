@@ -93,7 +93,10 @@ fn base_domain(host: &str) -> &str {
     let last_two = [parts[parts.len() - 2], parts[parts.len() - 1]];
     let multi_tld = matches!(
         (last_two[0], last_two[1]),
-        ("com" | "org" | "net" | "gov" | "edu" | "co", "br" | "uk" | "au" | "jp" | "nz" | "za")
+        (
+            "com" | "org" | "net" | "gov" | "edu" | "co",
+            "br" | "uk" | "au" | "jp" | "nz" | "za"
+        )
     );
     let keep = if multi_tld && parts.len() >= 3 { 3 } else { 2 };
     let start = host.len()

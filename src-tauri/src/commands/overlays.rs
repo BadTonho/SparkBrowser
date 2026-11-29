@@ -94,6 +94,8 @@ pub async fn set_commands_popover(
 }
 
 #[tauri::command]
+// Preserve the existing IPC arguments, including Tauri-injected app/webview/state.
+#[allow(clippy::too_many_arguments)]
 pub async fn set_suggestions_popover(
     app: AppHandle,
     webview: tauri::Webview,

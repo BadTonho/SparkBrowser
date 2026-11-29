@@ -100,10 +100,7 @@ pub(super) fn capture<P: Panel>(
             Ok(panes) if panes == request.panes => {}
             Ok(_) => return,
             Err(error) => {
-                crate::error_log::warn(&format!(
-                    "{} backdrop geometry changed: {error}",
-                    P::HOST
-                ));
+                crate::error_log::warn(&format!("{} backdrop geometry changed: {error}", P::HOST));
                 return;
             }
         }
@@ -118,9 +115,7 @@ pub(super) fn capture<P: Panel>(
                 "window.{setter}?.({session_id},{},{payload});",
                 request.revision
             ))),
-            Err(error) => {
-                crate::error_log::warn(&format!("{} backdrop payload: {error}", P::HOST))
-            }
+            Err(error) => crate::error_log::warn(&format!("{} backdrop payload: {error}", P::HOST)),
         }
     });
 }
