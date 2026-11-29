@@ -63,6 +63,50 @@ export async function checkQuickSettingsBlur(context) {
   await closeQuick();
 }
 
+async function checkSettingsSearchMotion({ script, click, until }, inside) {
+  await inside(async () => {
+    const initial = await script(`
+      const box = document.querySelector('.search-box');
+      const motion = window.settingsSearchMotion = { started: 0, ended: 0 };
+      box.addEventListener('transitionrun', event => { if (event.propertyName === 'width') motion.started++; });
+      box.addEventListener('transitionend', event => { if (event.propertyName === 'width') motion.ended++; });
+      return { width: box.getBoundingClientRect().width, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    `);
+    assert.ok(initial.width <= 34, 'settings search starts at the icon width');
+    await click('#settings-search-open');
+    await until(() => script(`
+      const input = document.querySelector('#settings-search-input');
+      const width = document.querySelector('.search-box').getBoundingClientRect().width;
+      return document.activeElement === input && width > arguments[0] &&
+        (arguments[1] || window.settingsSearchMotion.ended >= 1);
+    `, initial.width, initial.reduced), 'search stretches open and focuses the input');
+    await script(`
+      const input = document.querySelector('#settings-search-input');
+      input.value = 'workspace';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    `);
+    await until(() => script('return !!document.querySelector(".settings-search-result")'), 'search results arrive');
+    await script('document.querySelector(".close-btn").focus()');
+    assert.equal(await script('return document.querySelector(".settings-search").classList.contains("expanded")'), true, 'a filled search stays open');
+    await click('.clear-search-btn');
+    await until(() => script(`
+      const input = document.querySelector('#settings-search-input');
+      return !input.value && document.activeElement === input;
+    `), 'clearing the query restores input focus');
+    await script('document.querySelector(".close-btn").focus()');
+    await until(() => script(`
+      const box = document.querySelector('.search-box');
+      return !box.closest('.settings-search').classList.contains('expanded') &&
+        Math.abs(box.getBoundingClientRect().width - arguments[0]) < 0.1 &&
+        (arguments[1] || window.settingsSearchMotion.ended >= 2);
+    `, initial.width, initial.reduced), 'empty search springs closed on blur');
+    assert.equal(await script('return document.activeElement.matches(".close-btn")'), true, 'the collapse preserves the next focus target');
+    const transitions = await script('return window.settingsSearchMotion.started');
+    if (initial.reduced) assert.equal(transitions, 0);
+    else assert.ok(transitions >= 2);
+  });
+}
+
 export async function checkQuickSettings(context) {
   const { invoke, fixture, until, script, click, withWebview, wait } = context;
   const inside = action => withWebview('/index.html?surface=settings-quick', action);
@@ -112,10 +156,12 @@ export async function checkQuickSettings(context) {
   assert.equal(await script('return document.querySelector(".browser-preview-fallback") === null'), true, 'full settings keep the page visible');
   assert.equal(await withWebview('/page/quick-settings', () => script('return document.visibilityState')), 'visible', 'the content WebView stays visible behind settings');
   await settings(() => context.screenshot('settings-over-page'));
+  await checkSettingsSearchMotion(context, settings);
   await settings(() => click('[data-testid="settings-appearance_layout"]'));
   await settings(() => click('[data-testid="settings-display-tab"]'));
   const tabSettings = action => withWebview('/index.html?surface=settings-tab', action);
   await until(() => tabSettings(() => script('return !!document.querySelector("[data-testid=settings-display-popup]")')), 'settings tab is presented');
+  await checkSettingsSearchMotion(context, tabSettings);
   const settingsPacket = await invoke('get_tabs');
   const settingsTab = settingsPacket.tabs.find(tab => tab.url === 'spark://settings');
   const originalTab = settingsPacket.tabs.find(tab => tab.url === fixture.origin + '/page/quick-settings');

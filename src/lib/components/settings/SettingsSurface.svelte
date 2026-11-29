@@ -137,6 +137,7 @@
         createControl = { target: Number(target.dataset.panelControl), key: target.dataset.profileCreateKey };
         return;
       }
+      if (target.matches(".clear-search-btn")) root?.querySelector<HTMLInputElement>("#settings-search-input")?.focus();
       send({ kind: "click", target: Number(target.dataset.panelControl) });
     };
     const edit = (event: Event) => {
@@ -144,6 +145,13 @@
       if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) return;
       if (createControl || !target.hasAttribute("data-panel-control")) return;
       send({ kind: event.type as "input" | "change", target: Number(target.dataset.panelControl), value: target.value, checked: target instanceof HTMLInputElement && target.checked });
+    };
+    const searchBlur = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement && target.id === "settings-search-input" &&
+          target.dataset.panelControl && !target.value.trim()) {
+        send({ kind: "searchblur", target: Number(target.dataset.panelControl) });
+      }
     };
     const key = (event: KeyboardEvent) => {
       if (createControl) return;
@@ -173,7 +181,8 @@
       if (target) { event.preventDefault(); send({ kind: "mouse", target: Number(target.dataset.panelControl), button: event.button, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey }); }
     };
     document.addEventListener("click", click, true); document.addEventListener("input", edit); document.addEventListener("change", edit); document.addEventListener("keydown", key, true); document.addEventListener("mousedown", mouse, true);
-    return () => { resetProfileDialog(); clearTimeout(loadTimer); document.removeEventListener("click", click, true); document.removeEventListener("input", edit); document.removeEventListener("change", edit); document.removeEventListener("keydown", key, true); document.removeEventListener("mousedown", mouse, true); };
+    document.addEventListener("focusout", searchBlur);
+    return () => { resetProfileDialog(); clearTimeout(loadTimer); document.removeEventListener("click", click, true); document.removeEventListener("input", edit); document.removeEventListener("change", edit); document.removeEventListener("keydown", key, true); document.removeEventListener("mousedown", mouse, true); document.removeEventListener("focusout", searchBlur); };
   });
 </script>
 {#if presentation}

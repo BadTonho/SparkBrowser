@@ -10,3 +10,5 @@ A seção Aparência e disposição é dividida em cinco categorias com título:
 - **Mostrar cantos arredondados no conteúdo** restaura a borda, os cantos arredondados e a sombra ao redor da área principal da WebView. A opção começa desativada. O modo Zen continua sem moldura e de ponta a ponta, independentemente dessa preferência.
 
 As preferências ficam no armazenamento local da interface e não recarregam as abas.
+
+O ícone de busca no topo das Configurações se expande em um campo de texto com uma breve animação elástica. Quando o campo está vazio e perde o foco, ele volta ao ícone. Com a opção de reduzir movimento ativada, as duas mudanças são imediatas.

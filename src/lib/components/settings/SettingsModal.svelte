@@ -241,9 +241,7 @@ function handleWindowMousedown(event: MouseEvent): void {
             aria-label={$t("settings.search_all_settings_b98f")}
             aria-expanded={searchExpanded}
             onclick={openSearch}
-          >
-            <span class="search-open-icon" aria-hidden="true">⌕</span>
-          </button>
+          ></button>
           <div class="search-box">
             <span class="search-icon" aria-hidden="true">⌕</span>
             <input

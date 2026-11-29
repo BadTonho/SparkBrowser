@@ -10,3 +10,5 @@ The Appearance & Layout section is split into five titled categories: **Language
 - **Show rounded content corners** restores the border, rounded corners, and shadow around the main WebView area. It is off by default. Zen mode remains edge-to-edge regardless of this preference.
 
 The preferences are stored in local interface storage and do not reload tabs.
+
+The search icon at the top of Settings expands into a text field with a short elastic animation. When an empty field loses focus, it returns to the icon. With reduced motion enabled, both changes are immediate.

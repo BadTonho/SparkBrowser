@@ -7,6 +7,8 @@
 
 ## Improvements
 
+- The Settings search field stretches open and springs back to its icon when closed.
+
 - Liquid glass outlines the whole browser when the window is restored.
 
 - Liquid glass keeps the outline on exposed browser bar edges and removes the bright lines where the bars meet.

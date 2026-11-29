@@ -11,6 +11,7 @@ export interface PanelViewNode {
 }
 export type PanelViewAction =
   | { kind: "click" | "submit"; target: number }
+  | { kind: "searchblur"; target: number }
   | { kind: "profilecreate"; target: number; request: number; packet: string }
   | { kind: "input" | "change"; target: number; value: string; checked: boolean }
   | { kind: "key"; target: number; key: "ArrowLeft" | "ArrowRight" | "Home" | "End" }
@@ -86,6 +87,8 @@ export function createPanelProjection(root: HTMLElement) {
         target.dispatchEvent(new CustomEvent("profilecreate", { detail: { request: action.request, packet: action.packet } }));
       } else if (action.kind === "click" && target.matches("button, summary")) target.click();
       else if (action.kind === "submit" && target instanceof HTMLFormElement) target.requestSubmit();
+      else if (action.kind === "searchblur" && target.matches("input#settings-search-input"))
+        target.dispatchEvent(new FocusEvent("blur"));
       else if ((action.kind === "input" || action.kind === "change") &&
         (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) {
         if (action.value.length > 1_000_000) return;

@@ -7,6 +7,8 @@
 
 ## Melhorias
 
+- A busca das Configurações se estica ao abrir e volta ao ícone com uma animação elástica ao fechar.
+
 - O Vidro líquido contorna todo o navegador quando a janela está restaurada.
 
 - O Vidro líquido mantém o contorno nas bordas expostas e remove as linhas brilhantes onde as barras do navegador se encontram.

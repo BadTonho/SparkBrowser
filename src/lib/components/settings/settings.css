@@ -68,6 +68,8 @@
 
   /* Closed, the search is one icon and the whole free stretch of the header opens it; open, it is the box below. */
   :where(.settings-modal) .settings-search {
+    --search-size: 34px;
+    --search-expanded-width: min(100%, 420px);
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
@@ -79,6 +81,7 @@
   :where(.settings-modal) .search-open {
     position: absolute;
     inset: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -89,45 +92,44 @@
     cursor: pointer;
   }
 
-  :where(.settings-modal) .search-open-icon {
-    flex: 0 0 auto;
-    width: 34px;
-    height: 34px;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.035);
-    font-size: 19px;
-    line-height: 1;
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
-  }
-
-  :where(.settings-modal) .search-open:hover .search-open-icon,
-  :where(.settings-modal) .search-open:focus-visible .search-open-icon {
+  :where(.settings-modal) .search-open:is(:hover, :focus-visible) + .search-box {
     border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-subtle));
     background: rgba(255, 255, 255, 0.07);
     color: var(--text-primary);
   }
 
   :where(.settings-modal) .settings-search.expanded .search-open,
-  :where(.settings-modal) .settings-search:not(.expanded) .search-box {
+  :where(.settings-modal) .settings-search:not(.expanded) .search-box input {
     display: none;
   }
 
   :where(.settings-modal) .search-box {
-    min-width: 0;
-    width: min(100%, 420px);
-    height: 34px;
-    padding: 0 9px;
+    flex: 0 0 auto;
+    width: var(--search-size);
+    max-width: 100%;
+    height: var(--search-size);
+    overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 8px;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     background: rgba(255, 255, 255, 0.035);
     color: var(--text-muted);
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition: width 330ms cubic-bezier(.24, 1.12, .5, 1), border-color 150ms ease, background 150ms ease;
+  }
+
+  @supports (transition-timing-function: linear(0, 1)) {
+    :where(.settings-modal) .search-box {
+      transition-timing-function: linear(0, .57 28%, .93 52%, 1.02 72%, .995 89%, 1), ease, ease;
+    }
+  }
+
+  :where(.settings-modal) .settings-search.expanded .search-box {
+    width: var(--search-expanded-width);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.settings-modal) .search-box { transition: none; }
   }
 
   :where(.settings-modal) .search-box:focus-within {
@@ -136,15 +138,19 @@
   }
 
   :where(.settings-modal) .search-icon {
-    flex: 0 0 auto;
+    flex: 0 0 calc(var(--search-size) - 2px);
+    display: grid;
+    place-items: center;
     font-size: 19px;
     line-height: 1;
   }
 
   :where(.settings-modal) .search-box input {
-    width: 100%;
+    flex: 1;
+    width: 0;
     min-width: 0;
     height: 100%;
+    padding-right: 8px;
     border: 0;
     outline: 0;
     background: transparent;
@@ -165,6 +171,7 @@
     flex: 0 0 auto;
     width: 22px;
     height: 22px;
+    margin-right: 5px;
     border-radius: 5px;
     color: var(--text-secondary);
     font-size: 17px;
@@ -752,8 +759,8 @@
       padding: 16px;
     }
 
-    :where(.settings-modal) .search-box {
-      width: 100%;
+    :where(.settings-modal) .settings-search {
+      --search-expanded-width: 100%;
     }
   }
 
@@ -772,10 +779,8 @@
       font-size: 12px;
     }
 
-    :where(.settings-modal) .search-box {
-      height: 31px;
-      padding-inline: 7px;
-      gap: 5px;
+    :where(.settings-modal) .settings-search {
+      --search-size: 31px;
     }
 
     :where(.settings-modal) .search-box input {

@@ -27,6 +27,9 @@ pub(crate) enum UiAction {
     Submit {
         target: u32,
     },
+    SearchBlur {
+        target: u32,
+    },
     ProfileCreate {
         target: u32,
         request: u32,
@@ -69,9 +72,10 @@ pub(crate) enum UiAction {
 impl UiAction {
     pub(crate) fn valid(&self) -> bool {
         match self {
-            Self::Click { target } | Self::Submit { target } | Self::Key { target, .. } => {
-                *target > 0
-            }
+            Self::Click { target }
+            | Self::Submit { target }
+            | Self::SearchBlur { target }
+            | Self::Key { target, .. } => *target > 0,
             Self::ProfileCreate {
                 target,
                 request,
@@ -123,7 +127,10 @@ pub(super) fn navigation<P: Panel>(app: &AppHandle, url: &Url) {
         return;
     };
     if !value.valid()
-        || (matches!(value, UiAction::ProfileCreate { .. }) && P::HOST != Settings::HOST)
+        || (matches!(
+            value,
+            UiAction::ProfileCreate { .. } | UiAction::SearchBlur { .. }
+        ) && P::HOST != Settings::HOST)
     {
         return;
     }
