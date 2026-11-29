@@ -22,6 +22,7 @@
 - Refreshed the WhatsApp action bar icon, improved the WhatsApp popover (`780 × 700` layout without horizontal clipping, right-aligned below the toolbar with rounded corners), and made the WhatsApp side panel resizable by dragging its left edge (with a wider `520 px` default and saved width).
 - Redesigned **Workspaces & Theme** and **Account containers** in Settings with an inline container creator, color-accented workspace cards, live workspace preview, a 1-click icon picker, and compact color swatches with presets.
 - History (both in a tab and in the pop-up panel) now automatically loads older entries as you scroll near the bottom instead of requiring clicks on **Load more**, keeping a retry button only if a load fails.
+- The History pop-up now slides in from the left edge when opening and slides back out to the left when closing (respecting reduced motion).
 
 ## Fixes
 

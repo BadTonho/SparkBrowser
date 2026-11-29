@@ -22,6 +22,7 @@
 - Ícone do WhatsApp na barra de ações redesenhado, popover do WhatsApp melhorado (`780 × 700` sem corte horizontal, alinhado à direita abaixo da barra com cantos arredondados) e painel lateral do WhatsApp agora redimensionável ao arrastar sua borda esquerda (com largura padrão maior de `520 px` e tamanho salvo).
 - Visual de **Workspaces e tema** e **Contêineres de contas** redesenhado nas Configurações, com criação inline de contêineres, cartões de workspace com faixa de cor, prévia ao vivo, seletor visual de ícones com 1 clique e seletores compactos de cores com combinações prontas.
 - O Histórico (tanto em guia quanto no pop-up) agora carrega registros mais antigos automaticamente ao rolar perto do fim da lista em vez de exigir cliques em **Carregar mais**, mantendo o botão apenas como alternativa se ocorrer erro.
+- O pop-up do Histórico agora entra deslizando da esquerda para a direita ao abrir e sai deslizando para a esquerda ao fechar (respeitando movimento reduzido).
 
 ## Correções
 

@@ -5,16 +5,15 @@
   const panel = document.getElementById('history-panel');
   const $ = id => document.getElementById(id);
   const menu = $('menu');
-  let state = null, sequence = 0, closing = false, inputTimer = 0;
+  let state = null, sequence = 0, closing = false, inputTimer = 0, closeTimer = 0;
   let moreObserver = null, autoLoadSentForCount = -1;
+  const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   /** Checked visits (ids). Kept across paints while those visits are still shown. */
   const selected = new Set();
   let lastChecked = null, menuEntry = null, menuButton = null;
 
-  function send(action, value = {}) {
-    if (!state || closing) return;
-    // The tab stays open after opening pages; the panel closes.
-    if (!tabSurface && (action === 'close' || action === 'open' || action === 'open-many')) closing = true;
+  function postAction(action, value = {}) {
+    if (!state) return;
     const url = new URL(tabSurface ? 'spark-internal://history-tab/action' : 'spark-internal://history-overlay/action');
     url.searchParams.set('token', state.token);
     if (tabSurface) url.searchParams.set('document', state.document || '');
@@ -22,6 +21,29 @@
     url.searchParams.set('payload', JSON.stringify({ action, ...value }));
     const transport = window.__sparkPostContent;
     if (tabSurface && typeof transport === 'function') transport(url.toString()); else location.href = url.toString();
+  }
+
+  function send(action, value = {}) {
+    if (!state || closing) return;
+    // The tab stays open after opening pages; the panel slides out to the left before closing.
+    const closesPanel = !tabSurface && (action === 'close' || action === 'open' || action === 'open-many');
+    if (!closesPanel) { postAction(action, value); return; }
+    closing = true;
+    closeMenu();
+    if (reducedMotion()) { postAction(action, value); return; }
+    panel.classList.remove('open');
+    panel.classList.add('closing');
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(closeTimer);
+      panel.removeEventListener('transitionend', onEnd);
+      postAction(action, value);
+    };
+    const onEnd = event => { if (event.target === panel && event.propertyName === 'transform') finish(); };
+    panel.addEventListener('transitionend', onEnd);
+    closeTimer = setTimeout(finish, 220);
   }
 
   function closeMenu(focusButton = false) {
@@ -180,19 +202,32 @@
     }
     entries.scrollTop = scroll;
     paintSelection();
+    const wasHidden = panel.hidden;
     panel.hidden = false;
+    if (!tabSurface && wasHidden && !closing) {
+      panel.classList.remove('closing', 'open');
+      void panel.offsetWidth;
+      panel.classList.add('open');
+    }
   }
 
   window.__sparkSetHistoryOverlay = payload => {
     if (!payload.visible) {
       if (!state || state.sessionId <= payload.sessionId) {
+        clearTimeout(closeTimer);
         if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
+        panel.classList.remove('open', 'closing');
         state = null; panel.hidden = true; closing = false; autoLoadSentForCount = -1; selected.clear(); closeMenu();
       }
       return;
     }
     if (state && state.sessionId > payload.sessionId) return;
     const opening = state?.sessionId !== payload.sessionId;
+    if (opening) {
+      clearTimeout(closeTimer);
+      panel.classList.remove('open', 'closing');
+      panel.hidden = true;
+    }
     if (opening || payload.error || (state && state.entries.length !== payload.entries.length)) {
       autoLoadSentForCount = -1;
     }

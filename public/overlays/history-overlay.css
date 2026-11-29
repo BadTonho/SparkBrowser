@@ -8,6 +8,10 @@ button:disabled { opacity:.5;cursor:default; }
 
 #history-panel { position:fixed;left:12px;top:46px;width:min(780px,calc(100vw - 24px));height:calc(100vh - 58px);border:var(--surface-border,1px solid var(--border,#333));border-radius:16px;background:var(--surface,#121212);box-shadow:var(--surface-shadow,0 20px 56px #0009);backdrop-filter:var(--surface-filter,none);-webkit-backdrop-filter:var(--surface-filter,none);display:flex;flex-direction:column;overflow:hidden; }
 #history-panel[hidden] { display:none; }
+html[data-surface="panel"] #history-panel { transform:translateX(calc(-100% - 24px));opacity:0;transition:transform 240ms cubic-bezier(.22,1,.36,1),opacity 180ms ease;will-change:transform,opacity; }
+html[data-surface="panel"] #history-panel.open { transform:translateX(0);opacity:1; }
+html[data-surface="panel"] #history-panel.closing { transform:translateX(calc(-100% - 24px));opacity:0;transition:transform 200ms cubic-bezier(.4,0,1,1),opacity 160ms ease;pointer-events:none; }
+@media (prefers-reduced-motion:reduce) { html[data-surface="panel"] #history-panel,html[data-surface="panel"] #history-panel.closing { transition:none; } }
 
 /* Header: title, search and actions; with a selection, the count and its actions take its place. */
 header { flex:none;border-bottom:1px solid var(--border,#333); }
