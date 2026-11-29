@@ -118,8 +118,8 @@
     width: 240px;
     min-width: 120px;
     max-width: 240px;
-    height: 28px;
-    padding: 0 8px 0 10px;
+    height: var(--h-tab-height, 28px);
+    padding: var(--h-tab-padding, 0 8px 0 10px);
     border-radius: var(--radius-sm);
     display: flex;
     align-items: center;
@@ -214,14 +214,14 @@
   }
 
   .tab-glyph {
-    font-size: 13px;
+    font-size: var(--h-tab-glyph-size, 13px);
     flex-shrink: 0;
   }
 
   .tab-title {
     flex: 1;
     min-width: 0;
-    font-size: 11.5px;
+    font-size: var(--h-tab-font-size, 11.5px);
     font-weight: 500;
     color: var(--text-primary);
     white-space: nowrap;
@@ -230,8 +230,8 @@
   }
 
   .tab-close-btn {
-    width: 17px;
-    height: 17px;
+    width: var(--h-tab-close-size, 17px);
+    height: var(--h-tab-close-size, 17px);
     border-radius: 4px;
     display: flex;
     align-items: center;

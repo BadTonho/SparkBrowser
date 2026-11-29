@@ -30,7 +30,7 @@
 <style>
   .tabs-scroll { display:flex; flex:0 1 auto; align-items:center; gap:4px; height:100%; min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
   .tabs-scroll::-webkit-scrollbar { display:none; }
-  .new-tab-btn { width:27px; height:27px; border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:600; color:var(--text-secondary); background:rgba(255,255,255,.035); border:1px solid var(--border-subtle); flex-shrink:0; cursor:pointer; }
+  .new-tab-btn { width:var(--h-new-tab-size, 27px); height:var(--h-new-tab-size, 27px); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:600; color:var(--text-secondary); background:rgba(255,255,255,.035); border:1px solid var(--border-subtle); flex-shrink:0; cursor:pointer; }
   .new-tab-btn:hover { background:var(--bg-glass-hover); color:var(--accent-primary); border-color:var(--accent-primary); }
   .new-tab-btn.ephemeral-btn { color: rgba(168, 85, 247, 0.7); }
   .new-tab-btn.ephemeral-btn:hover { color: #c084fc; border-color: #a855f7; background: rgba(168, 85, 247, 0.12); }

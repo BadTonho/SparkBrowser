@@ -53,6 +53,7 @@ test('appearance controls are searchable and live classes preserve responsive an
   const appearance = read('src/lib/components/settings/AppearanceSettings.svelte');
   const catalog = read('src/lib/components/settings/settings-catalog.ts');
   const titlebar = read('src/lib/components/titlebar/Titlebar.svelte');
+  const tabbar = read('src/lib/components/tabs/HorizontalTabBar.svelte');
   const actions = read('src/lib/components/titlebar/TitlebarActions.svelte');
   const viewport = read('src/lib/components/viewport/ViewportFrame.svelte');
   for (const id of ['wide-address-bar', 'full-urls', 'compact-toolbar', 'rounded-content-frame']) {
@@ -61,6 +62,9 @@ test('appearance controls are searchable and live classes preserve responsive an
   }
   assert.match(titlebar, /--titlebar-height:\s*44px/);
   assert.match(titlebar, /\.density-compact\s*\{[\s\S]*--titlebar-height:\s*40px[\s\S]*--omnibox-height:\s*28px/);
+  assert.match(tabbar, /class:density-compact=\{\$compactToolbar\}/);
+  assert.match(tabbar, /--h-tabbar-height:\s*44px[\s\S]*--h-tab-height:\s*34px/);
+  assert.match(tabbar, /\.h-tabbar\.density-compact\s*\{[\s\S]*--h-tabbar-height:\s*38px[\s\S]*--h-tab-height:\s*28px/);
   assert.match(titlebar, /wide-address-bar[\s\S]*max-width:\s*none/);
   assert.match(titlebar, /responsive-compact=\{responsiveCompact\}/);
   assert.match(actions, /var\(--titlebar-control-width/);

@@ -17,6 +17,7 @@
 - Ao trocar de workspace, o destaque agora desliza do workspace antigo para o novo em vez de pular.
 - Melhorado o contraste de textos, guias, barra de endereço e botões nas barras horizontais do navegador ao usar o modo Vidro líquido.
 - A barra de pesquisa, os cartões de atalho, os widgets e o painel **Personalizar nova guia** agora acompanham o estilo de fundo das janelas escolhido (Fosco, Vidro, Vidro líquido ou Gelo), além da opacidade e do desfoque.
+- O modo compacto agora também controla o tamanho da barra horizontal de guias: ativado mantém a altura compacta (`38 px` na barra / `28 px` nas guias), enquanto desativado usa guias um pouco maiores (`44 px` na barra / `34 px` nas guias).
 
 ## Correções
 

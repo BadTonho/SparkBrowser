@@ -17,6 +17,7 @@
 - Switching workspaces now slides the highlight from the old workspace to the new one instead of jumping.
 - Improved text, tab, address bar and button contrast on the horizontal browser bars when using Liquid glass.
 - The New Tab search bar, shortcut cards, widgets and **Customize New Tab** panel now follow the selected window background style (Matte, Glass, Liquid glass or Ice), opacity and blur.
+- Compact mode now also controls the horizontal tab bar size: turning it on keeps the compact tab height (`38 px` bar / `28 px` tabs), while turning it off uses a slightly taller tab bar (`44 px` bar / `34 px` tabs).
 
 ## Fixes
 
