@@ -91,12 +91,14 @@ pub async fn set_workspace_isolation(
             "browser-error",
             format!("The isolation setting was saved, but pages could not be rebuilt: {error}"),
         ));
+    } else {
+        crate::error_log::report(
+            crate::error_log::Level::Info,
+            "native",
+            "Pages were reloaded to apply per-workspace isolation",
+            "",
+        );
     }
-    crate::error_log::ignored(crate::security::emit_shell(
-        &app,
-        "browser-error",
-        "Pages were reloaded to apply per-workspace isolation",
-    ));
     crate::state::publish::publish_tabs(&app, &state, crate::state::tab_model::MAIN_WINDOW_ID);
     Ok(())
 }

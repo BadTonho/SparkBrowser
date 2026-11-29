@@ -75,7 +75,14 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
                         .map(str::to_owned)
                         .ok_or_else(|| "the engine returned no image".to_string())
                 });
-                crate::error_log::ignored(send.send(picture));
+                if send.send(picture).is_err() {
+                    crate::error_log::report(
+                        crate::error_log::Level::Info,
+                        "native",
+                        "Tab hover card (capture::take): WebView2 returned a screenshot after the 5s wait expired, so it was discarded",
+                        "",
+                    );
+                }
             }),
         );
     })
@@ -160,7 +167,14 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
                     .map_err(|error| error.to_string())
                     .and_then(scaled_png)
                     .map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png)));
-                crate::error_log::ignored(send.send(picture));
+                if send.send(picture).is_err() {
+                    crate::error_log::report(
+                        crate::error_log::Level::Info,
+                        "native",
+                        "Tab hover card (capture::take): WebView2 returned a screenshot after the 5s wait expired, so it was discarded",
+                        "",
+                    );
+                }
             },
         );
     })

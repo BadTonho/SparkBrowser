@@ -35,3 +35,4 @@
 - Fixed the Settings category sidebar not scrolling on shorter windows, which made lower categories unreachable.
 - Fixed horizontal tabs hiding the new-tab buttons and becoming hard to reach on narrower windows by keeping the new-tab buttons visible and showing left/right scroll buttons whenever tabs overflow.
 - Fixed the Protection popover showing the page sharply through it in Liquid glass / Glass modes and updated its option cards, borders, glow and switches to match the active window style and theme.
+- Fixed toggling per-workspace isolation logging a normal page reload as an error instead of an informational entry, and clarified late hover-card screenshot messages in the error log.

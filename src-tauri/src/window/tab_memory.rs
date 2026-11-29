@@ -85,7 +85,7 @@ fn complete_once(
                     .map(|bytes| format!("{} MB", bytes / (1024 * 1024)))
                     .unwrap_or_else(|| "no value".into());
                 crate::error_log::warn(&format!(
-                    "Tab memory (tab_memory::complete_once): WebView2 answered the renderer memory                      reading ({reading}) after the 500 ms wait ended, so this reading was dropped"
+                    "Tab memory (tab_memory::complete_once): WebView2 answered the renderer memory reading ({reading}) after the 500 ms wait ended, so this reading was dropped"
                 ));
             }
         }

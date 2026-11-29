@@ -53,7 +53,10 @@ pub fn clear_site_data(app: &AppHandle, host: &str) {
 
 #[cfg(not(windows))]
 pub fn clear_site_data(_app: &AppHandle, host: &str) {
-    crate::error_log::info(&format!(
-        "Per-site cookie cleanup on close is not available on this platform for {host}"
-    ));
+    crate::error_log::report(
+        crate::error_log::Level::Info,
+        "native",
+        &format!("Per-site cookie cleanup on close is not available on this platform for {host}"),
+        "",
+    );
 }
