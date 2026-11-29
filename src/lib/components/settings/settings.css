@@ -210,15 +210,20 @@
   :where(.settings-modal) .category-nav {
     width: var(--settings-nav-width);
     flex: 0 0 var(--settings-nav-width);
+    min-height: 0;
     padding: 14px 10px;
     display: flex;
     flex-direction: column;
     gap: 6px;
     border-right: 1px solid var(--border-subtle);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
   }
 
   :where(.settings-modal) .category-button {
     width: 100%;
+    flex-shrink: 0;
     min-height: 42px;
     padding: 8px 10px;
     display: flex;

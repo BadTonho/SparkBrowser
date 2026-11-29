@@ -30,3 +30,4 @@
 - Os controles de volume e de Picture-in-Picture não param mais de funcionar em páginas onde um frame embutido (geralmente um anúncio) demora para responder. Esse frame agora é ignorado em vez de fazer a guia inteira falhar.
 - Definir o seletor de workspaces como **Flutuante** agora também oculta os botões de workspace na barra lateral vertical, e não apenas na barra horizontal.
 - Corrigido o alinhamento do painel lateral do WhatsApp, que abria com folgas na direita/base e cortado horizontalmente quando os cantos arredondados do conteúdo estavam desativados.
+- Corrigida a falta de rolagem na barra lateral de categorias das Configurações em janelas mais baixas, que impedia acessar as opções inferiores.

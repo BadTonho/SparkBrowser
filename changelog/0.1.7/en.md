@@ -30,3 +30,4 @@
 - The volume and Picture-in-Picture controls no longer stop working on pages where one embedded frame (often an ad) is slow to answer. That frame is now skipped instead of failing the whole tab.
 - Setting the workspace switcher to **Popup** (floating) now also hides the workspace buttons in the vertical sidebar instead of only in the horizontal bar.
 - Fixed the WhatsApp side panel aligning with unwanted right/bottom gaps and clipping horizontally when the content frame is unframed.
+- Fixed the Settings category sidebar not scrolling on shorter windows, which made lower categories unreachable.
