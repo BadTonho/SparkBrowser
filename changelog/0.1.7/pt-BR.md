@@ -4,6 +4,7 @@
 
 - Aplique o fundo de janela escolhido, incluindo Vidro líquido, às barras de guias, de endereços e de ações em **Aparência e disposição**.
 - Mova os botões de ação da barra superior para a lateral direita em **Configurações rápidas**. As duas posições compartilham os botões ativados e a ordem personalizada. A lateral mantém a engrenagem de configurações no rodapé.
+- Painel **Proteção** expandido com controles por site: interruptor para o domínio atual, contador de bloqueios por site, **Bloquear scripts**, **Bloquear impressões digitais**, **Bloquear cookies de terceiros / todos**, **Esqueça de mim quando fechar este site**, seção **Listas de filtros** nas Configurações e atalho para **Configurações globais**.
 
 ## Melhorias
 

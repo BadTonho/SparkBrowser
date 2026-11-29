@@ -28,4 +28,4 @@ The pop-up setting controls whether web pages may open HTTP or HTTPS destination
 
 The tracker shield and saved site permission decisions are managed in this category as well. Site permissions cover the permission types exposed by the current platform and browser runtime.
 
-The **Protection** panel saves the **Adblock** and **Auto skip ads** switches independently for each browser profile. Spark restores both choices when you reopen the browser.
+The **Protection** panel shows per-site protections for the active domain (shields on/off, per-site blocked counter, tracker & ad blocking, script blocking, fingerprinting protection, third-party/all cookie blocking, forget-me-on-close cookie cleanup, and YouTube **Auto skip ads**) plus direct links to **Filter lists** (EasyList, EasyPrivacy and NoCoin) and **Global settings**. All per-site and global choices persist across restarts.

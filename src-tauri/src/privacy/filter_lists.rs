@@ -104,7 +104,51 @@ pub struct FilterLists {
     on_update: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
+const LIST_NAMES: [&str; 3] = ["EasyList", "EasyPrivacy", "NoCoin"];
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterListInfo {
+    pub name: String,
+    pub source: String,
+    pub rule_count: usize,
+    pub updated_at_ms: Option<u64>,
+}
+
 impl FilterLists {
+    pub fn status(&self) -> Vec<FilterListInfo> {
+        let updated_at_ms = std::fs::metadata(&self.cache)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64);
+        let saved = std::fs::read(&self.cache)
+            .ok()
+            .and_then(|data| serde_json::from_slice::<Snapshots>(&data).ok())
+            .filter(|s| s.validate().is_ok())
+            .unwrap_or_else(Snapshots::bundled);
+        saved
+            .lists
+            .iter()
+            .enumerate()
+            .map(|(idx, content)| {
+                let rule_count = content
+                    .lines()
+                    .filter(|line| {
+                        let trimmed = line.trim();
+                        !trimmed.is_empty() && !trimmed.starts_with(['!', '['])
+                    })
+                    .count();
+                FilterListInfo {
+                    name: LIST_NAMES[idx].to_string(),
+                    source: SOURCES[idx].to_string(),
+                    rule_count,
+                    updated_at_ms,
+                }
+            })
+            .collect()
+    }
+
     pub fn new(cache: PathBuf) -> Self {
         let saved = std::fs::metadata(&cache)
             .ok()

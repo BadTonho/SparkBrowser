@@ -21,6 +21,8 @@ pub(crate) struct Policies {
     tracking_settings: Mutex<crate::privacy::tracking_parameters::TrackingSettings>,
     gpc_settings: Mutex<crate::privacy::tracking_parameters::TrackingSettings>,
     shield_settings: Mutex<crate::privacy::tracking_parameters::TrackingSettings>,
+    site_protections: Mutex<crate::privacy::site_protections::SiteProtections>,
+    site_blocked_counts: Mutex<std::collections::HashMap<String, u64>>,
     blocked_count: Mutex<u64>,
 }
 
@@ -166,6 +168,18 @@ impl Policies {
         *self.shield_settings.lock().map_err(|e| e.to_string())? = value;
         Ok(())
     }
+    pub(crate) fn site_protections(
+        &self,
+    ) -> super::read_port::ReadPort<'_, crate::privacy::site_protections::SiteProtections> {
+        super::read_port::ReadPort::new(&self.site_protections)
+    }
+    pub(crate) fn set_site_protections(
+        &self,
+        value: crate::privacy::site_protections::SiteProtections,
+    ) -> Result<(), String> {
+        *self.site_protections.lock().map_err(|e| e.to_string())? = value;
+        Ok(())
+    }
     pub(crate) fn blocked_count(&self) -> super::read_port::ReadPort<'_, u64> {
         super::read_port::ReadPort::new(&self.blocked_count)
     }
@@ -173,6 +187,25 @@ impl Policies {
         if let Ok(mut count) = self.blocked_count.lock() {
             *count = count.saturating_add(1);
         }
+    }
+    pub(crate) fn record_site_blocked_request(&self, host: &str) {
+        self.record_blocked_request();
+        if let Some(canonical) = crate::privacy::site_protections::normalize_site_host(host) {
+            if let Ok(mut map) = self.site_blocked_counts.lock() {
+                let entry = map.entry(canonical).or_insert(0);
+                *entry = entry.saturating_add(1);
+            }
+        }
+    }
+    pub(crate) fn site_blocked_count(&self, host: &str) -> u64 {
+        let Some(canonical) = crate::privacy::site_protections::normalize_site_host(host) else {
+            return 0;
+        };
+        self.site_blocked_counts
+            .lock()
+            .ok()
+            .and_then(|map| map.get(&canonical).copied())
+            .unwrap_or(0)
     }
 }
 
@@ -200,6 +233,8 @@ impl Default for Policies {
                 enabled: true,
                 exceptions: Vec::new(),
             }),
+            site_protections: Mutex::new(Default::default()),
+            site_blocked_counts: Mutex::new(Default::default()),
             blocked_count: Mutex::new(0),
         }
     }

@@ -138,8 +138,9 @@ use commands::persistence::{
     get_bookmark_data, get_history, remove_bookmark, rename_bookmark_folder, save_bookmark,
 };
 use commands::privacy::{
-    get_gpc, get_privacy_stats, get_shield_exceptions, get_tracking_cleaning, set_auto_skip_ads,
-    set_forced_dark_mode, set_gpc, set_shield_exceptions, set_tracking_cleaning,
+    get_filter_lists_status, get_gpc, get_privacy_stats, get_shield_exceptions,
+    get_site_protection, get_tracking_cleaning, set_auto_skip_ads, set_forced_dark_mode, set_gpc,
+    set_shield_exceptions, set_site_protection, set_tracking_cleaning,
     toggle_adblock_shield,
 };
 use commands::privacy_settings::{
@@ -579,6 +580,20 @@ pub fn run() {
                     .set_shield_settings(settings)
                     .map_err(|_| std::io::Error::other("Shield settings unavailable"))?;
             }
+            if let Some(site_protections) = database::preferences_repo::load(
+                &conn,
+                database::preferences_repo::SITE_PROTECTIONS_KEY,
+            )
+            .ok()
+            .flatten()
+            .and_then(|value| {
+                serde_json::from_str::<privacy::site_protections::SiteProtections>(&value).ok()
+            }) {
+                state
+                    .policies()
+                    .set_site_protections(site_protections)
+                    .map_err(|_| std::io::Error::other("Site protections unavailable"))?;
+            }
             state.policies().set_workspace_isolation(
                 database::preferences_repo::load_bool(
                     &conn,
@@ -722,6 +737,9 @@ pub fn run() {
             set_gpc,
             get_shield_exceptions,
             set_shield_exceptions,
+            get_site_protection,
+            set_site_protection,
+            get_filter_lists_status,
             get_account_containers,
             create_account_container,
             rename_account_container,

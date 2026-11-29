@@ -58,6 +58,14 @@ pub struct Presentation {
     label: String,
     locale: String,
     theme: Theme,
+    #[serde(default)]
+    site_host: Option<String>,
+    #[serde(default)]
+    site_blocked_count: u64,
+    #[serde(default)]
+    site_protection: Option<crate::privacy::site_protections::SiteProtection>,
+    #[serde(default)]
+    strings: Option<serde_json::Value>,
 }
 
 struct Session {

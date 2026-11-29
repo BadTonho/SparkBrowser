@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { PanelAnchor } from "../panel-presentation";
+import type { SiteProtection } from "./privacy";
 
 export interface PrivacyPopoverPresentation {
   tabId: string; url: string;
@@ -8,6 +9,10 @@ export interface PrivacyPopoverPresentation {
   shield: boolean; autoSkip: boolean; busy: boolean; error: string;
   blocked: string; adblockLabel: string; autoSkipLabel: string; description: string;
   label: string; locale: string;
+  siteHost?: string | null;
+  siteBlockedCount?: number;
+  siteProtection?: SiteProtection;
+  strings?: Record<string, string>;
   theme: {
     background: string;
     border: string;
@@ -23,7 +28,19 @@ export interface PrivacyPopoverPresentation {
 }
 export interface PrivacyPopoverAction {
   sessionId: number; tabId: string; url: string;
-  action: "shield" | "auto-skip" | "dismiss"; value: boolean | null; reason: string;
+  action:
+    | "shield"
+    | "auto-skip"
+    | "site-shields"
+    | "site-trackers"
+    | "site-scripts"
+    | "site-fingerprinting"
+    | "site-cookies"
+    | "site-forget"
+    | "open-filter-lists"
+    | "open-global-settings"
+    | "dismiss";
+  value: boolean | null; reason: string;
 }
 let queue: Promise<void> = Promise.resolve();
 export function setPrivacyPopover(visible: boolean, sessionId: number, presentation?: PrivacyPopoverPresentation, restoreFocus = false) {

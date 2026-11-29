@@ -3,10 +3,101 @@ use crate::database::{
     preferences_repo::{self, ADBLOCK_SHIELD_KEY, AUTO_SKIP_ADS_KEY},
 };
 use crate::privacy::adblock_engine::PrivacyStats;
+use crate::privacy::filter_lists::{FilterListInfo, FilterLists};
+use crate::privacy::site_protections::{normalize_site_host, SiteProtection};
 use crate::state::browser_state::BrowserState;
 #[cfg(not(windows))]
 use crate::window::webview_manager::{reset_content_webviews, sync_all_webviews};
-use tauri::{AppHandle, State};
+use serde::Serialize;
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteProtectionSummary {
+    pub host: Option<String>,
+    pub protection: SiteProtection,
+    pub site_blocked_count: u64,
+}
+
+#[tauri::command]
+pub fn get_site_protection(
+    state: State<'_, BrowserState>,
+    url: String,
+) -> Result<SiteProtectionSummary, String> {
+    let host = normalize_site_host(&url);
+    let protection = host
+        .as_deref()
+        .map(|h| {
+            state
+                .policies()
+                .site_protections()
+                .lock()
+                .map(|map| map.get_for_host(h))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    let site_blocked_count = host
+        .as_deref()
+        .map(|h| state.policies().site_blocked_count(h))
+        .unwrap_or(0);
+    Ok(SiteProtectionSummary {
+        host,
+        protection,
+        site_blocked_count,
+    })
+}
+
+#[tauri::command]
+pub async fn set_site_protection(
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+    url: String,
+    protection: SiteProtection,
+) -> Result<SiteProtectionSummary, String> {
+    let _operation = state.session().operation().await;
+    let mut updated = state
+        .policies()
+        .site_protections()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    let host = updated.set_for_host(&url, protection.clone())?;
+    let encoded = serde_json::to_string(&updated).map_err(|e| e.to_string())?;
+    let shield = *state
+        .policies()
+        .shield_enabled()
+        .lock()
+        .map_err(|e| e.to_string())?;
+    state.commit_content_policy(preferences_repo::SITE_PROTECTIONS_KEY, &encoded, shield)?;
+    state.policies().set_site_protections(updated)?;
+    // Reload the active tab if it matches this host so script/fingerprint/cookie policies apply right away.
+    let active_tab_id = state.session().tabs().lock().ok().and_then(|tabs| {
+        tabs.iter()
+            .find(|t| {
+                t.is_active
+                    && normalize_site_host(&t.url).as_deref() == Some(host.as_str())
+            })
+            .map(|t| t.id.clone())
+    });
+    if let Some(tab_id) = active_tab_id {
+        let label = crate::state::tab_model::webview_label_for_tab(&tab_id);
+        if let Some(view) = app.get_webview(&label) {
+            crate::error_log::ignored(view.reload());
+        }
+    }
+    let site_blocked_count = state.policies().site_blocked_count(&host);
+    Ok(SiteProtectionSummary {
+        host: Some(host),
+        protection,
+        site_blocked_count,
+    })
+}
+
+#[tauri::command]
+pub fn get_filter_lists_status(app: AppHandle) -> Result<Vec<FilterListInfo>, String> {
+    Ok(app.state::<Arc<FilterLists>>().status())
+}
 
 #[tauri::command]
 pub fn get_shield_exceptions(state: State<'_, BrowserState>) -> Result<Vec<String>, String> {

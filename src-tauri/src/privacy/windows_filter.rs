@@ -33,15 +33,42 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
             // its destination with one document request; never replay a request.
             let pending = Arc::new(Mutex::new(None::<String>));
             let navigation = Arc::clone(&pending);
+            let nav_app = app.clone();
             let mut navigation_token = 0;
             core.add_NavigationStarting(
-                &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+                &NavigationStartingEventHandler::create(Box::new(move |sender, args| {
                     if let Some(args) = args {
                         let mut value = PWSTR::null();
                         args.Uri(&mut value)?;
                         let raw = CoTaskMemPWSTR::from(value).to_string();
                         if let Ok(mut slot) = navigation.lock() {
                             *slot = canonical_request_url(&raw);
+                        }
+                        if let Some(sender) = sender {
+                            let state = nav_app.state::<crate::state::browser_state::BrowserState>();
+                            let shield = state
+                                .policies()
+                                .shield_enabled()
+                                .lock()
+                                .map(|enabled| *enabled)
+                                .unwrap_or(false);
+                            let block_scripts = shield
+                                && url::Url::parse(&raw).ok().is_some_and(|parsed| {
+                                    state
+                                        .policies()
+                                        .site_protections()
+                                        .lock()
+                                        .ok()
+                                        .is_some_and(|map| {
+                                            let rule = map.get_for_url(&parsed);
+                                            rule.shields_up && rule.block_scripts
+                                        })
+                                });
+                            if let Ok(settings) = sender.Settings() {
+                                crate::error_log::ignored(
+                                    settings.SetIsScriptEnabled(!block_scripts),
+                                );
+                            }
                         }
                     }
                     Ok(())
@@ -137,12 +164,31 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                                     )
                             })
                     };
-                    if shield
-                        && protected()
+                    let site_rule = owner
+                        .as_ref()
+                        .or(target.as_ref())
+                        .and_then(|u| {
+                            state
+                                .policies()
+                                .site_protections()
+                                .lock()
+                                .ok()
+                                .map(|map| map.get_for_url(u))
+                        })
+                        .unwrap_or_default();
+                    let owner_host = owner
+                        .as_ref()
+                        .or(target.as_ref())
+                        .and_then(|u| u.host_str())
+                        .unwrap_or("");
+                    let site_active = shield && site_rule.shields_up && protected();
+                    let block_script_req = site_active && site_rule.block_scripts && kind == "script";
+                    let block_tracker_req = site_active
+                        && site_rule.block_trackers
                         && app
                             .state::<Arc<super::filter_lists::FilterLists>>()
-                            .blocks(&url, source, kind, &method)
-                    {
+                            .blocks(&url, source, kind, &method);
+                    if block_script_req || block_tracker_req {
                         let response = env.CreateWebResourceResponse(
                             None,
                             403,
@@ -150,13 +196,31 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                             &HSTRING::from("Cache-Control: no-store\r\n"),
                         )?;
                         args.SetResponse(&response)?;
-                        state.policies().record_blocked_request();
-                    } else if let Ok(settings) = state.policies().gpc_settings().lock() {
-                        if let (Some(target), Some(owner)) = (&target, &owner) {
-                            if settings.applies_to(target) && settings.applies_to(owner) {
-                                request
-                                    .Headers()?
-                                    .SetHeader(&HSTRING::from("Sec-GPC"), &HSTRING::from("1"))?;
+                        state.policies().record_site_blocked_request(owner_host);
+                    } else {
+                        if site_active {
+                            let strip_cookies = match site_rule.cookie_policy {
+                                super::site_protections::CookiePolicy::AllowAll => false,
+                                super::site_protections::CookiePolicy::BlockAll => true,
+                                super::site_protections::CookiePolicy::BlockThirdParty => {
+                                    matches!((&target, &owner), (Some(t), Some(o)) if super::site_protections::is_third_party(t, o))
+                                }
+                            };
+                            if strip_cookies {
+                                if let Ok(headers) = request.Headers() {
+                                    crate::error_log::ignored(
+                                        headers.RemoveHeader(&HSTRING::from("Cookie")),
+                                    );
+                                }
+                            }
+                        }
+                        if let Ok(settings) = state.policies().gpc_settings().lock() {
+                            if let (Some(target), Some(owner)) = (&target, &owner) {
+                                if settings.applies_to(target) && settings.applies_to(owner) {
+                                    request
+                                        .Headers()?
+                                        .SetHeader(&HSTRING::from("Sec-GPC"), &HSTRING::from("1"))?;
+                                }
                             }
                         }
                     }

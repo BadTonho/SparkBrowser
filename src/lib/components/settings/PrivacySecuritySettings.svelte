@@ -5,6 +5,7 @@
   import TrackingCleaningSettings from "./TrackingCleaningSettings.svelte";
   import GpcSettings from "./GpcSettings.svelte";
   import ShieldExceptions from "./ShieldExceptions.svelte";
+  import FilterListsSettings from "./FilterListsSettings.svelte";
   import { privacyBusy, privacyError, privacyStats, flipAdblockShield } from "../../stores/privacyStore";
   import { clearAllHistory } from "../../services/bridge/persistence";
   import { isTauriRuntime } from "../../services/bridge/runtime";
@@ -187,6 +188,7 @@
       </label>
       <ShieldExceptions />
     </section>
+    <FilterListsSettings />
     <div class="setting-row">
       <div class="row-text"><span class="row-label">{$t("settings.advanced_protection")}</span><span class="row-desc">{$t("settings.advanced_protection_unavailable")}</span></div>
     </div>

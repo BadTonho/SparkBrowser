@@ -16,5 +16,21 @@
   "privacy.adblock": "Adblock",
   "privacy.auto_skip": "Auto skip ads",
   "privacy.auto_skip_description": "YouTube: skips when the button is available",
-  "privacy.blocked": "{count} blocked navigations"
+  "privacy.blocked": "{count} blocked navigations",
+  "privacy.site_protections_up": "Protections are UP for this site",
+  "privacy.site_protections_down": "Protections are DOWN for this site",
+  "privacy.global_protections": "Global protection",
+  "privacy.blocked_summary": "trackers, ads and other items blocked",
+  "privacy.advanced_controls": "Advanced controls",
+  "privacy.block_trackers_ads": "Block trackers & ads",
+  "privacy.block_scripts": "Block scripts",
+  "privacy.block_fingerprinting": "Block fingerprinting",
+  "privacy.cookies_block_third_party": "Block third-party cookies",
+  "privacy.cookies_allow_all": "Allow all cookies",
+  "privacy.cookies_block_all": "Block all cookies",
+  "privacy.forget_on_close": "Forget me when I close this site",
+  "privacy.filter_lists": "Filter lists",
+  "privacy.global_settings": "Global settings",
+  "privacy.filter_lists_description": "Active network and cosmetic filter lists updated automatically in the background.",
+  "privacy.filter_lists_rules": "{count} rules"
 }

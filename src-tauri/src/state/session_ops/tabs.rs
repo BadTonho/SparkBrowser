@@ -475,7 +475,33 @@ pub async fn close_tab(
                     .lock()
                     .is_ok_and(|id| *id == tab_id)
             });
+    let closing_host = state
+        .session()
+        .tabs()
+        .lock()
+        .ok()
+        .and_then(|tabs| {
+            tabs.iter()
+                .find(|t| t.id == tab_id)
+                .and_then(|t| crate::privacy::site_protections::normalize_site_host(&t.url))
+        });
     let snapshot = super::closed_tabs::close_one(&app, &state, &tab_id, search_engine.as_deref())?;
+    if let Some(host) = closing_host {
+        let still_open = snapshot.tabs.iter().any(|t| {
+            crate::privacy::site_protections::normalize_site_host(&t.url).as_deref()
+                == Some(host.as_str())
+        });
+        let forget = !still_open
+            && state
+                .policies()
+                .site_protections()
+                .lock()
+                .ok()
+                .is_some_and(|map| map.should_forget(&host));
+        if forget {
+            crate::privacy::forget_site::clear_site_data(&app, &host);
+        }
+    }
     if restore_focus {
         crate::window::webview_manager::focus_active_content_webview(&app, &window_id)?;
     }

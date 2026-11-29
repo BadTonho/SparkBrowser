@@ -9,6 +9,7 @@ pub const SMART_SCREEN_KEY: &str = "smart_screen_enabled";
 pub const TRACKING_CLEANING_KEY: &str = "tracking_cleaning_v1";
 pub const GPC_KEY: &str = "global_privacy_control_v1";
 pub const SHIELD_EXCEPTIONS_KEY: &str = "shield_exceptions_v1";
+pub const SITE_PROTECTIONS_KEY: &str = "site_protections_v1";
 pub const ADBLOCK_SHIELD_KEY: &str = "adblock_shield_enabled";
 pub const AUTO_SKIP_ADS_KEY: &str = "auto_skip_ads_enabled";
 pub const BACKUP_SYNC_CONFIG_KEY: &str = "backup_sync_config_v1";

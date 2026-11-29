@@ -37,16 +37,32 @@ pub(super) fn navigation(app: &AppHandle, url: &Url) {
     }
     let name = url.path().trim_matches('/');
     let reason = query("reason").unwrap_or_default();
-    if !matches!(name, "shield" | "auto-skip" | "dismiss")
-        || (name != "dismiss" && (session.presentation.busy || value.is_none()))
-    {
+    let is_bool_action = matches!(
+        name,
+        "shield"
+            | "auto-skip"
+            | "site-shields"
+            | "site-trackers"
+            | "site-scripts"
+            | "site-fingerprinting"
+            | "site-forget"
+    );
+    let is_cookie_action = name == "site-cookies"
+        && matches!(reason.as_str(), "block_third_party" | "allow_all" | "block_all");
+    let is_nav_action = matches!(name, "open-filter-lists" | "open-global-settings");
+    let is_dismiss =
+        name == "dismiss" && matches!(reason.as_str(), "escape" | "tab" | "outside" | "trigger");
+    if !(is_bool_action || is_cookie_action || is_nav_action || is_dismiss) {
         return;
     }
-    if name == "dismiss" && !matches!(reason.as_str(), "escape" | "tab" | "outside" | "trigger") {
+    if is_bool_action && (session.presentation.busy || value.is_none()) {
+        return;
+    }
+    if is_cookie_action && session.presentation.busy {
         return;
     }
     session.sequence = sequence;
-    session.closing = name == "dismiss";
+    session.closing = is_dismiss || is_nav_action;
     let event = action(session, name, value, &reason);
     drop(inner);
     // The shell hides the WebView after delivery, rather than interrupting its

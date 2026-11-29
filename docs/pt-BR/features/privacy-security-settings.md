@@ -28,4 +28,4 @@ A configuração de pop-ups controla se páginas web podem abrir destinos HTTP o
 
 O escudo contra rastreadores e as decisões salvas de permissões de sites também ficam nesta categoria. As permissões de sites abrangem os tipos de permissão expostos pela plataforma e pelo runtime do navegador atual.
 
-O painel **Proteção** salva separadamente as opções **Adblock** e **Auto skip ads** de cada perfil do navegador. O Spark restaura as duas escolhas quando você reabre o navegador.
+O painel **Proteção** exibe controles por site para o domínio ativo (proteções ativadas/desativadas para o site, contador por site, bloqueio de rastreadores e anúncios, bloqueio de scripts, bloqueio de impressões digitais, bloqueio de cookies de terceiros ou todos, limpeza automática de cookies ao fechar o site e **Auto skip ads** no YouTube), além de atalhos diretos para **Listas de filtros** (EasyList, EasyPrivacy e NoCoin) e **Configurações globais**. Todas as escolhas por site e globais são mantidas após reiniciar.

@@ -5,8 +5,10 @@ pub mod content_filter_linux;
 pub mod cosmetic;
 pub mod filter_lists;
 pub mod forced_dark;
+pub mod forget_site;
 pub mod gpc;
 pub mod https_only;
+pub mod site_protections;
 pub mod tracking_parameters;
 #[cfg(windows)]
 pub mod windows_filter;

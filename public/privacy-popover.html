@@ -1,15 +1,117 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Protection</title><link rel="stylesheet" href="./overlays/privacy-popover.css" /></head>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protection</title>
+  <link rel="stylesheet" href="./overlays/privacy-popover.css" />
+</head>
 <body>
   <section id="privacy-popover" role="dialog" aria-modal="false" tabindex="-1" hidden>
-    <h2 id="privacy-title"></h2>
-    <label class="option"><span><strong id="adblock-label"></strong><small id="blocked-count"></small></span>
-      <input type="checkbox" role="switch" id="adblock" data-testid="privacy-adblock" /></label>
-    <label class="option"><span><strong id="auto-skip-label"></strong><small id="auto-skip-description"></small></span>
-      <input type="checkbox" role="switch" id="auto-skip" data-testid="privacy-auto-skip" /></label>
+    <header class="shield-header">
+      <div class="site-identity">
+        <span class="site-badge" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 4.5 7.5 8 9 3.5-1.5 8-4.5 8-9V6l-8-3Z" /></svg>
+        </span>
+        <div class="site-copy">
+          <h2 id="privacy-title"></h2>
+          <p id="site-status" class="site-status"></p>
+        </div>
+      </div>
+      <input type="checkbox" role="switch" id="site-shields" class="switch-lg" data-testid="privacy-site-shields" />
+    </header>
+
+    <div class="counter-card">
+      <span id="counter-number" class="counter-number">0</span>
+      <span id="counter-caption" class="counter-caption"></span>
+    </div>
+
+    <details id="advanced-section" class="advanced-section" open>
+      <summary class="advanced-summary">
+        <span class="advanced-title-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
+          <span id="advanced-label"></span>
+        </span>
+        <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+      </summary>
+
+      <div class="advanced-body">
+        <label class="option">
+          <span class="option-main">
+            <span class="option-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-2a2 2 0 0 0-2-2h-1" /></svg>
+            </span>
+            <span class="option-text">
+              <strong id="adblock-label"></strong>
+              <small id="blocked-count"></small>
+            </span>
+          </span>
+          <input type="checkbox" role="switch" id="adblock" data-testid="privacy-adblock" />
+        </label>
+
+        <label class="option site-only" id="row-scripts">
+          <span class="option-main">
+            <span class="option-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></svg>
+            </span>
+            <span class="option-text"><strong id="scripts-label"></strong></span>
+          </span>
+          <input type="checkbox" role="switch" id="site-scripts" data-testid="privacy-scripts" />
+        </label>
+
+        <label class="option site-only" id="row-fingerprinting">
+          <span class="option-main">
+            <span class="option-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2M17.29 21.02c.12-.6.43-2.3.5-3.02M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M8.65 22c.21-.66.45-1.32.57-2M14 13.12c0 2.38 0 6.38-1 8.88M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2" /></svg>
+            </span>
+            <span class="option-text"><strong id="fingerprinting-label"></strong></span>
+          </span>
+          <input type="checkbox" role="switch" id="site-fingerprinting" data-testid="privacy-fingerprinting" />
+        </label>
+
+        <div class="option option-select site-only" id="row-cookies">
+          <span class="option-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" /><path d="M8.5 8.5v.01M16 15.5v.01M12 12v.01M11 17v.01M7 14v.01" /></svg>
+          </span>
+          <select id="site-cookies" data-testid="privacy-cookies">
+            <option value="block_third_party" id="opt-cookies-3p"></option>
+            <option value="allow_all" id="opt-cookies-allow"></option>
+            <option value="block_all" id="opt-cookies-block"></option>
+          </select>
+        </div>
+
+        <label class="option site-only" id="row-forget">
+          <span class="option-main">
+            <span class="option-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+            </span>
+            <span class="option-text"><strong id="forget-label"></strong></span>
+          </span>
+          <input type="checkbox" role="switch" id="site-forget" data-testid="privacy-forget" />
+        </label>
+
+        <label class="option">
+          <span class="option-main">
+            <span class="option-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4" /><line x1="19" y1="5" x2="19" y2="19" /></svg>
+            </span>
+            <span class="option-text">
+              <strong id="auto-skip-label"></strong>
+              <small id="auto-skip-description"></small>
+            </span>
+          </span>
+          <input type="checkbox" role="switch" id="auto-skip" data-testid="privacy-auto-skip" />
+        </label>
+      </div>
+    </details>
+
     <p id="privacy-error" role="alert" hidden></p>
+
+    <footer class="shield-footer">
+      <button type="button" id="open-filter-lists" class="footer-pill" data-testid="privacy-filter-lists"></button>
+      <button type="button" id="open-global-settings" class="footer-pill" data-testid="privacy-global-settings"></button>
+    </footer>
   </section>
   <script src="./overlays/privacy-popover.js" defer></script>
-</body></html>
+</body>
+</html>

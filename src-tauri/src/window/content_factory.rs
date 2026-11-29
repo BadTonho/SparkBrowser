@@ -171,6 +171,15 @@ pub(super) fn create_tab_webview(
                 .gpc_settings()
                 .lock()
                 .map_err(|e| e.to_string())?,
+        ))
+        .initialization_script(crate::privacy::site_protections::build_fingerprint_script(
+            shield_enabled,
+            &*app
+                .state::<BrowserState>()
+                .policies()
+                .site_protections()
+                .lock()
+                .map_err(|e| e.to_string())?,
         ));
 
     // Opt-in workspace isolation gives every tab's WebView its own data folder.

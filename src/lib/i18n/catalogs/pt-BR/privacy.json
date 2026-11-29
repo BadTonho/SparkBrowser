@@ -16,5 +16,21 @@
   "privacy.adblock": "Adblock",
   "privacy.auto_skip": "Auto skip ads",
   "privacy.auto_skip_description": "YouTube: pula quando o botão estiver disponível",
-  "privacy.blocked": "{count} navegações bloqueadas"
+  "privacy.blocked": "{count} navegações bloqueadas",
+  "privacy.site_protections_up": "Proteções ativadas para este site",
+  "privacy.site_protections_down": "Proteções desativadas para este site",
+  "privacy.global_protections": "Proteção global",
+  "privacy.blocked_summary": "rastreadores, anúncios e outros conteúdos bloqueados",
+  "privacy.advanced_controls": "Opções avançadas",
+  "privacy.block_trackers_ads": "Bloquear rastreadores e anúncios",
+  "privacy.block_scripts": "Bloquear scripts",
+  "privacy.block_fingerprinting": "Bloquear impressões digitais",
+  "privacy.cookies_block_third_party": "Bloquear cookies de terceiros",
+  "privacy.cookies_allow_all": "Permitir todos os cookies",
+  "privacy.cookies_block_all": "Bloquear todos os cookies",
+  "privacy.forget_on_close": "Esqueça de mim quando fechar este site",
+  "privacy.filter_lists": "Listas de filtros",
+  "privacy.global_settings": "Configurações globais",
+  "privacy.filter_lists_description": "Listas de bloqueio de rede e anúncios ativas, atualizadas automaticamente em segundo plano.",
+  "privacy.filter_lists_rules": "{count} regras"
 }
