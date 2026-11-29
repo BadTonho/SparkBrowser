@@ -2,7 +2,7 @@
 
 ## New features
 
-- Apply the selected window background, including Liquid glass, to the tab, address and action bars in **Appearance & Layout**.
+- Apply the selected window background, including Liquid glass, to the tab, address, bookmarks and action bars in **Appearance & Layout**.
 - Move the browser's action buttons from the top toolbar to the right sidebar in **Quick Settings**. Both positions share your enabled buttons and custom order. The sidebar keeps the settings gear at the bottom.
 - Expanded the **Protection** popover with per-site controls: shields toggle for the active domain, per-site blocked counter, **Block scripts**, **Block fingerprinting**, **Block third-party / all cookies**, **Forget me when I close this site**, active **Filter lists** status in Settings, and a **Global settings** shortcut.
 - Added a **Custom color** swatch alongside the built-in presets in **Settings → Appearance & Layout → Color palette**, allowing any custom accent color across the browser and the New Tab page.

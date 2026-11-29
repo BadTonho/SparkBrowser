@@ -319,11 +319,13 @@ html[data-theme="light"][data-window-style="solid"],
   }
 
   & .h-tabbar,
-  & .titlebar {
+  & .titlebar,
+  & .bookmark-bar {
     & .tab-title,
     & .omnibox-input,
     & .ws-name,
-    & .brand {
+    & .brand,
+    & .bookmark-title {
       text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
     }
 
@@ -380,12 +382,14 @@ html[data-theme="light"][data-window-style="solid"],
   /* The ordinary tab strip is above the title bar. In split view it moves below
      the title bar and any in-flow notices or bookmarks. */
   & .horizontal-tabs-host:not(.below-address) .h-tabbar,
+  & .titlebar:has(+ .bookmark-bar),
   & .browser-chrome:has(> .below-address):not(:has(> :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller))) > .titlebar {
     --browser-bar-bottom-edge: transparent;
     --browser-bar-bottom-glow: transparent;
   }
 
   & .horizontal-tabs-host:not(.below-address) + .titlebar,
+  & .titlebar + .bookmark-bar,
   & .browser-chrome:not(:has(> :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller))) > .below-address .h-tabbar,
   & .browser-chrome:has(> .titlebar):is(:has(> .below-address), :not(:has(> :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller)))) + .browser-body > .browser-bar-surface {
     --browser-bar-top-glow: transparent;

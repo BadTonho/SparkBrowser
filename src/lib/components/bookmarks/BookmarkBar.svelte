@@ -51,7 +51,7 @@
   let openFolderBookmarks = $derived(($bookmarksByFolder.get(openFolderId) ?? []));
 </script>
 
-<nav class="bookmark-bar" aria-label={$t("bookmarks.bookmarks_9631")} oncontextmenu={showEmptyContextMenu}>
+<nav class="bookmark-bar browser-bar-surface" aria-label={$t("bookmarks.bookmarks_9631")} oncontextmenu={showEmptyContextMenu}>
   <div class="bookmark-list">
     {#each rootBookmarks as item (item.id)}
       <button
@@ -122,8 +122,10 @@
     align-items: center;
     padding: 0 10px;
     overflow: hidden;
-    background: var(--bg-glass-primary);
-    border-bottom: 1px solid var(--border-subtle);
+    background: var(--browser-bar-bg, var(--bg-glass-primary));
+    backdrop-filter: var(--browser-bar-filter, blur(20px));
+    -webkit-backdrop-filter: var(--browser-bar-filter, blur(20px));
+    border-bottom: 1px solid var(--browser-bar-bottom-edge, var(--browser-bar-edge, var(--border-subtle)));
   }
 
   .bookmark-list {
@@ -165,10 +167,12 @@
     padding: 6px;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    background: var(--bg-glass-primary);
+    background: var(--browser-bar-bg, var(--bg-glass-primary));
+    backdrop-filter: var(--browser-bar-filter, blur(20px));
+    -webkit-backdrop-filter: var(--browser-bar-filter, blur(20px));
     color: var(--text-primary);
     box-shadow: 0 12px 36px rgba(0, 0, 0, .38);
-    backdrop-filter: blur(var(--overlay-backdrop-blur, 16px));
+    border-color: var(--window-surface-edge, var(--border-subtle));
   }
   .folder-menu-heading { padding: 7px 8px; color: var(--text-muted); font-size: 10px; font-weight: 700; }
   .folder-menu-item, .folder-menu-manage { width: 100%; display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: var(--radius-sm); color: var(--text-primary); text-align: left; font-size: 11px; }
