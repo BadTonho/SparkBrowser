@@ -23,6 +23,8 @@
 - Redesigned **Workspaces & Theme** and **Account containers** in Settings with an inline container creator, color-accented workspace cards, live workspace preview, a 1-click icon picker, and compact color swatches with presets.
 - History (both in a tab and in the pop-up panel) now automatically loads older entries as you scroll near the bottom instead of requiring clicks on **Load more**, keeping a retry button only if a load fails.
 - The History pop-up now slides in from the left edge when opening and slides back out to the left when closing (respecting reduced motion).
+- Styled the **Resident tab limit** control in Performance settings as a bordered numeric stepper with `−` and `+` buttons.
+- Arranged browser profiles in Settings as vertical cards in a responsive grid (including the **New profile** card), with compact action buttons and inline renaming by clicking the profile name.
 
 ## Fixes
 
@@ -40,3 +42,4 @@
 - Fixed toggling per-workspace isolation logging a normal page reload as an error instead of an informational entry, and clarified late hover-card screenshot messages in the error log.
 - Fixed the sticky header on the History tab (`spark://history`) appearing transparent while scrolling in Glass / Liquid glass modes so scrolled entries no longer bleed behind the title, search bar and Clear all button.
 - Improved the contrast of the History pop-up surface and its **Clear all** and close (`×`) buttons in Glass / Liquid glass modes so the toolbar behind the pop-up no longer bleeds through.
+- Fixed dropdown menus in Settings (such as DNS over HTTPS and History retention) rendering white text on a white background in dark mode.

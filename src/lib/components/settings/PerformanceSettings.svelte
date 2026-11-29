@@ -59,7 +59,33 @@ async function removeDomain(domain: string) {
 
   <div class="setting-row" id="setting-resident-limit" tabindex="-1">
     <div class="row-text"><span class="row-label">{$t("settings.resident_tab_limit_9a94")}</span><span class="row-desc">{$t("settings.keep_up_to_this_many_webviews_awake_active_pinned_loading_media_download_9f92")}</span></div>
-    <input type="number" min="1" max="100" step="1" disabled={$autoHibernateMode === "off"} value={$residentTabLimit} aria-label={$t("settings.resident_tab_limit_e214")} onchange={event => setResidentTabLimit(Number(event.currentTarget.value))} />
+    <div class="number-stepper" class:disabled={$autoHibernateMode === "off"}>
+      <button
+        type="button"
+        class="stepper-btn"
+        aria-label="-"
+        disabled={$autoHibernateMode === "off" || $residentTabLimit <= 1}
+        onclick={() => setResidentTabLimit(Math.max(1, $residentTabLimit - 1))}
+      >−</button>
+      <input
+        type="number"
+        class="stepper-input"
+        min="1"
+        max="100"
+        step="1"
+        disabled={$autoHibernateMode === "off"}
+        value={$residentTabLimit}
+        aria-label={$t("settings.resident_tab_limit_e214")}
+        onchange={event => setResidentTabLimit(Number(event.currentTarget.value))}
+      />
+      <button
+        type="button"
+        class="stepper-btn"
+        aria-label="+"
+        disabled={$autoHibernateMode === "off" || $residentTabLimit >= 100}
+        onclick={() => setResidentTabLimit(Math.min(100, $residentTabLimit + 1))}
+      >+</button>
+    </div>
   </div>
 
   <div class="setting-row" id="setting-auto-hibernate" tabindex="-1">
@@ -118,6 +144,58 @@ async function removeDomain(domain: string) {
 </section>
 
 <style>
+  .number-stepper {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 2px;
+    gap: 2px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.2);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .number-stepper:focus-within {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  }
+  .number-stepper.disabled { opacity: 0.45; }
+  .stepper-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.04);
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .stepper-btn:hover:not(:disabled) {
+    background: var(--bg-glass-hover);
+    color: var(--text-primary);
+  }
+  .stepper-btn:disabled { opacity: 0.35; cursor: default; }
+  .stepper-input {
+    width: 44px;
+    height: 28px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .stepper-input::-webkit-inner-spin-button,
+  .stepper-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  :global(html[data-theme="light"]) .number-stepper { background: rgba(0, 0, 0, 0.04); }
+  :global(html[data-theme="light"]) .stepper-btn { background: rgba(0, 0, 0, 0.04); }
   .domain-editor { display: grid; gap: 6px; min-width: min(320px, 48%); }
   .domain-editor form { display: flex; gap: 6px; }
   .domain-editor input { min-width: 0; width: 100%; }

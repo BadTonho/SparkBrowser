@@ -57,6 +57,6 @@
   "profiles.badge_default": "Principal",
   "profiles.badge_startup": "Abre ao iniciar",
   "profiles.badge_locked": "Com bloqueio",
-  "profiles.default_meta": "O perfil original do Spark. Ele instala as atualizações e não pode ser renomeado nem apagado.",
+  "profiles.default_meta": "O perfil original",
   "profiles.created_on": "Criado em {date}"
 }

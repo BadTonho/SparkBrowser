@@ -110,7 +110,24 @@
                 <ProfileAvatar name={label(profile)} avatar={profile.avatar} />
                 <div class="row-text profile-text">
                   <div class="profile-title">
-                    <span class="row-label" data-testid="profile-name">{label(profile)}</span>
+                    {#if !profile.is_default}
+                      <button
+                        class="profile-name-btn"
+                        type="button"
+                        disabled={$profilesBusy}
+                        title={$t("profiles.rename")}
+                        aria-label={`${label(profile)} — ${$t("profiles.rename")}`}
+                        onclick={() => { deleting = null; renaming = { id: profile.id, value: profile.name }; }}
+                        data-testid="profile-rename"
+                      >
+                        <span class="row-label" data-testid="profile-name">{label(profile)}</span>
+                        <svg class="profile-edit-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="M11.333 2a1.886 1.886 0 0 1 2.667 2.667L5.667 13 2 14l1-3.667L11.333 2Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </button>
+                    {:else}
+                      <span class="row-label" data-testid="profile-name">{label(profile)}</span>
+                    {/if}
                     <span class="profile-badges">
                       {#if isCurrent}<span class="profile-badge current" data-testid="profile-current">{$t("profiles.current_badge")}</span>{/if}
                       {#if profile.is_default}<span class="profile-badge" data-testid="profile-default">{$t("profiles.badge_default")}</span>{/if}
@@ -125,24 +142,21 @@
                 {#if !isCurrent}
                   <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => void openProfileWindow(profile.id)} data-testid="profile-open">{$t("profiles.open")}</button>
                 {/if}
-                {#if !profile.is_default}
-                  <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => { deleting = null; renaming = { id: profile.id, value: profile.name }; }} data-testid="profile-rename">{$t("profiles.rename")}</button>
-                  {#if !isCurrent}
-                    <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => { renaming = null; deleting = { id: profile.id, typed: "" }; }} data-testid="profile-delete">{$t("profiles.delete")}</button>
-                  {/if}
+                {#if !profile.is_default && !isCurrent}
+                  <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => { renaming = null; deleting = { id: profile.id, typed: "" }; }} data-testid="profile-delete">{$t("profiles.delete")}</button>
                 {/if}
               </div>
             {/if}
           </div>
           {#if deleting?.id === profile.id}
-            <div class="setting-row" data-testid="profile-delete-confirm">
+            <div class="setting-row profile-delete-row" data-testid="profile-delete-confirm">
               <div class="row-text">
                 <span class="row-label">{$t("profiles.delete_title", { name: profile.name })}</span>
                 <span class="row-desc">{$t("profiles.delete_warning")}</span>
                 <label class="row-desc" for={`profile-delete-${profile.id}`}>{$t("profiles.delete_type")}</label>
                 <input id={`profile-delete-${profile.id}`} type="text" maxlength="40" autocomplete="off" spellcheck="false" bind:value={deleting.typed}
                   disabled={$profilesBusy} data-testid="profile-delete-input" />
-                <div>
+                <div class="confirm-buttons">
                   <button class="pill-action" type="button" disabled={$profilesBusy || deleting.typed.trim() !== profile.name} onclick={() => void confirmDelete(profile)} data-testid="profile-delete-submit">{$t("profiles.delete_confirm")}</button>
                   <button class="pill-action" type="button" onclick={() => (deleting = null)}>{$t("profiles.cancel")}</button>
                 </div>
@@ -150,18 +164,21 @@
             </div>
           {/if}
         {/each}
-      </div>
 
-      <div class="setting-row" id="setting-profile-new" tabindex="-1" data-testid="profile-new">
-        <div class="row-text">
-          <span class="row-label">{$t("profiles.new_label")}</span>
-          <span class="row-desc">{$t("profiles.new_description", { count: list.items.length, max: list.max })}</span>
+        <div class="setting-row profile-new-card" id="setting-profile-new" tabindex="-1" data-testid="profile-new">
+          <div class="new-profile-icon" aria-hidden="true">+</div>
+          <div class="row-text profile-text">
+            <span class="row-label">{$t("profiles.new_label")}</span>
+            <span class="row-desc">{$t("profiles.new_description", { count: list.items.length, max: list.max })}</span>
+          </div>
+          <div class="profile-actions">
+            <button class="pill-action" type="button" disabled={$profilesBusy || list.items.length >= list.max} data-testid="profile-create"
+              aria-haspopup="dialog" data-profile-create-key={formKey} data-profile-create-request={reply?.request}
+              data-profile-create-error={reply?.error ?? undefined} use:receiveProfile onclick={() => { if (!projected) creating = true; }}>
+              {$t("profiles.create")}
+            </button>
+          </div>
         </div>
-        <button class="pill-action" type="button" disabled={$profilesBusy || list.items.length >= list.max} data-testid="profile-create"
-          aria-haspopup="dialog" data-profile-create-key={formKey} data-profile-create-request={reply?.request}
-          data-profile-create-error={reply?.error ?? undefined} use:receiveProfile onclick={() => { if (!projected) creating = true; }}>
-          {$t("profiles.create")}
-        </button>
       </div>
     </div>
 
@@ -194,13 +211,43 @@
   input[type="text"] { min-width: 0; width: min(320px, 100%); padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border-subtle); background: var(--bg-glass-elevated); color: var(--text-primary); font-size: 12px; font-family: inherit; }
   input[type="text"]:disabled { opacity: 0.6; }
   form.row-text, .row-text { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-  .profile-list { display: flex; flex-direction: column; gap: 8px; }
-  .profile-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .profile-text { gap: 4px; min-width: 0; }
-  .profile-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
-  .profile-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .profile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: stretch; }
+  .profile-row, .profile-new-card {
+    flex-direction: column; align-items: center; justify-content: space-between; text-align: center;
+    gap: 12px; padding: 20px 16px 14px; min-height: 224px; border-radius: 14px;
+    transition: border-color 0.16s ease, transform 0.14s ease, background 0.16s ease;
+  }
+  .profile-row:hover, .profile-new-card:hover { transform: translateY(-1px); }
+  .profile-row :global(.profile-avatar) { width: 68px; height: 68px; font-size: 24px; }
+  .profile-identity { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; min-width: 0; }
+  .profile-text { align-items: center; text-align: center; gap: 6px; width: 100%; min-width: 0; }
+  .profile-title { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+  .profile-title :global(.row-label), .profile-new-card :global(.row-label) { font-size: 16px; }
+  .profile-name-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    max-width: 100%; padding: 2px 7px; border: 1px solid transparent; border-radius: 7px;
+    background: transparent; color: var(--text-primary); cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+  }
+  .profile-name-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); border-color: var(--border-subtle); }
+  .profile-name-btn:disabled { opacity: 0.6; cursor: default; }
+  .profile-edit-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--text-muted); opacity: 0.75; transition: color 0.14s ease, opacity 0.14s ease; }
+  .profile-name-btn:hover:not(:disabled) .profile-edit-icon { color: var(--text-primary); opacity: 1; }
+  .profile-badges { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
   .profile-badge { padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border-subtle); background: var(--bg-glass-elevated); color: var(--text-secondary); font-size: 10.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
   .profile-badge.current { border-color: transparent; background: var(--accent-primary); color: var(--accent-foreground); }
   .profile-row.current { border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent); background: color-mix(in srgb, var(--accent-primary) 6%, var(--settings-row-bg)); }
-  .profile-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .profile-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+  .profile-actions:empty { display: none; }
+  .profile-actions :global(.pill-action),
+  .profile-row form :global(.pill-action) { min-height: 26px; padding: 0 11px; font-size: 11.5px; }
+  .profile-row form.row-text { align-items: center; width: 100%; }
+  .profile-row form.row-text > div, .confirm-buttons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .profile-delete-row { grid-column: 1 / -1; }
+  .profile-new-card { border-style: dashed; background: rgba(255, 255, 255, 0.015); }
+  .new-profile-icon {
+    width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center;
+    border: 1px dashed var(--border-subtle); background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary); font-size: 28px; font-weight: 500; line-height: 1;
+  }
 </style>

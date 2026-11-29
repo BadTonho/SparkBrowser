@@ -57,6 +57,6 @@
   "profiles.badge_default": "Main",
   "profiles.badge_startup": "Opens at start-up",
   "profiles.badge_locked": "App lock",
-  "profiles.default_meta": "The original Spark profile. It installs updates and cannot be renamed or deleted.",
+  "profiles.default_meta": "Original profile",
   "profiles.created_on": "Created on {date}"
 }

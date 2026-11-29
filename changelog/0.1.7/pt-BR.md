@@ -23,6 +23,9 @@
 - Visual de **Workspaces e tema** e **Contêineres de contas** redesenhado nas Configurações, com criação inline de contêineres, cartões de workspace com faixa de cor, prévia ao vivo, seletor visual de ícones com 1 clique e seletores compactos de cores com combinações prontas.
 - O Histórico (tanto em guia quanto no pop-up) agora carrega registros mais antigos automaticamente ao rolar perto do fim da lista em vez de exigir cliques em **Carregar mais**, mantendo o botão apenas como alternativa se ocorrer erro.
 - O pop-up do Histórico agora entra deslizando da esquerda para a direita ao abrir e sai deslizando para a esquerda ao fechar (respeitando movimento reduzido).
+- Estilizado o controle de **Limite de abas residentes** nas configurações de Desempenho como um seletor numérico com borda e botões `−` e `+`.
+- Perfis nas Configurações reorganizados em blocos verticais em grade responsiva (incluindo o cartão de **Novo perfil**), com botões de ação compactos e renomeação direta ao clicar no nome do perfil.
+- Perfis nas Configurações reorganizados em blocos verticais em grade responsiva (incluindo o cartão de **Novo perfil**), com botões de ação compactos e renomeação direta ao clicar no nome do perfil.
 
 ## Correções
 
@@ -40,3 +43,4 @@
 - Corrigido o registro da recarga normal de páginas ao alternar o isolamento por workspace, que aparecia como erro em vez de informação no log, e melhorada a mensagem de capturas tardias de prévia de abas.
 - Corrigido o cabeçalho fixo da guia de Histórico (`spark://history`), que ficava transparente ao rolar nos modos Vidro e Vidro líquido e deixava os itens passarem atrás do título, da busca e do botão Limpar tudo.
 - Melhorado o contraste do fundo do Histórico em pop-up e dos botões **Limpar tudo** e fechar (`×`) nos modos Vidro e Vidro líquido para evitar que a barra atrás do painel atravesse o cabeçalho.
+- Corrigida a legibilidade dos menus suspensos nas Configurações (como DNS sobre HTTPS e retenção de histórico), que exibiam texto claro sobre fundo branco no tema escuro.

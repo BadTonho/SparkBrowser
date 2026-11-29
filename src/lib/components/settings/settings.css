@@ -663,6 +663,27 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   }
 
+  :where(.settings-modal) select {
+    color-scheme: var(--settings-control-scheme);
+  }
+
+  :where(.settings-modal) select option {
+    background-color: #1c1c1f;
+    color: #f5f5f5;
+  }
+
+  html[data-theme="light"] :where(.settings-modal) select option {
+    background-color: #ffffff;
+    color: #171717;
+  }
+
+  :where(.settings-modal) select option:checked,
+  :where(.settings-modal) select option:hover,
+  :where(.settings-modal) select option:focus {
+    background-color: var(--accent-primary, #e5e5e5);
+    color: var(--accent-foreground, #111111);
+  }
+
   :where(.settings-modal) .engine-select {
     flex: 0 0 auto;
     min-width: 150px;
@@ -675,18 +696,6 @@
     color-scheme: var(--settings-control-scheme);
     font-size: 12.5px;
     font-weight: 600;
-  }
-
-  :where(.settings-modal) .engine-select option {
-    background-color: var(--bg-glass-elevated);
-    color: var(--text-primary);
-  }
-
-  :where(.settings-modal) .engine-select option:checked,
-  :where(.settings-modal) .engine-select option:hover,
-  :where(.settings-modal) .engine-select option:focus {
-    background-color: #e5e5e5;
-    color: #111111;
   }
 
   :where(.settings-modal) .shortcuts-grid {
