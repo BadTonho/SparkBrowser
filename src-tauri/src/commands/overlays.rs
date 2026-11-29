@@ -102,6 +102,7 @@ pub async fn set_suggestions_popover(
     session_id: u64,
     presentation: Option<crate::window::suggestions_popover::Presentation>,
     restore_focus: bool,
+    animate_close: Option<bool>,
 ) -> Result<(), String> {
     let _operation = state.session().operation().await;
     crate::window::suggestions_popover::set(
@@ -111,6 +112,7 @@ pub async fn set_suggestions_popover(
         session_id,
         presentation,
         restore_focus,
+        animate_close.unwrap_or(false),
     )
 }
 

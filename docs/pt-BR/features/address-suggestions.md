@@ -2,6 +2,8 @@
 
 Clicar na barra de endereço, ou digitar nela, mostra uma lista de sugestões logo abaixo.
 
+A lista da barra de endereço se abre de cima para baixo com um leve rebote e se recolhe para cima ao fechar. Os resultados podem mudar enquanto você digita sem repetir a animação. Com movimento reduzido ativado, ela abre e fecha imediatamente.
+
 ## O que a lista mostra
 
 - **Ao focar (nada digitado):** os sites visitados mais recentemente, uma linha por endereço, para voltar com um clique.

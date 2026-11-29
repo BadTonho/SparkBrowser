@@ -7,6 +7,8 @@
 
 ## Improvements
 
+- Address bar suggestions open and close with a short elastic animation.
+
 - The Settings search field stretches open and springs back to its icon when closed.
 
 - Liquid glass outlines the whole browser when the window is restored.

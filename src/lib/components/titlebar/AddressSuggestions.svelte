@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "../../i18n";
-  import { suggestionState, suggestionsSession, beginSuggestionsSession, endSuggestionsSession, closeSuggestions, chooseSuggestion } from "../../stores/addressSuggestionsStore";
+  import { suggestionState, suggestionsSession, beginSuggestionsSession, endSuggestionsSession, closeSuggestions, chooseSuggestion, type SuggestionState } from "../../stores/addressSuggestionsStore";
   import { defaultSearchEngine, getSearchEngineLabel } from "../../stores/searchEngineStore";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { mountPanelHost } from "../panels/panel-host";
@@ -16,8 +16,11 @@
   let width = $state(0);
   const engine = $derived(getSearchEngineLabel($defaultSearchEngine));
   const visible = $derived($suggestionState.open && $suggestionState.items.length > 0);
+  let inlineSnapshot = $state.raw<SuggestionState | null>(null);
+  const inlineExiting = $derived(!native && !visible && inlineSnapshot !== null);
+  const renderedState = $derived(visible ? $suggestionState : inlineSnapshot ?? $suggestionState);
   // In the app the list is drawn by a native popover: the session starts when there is something to list and ends when not.
-  const present = $derived(native ? Boolean($suggestionsSession) : visible);
+  const present = $derived(native ? Boolean($suggestionsSession) : visible || inlineExiting);
 
   // In the page layout (outside the app) the list lines up with the address bar it belongs to.
   function measure() {
@@ -28,7 +31,18 @@
     width = Math.round(rect.width);
   }
   $effect(() => {
-    if (!native) { if (visible) measure(); return; }
+    if (!native) {
+      if (visible) {
+        inlineSnapshot = $suggestionState;
+        measure();
+      } else if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        const timer = window.setTimeout(() => { inlineSnapshot = null; }, 130);
+        return () => window.clearTimeout(timer);
+      } else {
+        inlineSnapshot = null;
+      }
+      return;
+    }
     if (visible && !$suggestionsSession) {
       const anchor = document.querySelector(".omnibox-wrapper");
       if (anchor instanceof HTMLElement) beginSuggestionsSession(anchor);
@@ -47,7 +61,7 @@
     const stop = mountPanelHost(node, true, {
       id: "suggestions",
       sessionStore: suggestionsSession,
-      close: async () => { closeSuggestions(); },
+      close: async (_restore, immediate) => { closeSuggestions(!immediate); },
       set: setSuggestionsPopover,
       listen: onSuggestionsPopoverAction,
     });
@@ -66,8 +80,8 @@
 {#if present}
   <!-- In the app this wrapper keeps the real markup off screen; only the inner element is copied into the popover. -->
   <div class:address-suggestions-controller={native} aria-hidden={native ? "true" : undefined}>
-  <div class="address-suggestions" use:host>
-    {#if visible}
+  <div class="address-suggestions" class:inline-suggestions={!native} class:suggestions-exiting={inlineExiting} inert={inlineExiting} use:host>
+    {#if visible || inlineExiting}
       <div
         id="address-suggestions-list"
         class="suggestion-panel"
@@ -75,17 +89,17 @@
         aria-label={$t("titlebar.suggestions_label")}
         style:margin-left={native ? undefined : `${left}px`}
         style:width={native ? undefined : `${width}px`}
-        style:min-height={native ? undefined : `${$suggestionState.rows * ROW_HEIGHT + 12}px`}
+        style:min-height={native ? undefined : `${renderedState.rows * ROW_HEIGHT + 12}px`}
       >
-        {#each $suggestionState.items as item, index (item.id)}
+        {#each renderedState.items as item, index (item.id)}
           <!-- mousedown is cancelled so the address bar keeps focus while a row is clicked. -->
           <button
             type="button"
             id="address-suggestion-{index}"
             class="suggestion"
-            class:highlighted={index === $suggestionState.selected}
+            class:highlighted={index === renderedState.selected}
             role="option"
-            aria-selected={index === $suggestionState.selected}
+            aria-selected={index === renderedState.selected}
             onmousedown={(event) => event.preventDefault()}
             onclick={() => void chooseSuggestion(item)}
           >

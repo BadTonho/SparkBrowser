@@ -402,7 +402,7 @@ pub fn sync<P: Panel>(app: &AppHandle, state: &BrowserState) -> Result<(), Strin
     Ok(())
 }
 
-/// Close a settings session after its exit animation, without hiding a newer session.
+/// Close a popover after its exit animation, without hiding a newer session.
 pub fn close_animated<P: Panel>(
     app: &AppHandle,
     session_id: u64,

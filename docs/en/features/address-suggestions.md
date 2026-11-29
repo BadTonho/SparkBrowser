@@ -2,6 +2,8 @@
 
 Clicking the address bar, or typing in it, shows a list of suggestions right below it.
 
+The address bar list unfolds downward with a small rebound and springs back up when dismissed. Results can update as you type without replaying the animation. With reduced motion enabled, the list opens and closes immediately.
+
 ## What the list shows
 
 - **Just focused (nothing typed):** the sites visited most recently, one row per address, so it is one click to go back.

@@ -35,11 +35,12 @@ export function beginSuggestionsSession(anchor: HTMLElement): void {
   suggestionsSession.set({ id: ++sessionCounter, anchor });
 }
 
-export function endSuggestionsSession(): void {
+export function endSuggestionsSession(animate = true): void {
   const session = get(suggestionsSession);
   if (!session) return;
   suggestionsSession.set(null);
-  void setSuggestionsPopover(false, session.id).catch(logIgnored);
+  const animateClose = animate && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  void setSuggestionsPopover(false, session.id, undefined, false, animateClose).catch(logIgnored);
 }
 
 const DEBOUNCE_MS = 70;
@@ -101,8 +102,8 @@ export function requestSuggestions(query: string, immediate = false): void {
   else timer = setTimeout(() => void compute(query, run), DEBOUNCE_MS);
 }
 
-export function closeSuggestions(): void {
-  endSuggestionsSession();
+export function closeSuggestions(animate = true): void {
+  endSuggestionsSession(animate);
   generation++;
   termsFor.clear();
   if (timer) clearTimeout(timer);

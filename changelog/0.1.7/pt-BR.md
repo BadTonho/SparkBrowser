@@ -7,6 +7,8 @@
 
 ## Melhorias
 
+- As sugestões da barra de endereço abrem e fecham com uma breve animação elástica.
+
 - A busca das Configurações se estica ao abrir e volta ao ícone com uma animação elástica ao fechar.
 
 - O Vidro líquido contorna todo o navegador quando a janela está restaurada.

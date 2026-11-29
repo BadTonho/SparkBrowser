@@ -17,6 +17,46 @@
   -webkit-backdrop-filter: var(--modal-surface-filter, none);
   box-shadow: var(--modal-surface-shadow, 0 12px 32px rgba(0, 0, 0, 0.4));
 }
+
+/* Reveal the list without scaling its contents or changing the popover geometry. */
+@keyframes suggestions-elastic-open {
+  0% {
+    opacity: 0.4;
+    clip-path: inset(-24px -24px 92% -24px);
+    animation-timing-function: cubic-bezier(.24, .72, .4, 1);
+  }
+  64% {
+    opacity: 1;
+    clip-path: inset(-24px -24px 0 -24px);
+    animation-timing-function: ease-in-out;
+  }
+  82% {
+    clip-path: inset(-24px -24px 2% -24px);
+    animation-timing-function: ease-out;
+  }
+  100% { clip-path: inset(-24px -24px 0 -24px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inline-suggestions > .suggestion-panel,
+  .suggestions-surface .suggestion-panel {
+    animation: suggestions-elastic-open 330ms backwards;
+  }
+
+  .suggestions-exiting .suggestion-panel {
+    animation: suggestions-elastic-close 130ms both;
+  }
+}
+
+.suggestions-exiting { pointer-events: none; }
+
+@keyframes suggestions-elastic-close {
+  0% { opacity: 1; clip-path: inset(-24px -24px 0 -24px); }
+  24% { clip-path: inset(-24px -24px 5% -24px); }
+  42% { opacity: 0.94; clip-path: inset(-24px -24px 2% -24px); }
+  100% { opacity: 0; clip-path: inset(-24px -24px 100% -24px); }
+}
+
 .suggestion {
   display: flex;
   align-items: center;

@@ -4,9 +4,9 @@ import type { PanelPresentation, PanelViewAction } from "../panel-presentation";
 
 export interface SuggestionsPopoverEvent { sessionId: number; sequence: number; action: PanelViewAction }
 let queue: Promise<void> = Promise.resolve();
-export function setSuggestionsPopover(visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false) {
+export function setSuggestionsPopover(visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false, animateClose = false) {
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_suggestions_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
+  queue = queue.catch(() => {}).then(() => invoke<void>("set_suggestions_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus, animateClose }));
   return queue;
 }
 export const onSuggestionsPopoverAction = (callback: (event: SuggestionsPopoverEvent) => void) =>
