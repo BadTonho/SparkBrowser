@@ -330,7 +330,7 @@
     justify-content: space-between;
     padding: 0 8px 0 10px;
     background: var(--browser-bar-bg, var(--bg-glass-primary));
-    border-bottom: 1px solid var(--browser-bar-edge, var(--border-subtle));
+    border-bottom: 1px solid var(--browser-bar-bottom-edge, var(--browser-bar-edge, var(--border-subtle)));
     backdrop-filter: var(--browser-bar-filter, blur(20px));
     z-index: 20;
     gap: 10px;

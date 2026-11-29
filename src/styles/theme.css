@@ -237,9 +237,12 @@ html[data-theme="light"][data-window-style="frosted"],
   --modal-surface-bg: rgb(20 20 30 / calc(0.08 + var(--modal-surface-opacity) * 0.30));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(190%) brightness(1.08);
   --window-surface-edge: rgb(255 255 255 / 0.30);
-  --window-surface-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(255 255 255 / 0.14),
-    inset 1px 0 0 rgb(255 255 255 / 0.18), inset -1px 0 0 rgb(255 255 255 / 0.10),
-    inset 0 0 28px rgb(255 255 255 / 0.07);
+  --liquid-glass-top-glow: rgb(255 255 255 / 0.55);
+  --liquid-glass-bottom-glow: rgb(255 255 255 / 0.14);
+  --liquid-glass-side-glow: inset 1px 0 0 rgb(255 255 255 / 0.18), inset -1px 0 0 rgb(255 255 255 / 0.10);
+  --liquid-glass-soft-glow: inset 0 0 28px rgb(255 255 255 / 0.07);
+  --window-surface-inner-glow: inset 0 1.5px 0 var(--liquid-glass-top-glow),
+    inset 0 -1px 0 var(--liquid-glass-bottom-glow), var(--liquid-glass-side-glow), var(--liquid-glass-soft-glow);
   --modal-surface-shadow: var(--window-surface-inner-glow), 0 18px 48px rgb(0 0 0 / 0.32);
   --settings-row-bg: rgb(255 255 255 / 0.07);
   --settings-row-border: rgb(255 255 255 / 0.28);
@@ -249,8 +252,10 @@ html[data-theme="light"][data-window-style="frosted"],
   --modal-surface-bg: rgb(255 255 255 / calc(0.14 + var(--modal-surface-opacity) * 0.30));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(180%) brightness(1.06);
   --window-surface-edge: rgb(255 255 255 / 0.70);
-  --window-surface-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(0 0 0 / 0.08),
-    inset 0 0 28px rgb(255 255 255 / 0.30);
+  --liquid-glass-top-glow: rgb(255 255 255 / 0.95);
+  --liquid-glass-bottom-glow: rgb(0 0 0 / 0.08);
+  --liquid-glass-side-glow: inset 0 0 0 transparent;
+  --liquid-glass-soft-glow: inset 0 0 28px rgb(255 255 255 / 0.30);
   --modal-surface-shadow: var(--window-surface-inner-glow), 0 16px 42px rgb(0 0 0 / 0.18);
   --settings-row-bg: rgb(255 255 255 / 0.40);
   --settings-row-border: rgb(0 0 0 / 0.12);
@@ -291,7 +296,55 @@ html[data-theme="light"][data-window-style="solid"],
   --browser-bar-bg: var(--modal-surface-bg);
   --browser-bar-filter: var(--modal-surface-filter);
   --browser-bar-edge: var(--window-surface-edge);
-  box-shadow: var(--window-surface-inner-glow, none);
+}
+
+:root[data-themed-browser-bars][data-glass-variant="liquid"][data-window-style="glass"] {
+  & .browser-bar-surface {
+    box-shadow: inset 0 1.5px 0 var(--browser-bar-top-glow, var(--liquid-glass-top-glow)),
+      inset 0 -1px 0 var(--browser-bar-bottom-glow, var(--liquid-glass-bottom-glow)),
+      var(--liquid-glass-side-glow), var(--liquid-glass-soft-glow);
+  }
+
+  /* The ordinary tab strip is above the title bar. In split view it moves below
+     the title bar and any in-flow notices or bookmarks. */
+  & .horizontal-tabs-host:not(.below-address) .h-tabbar,
+  & .browser-chrome:has(> .below-address):not(:has(> :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller))) > .titlebar {
+    --browser-bar-bottom-edge: transparent;
+    --browser-bar-bottom-glow: transparent;
+  }
+
+  & .horizontal-tabs-host:not(.below-address) + .titlebar,
+  & .browser-chrome:not(:has(> :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller))) > .below-address .h-tabbar,
+  & .browser-chrome:has(> .titlebar):is(:has(> .below-address), :not(:has(> :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller)))) + .browser-body > .browser-bar-surface {
+    --browser-bar-top-glow: transparent;
+  }
+
+  & .browser-root:has(> .browser-body > [data-action-bar="right"]) {
+    --browser-right-bar-width: 38px;
+  }
+
+  /* Where the sidebars join the chrome, paint only the exposed part of its
+     lower edge. The real border stays in the layout for viewport alignment. */
+  & .browser-root:has(> .browser-body > .browser-bar-surface) {
+    & .browser-chrome > .below-address .h-tabbar,
+    & .browser-chrome:not(:has(> .below-address, > :not(.titlebar, .horizontal-tabs-host, .address-suggestions-controller))) > .titlebar {
+      position: relative;
+      --browser-bar-bottom-edge: transparent;
+      --browser-bar-bottom-glow: transparent;
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: var(--browser-left-bar-width);
+        right: var(--browser-right-bar-width, 0px);
+        bottom: -1px;
+        height: 1px;
+        background: var(--window-surface-edge);
+        box-shadow: 0 -1px 0 var(--liquid-glass-bottom-glow);
+        pointer-events: none;
+      }
+    }
+  }
 }
 
 /* The copy of a tab that follows the pointer while the tab is dragged. */

@@ -16,7 +16,16 @@ const readSurface = `
   const paint = element => {
     if (!element) return null;
     const style = getComputedStyle(element);
-    return { background: style.backgroundColor, filter: style.backdropFilter, glow: style.boxShadow };
+    const edge = getComputedStyle(element, '::after');
+    return {
+      background: style.backgroundColor,
+      filter: style.backdropFilter,
+      glow: style.boxShadow,
+      topGlow: style.getPropertyValue('--browser-bar-top-glow').trim(),
+      bottomBorder: style.borderBottomColor,
+      width: element.getBoundingClientRect().width,
+      exposedBottom: edge.content === 'none' ? null : [edge.left, edge.right],
+    };
   };
   return {
     enabled: root.hasAttribute('data-themed-browser-bars'),
@@ -93,7 +102,16 @@ export async function checkThemedTabBars(context) {
       const liquid = await waitFor(state => state.variant === 'liquid' && state.glow.includes('inset'), 'Liquid glass');
       assert.notEqual(liquid.background, classic.background);
       assert.match(liquid.filter, /saturate/);
-      assert.deepEqual(liquid.address, { background: liquid.background, filter: liquid.filter, glow: liquid.glow });
+      assert.equal(liquid.address.background, liquid.background);
+      assert.equal(liquid.address.filter, liquid.filter);
+      if (layout === 'horizontal') {
+        assert.equal(liquid.address.topGlow, 'transparent', 'the title bar has no highlight against the tabs');
+        assert.equal(liquid.bottomBorder, 'rgba(0, 0, 0, 0)', 'the tabs have no border against the title bar');
+        assert.equal(liquid.address.exposedBottom, null, 'the full bottom edge of the title bar faces the page');
+      } else {
+        assert.equal(liquid.topGlow, 'transparent', 'the left sidebar has no highlight against the title bar');
+        assert.deepEqual(liquid.address.exposedBottom, [`${liquid.width}px`, '0px']);
+      }
 
       await select('window-surface-style', 3);
       const ice = await waitFor(state => state.style === 'frosted' && state.glow === 'none', 'Ice');
@@ -105,6 +123,15 @@ export async function checkThemedTabBars(context) {
     await waitFor(state => state.mode === 'dark' && state.style === 'glass' && state.variant === 'liquid', 'Liquid glass for capture');
     await context.closeSettings();
     await context.screenshot(`liquid-glass-${layout}`);
+    if (layout === 'horizontal') {
+      const original = (await invoke('get_tabs')).tabs.find(tab => tab.is_active);
+      const extra = (await invoke('create_tab', { url: 'spark://newtab' })).tabs.find(tab => tab.is_active);
+      await invoke('set_split_view', { leftTabId: original.id, rightTabId: extra.id });
+      await waitFor(state => state.topGlow === 'transparent' && state.address.bottomBorder === 'rgba(0, 0, 0, 0)',
+        'in split view the shared edge follows the tabs below the title bar');
+      await invoke('set_split_view', { leftTabId: null, rightTabId: null });
+      await invoke('close_tab', { tabId: extra.id });
+    }
     await context.openSettings();
     await popup(() => click(appearance));
   }
@@ -113,7 +140,10 @@ export async function checkThemedTabBars(context) {
   await click('[data-testid=open-settings]');
   await withWebview('/index.html?surface=settings-quick', () => click('[data-testid=settings-quick-action-bar-right]'));
   const right = await waitFor(state => state.rightActions?.glow.includes('inset'), 'Liquid glass on the right action bar');
-  assert.deepEqual(right.rightActions, right.address);
+  assert.equal(right.rightActions.background, right.address.background);
+  assert.equal(right.rightActions.filter, right.address.filter);
+  assert.equal(right.rightActions.topGlow, 'transparent');
+  assert.deepEqual(right.address.exposedBottom, [`${right.width}px`, `${right.rightActions.width}px`]);
   await context.closeSettings();
   await context.screenshot('liquid-glass-address-and-actions');
 
@@ -164,6 +194,7 @@ export async function checkThemedTabBars(context) {
   const restored = await waitFor(state => state.enabled && state.variant === 'liquid' && state.glow.includes('inset'), 'saved Liquid glass tab bars restored');
   assert.equal(restored.layout, 'vertical');
   assert.equal(restored.opacity, '0.86');
-  assert.deepEqual(restored.rightActions, restored.address);
+  assert.equal(restored.rightActions.background, restored.address.background);
+  assert.equal(restored.rightActions.filter, restored.address.filter);
   assert.match(restored.address.glow, /inset/);
 }

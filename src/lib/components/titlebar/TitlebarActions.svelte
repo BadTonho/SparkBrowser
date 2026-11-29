@@ -363,7 +363,7 @@
   .titlebar-actions { position: relative; display: flex; align-items: center; gap: var(--titlebar-control-gap, 3px); height: var(--titlebar-actions-height, 32px); touch-action: none; user-select: none; }
   .titlebar-actions.vertical {
     box-sizing: border-box;
-    flex: 0 0 38px;
+    flex: 0 0 var(--browser-right-bar-width, 38px);
     flex-direction: column;
     height: 100%;
     min-height: 0;

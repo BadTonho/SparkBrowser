@@ -76,6 +76,7 @@
     selectTab,
     suspendInactiveTabs,
     toggleSidebar,
+    sidebarWidth,
     triggerBack,
     triggerForward,
     triggerReload,
@@ -447,7 +448,7 @@
   }
 </script>
 
-<div class="browser-root">
+<div class="browser-root" style:--browser-left-bar-width={$tabLayout === "vertical" ? `${Math.max(0, $sidebarWidth)}px` : "0px"}>
   <BrowserErrorBanner />
   <HttpsOnlyNotice />
   <ToastNotification />
