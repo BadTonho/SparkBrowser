@@ -1,3 +1,4 @@
+mod backdrop;
 pub(crate) mod bridge;
 mod focus;
 mod idle;
@@ -140,6 +141,7 @@ struct Session {
     presentation: Presentation,
     sequence: u64,
     closing: bool,
+    backdrop: Option<backdrop::Request>,
 }
 
 #[derive(Default)]
@@ -533,6 +535,7 @@ pub fn set<P: Panel>(
         presentation,
         sequence: 0,
         closing: false,
+        backdrop: None,
     };
     if !opening {
         let previous = inner
@@ -548,10 +551,40 @@ pub fn set<P: Panel>(
     if !current(app, &state, &session) {
         return Err("Panel popover context changed".into());
     }
+    let mut capture = None;
+    if P::LABEL == QuickSettings::LABEL && backdrop::enabled(&session.presentation.theme) {
+        match backdrop::Request::new(&state, window_id, session.presentation.revision) {
+            Ok(request) => {
+                let previous = inner
+                    .session
+                    .as_ref()
+                    .filter(|_| !opening)
+                    .and_then(|s| s.backdrop.as_ref());
+                session.backdrop = Some(
+                    if let Some(previous) = previous.filter(|old| old.panes == request.panes) {
+                        previous.clone()
+                    } else {
+                        capture = Some(request.clone());
+                        request
+                    },
+                );
+            }
+            Err(error) => {
+                crate::error_log::warn(&format!("Quick Settings backdrop geometry: {error}"))
+            }
+        }
+    }
     let mut payload = serde_json::to_value(&session.presentation).map_err(|e| e.to_string())?;
     payload["visible"] = true.into();
     payload["sessionId"] = session_id.into();
     payload["token"] = session.token.clone().into();
+    if P::LABEL == QuickSettings::LABEL && backdrop::enabled(&session.presentation.theme) {
+        payload["quickBackdropRevision"] = session
+            .backdrop
+            .as_ref()
+            .map_or(0, |request| request.revision)
+            .into();
+    }
     inner.session = Some(session);
     inner.close_generation += 1;
     inner.release_pending = false;
@@ -599,6 +632,8 @@ pub fn set<P: Panel>(
     })();
     if result.is_err() {
         dismiss::<P>(app);
+    } else if let Some(request) = capture {
+        backdrop::capture(app.clone(), window_id.to_owned(), session_id, request);
     }
     result
 }
@@ -655,6 +690,7 @@ mod tests {
             presentation,
             sequence: 0,
             closing: false,
+            backdrop: None,
         });
         assert!(!can_finish_animated_close(&inner, 4, 2));
         inner.session = None;

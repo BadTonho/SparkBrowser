@@ -1,5 +1,68 @@
 import assert from 'node:assert/strict';
 
+export async function checkQuickSettingsBlur(context) {
+  const { invoke, fixture, until, script, click, withWebview, screenshot } = context;
+  const page = '/page/quick-settings-blur';
+  const quick = action => withWebview('/index.html?surface=settings-quick', action);
+  const settings = action => withWebview('/index.html?surface=settings', action);
+  const menu = '[data-testid=settings-quick-menu]';
+
+  await invoke('navigate_to', { input: fixture.origin + page });
+  await until(() => fixture.reports.has('quick-settings-blur'), 'blur test page ready');
+  await withWebview(page, () => script(`
+    document.body.style.background = 'repeating-linear-gradient(135deg, #fff 0 4px, #000 4px 8px)';
+    document.body.style.minHeight = '100vh';
+  `));
+
+  const openAppearance = async () => {
+    await context.openSettings();
+    await settings(() => click('[data-testid=settings-appearance_layout]'));
+  };
+  const setBlur = value => settings(() => script(`
+    const control = document.querySelector('#setting-window-surface-blur input');
+    control.value = arguments[0];
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  `, String(value)));
+  const openQuick = async () => {
+    await context.closeSettings();
+    await click('[data-testid=open-settings]');
+    await quick(() => until(() => script('return !!document.querySelector(arguments[0])', menu), 'Quick Settings opens'));
+  };
+  const closeQuick = () => quick(async () => {
+    await script('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    await until(() => script('return !document.querySelector(arguments[0])', menu), 'Quick Settings closes');
+  });
+
+  await openAppearance();
+  await settings(() => click('#setting-window-surface-style button:nth-child(2)'));
+  await settings(() => click('#setting-glass-variant button:nth-child(2)'));
+  await setBlur(32);
+  await until(() => script('return document.documentElement.style.getPropertyValue("--modal-surface-blur") === "32px"'), 'maximum blur is saved');
+  await openQuick();
+  await quick(() => click('[data-testid=settings-quick-action-bar-right]'));
+  await until(() => script('return !!document.querySelector("[data-action-bar=right]")'), 'action bar moves to the right');
+  await openQuick();
+  await quick(async () => {
+    await until(() => script(`
+      const image = document.querySelector('.settings-quick-backdrop img');
+      return image?.naturalWidth > 0 && getComputedStyle(image).filter.includes('blur(28.8px)');
+    `), 'Liquid glass blurs a captured page in the native menu');
+    await screenshot('liquid-glass-quick-settings-blurred');
+  });
+  assert.equal(await withWebview(page, () => script('return document.visibilityState')), 'visible');
+  await closeQuick();
+
+  await openAppearance();
+  await setBlur(0);
+  await until(() => script('return document.documentElement.style.getPropertyValue("--modal-surface-blur") === "0px"'), 'zero blur is saved');
+  await openQuick();
+  await quick(async () => {
+    assert.equal(await script('return document.querySelector(".settings-quick-backdrop") === null'), true);
+    await screenshot('liquid-glass-quick-settings-no-blur');
+  });
+  await closeQuick();
+}
+
 export async function checkQuickSettings(context) {
   const { invoke, fixture, until, script, click, withWebview, wait } = context;
   const inside = action => withWebview('/index.html?surface=settings-quick', action);

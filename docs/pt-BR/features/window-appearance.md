@@ -58,6 +58,8 @@ Os controles da superfície das janelas estão disponíveis em **Aparência e di
 
 ## 3. Persistência e Compatibilidade Multiplataforma
 
+- **Configurações rápidas:** Com Vidro ou Gelo e desfoque acima de zero, o menu desfoca uma imagem temporária da página visível atrás dele. A imagem fica em memória durante a sessão do menu. Se a imagem estiver indisponível, o menu usa um fundo sólido para manter a leitura.
+
 - **Persistência:** O Spark mantém os controles de fundo das janelas e a opção das barras do navegador entre sessões. As janelas abertas do mesmo perfil compartilham essas escolhas.
 - **Multiplataforma:** O Vidro usa CSS para a superfície translúcida e o desfoque. A parte do fundo que uma WebView consegue desfocar depende do motor de renderização e das superfícies que ele compõe juntas.
 

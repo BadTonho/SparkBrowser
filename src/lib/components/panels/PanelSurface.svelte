@@ -24,8 +24,10 @@
   import "../video-download/video-download.css";
   import "./popover-motion.css";
 
-  type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number };
+  type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; quickBackdropRevision?: number };
+  type BackdropTile = { image: string; bounds: { x: number; y: number; width: number; height: number } };
   let presentation = $state<Payload | null>(null);
+  let quickBackdrop = $state<BackdropTile[]>([]);
   let root = $state<HTMLDivElement>(null!);
   const pending = new Map<number, number>();
   let sequence = 0;
@@ -75,12 +77,14 @@
         presentationGeneration++;
         pendingOpeningFocus = false;
         presentation = null;
+        quickBackdrop = [];
         outbox.length = 0; inFlight = null;
         return;
       }
       if (value.sessionId <= closedSession) return;
       const opening = presentation?.sessionId !== value.sessionId;
       if (!opening && presentation && value.revision < presentation.revision) return;
+      if (opening || presentation?.quickBackdropRevision !== value.quickBackdropRevision) quickBackdrop = [];
       const generation = ++presentationGeneration;
       if (opening) { sequence = 0; pending.clear(); closing = false; outbox.length = 0; inFlight = null; pendingOpeningFocus = true; }
       const hadForm = !!root?.querySelector('[data-testid="download-url"]');
@@ -103,6 +107,13 @@
       if (commands) root?.querySelector<HTMLElement>(".command-item.selected")?.scrollIntoView({ block: "nearest" });
     };
     (window as unknown as Record<string, typeof set>)[setter] = set;
+    const setQuickBackdrop = (sessionId: number, revision: number, tiles: BackdropTile[]) => {
+      if (!closing && presentation?.sessionId === sessionId && presentation.quickBackdropRevision === revision) {
+        quickBackdrop = tiles;
+      }
+    };
+    const bridge = window as Window & { __sparkSetQuickSettingsBackdrop?: typeof setQuickBackdrop };
+    if (quickSettings) bridge.__sparkSetQuickSettingsBackdrop = setQuickBackdrop;
     const click = (event: MouseEvent) => {
       const element = event.target instanceof Element ? event.target.closest<HTMLElement>("button[data-panel-control],summary[data-panel-control]") : null;
       if (!element || element.matches(":disabled")) return;
@@ -139,18 +150,31 @@
     document.addEventListener("submit", submit);
     document.addEventListener("keydown", keys);
     return () => {
+      if (quickSettings) delete bridge.__sparkSetQuickSettingsBackdrop;
       document.removeEventListener("click", click, true); document.removeEventListener("input", edit);
       document.removeEventListener("change", edit); document.removeEventListener("submit", submit); document.removeEventListener("keydown", keys);
     };
   });
 </script>
 
-<svelte:window onresize={() => { viewport = { width: innerWidth, height: innerHeight }; }} />
+<svelte:window onresize={() => {
+  if (viewport.width !== innerWidth || viewport.height !== innerHeight) quickBackdrop = [];
+  viewport = { width: innerWidth, height: innerHeight };
+}} />
 {#if presentation && position}
   <div class={downloads ? "downloads-dismiss" : quickSettings ? "settings-quick-dismiss" : resources ? "resources-dismiss" : video ? "video-download-dismiss" : suggestions ? "suggestions-dismiss" : commands ? "commands-dismiss" : "tools-dismiss"} role="presentation" onclick={event => {
     if (event.target === event.currentTarget) send({ kind: "dismiss", reason: (downloads || quickSettings || resources || video) && presentation && isPanelTrigger(presentation.anchor, event.clientX, event.clientY) ? "trigger" : "outside" });
   }}>
-    <div class="{commands ? "" : "popover-enter "}{downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands ? undefined : `${position.top}px`} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:height={resources ? `${position.maxHeight}px` : undefined}>
+    <div class="{commands ? "" : "popover-enter "}{downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands ? undefined : `${position.top}px`} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:height={resources ? `${position.maxHeight}px` : undefined}>
+      {#if quickSettings && presentation.quickBackdropRevision !== undefined}
+        <div class="settings-quick-backdrop" aria-hidden="true">
+          {#each quickBackdrop as tile}
+            <img src={tile.image} alt="" draggable={false}
+              style:left={`${tile.bounds.x - position.left}px`} style:top={`${tile.bounds.y - position.top}px`}
+              style:width={`${tile.bounds.width}px`} style:height={`${tile.bounds.height}px`} />
+          {/each}
+        </div>
+      {/if}
       <PanelViewNode node={presentation.tree} {pending} ack={presentation.ack} />
     </div>
   </div>

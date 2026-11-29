@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
-mod capture;
+pub(super) mod capture;
 mod surface;
 pub use surface::hide as hide_surface;
 

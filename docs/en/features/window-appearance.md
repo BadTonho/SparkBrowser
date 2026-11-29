@@ -60,4 +60,5 @@ The window surface controls are available under **Appearance & Layout** in Brows
 
 - **Persistence:** Spark keeps the window background controls and browser bar setting across sessions. Open browser windows in the same profile share these choices.
 - **Cross-Platform:** Glass uses CSS for the translucent surface and blur. How much of the background a WebView can blur depends on the rendering engine and which surfaces it composites together.
+- **Quick Settings:** With Glass or Ice and a blur above zero, Quick Settings blurs a temporary image of the visible page behind the menu. The image stays in memory for that menu session. If the image is unavailable, the menu uses a solid background for readability.
 

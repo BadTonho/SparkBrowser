@@ -44,7 +44,7 @@ import { checkNotesUi } from './notes-ui.mjs';
 import { checkPermissions } from './permissions.mjs';
 import { checkFeatures } from './features.mjs';
 import { checkWorkspaceSwitcher } from './workspace-switcher.mjs';
-import { checkQuickSettings } from './quick-settings.mjs';
+import { checkQuickSettings, checkQuickSettingsBlur } from './quick-settings.mjs';
 import { checkThemedTabBars } from './themed-tab-bars.mjs';
 import { checkFullPageCaptureProbe } from './capture-probe.mjs';
 import { checkDarkModeProbe } from './dark-mode-probe.mjs';
@@ -91,6 +91,7 @@ export const scenarios = {
   'panel-idle-release': checkPanelIdleRelease,
   'downloads-popover': checkDownloadsPopover,
   'quick-settings': checkQuickSettings,
+  'quick-settings-blur': checkQuickSettingsBlur,
   'themed-tab-bars': checkThemedTabBars,
   'downloads-list': checkDownloadsList,
   'tab-dividers': checkTabDividers,

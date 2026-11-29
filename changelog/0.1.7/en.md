@@ -12,6 +12,8 @@
 
 ## Fixes
 
+- Fixed Quick Settings showing the page sharply through Glass and Ice when window blur was enabled.
+
 - Fixed Adblock and Auto skip ads resetting when you reopened Spark.
 
 - Pressing **Alt+S** (or a split view button) many times in a row no longer opens several splits at once or creates a pile of blank tabs. Presses made while the split is still opening or closing are ignored.

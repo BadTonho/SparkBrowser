@@ -51,6 +51,7 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
     "--settings-control-scheme",
     "--overlay-backdrop-blur",
   ];
+  if (id === "settings-quick") themeKeys.push("--modal-surface-blur", "--settings-quick-backdrop-base");
   // getComputedStyle forces a style recalculation, so theme values are re-read only
   // after the root element's style, classes or theme attributes change. Theme changes
   // do not set `dirty`: publish still compares the encoded payload, so echoes of a

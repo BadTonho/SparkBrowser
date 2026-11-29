@@ -12,6 +12,8 @@
 
 ## Correções
 
+- Corrigido o fundo nítido das Configurações rápidas com Vidro ou Gelo quando o desfoque das janelas estava ligado.
+
 - Corrigido um problema que redefinia as opções de Adblock e Auto skip ads ao reabrir o Spark.
 
 - Apertar **Alt+S** (ou um botão do modo split) várias vezes seguidas não abre mais vários splits ao mesmo tempo nem cria um monte de guias em branco. Os toques feitos enquanto o split ainda está abrindo ou fechando são ignorados.

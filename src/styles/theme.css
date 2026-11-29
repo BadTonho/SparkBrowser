@@ -1,5 +1,6 @@
 :root {
   --overlay-backdrop-blur: 16px;
+  --settings-quick-backdrop-base: #18181b;
   --modal-surface-opacity: 0.70;
   --modal-surface-blur: 20px;
   --modal-surface-bg: #18181b;
@@ -110,6 +111,7 @@ button {
 
 /* Light Mode Overrides */
 html[data-theme="light"] {
+  --settings-quick-backdrop-base: #ffffff;
   --modal-surface-bg: rgba(255, 255, 255, var(--modal-surface-opacity));
   --window-surface-edge: rgba(0, 0, 0, 0.12);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
