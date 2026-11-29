@@ -7,6 +7,8 @@
   "tabs.close_tab_50a3": "Close tab",
   "tabs.create_new_tab_p0_8ca3": "Create New Tab ({p0})",
   "tabs.create_new_tab_400e": "Create New Tab",
+  "tabs.scroll_left": "Scroll tabs left",
+  "tabs.scroll_right": "Scroll tabs right",
   "tabs.minimize_d72e": "Minimize",
   "tabs.maximize_fba6": "Maximize",
   "tabs.close_7d9e": "Close",

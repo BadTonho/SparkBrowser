@@ -31,3 +31,4 @@
 - Setting the workspace switcher to **Popup** (floating) now also hides the workspace buttons in the vertical sidebar instead of only in the horizontal bar.
 - Fixed the WhatsApp side panel aligning with unwanted right/bottom gaps and clipping horizontally when the content frame is unframed.
 - Fixed the Settings category sidebar not scrolling on shorter windows, which made lower categories unreachable.
+- Fixed horizontal tabs hiding the new-tab buttons and becoming hard to reach on narrower windows by keeping the new-tab buttons visible and showing left/right scroll buttons whenever tabs overflow.

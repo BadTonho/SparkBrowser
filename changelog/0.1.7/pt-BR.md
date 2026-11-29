@@ -31,3 +31,4 @@
 - Definir o seletor de workspaces como **Flutuante** agora também oculta os botões de workspace na barra lateral vertical, e não apenas na barra horizontal.
 - Corrigido o alinhamento do painel lateral do WhatsApp, que abria com folgas na direita/base e cortado horizontalmente quando os cantos arredondados do conteúdo estavam desativados.
 - Corrigida a falta de rolagem na barra lateral de categorias das Configurações em janelas mais baixas, que impedia acessar as opções inferiores.
+- Corrigido o acesso às abas horizontais em janelas menores: os botões de nova aba permanecem sempre visíveis e setas de rolagem esquerda/direita aparecem automaticamente quando há mais guias do que cabe na largura.
