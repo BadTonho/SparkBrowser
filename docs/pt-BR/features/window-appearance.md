@@ -51,6 +51,7 @@ Os controles da superfície das janelas estão disponíveis em **Aparência e di
 4. **Aplicar estilo às barras do navegador**:
    - Aplica o fundo escolhido à barra horizontal de guias, à barra lateral esquerda, à barra de endereços e à barra de ações nas duas posições. Vidro e Gelo seguem os controles de opacidade e desfoque. A opção começa desligada.
    - O Vidro líquido mantém o contorno nas bordas expostas. O brilho é interrompido onde duas barras do navegador se encostam.
+   - Em uma janela restaurada, o Vidro líquido também contorna todo o navegador.
 5. **Desfoque atrás de diálogos (`settings.background_blur_c21c`)**:
    - Controla o desfoque separado aplicado ao plano de fundo da tela inteira quando um diálogo modal está aberto (0 a 24 px).
 

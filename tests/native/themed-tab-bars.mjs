@@ -147,6 +147,28 @@ export async function checkThemedTabBars(context) {
   await context.closeSettings();
   await context.screenshot('liquid-glass-address-and-actions');
 
+  const frame = () => script(`
+    const style = getComputedStyle(document.querySelector('.browser-root'));
+    return {
+      widths: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      radius: style.borderTopLeftRadius,
+    };
+  `);
+  const outline = await until(async () => {
+    const current = await frame();
+    return current.widths.every(width => width === '1px') && current;
+  }, 'restored window has a complete outline');
+  assert.equal(outline.radius, '8px');
+  await context.screenshot('liquid-glass-window-outline');
+
+  const maximize = '[data-testid=window-controls] button:nth-child(2)';
+  await click(maximize);
+  await until(async () => (await invoke('plugin:window|is_maximized', { label: 'main' })) &&
+    (await frame()).widths.every(width => width === '0px'), 'maximized window has no perimeter outline');
+  await click(maximize);
+  await until(async () => !(await invoke('plugin:window|is_maximized', { label: 'main' })) &&
+    (await frame()).widths.every(width => width === '1px'), 'restoring brings back the perimeter outline');
+
   const { scriptIn, invokeIn } = await openSecondWindow(context);
   await context.openSettings();
   await popup(() => click(appearance));

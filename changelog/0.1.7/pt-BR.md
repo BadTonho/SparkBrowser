@@ -7,6 +7,8 @@
 
 ## Melhorias
 
+- O Vidro líquido contorna todo o navegador quando a janela está restaurada.
+
 - O Vidro líquido mantém o contorno nas bordas expostas e remove as linhas brilhantes onde as barras do navegador se encontram.
 - Ao trocar de workspace, o destaque agora desliza do workspace antigo para o novo em vez de pular.
 

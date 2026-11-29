@@ -51,6 +51,7 @@ The window surface controls are available under **Appearance & Layout** in Brows
 4. **Apply window style to browser bars**:
    - Applies the selected background to the horizontal tab bar, the left sidebar, the address bar and the action bar in either position. Glass and Ice follow the opacity and blur controls. The option is off by default.
    - Liquid glass keeps the outline on exposed edges. The highlights stop where two browser bars touch.
+   - In a restored window, Liquid glass also outlines the full browser perimeter.
 5. **Dialog Backdrop Blur (`settings.background_blur_c21c`)**:
    - Controls the separate full-viewport background dimming blur applied behind open dialog overlays (0 to 24 px).
 

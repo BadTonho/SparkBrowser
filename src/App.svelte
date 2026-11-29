@@ -4,7 +4,7 @@
   import { initializeNewTab } from "./lib/services/new-tab";
   import { focusAddressBar } from "./lib/services/bridge/navigation";
   import { isReloadKey } from "./lib/services/reload-key.js";
-  import { openBrowserWindow } from "./lib/services/bridge/windows";
+  import { observeRestoredWindow, openBrowserWindow } from "./lib/services/bridge/windows";
   import ShutdownDialog from "./lib/components/shutdown/ShutdownDialog.svelte";
   import { initializeShutdown, shutdownState } from "./lib/stores/shutdownStore";
   import { initializeTabDrag } from "./lib/stores/tabDragStore";
@@ -56,7 +56,7 @@
   import { isHistoryDrawerOpen, bookmarkEditorState } from "./lib/stores/persistenceStore";
   import { HISTORY_URL } from "./lib/stores/historyDisplayStore";
   import { isDownloadsDrawerOpen } from "./lib/stores/downloadsStore";
-  import { isSettingsModalOpen, settingsTabSession, syncSettingsTabSession } from "./lib/stores/settingsStore";
+  import { glassVariant, isSettingsModalOpen, settingsTabSession, syncSettingsTabSession, themedBrowserBars, windowSurfaceStyle } from "./lib/stores/settingsStore";
   import { onSettingsTabLoaded } from "./lib/services/bridge/settings-overlay";
   import { preparePanel } from "./lib/services/bridge/panels";
   import { startResourceLimits } from "./lib/stores/resourceLimitsController";
@@ -192,6 +192,14 @@
     const visible = $isSettingsModalOpen ? [] : $tabs.filter(item => item.url === "spark://settings" && !item.is_hibernated && (item.is_active || item.is_visible));
     const tab = visible.find(item => item.is_active) ?? visible[0];
     syncSettingsTabSession(tab?.id ?? null);
+  });
+
+  let windowOutline = $state(false);
+  $effect(() => {
+    windowOutline = false;
+    if ($themedBrowserBars && $windowSurfaceStyle === "glass" && $glassVariant === "liquid" && !$isZenMode) {
+      return observeRestoredWindow(restored => { windowOutline = restored; });
+    }
   });
 
   onMount(() => {
@@ -448,7 +456,7 @@
   }
 </script>
 
-<div class="browser-root" style:--browser-left-bar-width={$tabLayout === "vertical" ? `${Math.max(0, $sidebarWidth)}px` : "0px"}>
+<div class="browser-root" class:window-outline={windowOutline} style:--browser-left-bar-width={$tabLayout === "vertical" ? `${Math.max(0, $sidebarWidth)}px` : "0px"}>
   <BrowserErrorBanner />
   <HttpsOnlyNotice />
   <ToastNotification />

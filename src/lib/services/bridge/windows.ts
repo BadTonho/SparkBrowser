@@ -2,6 +2,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { invoke, isTauriRuntime } from "./runtime";
+import { logIgnored } from "../ignored-error";
 
 /** The id of this browser window: `main`, or `window-<n>` for the others. */
 export function currentWindowId(): string {
@@ -52,6 +53,38 @@ export async function minimizeWindow(): Promise<void> {
 export async function toggleMaximizeWindow(): Promise<void> {
   if(!isTauriRuntime()) return;
   await getCurrentWindow().toggleMaximize();
+}
+
+/** Track native maximize and restore, including changes made through the operating system. */
+export function observeRestoredWindow(changed: (restored: boolean) => void): (() => void) | undefined {
+  if (!isTauriRuntime()) return;
+  const current = getCurrentWindow();
+  let revision = 0;
+  let timer: number | undefined;
+
+  async function read(request: number): Promise<void> {
+    try {
+      const [maximized, fullscreen] = await Promise.all([current.isMaximized(), current.isFullscreen()]);
+      if (request === revision) changed(!maximized && !fullscreen);
+    } catch (error) {
+      if (request === revision) changed(false);
+      logIgnored(new Error(`Could not read the browser window display state: ${String(error)}`));
+    }
+  }
+
+  function resize() {
+    window.clearTimeout(timer);
+    const request = ++revision;
+    timer = window.setTimeout(() => { void read(request); }, 40);
+  }
+
+  void read(++revision);
+  window.addEventListener("resize", resize);
+  return () => {
+    revision++;
+    window.clearTimeout(timer);
+    window.removeEventListener("resize", resize);
+  };
 }
 
 export async function closeWindow(): Promise<void> {
