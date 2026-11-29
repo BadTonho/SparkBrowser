@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { PALETTES, DEFAULT_PALETTE, PALETTE_STORAGE_KEY, readPalette, applyPaletteToRoot, createPalettePreference } from "../src/lib/services/palette-preference.js";
+import {
+  PALETTES,
+  DEFAULT_PALETTE,
+  CUSTOM_PALETTE,
+  PALETTE_STORAGE_KEY,
+  CUSTOM_PALETTE_COLOR_STORAGE_KEY,
+  readPalette,
+  applyPaletteToRoot,
+  createPalettePreference,
+  deriveCustomAccent,
+} from "../src/lib/services/palette-preference.js";
 
 const root = () => {
   const attributes = new Map();
@@ -91,4 +101,29 @@ test("the new-tab page and the shield button follow the palette too", () => {
   assert.ok(shield.includes("var(--status-on)") && !shield.includes("#22c55e"));
   const theme = read("src/styles/theme.css");
   assert.ok(theme.includes("--status-on: #22c55e"), "the default palette keeps the original green");
+  assert.ok(theme.includes('html[data-palette="custom"]'), "custom palette rule exists in theme.css");
+  assert.ok(palette.includes('html[data-palette="custom"]'), "custom palette rule exists in new-tab palette.css");
+});
+
+test("custom palette saves any valid hex color, computes readable foreground, and syncs across windows", () => {
+  const styles = new Map();
+  const page = {
+    ...root(),
+    style: {
+      setProperty: (k, v) => styles.set(k, v),
+      removeProperty: k => styles.delete(k),
+    },
+  };
+  const saved = storage();
+  const preference = createPalettePreference({ storage: saved, root: page });
+  assert.equal(preference.setCustomColor("#00FF88"), "#00ff88");
+  assert.equal(preference.get(), CUSTOM_PALETTE);
+  assert.equal(page.attributes.get("data-palette"), "custom");
+  assert.equal(saved.values.get(PALETTE_STORAGE_KEY), "custom");
+  assert.equal(saved.values.get(CUSTOM_PALETTE_COLOR_STORAGE_KEY), "#00ff88");
+  assert.equal(styles.get("--custom-accent-primary"), "#00ff88");
+  assert.equal(styles.get("--custom-accent-foreground"), "#0b1220");
+  assert.equal(deriveCustomAccent("#1e1b4b").foreground, "#ffffff");
+  assert.equal(preference.set("graphite"), "graphite");
+  assert.equal(styles.has("--custom-accent-primary"), false);
 });

@@ -69,8 +69,8 @@
 {/if}
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: start center; padding-top: 12vh; background: #080808a8; backdrop-filter: blur(12px); }
-  .panel { width: min(390px, 92vw); padding: 18px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-panel, #171b27); color: var(--text-primary); box-shadow: 0 22px 64px #0009; }
+  .backdrop { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: start center; padding-top: 12vh; background: var(--settings-backdrop-bg, #080808a8); backdrop-filter: blur(var(--overlay-backdrop-blur, 12px)); }
+  .panel { width: min(390px, 92vw); padding: 18px; border: var(--modal-surface-border, 1px solid var(--border-subtle)); border-radius: var(--radius-lg); background: var(--modal-surface-bg, var(--bg-panel, #171b27)); color: var(--text-primary); box-shadow: var(--modal-surface-shadow, 0 22px 64px #0009); }
   header, footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   h2 { margin: 0; font-size: 16px; } .close { font-size: 22px; color: var(--text-secondary); }
   .url { margin: 14px 0; overflow-wrap: anywhere; font-size: 11px; color: var(--text-secondary); }

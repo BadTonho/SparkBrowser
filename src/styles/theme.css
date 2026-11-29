@@ -579,3 +579,12 @@ html[data-palette="amber"][data-theme="light"] {
   --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
   --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
 }
+html[data-palette="custom"] {
+  --accent-primary: var(--custom-accent-primary, #38bdf8);
+  --accent-secondary: var(--custom-accent-secondary, #2888b3);
+  --accent-foreground: var(--custom-accent-foreground, #0b1220);
+  --accent-gradient: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}

@@ -121,3 +121,13 @@ html[data-palette="amber"][data-theme="light"] {
   --nt-selected-bg: color-mix(in srgb, #d97706 22%, transparent);
   --nt-selected-border: color-mix(in srgb, #d97706 55%, transparent);
 }
+html[data-palette="custom"] {
+  --nt-accent: var(--custom-accent-primary, #38bdf8);
+  --nt-accent-fg: var(--custom-accent-foreground, #0b1220);
+  --nt-focus-ring: var(--nt-accent);
+  --nt-button-focus: var(--nt-accent);
+  --nt-form-focus-border: var(--nt-accent);
+  --nt-form-focus-glow: color-mix(in srgb, var(--nt-accent) 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, var(--nt-accent) 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, var(--nt-accent) 55%, transparent);
+}

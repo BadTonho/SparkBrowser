@@ -403,6 +403,7 @@
   "settings.palette_emerald": "Esmeralda",
   "settings.palette_rose": "Rosa",
   "settings.palette_amber": "Âmbar",
+  "settings.palette_custom": "Cor personalizada",
   "settings.toolbar_resources": "Recursos",
   "resources.title": "Recursos",
   "resources.memory": "Memória em uso",

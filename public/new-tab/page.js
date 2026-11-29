@@ -9,12 +9,34 @@
   };
   // The color palette is chosen in the browser settings and shared through the same storage as the theme.
   const PALETTES = ['ocean', 'violet', 'emerald', 'rose', 'amber'];
+  const CUSTOM_HEX_RE = /^#[0-9a-f]{6}$/i;
   const applyPalette = () => {
     try {
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_color_palette') : null;
       const root = document.documentElement;
-      if (PALETTES.includes(saved)) root.setAttribute('data-palette', saved);
-      else root.removeAttribute('data-palette');
+      if (saved === 'custom') {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_custom_palette_color') : null;
+        const primary = raw && CUSTOM_HEX_RE.test(raw.trim()) ? raw.trim().toLowerCase() : '#38bdf8';
+        const r = parseInt(primary.slice(1, 3), 16);
+        const g = parseInt(primary.slice(3, 5), 16);
+        const b = parseInt(primary.slice(5, 7), 16);
+        const toLinear = c => {
+          const s = c / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+        root.style?.setProperty?.('--custom-accent-primary', primary);
+        root.style?.setProperty?.('--custom-accent-foreground', lum >= 0.36 ? '#0b1220' : '#ffffff');
+        root.setAttribute('data-palette', 'custom');
+      } else if (PALETTES.includes(saved)) {
+        root.style?.removeProperty?.('--custom-accent-primary');
+        root.style?.removeProperty?.('--custom-accent-foreground');
+        root.setAttribute('data-palette', saved);
+      } else {
+        root.style?.removeProperty?.('--custom-accent-primary');
+        root.style?.removeProperty?.('--custom-accent-foreground');
+        root.removeAttribute('data-palette');
+      }
     } catch (error) { window.__sparkLogIgnored?.(error); }
   };
   // Window background style (Matte, Glass, Liquid glass, Ice), opacity, and blur shared from browser settings.
@@ -58,7 +80,7 @@
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', event => {
       if (event.key === 'spark_theme_mode') applyTheme();
-      if (event.key === 'spark_color_palette') applyPalette();
+      if (event.key === 'spark_color_palette' || event.key === 'spark_custom_palette_color') applyPalette();
       if (event.key === null || SURFACE_KEYS.has(event.key)) applyWindowSurface();
     });
   }

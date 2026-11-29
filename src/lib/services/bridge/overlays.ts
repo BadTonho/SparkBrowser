@@ -24,7 +24,8 @@ export type OverlayId =
   | "bookmark-editor"
   | "extensions"
   | "reader-mode"
-  | "video-download";
+  | "video-download"
+  | "qr-code";
 
 const activeOverlayIds = new Set<OverlayId>();
 const nonBlockingOverlayIds = new Set<OverlayId>(["site-permissions", "permission-prompt", "history", "settings-quick", "settings", "command-bar", "resources", "video-download"]);

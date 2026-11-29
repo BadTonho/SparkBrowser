@@ -27,7 +27,10 @@ import {
   setThemeMode,
   colorPalette,
   setColorPalette,
+  customPaletteColor,
+  setCustomPaletteColor,
   PALETTES,
+  CUSTOM_PALETTE,
   windowSurfaceStyle,
   setWindowSurfaceStyle,
   glassVariant,
@@ -166,6 +169,22 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
             onclick={() => setColorPalette(palette)}
           ></button>
         {/each}
+        <label
+          class="palette-swatch palette-custom"
+          class:selected={$colorPalette === CUSTOM_PALETTE}
+          data-testid="palette-custom"
+          title={$t("settings.palette_custom")}
+          style:--custom-swatch={$customPaletteColor}
+        >
+          <input
+            type="color"
+            value={$customPaletteColor}
+            aria-label={$t("settings.palette_custom")}
+            oninput={event => setCustomPaletteColor(event.currentTarget.value)}
+            onchange={event => setCustomPaletteColor(event.currentTarget.value)}
+          />
+          <span class="palette-custom-icon" aria-hidden="true">+</span>
+        </label>
       </div>
     </div>
   </div>

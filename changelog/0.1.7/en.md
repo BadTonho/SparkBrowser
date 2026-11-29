@@ -5,6 +5,7 @@
 - Apply the selected window background, including Liquid glass, to the tab, address and action bars in **Appearance & Layout**.
 - Move the browser's action buttons from the top toolbar to the right sidebar in **Quick Settings**. Both positions share your enabled buttons and custom order. The sidebar keeps the settings gear at the bottom.
 - Expanded the **Protection** popover with per-site controls: shields toggle for the active domain, per-site blocked counter, **Block scripts**, **Block fingerprinting**, **Block third-party / all cookies**, **Forget me when I close this site**, active **Filter lists** status in Settings, and a **Global settings** shortcut.
+- Added a **Custom color** swatch alongside the built-in presets in **Settings → Appearance & Layout → Color palette**, allowing any custom accent color across the browser and the New Tab page.
 
 ## Improvements
 
@@ -44,3 +45,4 @@
 - Improved the contrast of the History pop-up surface and its **Clear all** and close (`×`) buttons in Glass / Liquid glass modes so the toolbar behind the pop-up no longer bleeds through.
 - Fixed dropdown menus in Settings (such as DNS over HTTPS and History retention) rendering white text on a white background in dark mode.
 - Fixed the Settings pop-up showing the active page sharply behind it when **Window blur** (Glass, Liquid glass or Ice) or **Backdrop blur behind dialogs** is enabled.
+- Fixed the **QR Code** dialog from the action bar opening behind the active page WebView instead of appearing on top.

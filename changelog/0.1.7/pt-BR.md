@@ -5,6 +5,7 @@
 - Aplique o fundo de janela escolhido, incluindo Vidro líquido, às barras de guias, de endereços e de ações em **Aparência e disposição**.
 - Mova os botões de ação da barra superior para a lateral direita em **Configurações rápidas**. As duas posições compartilham os botões ativados e a ordem personalizada. A lateral mantém a engrenagem de configurações no rodapé.
 - Painel **Proteção** expandido com controles por site: interruptor para o domínio atual, contador de bloqueios por site, **Bloquear scripts**, **Bloquear impressões digitais**, **Bloquear cookies de terceiros / todos**, **Esqueça de mim quando fechar este site**, seção **Listas de filtros** nas Configurações e atalho para **Configurações globais**.
+- Adicionada uma opção de **Cor personalizada** ao lado das paletas padrão em **Configurações → Aparência e disposição → Paleta de cores**, permitindo escolher qualquer cor de destaque para o navegador e a página Nova guia.
 
 ## Melhorias
 
@@ -45,3 +46,4 @@
 - Melhorado o contraste do fundo do Histórico em pop-up e dos botões **Limpar tudo** e fechar (`×`) nos modos Vidro e Vidro líquido para evitar que a barra atrás do painel atravesse o cabeçalho.
 - Corrigida a legibilidade dos menus suspensos nas Configurações (como DNS sobre HTTPS e retenção de histórico), que exibiam texto claro sobre fundo branco no tema escuro.
 - Corrigido o pop-up das Configurações para desfocar de verdade a página aberta atrás dele quando o **Desfoque das janelas** (Vidro, Vidro líquido ou Gelo) ou o **Desfoque atrás de diálogos** estiverem ativos.
+- Corrigido o diálogo de **QR Code** da barra de ações, que abria atrás da WebView da página ativa em vez de aparecer por cima.
