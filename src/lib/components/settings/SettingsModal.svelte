@@ -243,7 +243,7 @@ function handleWindowMousedown(event: MouseEvent): void {
             onclick={openSearch}
           ></button>
           <div class="search-box">
-            <span class="search-icon" aria-hidden="true">⌕</span>
+            <span class="search-icon" aria-hidden="true"><AppIcon name="search" size={15} /></span>
             <input
               id="settings-search-input"
               type="search"

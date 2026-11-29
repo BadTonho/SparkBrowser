@@ -101,7 +101,7 @@
   }
 
   :where(.settings-modal) .settings-title {
-    flex: 0 0 calc(var(--settings-nav-width) - 14px);
+    flex: 0 0 calc(var(--settings-nav-width) - 34px);
     min-width: 0;
     font-size: 14px;
     font-weight: 700;
@@ -183,8 +183,12 @@
     flex: 0 0 calc(var(--search-size) - 2px);
     display: grid;
     place-items: center;
-    font-size: 19px;
     line-height: 1;
+  }
+
+  :where(.settings-modal) .search-icon svg {
+    display: block;
+    vertical-align: 0;
   }
 
   :where(.settings-modal) .search-box input {
