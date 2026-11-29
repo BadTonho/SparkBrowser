@@ -15,7 +15,7 @@
     bookmarkFolders,
     showBookmarkContextMenu,
   } from "../../stores/persistenceStore";
-  import { tabLayout } from "../../stores/settingsStore";
+  import { tabLayout, workspaceSwitcherDisplay } from "../../stores/settingsStore";
 
   let rootBookmarks = $derived(($bookmarksByFolder.get(null) ?? []));
 
@@ -31,7 +31,9 @@
 >
   <div class="sidebar-inner">
     <!-- Workspaces & Dynamic Themes Switcher -->
-    <WorkspaceSwitcher />
+    {#if $workspaceSwitcherDisplay === "toolbar"}
+      <WorkspaceSwitcher />
+    {/if}
 
     <!-- SQLite Bookmarks Grid -->
     <div class="bookmark-content" role="region" aria-label={$t("sidebar.bookmarks_9631")} oncontextmenu={showEmptyContextMenu}>

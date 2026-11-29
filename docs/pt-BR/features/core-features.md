@@ -24,7 +24,7 @@ O escudo da barra abre um [pop-up de Proteção](auto-skip-ads.md) ancorado ao b
 
 ## 4. 🎨 Workspaces (Espaços de Trabalho) e Temas Dinâmicos
 - Separação de abas por contexto (ex: *Trabalho*, *Estudo*, *Pessoal*, *Jogos*).
-- Em **Aparência e Layout**, escolha entre botões permanentes na barra horizontal e um seletor flutuante aberto ao manter a tecla modificadora configurada (Alt por padrão) pressionada por 0,4 segundo. No modo Popup, solte a tecla, pressione `Esc` ou clique fora para fechar o seletor.
+- Em **Aparência e Layout**, escolha entre botões permanentes na barra horizontal e na barra lateral vertical ou um seletor flutuante aberto ao manter a tecla modificadora configurada (Alt por padrão) pressionada por 0,4 segundo. No modo flutuante, os botões de workspace ficam ocultos nas duas barras; solte a tecla, pressione `Esc` ou clique fora para fechar o seletor.
 - `Alt + 1` até `Alt + 9` alternam imediatamente para os nove primeiros espaços, conforme a ordem exibida, e mostram uma confirmação breve.
 - Esses atalhos de workspace podem ser alterados em Browser Settings; o seletor usa uma tecla modificadora configurável que deve ser mantida pressionada.
 - O seletor e a confirmação também aparecem temporariamente no Modo Zen; ao fechá-los, o Modo Zen continua ativo.
@@ -48,7 +48,7 @@ O escudo da barra abre um [pop-up de Proteção](auto-skip-ads.md) ancorado ao b
 - Escolha **Horizontal** ou **Vertical** nas Configurações (`Ctrl + ,`); a seleção é lembrada ao reabrir o aplicativo.
 - No layout Horizontal, arraste a janela pela área vazia da barra superior de abas. A barra de endereço/pesquisa não move a janela. No layout Vertical, a barra superior continua sendo a área de arraste da janela.
 - **Horizontal:** As abas ficam no topo e os bookmarks salvos aparecem em uma barra horizontal abaixo da pesquisa. A barra fica oculta quando não há bookmarks nem pastas. Escolha se os workspaces ficam como botões ao lado da pesquisa ou em um seletor flutuante aberto ao manter Alt pressionado. Oculte ou mostre a barra de bookmarks em Aparência e Layout ou pelo botão na barra superior; ocultá-la não remove os bookmarks.
-- **Vertical:** Os espaços de trabalho, bookmarks salvos e abas verticais ficam juntos na barra lateral retrátil; a preferência de exibição dos workspaces altera somente o layout horizontal.
+- **Vertical:** Os espaços de trabalho, bookmarks salvos e abas verticais ficam juntos na barra lateral retrátil; escolher o modo flutuante no seletor de workspaces oculta os botões da barra lateral em favor do seletor flutuante.
 - Salve uma página pela estrela da barra de endereço e escolha o título e a pasta. Ao selecionar um bookmark existente, o mesmo editor permite renomeá-lo, movê-lo para outra pasta ou removê-lo.
 - Crie, renomeie e exclua pastas de bookmarks de um nível. Elas aparecem como menus na barra horizontal e seções expansíveis na barra lateral vertical; excluir uma pasta move seus bookmarks para a raiz.
 - Clique com o botão direito em um bookmark para editá-lo ou apagá-lo, ou em uma área vazia da barra visível para criar e gerenciar pastas. Se a barra estiver vazia e oculta, crie uma pasta pelo editor de bookmark da barra de endereço. Clique com o botão direito em uma pasta para renomeá-la ou excluí-la; exclusões pedem confirmação.

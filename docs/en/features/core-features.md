@@ -24,7 +24,7 @@ The toolbar shield opens an anchored [Protection pop-up](auto-skip-ads.md) with 
 
 ## 4. 🎨 Workspaces & Dynamic Themes
 - Group tabs by context (e.g., *Work*, *Study*, *Personal*, *Gaming*).
-- In **Appearance & Layout**, choose permanent workspace buttons in the horizontal toolbar or a floating picker opened by holding the configured modifier (Alt by default) for 0.4 seconds. In Popup mode, release the modifier, press `Esc`, or click outside to dismiss it.
+- In **Appearance & Layout**, choose permanent workspace buttons in the horizontal toolbar and vertical sidebar or a floating picker opened by holding the configured modifier (Alt by default) for 0.4 seconds. In Popup mode, workspace buttons are hidden from both bars; release the modifier, press `Esc`, or click outside to dismiss the picker.
 - `Alt + 1` through `Alt + 9` switch immediately to the first nine workspaces in their displayed order and show a brief confirmation.
 - These workspace shortcuts can be changed in Browser Settings; the picker uses a configurable held modifier key.
 - The picker and confirmation can appear temporarily in Zen Mode; closing them leaves Zen Mode enabled.
@@ -48,7 +48,7 @@ The toolbar shield opens an anchored [Protection pop-up](auto-skip-ads.md) with 
 - Choose **Horizontal** or **Vertical** in Settings (`Ctrl + ,`); the selection is remembered across app restarts.
 - In Horizontal layout, drag the window using the empty area of the top tab bar. The address/search toolbar does not move the window. In Vertical layout, the top toolbar remains the window's drag area.
 - **Horizontal:** Tabs stay at the top, and saved bookmarks appear in a horizontal bar below the search bar. The bar is hidden when there are no bookmarks or folders. Choose whether workspace buttons sit beside the search bar or appear in a floating picker when holding Alt. Toggle the bookmarks bar from Appearance & Layout or the top toolbar; hiding it does not remove bookmarks.
-- **Vertical:** Workspaces, saved bookmarks, and vertical tabs stay together in the collapsible sidebar; the workspace display preference only changes the horizontal layout.
+- **Vertical:** Workspaces, saved bookmarks, and vertical tabs stay together in the collapsible sidebar; choosing Popup mode in the workspace switcher setting hides the sidebar workspace buttons in favor of the floating picker.
 - Save a page with the address-bar star, then choose its title and folder. Selecting an existing bookmark opens the same editor so it can be renamed, moved to another folder, or removed.
 - Create, rename, and delete one-level bookmark folders. Folders appear as menus in the horizontal bookmarks bar and expandable sections in the vertical sidebar; deleting a folder moves its bookmarks to the root.
 - Right-click a bookmark to edit or delete it, or right-click an empty area of the visible bookmarks bar to create and manage folders. If the bar is empty and hidden, create a folder from the address-bar bookmark editor. Right-click a folder to rename or delete it; deletions require confirmation.

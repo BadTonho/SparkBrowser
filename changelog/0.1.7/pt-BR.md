@@ -24,3 +24,4 @@
 
 - Apertar **Alt+S** (ou um botão do modo split) várias vezes seguidas não abre mais vários splits ao mesmo tempo nem cria um monte de guias em branco. Os toques feitos enquanto o split ainda está abrindo ou fechando são ignorados.
 - Os controles de volume e de Picture-in-Picture não param mais de funcionar em páginas onde um frame embutido (geralmente um anúncio) demora para responder. Esse frame agora é ignorado em vez de fazer a guia inteira falhar.
+- Definir o seletor de workspaces como **Flutuante** agora também oculta os botões de workspace na barra lateral vertical, e não apenas na barra horizontal.

@@ -94,7 +94,7 @@ export const searchableSettings: SearchEntry[] = [
   {
     id: "workspace-switcher-display",
     title: "Workspace Switcher Display",
-    description: "Choose horizontal workspace buttons or a floating Alt picker; vertical sidebar buttons stay visible.",
+    description: "Choose bar buttons or a floating Alt picker for switching workspaces.",
     category: "appearance_layout",
     targetId: "setting-workspace-switcher-display",
     keywords: "workspaces toolbar buttons popup floating window alt hold presentation",
