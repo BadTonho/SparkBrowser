@@ -28,7 +28,7 @@
   {#if isDownloadThumbnail(node.attributes?.src)}<img class={String(node.attributes.class ?? "")} src={node.attributes.src} alt="" width={String(node.attributes.width ?? 40)} height={String(node.attributes.height ?? 40)} draggable="false" />{/if}
 {:else}
   <svelte:element this={node.tag} {...node.attributes} data-panel-control={node.id}
-    xmlns={["svg", "path", "circle"].includes(node.tag) ? "http://www.w3.org/2000/svg" : undefined}>
+    xmlns={["svg", "path", "circle", "rect"].includes(node.tag) ? "http://www.w3.org/2000/svg" : undefined}>
     {#each node.children ?? [] as child (child.id)}<PanelNodeView node={child} {pending} {ack} />{/each}
   </svelte:element>
 {/if}

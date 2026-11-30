@@ -13,6 +13,7 @@
 
 ## Improvements
 
+- **Quick settings** no longer has a title, leaving more room for its options.
 - Links in the WhatsApp panel that would open a new window, which did nothing before, now open in a new tab (the same in the Discord and ChatGPT panels).
 - The **Galaxy** background looks much more like a real galaxy: broken arms, star clusters, softer dust lanes, a core that glows instead of a flat white shape, a blue palette of its own and a tilted view by default.
 - The centered **Customize New Tab** panel no longer darkens the page behind it, so you can see your changes as you make them.
@@ -22,6 +23,7 @@
 
 ## Fixes
 
+- Fixed toolbar button icons losing their rectangular parts in **Quick settings** (the **Download video** icon appeared incomplete).
 - Fixed a possible freeze of all panels if the browser was too busy to close an idle one.
 - An internal error in one feature no longer closes the whole browser: the failed action is cancelled and logged, and Spark keeps running.
 - An interface that freezes is now detected: Spark reloads it after about 45 seconds, and restarts only if that does not bring it back.

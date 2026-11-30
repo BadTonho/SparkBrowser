@@ -46,8 +46,8 @@ export interface PanelPresentation {
 export function isPanelTrigger(anchor: PanelPresentation["anchor"], x: number, y: number): boolean {
   return x >= anchor.left && x <= anchor.left + anchor.width && y >= anchor.top && y <= anchor.top + anchor.height;
 }
-const tags = new Set(["div", "header", "h1", "h2", "h3", "h4", "section", "main", "aside", "nav", "button", "span", "p", "form", "input", "textarea", "select", "option", "article", "strong", "small", "label", "ul", "li", "ol", "dl", "dt", "dd", "table", "thead", "tbody", "tr", "th", "td", "details", "summary", "pre", "code", "kbd", "progress", "svg", "path", "circle", "img"]);
-const attributes = new Set(["class", "id", "role", "title", "type", "name", "placeholder", "maxlength", "min", "max", "step", "rows", "required", "disabled", "open", "tabindex", "value", "width", "height", "viewBox", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "d", "cx", "cy", "r", "focusable"]);
+const tags = new Set(["div", "header", "h1", "h2", "h3", "h4", "section", "main", "aside", "nav", "button", "span", "p", "form", "input", "textarea", "select", "option", "article", "strong", "small", "label", "ul", "li", "ol", "dl", "dt", "dd", "table", "thead", "tbody", "tr", "th", "td", "details", "summary", "pre", "code", "kbd", "progress", "svg", "path", "circle", "rect", "img"]);
+const attributes = new Set(["class", "id", "role", "title", "type", "name", "placeholder", "maxlength", "min", "max", "step", "rows", "required", "disabled", "open", "tabindex", "value", "width", "height", "viewBox", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "d", "cx", "cy", "r", "x", "y", "rx", "ry", "transform", "focusable"]);
 
 /** Keeps existing Svelte controllers (including the single note writer) in the shell.
  * Only their safe presentation and opaque control handles are projected into the native surface. */

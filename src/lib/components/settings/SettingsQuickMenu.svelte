@@ -94,8 +94,6 @@
         tabindex="-1"
         use:host
       >
-        <h2>{$t("settings.quick_settings")}</h2>
-
         <div class="settings-quick-section" aria-labelledby="settings-quick-theme-label">
           <h3 id="settings-quick-theme-label">{$t("settings.theme_mode")}</h3>
           <div class="settings-quick-options settings-quick-theme-options" role="group" aria-label={$t("settings.theme_mode")}>

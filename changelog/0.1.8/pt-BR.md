@@ -13,6 +13,7 @@
 
 ## Melhorias
 
+- **Configurações rápidas** não tem mais o título, sobrando mais espaço para as opções.
 - Os links do painel do WhatsApp que abririam uma nova janela, e antes não faziam nada, agora abrem em uma nova aba (o mesmo vale para os painéis do Discord e do ChatGPT).
 - O plano de fundo **Galaxy** parece muito mais uma galáxia de verdade: braços irregulares, aglomerados de estrelas, faixas de poeira mais suaves, um núcleo que brilha em vez de uma mancha branca chapada, paleta azulada própria e vista inclinada por padrão.
 - O painel **Personalizar nova guia** no layout Centro não escurece mais a página atrás dele, então você vê as mudanças enquanto as faz.
@@ -22,6 +23,7 @@
 
 ## Correções
 
+- Corrigidos os ícones dos botões da barra que perdiam as partes retangulares nas **Configurações rápidas** (o ícone de **Baixar vídeo** aparecia incompleto).
 - Corrigido um possível travamento de todos os painéis caso o navegador estivesse ocupado demais para fechar um painel ocioso.
 - Um erro interno em uma função não fecha mais o navegador inteiro: a ação que falhou é cancelada e registrada, e o Spark continua funcionando.
 - Uma interface que trava agora é detectada: o Spark a recarrega após cerca de 45 segundos e só reinicia se isso não resolver.

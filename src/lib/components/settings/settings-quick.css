@@ -37,7 +37,6 @@
   font-size: 12px;
   line-height: 1.4;
 }
-.settings-quick-panel h2 { margin: 0 2px 1px; font-size: 13px; font-weight: 750; }
 .settings-quick-section { display: flex; flex-direction: column; gap: 5px; }
 .settings-quick-section h3 { margin: 0 2px; font-size: 11px; font-weight: 650; }
 .settings-quick-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
