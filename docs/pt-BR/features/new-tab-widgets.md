@@ -53,6 +53,16 @@ Você pode definir uma imagem ou vídeo em loop personalizado a partir do seu di
 - **Salvamento do enquadramento**: Os ajustes aparecem na nova aba enquanto você edita. O zoom preserva a posição escolhida e os dois ajustes são salvos automaticamente e sincronizados entre novas abas. Escolher outra imagem ou vídeo restaura a posição central e o zoom de 100%.
 - **Encaixe no centro**: Segure Shift enquanto arrasta. Uma guia aparece quando a mídia encaixa no centro horizontal ou vertical. Solte o mouse com Shift pressionado para salvar a posição encaixada.
 
+## Organização da página
+
+**Organizar tela**, na barra de baixo do painel de personalização, tem **Mover itens** e **Restaurar padrão**. **Mover itens** fecha o painel e entra no modo de edição: cada item visível ganha uma alça tracejada, uma barra oferece **Restaurar padrão**, **Cancelar** (também `Esc`) e **Concluir**, e a página em si fica inerte, então nada abre nem toca sem querer.
+
+- **Itens**: a busca (com as sugestões), os cartões de atalho, o relógio grande (acima da busca e embaixo guardam cada um a própria posição), o cartão do relógio, Clima, Spotify, YouTube, Discord, Timer e alarme, Gmail e Calendário. Só o que está na tela pode ser movido; um item desligado guarda a posição para quando voltar.
+- **O arrasto** é livre. Segurar **Shift** encaixa o item no centro horizontal ou vertical da janela, ou alinha suas bordas e seu centro com os dos outros itens, com linhas-guia. Os itens podem se sobrepor.
+- **Teclado**: `Tab` escolhe o item e as setas o movem 10 px (`Alt` + setas, 1 px).
+- **Armazenamento**: `localStorage` (`spark_layout_positions`), por dispositivo e sincronizado entre as novas guias abertas. Cada item guarda o centro horizontal e o topo como frações da janela, então acompanha o tamanho dela e continua dentro. Em janelas com até 720 px de largura vale o layout empilhado normal, sem apagar as posições salvas, e a movimentação fica desativada.
+- Os itens mantêm o lugar no layout normal e são apenas deslocados com a propriedade CSS `translate` (`public/new-tab/arrange.js`), então mover um não mexe nos outros. Uma falha ali é registrada no log e deixa os itens nos lugares padrão.
+
 ## Relógio
 
 O widget de relógio personalizável oferece exibição de horário local e offline na nova guia:

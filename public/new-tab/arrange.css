@@ -1,0 +1,42 @@
+/* Arranging the items of the new tab page (arrange.js). */
+
+/* The shortcut cards and their messages move together. */
+#shortcuts-block { display:flex; flex-direction:column; gap:20px; width:100%; }
+#shortcuts-block:not(:has(> :not([hidden]))) { display:none; }
+/* The big clock only takes the room it needs, so it can be dragged to the sides. */
+.content > :is(.clock-top, .clock-bottom) { width:fit-content; max-width:100%; align-self:center; }
+
+[data-moved] { position:relative; z-index:2; }
+/* The search stays on top, with its suggestions. */
+#search-form[data-moved] { z-index:5; }
+/* The centered row of music cards clips its content, which would cut a card that was moved out of it. */
+#widgets[data-layout="bottom"] #media-widgets:has([data-moved]) { overflow:visible; }
+body[data-arranging] #widgets #media-widgets { overflow:visible; }
+
+#arrange-layer { position:fixed; inset:0; z-index:100; touch-action:none; user-select:none; }
+.arrange-handle { position:fixed; border:2px dashed var(--nt-accent); border-radius:14px; background:rgba(0, 0, 0, 0.14); cursor:grab; }
+.arrange-handle:hover { background:rgba(255, 255, 255, 0.1); }
+.arrange-handle:focus-visible { outline:3px solid var(--nt-focus-ring); outline-offset:2px; }
+.arrange-handle span { position:absolute; top:4px; left:4px; max-width:calc(100% - 8px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 8px; border-radius:6px; background:rgba(10, 10, 12, 0.86); color:#fff; font-size:11px; font-weight:700; pointer-events:none; }
+body[data-dragging] .arrange-handle { cursor:grabbing; }
+
+.arrange-guide { position:fixed; z-index:1; background:var(--nt-accent); box-shadow:0 0 0 1px rgba(0, 0, 0, 0.45); pointer-events:none; }
+#arrange-guide-x { top:0; bottom:0; width:1px; }
+#arrange-guide-y { left:0; right:0; height:1px; }
+
+#arrange-toolbar { position:fixed; z-index:2; top:14px; left:50%; transform:translateX(-50%); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 14px; width:max-content; max-width:calc(100vw - 24px); padding:10px 14px; border:1px solid rgba(255, 255, 255, 0.18); border-radius:14px; background:#171719; color:#f4f4f5; box-shadow:0 12px 36px rgba(0, 0, 0, 0.5); font-size:12.5px; transition:opacity 140ms ease; }
+#arrange-toolbar button { min-height:34px; padding:0 14px; border:1px solid rgba(255, 255, 255, 0.18); border-radius:9px; background:rgba(255, 255, 255, 0.06); color:inherit; font:inherit; font-weight:650; }
+#arrange-toolbar button:hover { background:rgba(255, 255, 255, 0.14); }
+#arrange-toolbar #arrange-done { border-color:var(--nt-accent); background:var(--nt-accent); color:var(--nt-accent-fg); }
+#arrange-toolbar button:focus-visible { outline:2px solid var(--nt-focus-ring); outline-offset:2px; }
+/* An item can be dragged to where the toolbar is. */
+body[data-dragging] #arrange-toolbar { opacity:.2; pointer-events:none; }
+
+/* The buttons in the bar at the bottom of the customization panel. */
+#settings-content #widgets-arrange .segmented-options button { flex:1 1 auto; min-height:36px; padding:0 12px; border:0; border-radius:8px; background:transparent; color:#e4e4e7; font:inherit; font-size:12px; font-weight:650; white-space:nowrap; }
+#settings-content #widgets-arrange .segmented-options button:hover:not(:disabled) { background:rgba(255, 255, 255, 0.1); }
+#settings-content #widgets-arrange .segmented-options button:disabled { opacity:.45; cursor:default; }
+#settings-panel[data-layout="center"] #settings-content #widgets-arrange .segmented-options button { min-height:28px; padding:0 9px; border-radius:7px; }
+html[data-theme="light"] #settings-content #widgets-arrange .segmented-options button { color:#27272a; }
+html[data-theme="light"] #settings-content #widgets-arrange .segmented-options button:hover:not(:disabled) { background:rgba(0, 0, 0, 0.06); }
+@media (prefers-reduced-motion:reduce) { #arrange-toolbar { transition:none; } }

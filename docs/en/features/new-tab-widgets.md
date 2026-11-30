@@ -51,6 +51,16 @@ You can set a custom background image or looping video from your device through 
 - **Saving the framing**: Adjustments appear on the new tab as you make them. Zoom preserves the chosen position, and both settings are saved automatically and synced across new tabs. Choosing another image or video resets the framing to the center at 100%.
 - **Center snapping**: Hold Shift while dragging. A guide appears when the media snaps to the horizontal or vertical center. Release the mouse while holding Shift to save the snapped position.
 
+## Arranging the page
+
+**Arrange screen**, in the bar at the bottom of the customization panel, has **Move items** and **Restore default**. **Move items** closes the panel and starts the editing mode: each visible item gets a dashed handle, a toolbar offers **Restore default**, **Cancel** (also `Esc`) and **Done**, and the page itself is inert, so nothing opens or plays by accident.
+
+- **Items**: the search (with its suggestions), the shortcut cards, the big clock (above the search and at the bottom each keep their own position), the clock card, Weather, Spotify, YouTube, Discord, Timer & alarm, Gmail and Calendar. Only what is on screen can be moved; an item that is off keeps its position for when it returns.
+- **Dragging** is free. Holding **Shift** snaps the item to the horizontal or vertical center of the window, or lines up its edges and center with those of the other items, with guide lines. Items may overlap.
+- **Keyboard**: `Tab` picks an item and the arrow keys move it by 10 px (`Alt` + arrows by 1 px).
+- **Storage**: `localStorage` (`spark_layout_positions`), per device and synchronized between open new tabs. Each item keeps its horizontal center and its top as fractions of the window, so it follows the window size and stays inside it. In windows up to 720 px wide the normal stacked layout is used, without erasing the saved positions, and moving is disabled.
+- Items keep their place in the normal layout and are only shifted with the CSS `translate` property (`public/new-tab/arrange.js`), so moving one does not move the others. A failure there is logged and leaves the items in their default places.
+
 ## Clock
 
 The customizable clock widget provides local, offline time presentation on the new tab page:

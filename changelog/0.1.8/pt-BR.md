@@ -12,6 +12,7 @@
 - Novo widget de **Timer, cronômetro e alarme** para a Nova guia reunindo **Timer** regressivo (atalhos rápidos, duração personalizada e barra de progresso), **Cronômetro** (precisão em centésimos e registro de voltas) e **Alarmes** locais (horário, rótulo, ativar/desativar e sinal sonoro opcional via Web Audio), com sincronização entre guias e posicionamento à esquerda ou à direita.
 - Novo estilo de relógio **Medalhão**: um mostrador analógico inspirado nos relógios de meditação de jogos de fantasia. O anel de fora, com os medalhões de dia, entardecer, noite e amanhecer, dá uma volta a cada 24 horas, então o período atual fica sempre no topo. Ative em **Personalizar nova guia > Relógio > Estilo**.
 - Escolha o que os cartões abaixo da busca da nova guia mostram, em **Personalizar nova guia > Atalhos**: o **Histórico** (como antes), os **Favoritos** (até dez) ou **Desligado** para escondê-los.
+- **Organize a nova guia**: em **Personalizar nova guia > Organizar tela > Mover itens**, arraste a busca, os atalhos, o relógio e os widgets para onde quiser. Segure **Shift** para encaixar no centro da tela ou alinhar com outros itens. **Restaurar padrão** traz a disposição original de volta.
 
 ## Melhorias
 
