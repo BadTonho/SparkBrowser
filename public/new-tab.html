@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/new-tab/wallpaper.css">
   <script src="/new-tab/wallpaper-framing.js" defer></script>
   <script src="/new-tab/nebula-background.js" defer></script>
+  <script src="/new-tab/background-schedule.js" defer></script>
   <script src="/new-tab/wallpaper.js" defer></script>
   <script src="/new-tab/custom-background.js" defer></script>
   <link rel="stylesheet" href="/new-tab/audio-background.css">
@@ -38,6 +39,7 @@
   <link rel="stylesheet" href="/new-tab/clock-settings.css">
   <link rel="stylesheet" href="/new-tab/shortcuts.css">
   <link rel="stylesheet" href="/new-tab/arrange.css">
+  <link rel="stylesheet" href="/new-tab/background-schedule.css">
   <link rel="stylesheet" href="/new-tab/window-surface.css">
   <script src="/new-tab/settings-layout.js" defer></script>
   <script src="/new-tab/shortcuts.js" defer></script>
@@ -53,6 +55,11 @@
     <img id="wallpaper-image" alt="" hidden>
     <video id="wallpaper-video" autoplay loop muted playsinline hidden></video>
     <div id="wallpaper-overlay" class="wallpaper-dim-overlay"></div>
+  </div>
+  <div id="schedule-wallpaper" aria-hidden="true" hidden>
+    <img id="schedule-wallpaper-image" alt="" hidden>
+    <video id="schedule-wallpaper-video" autoplay loop muted playsinline hidden></video>
+    <div id="schedule-wallpaper-overlay" class="wallpaper-dim-overlay"></div>
   </div>
   <canvas id="custom-background" aria-hidden="true" hidden></canvas>
   <canvas id="audio-background" aria-hidden="true" hidden></canvas>
@@ -629,6 +636,66 @@
             <label class="toggle"><span data-label="clockShowGreeting"></span><input id="clock-greeting" type="checkbox"></label>
           </div>
         </div>
+      </div>
+      <div id="clock-background" class="clock-group">
+        <h3 class="clock-group-title" data-label="scheduleTitle"></h3>
+        <label class="toggle"><span data-label="scheduleEnable"></span><input id="schedule-enabled" type="checkbox"></label>
+        <p class="settings-note" data-label="scheduleHint"></p>
+        <div id="schedule-periods" hidden>
+          <div class="schedule-card">
+            <div id="schedule-art-dawn" class="schedule-art" aria-hidden="true"></div>
+            <div class="schedule-heading"><strong data-label="scheduleDawn"></strong><span id="schedule-now-dawn" class="schedule-now" data-label="scheduleNow" hidden></span></div>
+            <label for="schedule-start-dawn" data-label="scheduleStart"></label>
+            <input id="schedule-start-dawn" type="time">
+            <label for="schedule-source-dawn" data-label="scheduleSource"></label>
+            <select id="schedule-source-dawn"></select>
+            <div id="schedule-media-dawn" class="schedule-media" hidden>
+              <button id="schedule-choose-dawn" type="button" data-label="chooseWallpaper"></button>
+              <button id="schedule-remove-dawn" type="button" data-label="removeWallpaper" hidden></button>
+            </div>
+            <p id="schedule-status-dawn" role="status"></p>
+          </div>
+          <div class="schedule-card">
+            <div id="schedule-art-day" class="schedule-art" aria-hidden="true"></div>
+            <div class="schedule-heading"><strong data-label="scheduleDay"></strong><span id="schedule-now-day" class="schedule-now" data-label="scheduleNow" hidden></span></div>
+            <label for="schedule-start-day" data-label="scheduleStart"></label>
+            <input id="schedule-start-day" type="time">
+            <label for="schedule-source-day" data-label="scheduleSource"></label>
+            <select id="schedule-source-day"></select>
+            <div id="schedule-media-day" class="schedule-media" hidden>
+              <button id="schedule-choose-day" type="button" data-label="chooseWallpaper"></button>
+              <button id="schedule-remove-day" type="button" data-label="removeWallpaper" hidden></button>
+            </div>
+            <p id="schedule-status-day" role="status"></p>
+          </div>
+          <div class="schedule-card">
+            <div id="schedule-art-sunset" class="schedule-art" aria-hidden="true"></div>
+            <div class="schedule-heading"><strong data-label="scheduleSunset"></strong><span id="schedule-now-sunset" class="schedule-now" data-label="scheduleNow" hidden></span></div>
+            <label for="schedule-start-sunset" data-label="scheduleStart"></label>
+            <input id="schedule-start-sunset" type="time">
+            <label for="schedule-source-sunset" data-label="scheduleSource"></label>
+            <select id="schedule-source-sunset"></select>
+            <div id="schedule-media-sunset" class="schedule-media" hidden>
+              <button id="schedule-choose-sunset" type="button" data-label="chooseWallpaper"></button>
+              <button id="schedule-remove-sunset" type="button" data-label="removeWallpaper" hidden></button>
+            </div>
+            <p id="schedule-status-sunset" role="status"></p>
+          </div>
+          <div class="schedule-card">
+            <div id="schedule-art-night" class="schedule-art" aria-hidden="true"></div>
+            <div class="schedule-heading"><strong data-label="scheduleNight"></strong><span id="schedule-now-night" class="schedule-now" data-label="scheduleNow" hidden></span></div>
+            <label for="schedule-start-night" data-label="scheduleStart"></label>
+            <input id="schedule-start-night" type="time">
+            <label for="schedule-source-night" data-label="scheduleSource"></label>
+            <select id="schedule-source-night"></select>
+            <div id="schedule-media-night" class="schedule-media" hidden>
+              <button id="schedule-choose-night" type="button" data-label="chooseWallpaper"></button>
+              <button id="schedule-remove-night" type="button" data-label="removeWallpaper" hidden></button>
+            </div>
+            <p id="schedule-status-night" role="status"></p>
+          </div>
+        </div>
+        <input id="schedule-file" type="file" accept="image/*,video/mp4,video/webm,video/ogg" hidden>
       </div>
     </section>
     <section id="shortcuts-section" class="settings-view" aria-labelledby="settings-heading" hidden>

@@ -41,7 +41,7 @@
   }
 
   function renderDimming(dim) {
-    for (const id of ['wallpaper-overlay', 'wallpaper-preview-overlay']) {
+    for (const id of ['wallpaper-overlay', 'wallpaper-preview-overlay', 'schedule-wallpaper-overlay']) {
       $(id)?.style.setProperty('--wallpaper-dim', String(dim / 100));
     }
     const dimVal = $('wallpaper-dim-val');
@@ -92,11 +92,11 @@
     return pending;
   }
 
-  async function readStoredWallpaper() {
+  async function readStoredWallpaper(key = KEY) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(KEY);
+      const req = tx.objectStore(STORE_NAME).get(key);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
@@ -112,12 +112,12 @@
     }
   }
 
-  async function writeOpfsFile(blob) {
+  async function writeOpfsFile(blob, fileName = OPFS_FILE) {
     const root = await getOpfsRoot();
     if (!root) return false;
     let writable = null;
     try {
-      const handle = await root.getFileHandle(OPFS_FILE, { create: true });
+      const handle = await root.getFileHandle(fileName, { create: true });
       if (typeof handle?.createWritable !== 'function') return false;
       writable = await handle.createWritable();
       await writable.write(blob);
@@ -159,10 +159,10 @@
     }
   }
 
-  function putStoredRecord(record) {
+  function putStoredRecord(record, key = KEY) {
     return openDB().then(db => new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      const req = tx.objectStore(STORE_NAME).put(record, KEY);
+      const req = tx.objectStore(STORE_NAME).put(record, key);
       let settled = false;
       const done = () => { if (!settled) { settled = true; resolve(); } };
       const fail = err => { if (!settled) { settled = true; reject(err); } };
@@ -174,25 +174,29 @@
     }));
   }
 
+  // Videos go to a file of their own when the engine allows it; `key` and `fileName` name one saved background.
+  async function writeRecord(media, key, fileName) {
+    let record = media;
+    if (media?.mediaType === 'video' && media.blob) {
+      if (await writeOpfsFile(media.blob, fileName)) {
+        record = {
+          mediaType: 'video',
+          mime: media.mime || media.blob.type || 'video/mp4',
+          storage: 'opfs',
+          fileName
+        };
+      } else {
+        await deleteOpfsFile(fileName);
+      }
+    } else {
+      await deleteOpfsFile(fileName);
+    }
+    await putStoredRecord(record, key);
+  }
+
   async function saveStoredWallpaper(media) {
     try {
-      let record = media;
-      if (media?.mediaType === 'video' && media.blob) {
-        const storedInOpfs = await writeOpfsFile(media.blob);
-        if (storedInOpfs) {
-          record = {
-            mediaType: 'video',
-            mime: media.mime || media.blob.type || 'video/mp4',
-            storage: 'opfs',
-            fileName: OPFS_FILE
-          };
-        } else {
-          await deleteOpfsFile(OPFS_FILE);
-        }
-      } else {
-        await deleteOpfsFile(OPFS_FILE);
-      }
-      await putStoredRecord(record);
+      await writeRecord(media, KEY, OPFS_FILE);
       invalidateRecord();
     } catch (e) {
       console.error('Failed to save wallpaper', e);
@@ -200,25 +204,91 @@
     }
   }
 
+  async function deleteRecord(key, fileName) {
+    await deleteOpfsFile(fileName);
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).delete(key);
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      const fail = err => { if (!settled) { settled = true; reject(err); } };
+      if ('oncomplete' in tx) tx.oncomplete = done;
+      else req.onsuccess = done;
+      tx.onabort = () => fail(tx.error ?? new Error('IndexedDB transaction aborted'));
+      tx.onerror = () => fail(tx.error ?? req.error);
+      req.onerror = () => fail(req.error);
+    });
+  }
+
   async function deleteStoredWallpaper() {
     try {
-      await deleteOpfsFile(OPFS_FILE);
-      const db = await openDB();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const req = tx.objectStore(STORE_NAME).delete(KEY);
-        let settled = false;
-        const done = () => { if (!settled) { settled = true; resolve(); } };
-        const fail = err => { if (!settled) { settled = true; reject(err); } };
-        if ('oncomplete' in tx) tx.oncomplete = done;
-        else req.onsuccess = done;
-        tx.onabort = () => fail(tx.error ?? new Error('IndexedDB transaction aborted'));
-        tx.onerror = () => fail(tx.error ?? req.error);
-        req.onerror = () => fail(req.error);
-      });
+      await deleteRecord(KEY, OPFS_FILE);
       invalidateRecord();
     } catch (error) { window.__sparkLogIgnored?.(error); }
   }
+
+  // Large pictures are scaled down to keep the page light; when that is not possible the file is kept as it is.
+  async function shrinkImage(img, file) {
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    const maxDim = 2560;
+    if (typeof document === 'undefined' || (w <= maxDim && h <= maxDim)) return file;
+    try {
+      if (w > h) {
+        h = Math.round((h * maxDim) / w);
+        w = maxDim;
+      } else {
+        w = Math.round((w * maxDim) / h);
+        h = maxDim;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, w, h);
+      if (typeof canvas.toBlob !== 'function') return file;
+      return await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9)) || file;
+    } catch (error) {
+      logFailure('Wallpaper: scale down an image', error);
+      return file;
+    }
+  }
+
+  const MAX_MEDIA_SIZE = 1024 * 1024 * 1024; // 1 GB
+  const isVideoFile = file => file.type.startsWith('video/') || /\.(mp4|webm|ogg)$/i.test(file.name);
+
+  const decodeImage = file => new Promise((resolve, reject) => {
+    const source = URL.createObjectURL(file);
+    const img = new Image();
+    const finish = (settle, value) => { URL.revokeObjectURL(source); settle(value); };
+    img.onload = async () => finish(resolve, await shrinkImage(img, file));
+    img.onerror = () => finish(reject, new Error('Could not decode the image'));
+    img.src = source;
+  });
+
+  // Other backgrounds kept beside the current one (the ones of the time of day) are named by `slot`.
+  const slotFile = slot => `${OPFS_FILE}-${slot.replace(/[^a-z0-9]+/gi, '-')}`;
+  window.__sparkWallpaperMedia = {
+    async save(slot, file) {
+      const mediaType = isVideoFile(file) ? 'video' : 'image';
+      if (file.size > MAX_MEDIA_SIZE) {
+        const code = mediaType === 'video' ? 'wallpaperVideoTooLarge' : 'wallpaperImageTooLarge';
+        throw Object.assign(new Error('The file is over 1 GB'), { code });
+      }
+      const blob = mediaType === 'image' ? await decodeImage(file) : file;
+      await writeRecord({ mediaType, mime: blob.type || file.type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg'), blob }, slot, slotFile(slot));
+      return { mediaType };
+    },
+    async load(slot) {
+      const record = await readStoredWallpaper(slot);
+      if (!record) return null;
+      const blob = record.storage === 'opfs' ? await readOpfsFile(record.fileName, record.mime) : record.blob;
+      return blob ? { mediaType: record.mediaType, blob } : null;
+    },
+    remove: slot => deleteRecord(slot, slotFile(slot)),
+  };
 
   function notifyUpdated() {
     setStorage('spark_wallpaper_updated', Date.now().toString());
@@ -368,9 +438,11 @@
     if (dimInput) dimInput.value = dim.toString();
     renderDimming(dim);
 
+    // The background of the time of day, when there is one, takes the place of everything chosen here.
+    const scheduled = window.__sparkBackgroundSchedule?.override() ?? null;
     // A custom background (Nebula, chosen in Personalizado) is drawn instead of the picture or video.
-    const customOn = getStorage('spark_custom_background') !== null;
-    const active = isEnabled && Boolean(currentMedia?.url) && !customOn;
+    const customOn = scheduled ? scheduled.kind === 'look' : getStorage('spark_custom_background') !== null;
+    const active = isEnabled && Boolean(currentMedia?.url) && !customOn && !scheduled;
 
     if (container) {
       if (active) {
@@ -405,7 +477,7 @@
         }
       } else {
         container.hidden = true;
-        if (document.body) document.body.classList.toggle('has-wallpaper', customOn);
+        if (document.body) document.body.classList.toggle('has-wallpaper', customOn || Boolean(scheduled));
         if (image) {
           image.hidden = true;
           image.removeAttribute('src');
@@ -538,11 +610,10 @@
         const file = fileInput.files?.[0];
         if (!file) return;
 
-        const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg)$/i.test(file.name);
-        const maxMediaSize = 1024 * 1024 * 1024; // 1 GB
+        const isVideo = isVideoFile(file);
 
         if (isVideo) {
-          if (file.size > maxMediaSize) {
+          if (file.size > MAX_MEDIA_SIZE) {
             setStatus(text('wallpaperVideoTooLarge'));
             return;
           }
@@ -564,7 +635,7 @@
           return;
         }
 
-        if (file.size > maxMediaSize) {
+        if (file.size > MAX_MEDIA_SIZE) {
           setStatus(text('wallpaperImageTooLarge'));
           return;
         }
@@ -591,32 +662,7 @@
 
           const img = new Image();
           img.onload = async () => {
-            let w = img.naturalWidth || img.width;
-            let h = img.naturalHeight || img.height;
-            const maxDim = 2560;
-            let finalBlob = file;
-
-            if (typeof document !== 'undefined' && (w > maxDim || h > maxDim)) {
-              try {
-                if (w > h) {
-                  h = Math.round((h * maxDim) / w);
-                  w = maxDim;
-                } else {
-                  w = Math.round((w * maxDim) / h);
-                  h = maxDim;
-                }
-                const canvas = document.createElement('canvas');
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                  ctx.drawImage(img, 0, 0, w, h);
-                  if (typeof canvas.toBlob === 'function') {
-                    finalBlob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9)) || file;
-                  }
-                }
-              } catch { finalBlob = file; }
-            }
+            const finalBlob = await shrinkImage(img, file);
 
             try {
               await saveStoredWallpaper({
@@ -681,6 +727,7 @@
 
     // The custom background was chosen or removed in this same page.
     window.addEventListener('spark-custom-background', () => { applyWallpaper(); });
+    window.addEventListener('spark-background-schedule', () => { applyWallpaper(); });
 
     window.addEventListener('spark-new-tab', event => {
       labels = event.detail.labels || {};

@@ -79,6 +79,16 @@ O widget de relógio personalizável oferece exibição de horário local e offl
 - **Saudação Dinâmica**: Saudação opcional baseada na hora do dia (*Bom dia*, *Boa tarde*, *Boa noite*).
 - **Eficiência**: As atualizações se alinham à virada do próximo minuto quando os segundos estão desativados, eliminando temporizadores desnecessários e poupando bateria. Sincroniza em tempo real entre guias abertas por eventos de armazenamento local.
 
+### Plano de fundo por horário
+
+No fim das opções do Relógio, **Plano de fundo por horário** (desligado por padrão e independente de **Mostrar relógio**) troca o fundo da nova guia em quatro períodos: **Amanhecer** (05:00), **Dia** (08:00), **Entardecer** (17:00) e **Noite** (19:00). Todos os horários de início podem ser alterados; vale o período que começou por último, inclusive passando pela meia-noite.
+
+- Cada período aceita **Manter o fundo atual**, um dos visuais animados (padrões: Gotas, Mar, Pôr do sol e Galáxia), um preset salvo no [editor de plano de fundo](wallpaper-editor.md) ou **Minha foto ou vídeo** (até 1 GB).
+- O horário nunca altera o fundo escolhido em outros lugares; apenas passa por cima dele. Desligar, um período sem arquivo, um preset apagado ou um arquivo que não possa ser exibido trazem o fundo do usuário de volta.
+- Fotos e vídeos usam o escurecimento comum e ficam centralizados preenchendo a janela, sem zoom ou enquadramento próprios. A troca é imediata, sem transição.
+- A configuração fica em `localStorage` (`spark_background_schedule`). Os arquivos ficam neste computador, no mesmo armazenamento IndexedDB da mídia de fundo (vídeos em OPFS), um por período, e não entram em backups.
+- A página confere de novo no próximo horário de início, pelo menos uma vez por minuto (temporizadores atrasam enquanto o computador dorme) e quando a guia volta a ficar visível. Código: `public/new-tab/background-schedule.js`.
+
 ## Calendário
 
 O widget de calendário local e offline oferece uma grade mensal com lembretes por dia diretamente na nova guia:

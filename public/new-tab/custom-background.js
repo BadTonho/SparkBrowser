@@ -73,7 +73,10 @@
 
   /** Starts, updates or stops the background so it matches the setting. */
   function apply() {
-    const canvas = $('custom-background'), current = active();
+    const canvas = $('custom-background');
+    // The background of the time of day, when there is one, takes the place of the chosen preset.
+    const scheduled = window.__sparkBackgroundSchedule?.override() ?? null;
+    const current = scheduled ? (scheduled.kind === 'look' ? scheduled : null) : active();
     if (!canvas) return;
     if (current && !background) background = nebula().start(canvas, report);
     if (current && background) {
@@ -93,6 +96,7 @@
     window.addEventListener('storage', event => {
       if (event.key === ACTIVE_KEY || event.key === PRESETS_KEY) { apply(); renderList(); }
     });
+    window.addEventListener('spark-background-schedule', apply);
     window.addEventListener('spark-new-tab', event => { labels = event.detail?.labels || {}; renderList(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

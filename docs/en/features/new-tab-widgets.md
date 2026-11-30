@@ -77,6 +77,16 @@ The customizable clock widget provides local, offline time presentation on the n
 - **Dynamic Greeting**: Optional greeting based on the local time of day (*Good morning*, *Good afternoon*, *Good evening*, or *Good night*).
 - **Efficiency**: Updates align with the next whole minute when seconds are disabled, eliminating unnecessary timer overhead and conserving battery. Sychronizes in real time across open tabs through local storage events.
 
+### Background by time of day
+
+At the end of the Clock settings, **Background by time of day** (off by default, and independent of **Show clock**) changes the new tab background in four periods: **Dawn** (05:00), **Day** (08:00), **Sunset** (17:00) and **Night** (19:00). Every start time can be changed; the period that started last applies, including across midnight.
+
+- Each period takes **Keep the current background**, one of the animated looks (defaults: Ripples, Ocean, Sunset and Galaxy), a preset saved in the [background editor](wallpaper-editor.md), or **My photo or video** (up to 1 GB).
+- The schedule never changes the background chosen elsewhere; it only takes its place. Turning it off, a period without a file, a deleted preset or a file that cannot be shown bring the user's background back.
+- Photos and videos use the shared dimming and are centered filling the window, without their own zoom or framing. The change is immediate, with no transition.
+- Settings are in `localStorage` (`spark_background_schedule`). Files stay on this computer, in the same IndexedDB store as the background media (videos in OPFS), one per period, and are not part of backups.
+- The page checks again at the next start time, at least once a minute (timers drift while the computer sleeps) and when the tab becomes visible. Code: `public/new-tab/background-schedule.js`.
+
 ## Calendar
 
 The local, offline calendar widget provides a monthly view and per-day reminders directly on the new tab page:

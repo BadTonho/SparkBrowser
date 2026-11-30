@@ -13,6 +13,7 @@
 - Novo estilo de relógio **Medalhão**: um mostrador analógico inspirado nos relógios de meditação de jogos de fantasia. O anel de fora, com os medalhões de dia, entardecer, noite e amanhecer, dá uma volta a cada 24 horas, então o período atual fica sempre no topo. Ative em **Personalizar nova guia > Relógio > Estilo**.
 - Escolha o que os cartões abaixo da busca da nova guia mostram, em **Personalizar nova guia > Atalhos**: o **Histórico** (como antes), os **Favoritos** (até dez) ou **Desligado** para escondê-los.
 - **Organize a nova guia**: em **Personalizar nova guia > Organizar tela > Mover itens**, arraste a busca, os atalhos, o relógio e os widgets para onde quiser. Segure **Shift** para encaixar no centro da tela ou alinhar com outros itens. **Restaurar padrão** traz a disposição original de volta.
+- **Plano de fundo por horário**: em **Personalizar nova guia > Relógio**, o fundo da nova guia pode mudar no amanhecer, no dia, no entardecer e na noite. Para cada um, escolha um fundo animado, um preset seu ou sua própria foto ou vídeo, e defina quando começa. O seu fundo de sempre volta ao desligar.
 
 ## Melhorias
 

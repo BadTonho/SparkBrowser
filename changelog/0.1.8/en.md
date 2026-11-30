@@ -13,6 +13,7 @@
 - A new **Medallion** clock style: an analog dial inspired by fantasy game meditation clocks. Its outer ring, with the day, sunset, night and dawn medallions, makes one turn every 24 hours, so the current period is always at the top. Turn it on in **Customize new tab > Clock > Style**.
 - Choose what the cards below the new tab search show, in **Customize new tab > Shortcuts**: your **History** (as before), your **Favorites** (up to ten), or **Off** to hide them.
 - **Arrange the new tab page**: in **Customize new tab > Arrange screen > Move items**, drag the search, the shortcuts, the clock and the widgets anywhere. Hold **Shift** to snap to the center of the screen or line up with other items. **Restore default** brings the original layout back.
+- **Background by time of day**: in **Customize new tab > Clock**, the new tab background can change at dawn, day, sunset and night. For each one choose an animated background, a preset of yours or your own photo or video, and set when it starts. Your usual background comes back when you turn it off.
 
 ## Improvements
 

@@ -1083,6 +1083,10 @@ void main() {
   var api = {
     start,
     sanitize: sanitizeParams,
+    /** The animated looks that can be chosen, with their names. */
+    looks: () => LOOKS.map(({ id, name }) => ({ id, name })),
+    /** The settings a look starts with in the editor. */
+    lookParams: (look) => ({ ...defaultParams(), ...defaultPalette(lookById(look).id) }),
     /** A small CSS gradient that shows the colors of some settings. */
     gradientCss: (settings) => lutToCss(lutFromParams(sanitizeParams(settings)), 8)
   };

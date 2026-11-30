@@ -3,8 +3,8 @@
  *  Rebuild with `npm run build:nebula`. */
 import { createRenderer } from "./renderer";
 import { lutFromParams, lutToCss } from "./gradient";
-import { lookById } from "./looks";
-import { sanitizeParams } from "./params";
+import { LOOKS, lookById } from "./looks";
+import { defaultPalette, defaultParams, sanitizeParams } from "./params";
 
 export interface NebulaBackground { update(settings: unknown, look?: string): void; destroy(): void }
 
@@ -23,6 +23,10 @@ function start(canvas: HTMLCanvasElement, report: (error: unknown) => void): Neb
 const api = {
   start,
   sanitize: sanitizeParams,
+  /** The animated looks that can be chosen, with their names. */
+  looks: () => LOOKS.map(({ id, name }) => ({ id, name })),
+  /** The settings a look starts with in the editor. */
+  lookParams: (look: string) => ({ ...defaultParams(), ...defaultPalette(lookById(look).id) }),
   /** A small CSS gradient that shows the colors of some settings. */
   gradientCss: (settings: unknown) => lutToCss(lutFromParams(sanitizeParams(settings)), 8),
 };

@@ -726,3 +726,36 @@ test('video preview stays unloaded while settings dialog is closed', async () =>
   assert.equal(videoPreview.src, undefined);
   assert.equal(f.opfsFiles.has('spark-wallpaper-media'), true);
 });
+
+test('the background of the time of day hides the chosen media and then gives it back', async () => {
+  const f = createWallpaperFixture({ spark_wallpaper_enabled: 'true' });
+  f.idbStore.set('current', { mediaType: 'image', dataUrl: 'data:image/png;base64,aGk=' });
+  let scheduled = { kind: 'media' };
+  f.window.__sparkBackgroundSchedule = { override: () => scheduled };
+  f.window.dispatchEvent({ type: 'spark-background-schedule' });
+  await flushWallpaper();
+  await flushWallpaper();
+  assert.equal(f.nodes.get('wallpaper-container').hidden, true);
+  assert.equal(f.document.body.classList.contains('has-wallpaper'), true, 'texts keep their contrast');
+  scheduled = null;
+  f.window.dispatchEvent({ type: 'spark-background-schedule' });
+  await flushWallpaper();
+  await flushWallpaper();
+  assert.equal(f.nodes.get('wallpaper-container').hidden, false);
+  assert.equal(f.storage.get('spark_wallpaper_enabled'), 'true');
+});
+
+test('the files of the time of day are kept beside the current background', async () => {
+  const f = createWallpaperFixture({}, { opfs: true });
+  f.idbStore.set('current', { mediaType: 'image', dataUrl: 'data:image/png;base64,aGk=' });
+  const store = f.window.__sparkWallpaperMedia;
+  const video = { type: 'video/mp4', name: 'clip.mp4', size: 10 };
+  assert.equal((await store.save('schedule:night', video)).mediaType, 'video');
+  assert.equal(f.idbStore.get('schedule:night').fileName, 'spark-wallpaper-media-schedule-night');
+  assert.equal((await store.load('schedule:night')).mediaType, 'video');
+  assert.equal(await store.load('schedule:day'), null);
+  await store.remove('schedule:night');
+  assert.equal(f.idbStore.has('schedule:night'), false);
+  assert.equal(f.idbStore.has('current'), true);
+  await assert.rejects(store.save('schedule:day', { ...video, size: 2 ** 31 }), error => error.code === 'wallpaperVideoTooLarge');
+});

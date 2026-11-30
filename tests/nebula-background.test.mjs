@@ -133,3 +133,36 @@ test('the look of a preset is drawn, and a choice saved before looks existed is 
   old.window.listeners.storage({ key: 'spark_custom_background' });
   assert.equal(old.calls.update.at(-1).look, 'nebula');
 });
+
+test('the engine names every animated look and gives the colors each one starts with', () => {
+  const window = {};
+  runInNewContext(readFileSync(OUTPUT, 'utf8'), { window });
+  const looks = window.__sparkNebula.looks();
+  assert.equal(looks.length, 9);
+  assert.ok(looks.every(look => look.id && look.name.en && look.name.pt));
+  const ocean = window.__sparkNebula.lookParams('ocean'), galaxy = window.__sparkNebula.lookParams('galaxy');
+  assert.notDeepEqual([...ocean.colors], [...galaxy.colors]);
+  // The page's own defaults of the time of day must exist.
+  for (const id of ['ripples', 'ocean', 'sunset', 'galaxy']) assert.ok(looks.some(look => look.id === id), id);
+});
+
+test('the background of the time of day is drawn over the chosen preset without changing it', () => {
+  const fx = fixture(saved);
+  presetsOf(fx)[0].listeners.click();
+  let scheduled = { kind: 'look', look: 'galaxy', params: { bias: 0.9 } };
+  fx.window.__sparkBackgroundSchedule = { override: () => scheduled };
+  fx.window.listeners['spark-background-schedule']();
+  assert.equal(fx.calls.update.at(-1).look, 'galaxy');
+  assert.equal(JSON.parse(fx.store.get('spark_custom_background')).id, 'a');
+  assert.equal(presetsOf(fx)[0].attributes['aria-checked'], 'true');
+
+  // A photo or video of the period hides the animated drawing.
+  scheduled = { kind: 'media' };
+  fx.window.listeners['spark-background-schedule']();
+  assert.equal(fx.nodes['custom-background'].hidden, true);
+
+  scheduled = null;
+  fx.window.listeners['spark-background-schedule']();
+  assert.equal(fx.calls.update.at(-1).look, 'space');
+  assert.equal(fx.nodes['custom-background'].hidden, false);
+});
