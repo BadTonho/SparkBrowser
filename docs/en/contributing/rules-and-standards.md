@@ -37,3 +37,10 @@ To maintain a high-quality, secure, and scalable open-source project, all contri
 - Every changelog is split into three categories, in this order: **New features**, **Improvements** and **Fixes** (`Novas funcionalidades`, `Melhorias` and `Correções` in Portuguese). Omit a category that has no entries.
 - **Keep the changelog up to date as you work:** any change a user can notice (new behavior, better behavior or a bug fix) must add an entry to the changelog of the version in progress, in both languages, in the same change. Changelogs of already released versions are never rewritten.
 - The format, writing guidelines and an example are in the [changelog guide](./changelog.md).
+
+## Rule 9: Failure Isolation (One Feature Must Not Take Down the App)
+- A failure in one feature must stay in that feature. Serious failures may still close the application; ordinary ones must not freeze or crash it.
+- Everything the interface thread runs goes through `src-tauri/src/isolate.rs`; never call the unprotected versions.
+- **Never hold a lock while waiting for the interface thread** (getters of windows and web views, and creating them). Waiting for work sent to that thread always has a time limit.
+- `tests/isolation.test.mjs` and `tests/freeze-prevention.test.mjs` enforce these and must not be weakened; a new exception needs a written reason.
+- Details are in [failure isolation](../features/failure-isolation.md).

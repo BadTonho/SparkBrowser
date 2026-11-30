@@ -14,6 +14,16 @@ Limits:
 - On Linux, GTK signal handlers are not behind a barrier yet.
 - Memory access violations and stack overflows are not panics: they still end the process.
 
+## Preventing deadlocks
+
+The floating video player once froze the whole window: one thread kept a lock while it asked for the window size, which only the interface thread can answer, and the interface thread was waiting for that lock. [`freeze-prevention.test.mjs`](../../../tests/freeze-prevention.test.mjs) fails when:
+
+- a lock is held across a call that waits for the interface thread (it is checked against the original bug);
+- work sent to that thread is awaited without a time limit;
+- a new place waits for the tab operation lock without yielding.
+
+It reads the source one function at a time, so a lock passed between functions is not seen. Each exception in the test states why it is safe.
+
 ## Frozen interface
 
 An interface can stop answering with all its processes alive, for instance on a script that never ends. Every 5 seconds the native side asks each window's interface a question ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); it does not rely on interface timers, which the engine slows down in minimized windows.

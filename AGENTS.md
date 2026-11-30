@@ -42,3 +42,10 @@ These rules are mandatory for all development, file operations, documentation, a
 - Never discard an error silently: use `crate::error_log::ignored(result)` instead of `let _ = result;` in Rust, and `logIgnored` instead of an empty `.catch(() => {})` in the interface. New code paths that can fail must report through `error_log`.
 - A freeze or any problem without an error message must still log the context that explains it (the log keeps a trail of the latest commands and panel actions).
 - Details are in [`docs/en/features/error-log.md`](docs/en/features/error-log.md).
+
+## 9. Failure Isolation (One Feature Must Not Take Down the App)
+- A failure in one feature must stay in that feature. Serious failures may still close the application; ordinary ones must not freeze or crash it.
+- Everything the interface thread runs goes through `src-tauri/src/isolate.rs`: use `run_on_main_thread_isolated`, `with_webview_isolated`, `isolate::com::*` for web engine callbacks and `isolate::navigation`/`refusal`/`new_window`/`run` for the other callbacks. Never call the unprotected versions.
+- **Never hold a lock while waiting for the interface thread.** Getters of windows and web views (size, position, URL, focus and the like) and creating them wait for it: copy what is needed, drop the lock, then call. Waiting for work sent to that thread always has a time limit.
+- `tests/isolation.test.mjs` and `tests/freeze-prevention.test.mjs` enforce these. Never weaken them to make code pass; a new exception needs a written reason why the interface thread cannot be waiting.
+- Details are in [`docs/en/features/failure-isolation.md`](docs/en/features/failure-isolation.md).

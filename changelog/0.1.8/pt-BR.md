@@ -16,6 +16,7 @@
 
 ## Correções
 
+- Corrigido um possível travamento de todos os painéis caso o navegador estivesse ocupado demais para fechar um painel ocioso.
 - Um erro interno em uma função não fecha mais o navegador inteiro: a ação que falhou é cancelada e registrada, e o Spark continua funcionando.
 - Uma interface que trava agora é detectada: o Spark a recarrega após cerca de 45 segundos e só reinicia se isso não resolver.
 - Uma falha no motor das páginas não deixa mais o Spark inutilizável: uma aba, um painel ou a interface de uma janela que cair é recuperado sozinho, e o Spark só reinicia, trazendo suas abas de volta, quando o motor da interface deixa de existir. Toda falha desse tipo é registrada no log de erros.

@@ -16,6 +16,7 @@
 
 ## Fixes
 
+- Fixed a possible freeze of all panels if the browser was too busy to close an idle one.
 - An internal error in one feature no longer closes the whole browser: the failed action is cancelled and logged, and Spark keeps running.
 - An interface that freezes is now detected: Spark reloads it after about 45 seconds, and restarts only if that does not bring it back.
 - A failure in the web engine no longer leaves Spark unusable: a crashed tab, panel or window interface is recovered on its own, and Spark restarts, bringing back your tabs, only when the engine behind the interface is gone. Every such failure is written to the error log.

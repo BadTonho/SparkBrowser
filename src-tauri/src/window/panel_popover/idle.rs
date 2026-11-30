@@ -3,6 +3,9 @@ use crate::isolate::MainThread as _;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
+/// How long a view may take to close before the creation lock is given back.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
+
 pub(super) fn schedule<P: Panel>(app: &AppHandle) {
     let service = app.state::<Popover<P>>();
     let generation = {
@@ -60,6 +63,12 @@ fn release<P: Panel>(app: &AppHandle, generation: u64) {
         })
         .is_ok()
     {
-        crate::error_log::ignored(wait.recv());
+        // Never without a limit: the creation lock is held, and every panel would wait behind it.
+        if let Err(error) = wait.recv_timeout(CLOSE_TIMEOUT) {
+            crate::error_log::warn(&format!(
+                "The interface thread did not release {} in time: {error}",
+                P::LABEL
+            ));
+        }
     }
 }

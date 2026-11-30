@@ -14,6 +14,16 @@ Limites:
 - No Linux, os tratadores de sinais do GTK ainda não têm barreira.
 - Violações de acesso à memória e estouros de pilha não são panics: ainda encerram o processo.
 
+## Prevenção de deadlocks
+
+O player de vídeo flutuante já travou a janela inteira: uma thread mantinha um bloqueio enquanto pedia o tamanho da janela, que só a thread da interface responde, e a thread da interface esperava por esse bloqueio. [`freeze-prevention.test.mjs`](../../../tests/freeze-prevention.test.mjs) falha quando:
+
+- um bloqueio é mantido durante uma chamada que espera a thread da interface (a verificação é testada contra o bug original);
+- um trabalho enviado a essa thread é aguardado sem limite de tempo;
+- um novo ponto espera o bloqueio de operações de abas sem ceder a execução.
+
+Ele lê o código uma função por vez, então um bloqueio passado entre funções não é percebido. Cada exceção do teste explica por que é segura.
+
 ## Interface travada
 
 Uma interface pode parar de responder com todos os processos vivos, por exemplo num script que nunca termina. A cada 5 segundos, o lado nativo faz uma pergunta à interface de cada janela ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); ele não depende dos temporizadores da interface, que o motor desacelera em janelas minimizadas.

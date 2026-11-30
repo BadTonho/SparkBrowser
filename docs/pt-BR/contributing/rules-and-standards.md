@@ -37,3 +37,10 @@ Para manter um projeto open-source seguro, escalável e impecável, todos os con
 - Todo changelog é dividido em três categorias, nesta ordem: **Novas funcionalidades**, **Melhorias** e **Correções** (`New features`, `Improvements` e `Fixes` em inglês). Omita a categoria que não tiver itens.
 - **Mantenha o changelog atualizado durante o trabalho:** qualquer mudança que o usuário possa perceber (comportamento novo, comportamento melhor ou correção de bug) deve adicionar um item ao changelog da versão em andamento, nos dois idiomas, na mesma alteração. Changelogs de versões já lançadas nunca são reescritos.
 - O formato, as orientações de escrita e um exemplo estão no [guia de changelog](./changelog.md).
+
+## Regra 9: Isolamento de Falhas (Uma Função Não Pode Derrubar o App)
+- A falha de uma função deve ficar nessa função. Falhas graves ainda podem fechar o aplicativo; falhas comuns não podem travá-lo nem derrubá-lo.
+- Tudo o que a thread da interface executa passa por `src-tauri/src/isolate.rs`; nunca chame as versões sem proteção.
+- **Nunca mantenha um bloqueio enquanto espera a thread da interface** (consultas a janelas e WebViews, e a criação delas). A espera por trabalho enviado a essa thread sempre tem limite de tempo.
+- `tests/isolation.test.mjs` e `tests/freeze-prevention.test.mjs` garantem essas regras e não devem ser enfraquecidos; uma nova exceção exige um motivo escrito.
+- Os detalhes estão em [isolamento de falhas](../features/failure-isolation.md).
