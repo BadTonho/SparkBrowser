@@ -1,0 +1,479 @@
+/* Calendar widget for the New Tab page. Uses the shared .widget card surface so Matte, Glass,
+   Liquid glass and Ice styles apply automatically. */
+#calendar-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#calendar-widget[hidden] {
+  display: none;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendar-month-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.calendar-nav .calendar-nav-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0 !important;
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.calendar-nav .calendar-today-btn {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.calendar-weekdays,
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  text-align: center;
+}
+
+#calendar-widget[data-week-numbers="true"] .calendar-weekdays,
+#calendar-widget[data-week-numbers="true"] .calendar-days {
+  grid-template-columns: 22px repeat(7, minmax(0, 1fr));
+}
+
+.calendar-weekday {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.62);
+  padding: 2px 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.calendar-week-num {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.calendar-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 2px 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: inherit;
+  font-size: 12px !important;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.calendar-day:hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+}
+
+.calendar-day:focus-visible {
+  outline: 2px solid var(--nt-focus-ring);
+  outline-offset: 1px;
+}
+
+.calendar-day.is-outside {
+  opacity: 0.42;
+}
+
+#calendar-widget[data-weekends="true"] .calendar-day.is-weekend:not(.is-today) {
+  color: color-mix(in srgb, var(--nt-accent) 72%, #ffffff);
+}
+
+.calendar-day.is-selected:not(.is-today) {
+  border-color: var(--nt-accent) !important;
+  background: color-mix(in srgb, var(--nt-accent) 18%, transparent) !important;
+  font-weight: 650;
+}
+
+.calendar-day.is-today {
+  background: var(--nt-accent) !important;
+  color: var(--nt-accent-fg) !important;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.calendar-day.is-today.is-selected {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nt-accent) 45%, transparent);
+}
+
+.calendar-day-dot {
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  pointer-events: none;
+}
+
+.calendar-day.is-today .calendar-day-dot {
+  background: var(--nt-accent-fg);
+}
+
+/* Events / reminders for the selected date */
+.calendar-agenda {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.calendar-agenda-date {
+  margin: 0 !important;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.calendar-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.calendar-event {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.calendar-event-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--nt-accent);
+  cursor: pointer;
+}
+
+.calendar-event-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-event.is-done .calendar-event-text {
+  text-decoration: line-through;
+  opacity: 0.58;
+}
+
+.calendar-event-delete {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 14px !important;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.calendar-event-delete:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff;
+}
+
+.calendar-empty {
+  margin: 0 !important;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.calendar-event-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-event-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.calendar-event-input::placeholder {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.calendar-event-input:focus-visible {
+  outline: 2px solid var(--nt-focus-ring);
+  outline-offset: 1px;
+}
+
+.calendar-event-add {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  font-size: 18px !important;
+  font-weight: 600;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+/* Day reminders popover dialog (emerges from the clicked date number) */
+#calendar-day-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(400px, calc(100vh - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: #171717;
+  color: inherit;
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  transform-origin: var(--cal-origin-x, 50%) var(--cal-origin-y, 50%);
+}
+
+#calendar-day-dialog:not([open]) {
+  display: none;
+}
+
+#calendar-day-dialog::backdrop {
+  background: transparent;
+}
+
+@keyframes calendar-day-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.18);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes calendar-day-pop-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.18);
+  }
+}
+
+#calendar-day-dialog.is-opening[open] {
+  animation: calendar-day-pop-in 220ms cubic-bezier(0.22, 1.12, 0.36, 1) both;
+}
+
+#calendar-day-dialog.is-closing[open] {
+  animation: calendar-day-pop-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+#calendar-day-dialog > .widget-heading {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.calendar-day-dialog-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+#calendar-day-dialog .calendar-events {
+  max-height: 220px;
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #calendar-day-dialog {
+  background: var(--nt-surface-bg);
+  backdrop-filter: var(--nt-surface-filter);
+  -webkit-backdrop-filter: var(--nt-surface-filter);
+  border-color: var(--nt-surface-edge);
+  box-shadow: var(--nt-surface-shadow);
+}
+
+html[data-window-style="glass"][data-glass-variant="liquid"] #calendar-day-dialog {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+}
+
+html[data-theme="light"] #calendar-day-dialog {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.16);
+  color: #171717;
+}
+
+html[data-theme="light"] #calendar-day-dialog::backdrop {
+  background: transparent;
+}
+
+html[data-theme="light"] #calendar-day-dialog > .widget-heading {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] #calendar-day-dialog {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.68);
+}
+
+/* Settings panel options for Calendar */
+#calendar-options {
+  display: grid;
+  gap: 3px;
+}
+
+#calendar-options .toggle {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* Liquid glass readability boost */
+html[data-window-style="glass"][data-glass-variant="liquid"] #calendar-widget {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] .calendar-weekday,
+html[data-window-style="glass"][data-glass-variant="liquid"] .calendar-agenda-date {
+  color: rgba(255, 255, 255, 0.90);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] .calendar-empty,
+html[data-window-style="glass"][data-glass-variant="liquid"] .calendar-week-num {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Light theme overrides */
+html[data-theme="light"] .calendar-weekday {
+  color: rgba(23, 23, 23, 0.62);
+}
+html[data-theme="light"] .calendar-week-num {
+  color: rgba(23, 23, 23, 0.48);
+}
+html[data-theme="light"] .calendar-day:hover {
+  background: rgba(0, 0, 0, 0.07) !important;
+}
+html[data-theme="light"] #calendar-widget[data-weekends="true"] .calendar-day.is-weekend:not(.is-today) {
+  color: color-mix(in srgb, var(--nt-accent) 75%, #171717);
+}
+html[data-theme="light"] .calendar-agenda {
+  border-top-color: rgba(0, 0, 0, 0.10);
+}
+html[data-theme="light"] .calendar-agenda-date {
+  color: rgba(23, 23, 23, 0.85);
+}
+html[data-theme="light"] .calendar-event {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+html[data-theme="light"] .calendar-event-delete {
+  color: rgba(23, 23, 23, 0.55);
+}
+html[data-theme="light"] .calendar-event-delete:hover {
+  background: rgba(0, 0, 0, 0.08) !important;
+  color: #171717;
+}
+html[data-theme="light"] .calendar-empty {
+  color: rgba(23, 23, 23, 0.60);
+}
+html[data-theme="light"] .calendar-event-input {
+  border-color: rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.035);
+}
+html[data-theme="light"] .calendar-event-input::placeholder {
+  color: rgba(23, 23, 23, 0.50);
+}
+html[data-theme="light"] #calendar-options .toggle {
+  border-color: rgba(0, 0, 0, 0.09);
+  background: rgba(0, 0, 0, 0.025);
+}
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] #calendar-widget {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.68);
+}
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .calendar-weekday,
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .calendar-agenda-date {
+  color: rgba(15, 15, 18, 0.88);
+}
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .calendar-empty,
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .calendar-week-num {
+  color: rgba(15, 15, 18, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-day {
+    transition: none;
+  }
+  #calendar-day-dialog.is-opening[open],
+  #calendar-day-dialog.is-closing[open] {
+    animation: none;
+  }
+}

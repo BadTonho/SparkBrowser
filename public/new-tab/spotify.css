@@ -1,7 +1,8 @@
 /* Card styles shared with the YouTube card live in media-card.css. */
 #widgets-left { grid-column:1; grid-row:1; display:flex; flex-direction:column; gap:24px; min-width:0; }
 #widgets-left[hidden] { display:none; }
-#gmail-widget { grid-row:1; }
+#widgets-right { grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:24px; min-width:0; }
+#widgets-right[hidden] { display:none; }
 #clock-card-widget { grid-column:1; grid-row:2; }
 #spotify-widget { --mc-accent:#1db954; }
 #spotify-widget[data-thumb="small"] .mc-media { width:56px; height:56px; }
@@ -12,6 +13,6 @@
 html[data-private="true"] :is(#spotify-widget, #menu-item-spotify, #spotify-section) { display:none !important; }
 @media (max-width:720px) {
   #widgets-left { gap:16px; }
-  #gmail-widget { grid-row:2; }
+  #widgets-right { grid-column:1; grid-row:2; gap:16px; }
   #clock-card-widget { grid-row:3; }
 }

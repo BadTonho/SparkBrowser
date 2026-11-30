@@ -3,6 +3,7 @@
 ## Novas funcionalidades
 
 - Suporte nativo ao **Snap Layouts do Windows 11** ao passar o mouse sobre o botão de maximizar da janela.
+- Novo widget de **Calendário** para a Nova guia com navegação mensal, retorno rápido para **Hoje**, resumo do dia atual com os lembretes de hoje, diálogo ao clicar em qualquer data para adicionar/gerenciar lembretes locais com marcação de concluído, exibição opcional do número da semana (ISO), destaque de fins de semana, início da semana configurável (Domingo/Segunda) e posicionamento à direita ou à esquerda.
 
 ## Melhorias
 

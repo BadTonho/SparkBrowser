@@ -46,7 +46,7 @@
   });
   panel.addEventListener('close', () => gear.setAttribute('aria-expanded', 'false'));
 
-  const categories = ['weather', 'gmail', 'spotify', 'wallpaper', 'clock'];
+  const categories = ['weather', 'gmail', 'spotify', 'wallpaper', 'clock', 'calendar'];
   let currentCategory = null;
 
   function showCategory(cat, direction = null) {
@@ -193,12 +193,30 @@
       row.append(sender, subject, time); $('gmail-messages').append(row);
     }
   }
+  function syncWidgetsVisibility() {
+    const config = settings();
+    const weatherOn = Boolean(config?.weather_enabled);
+    const gmailOn = Boolean(config?.gmail_enabled);
+    const spotifyOn = Boolean(config?.spotify_enabled);
+    const youtubeOn = Boolean(config?.youtube_enabled && config?.youtube_new_tab !== false);
+    const clockCard = $('clock-card-widget');
+    const calendar = $('calendar-widget');
+    const leftHost = $('widgets-left');
+    const rightHost = $('widgets-right');
+    const calendarVisible = Boolean(calendar && !calendar.hidden);
+    const calendarOnLeft = calendarVisible && leftHost && calendar.parentNode === leftHost;
+    const calendarOnRight = calendarVisible && (!leftHost || calendar.parentNode !== leftHost);
+    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !calendarOnLeft;
+    if (rightHost) rightHost.hidden = !gmailOn && !calendarOnRight;
+    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && (!clockCard || clockCard.hidden) && !calendarVisible;
+  }
+  window.__sparkSyncWidgetsVisibility = syncWidgetsVisibility;
+
   function render() {
     if (!snapshot) return;
     const config = settings();
     gear.disabled = false;
-    $('widgets').hidden = !config.weather_enabled && !config.gmail_enabled && !config.spotify_enabled && !(config.youtube_enabled && config.youtube_new_tab !== false) && $('clock-card-widget').hidden;
-    $('widgets-left').hidden = !config.weather_enabled && !config.spotify_enabled && !(config.youtube_enabled && config.youtube_new_tab !== false);
+    syncWidgetsVisibility();
     window.__sparkSpotifyRender?.(config, snapshot.spotify, saving);
     window.__sparkYoutubeRender?.(config, snapshot.youtube, saving);
     window.__sparkAudioRender?.(config.audio_background, saving);

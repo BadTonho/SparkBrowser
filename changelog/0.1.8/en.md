@@ -3,6 +3,7 @@
 ## New features
 
 - Native **Windows 11 Snap Layouts** support when hovering over the window maximize button.
+- New **Calendar** widget for the New Tab page with monthly navigation, quick jump to **Today**, a live summary of today's date and reminders, click-any-date modal to manage local reminders with completion checkboxes, optional ISO week numbers, weekend highlighting, configurable week start (Sunday/Monday), and left/right column placement.
 
 ## Improvements
 
