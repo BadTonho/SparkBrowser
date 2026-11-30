@@ -3832,6 +3832,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
+ "tauri-runtime",
  "tempfile",
  "tokio",
  "unicode-normalization",

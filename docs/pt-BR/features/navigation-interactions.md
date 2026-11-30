@@ -1,5 +1,7 @@
 # Interações de navegação
 
+Um clique no botão de login pode abrir uma janela vinculada no mesmo perfil de navegação, inclusive uma janela em branco que o site direciona depois. O provedor pode enviar o resultado ao site de origem e fechar a janela. A configuração de pop-ups controla as janelas abertas automaticamente.
+
 O modo Zen usa Ctrl+Shift+Z por padrão. Uma configuração salva com o antigo padrão Alt+Z migra quando a nova combinação está livre; outras atribuições são preservadas e um conflito impede essa migração.
 
 O menu nativo de links encaminha o link HTTP(S) selecionado para uma aba em segundo plano no workspace de origem, com seu contêiner e caráter efêmero. Clique do meio e Ctrl+clique usam um gesto confiável sobre um link no documento principal. Pop-ups automáticos continuam sujeitos à configuração de pop-ups. Links dentro de quadros e gestos interceptados pela página precisam de validação nativa específica.

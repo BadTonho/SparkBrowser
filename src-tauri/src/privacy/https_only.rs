@@ -37,7 +37,7 @@ pub struct HttpsOnly {
 }
 
 /// Local development servers and devices on the machine have no certificate to check.
-fn is_exempt(url: &Url) -> bool {
+pub(crate) fn is_exempt(url: &Url) -> bool {
     match url.host() {
         Some(url::Host::Domain(name)) => {
             let name = name.trim_end_matches('.').to_ascii_lowercase();

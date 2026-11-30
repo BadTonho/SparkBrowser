@@ -11,6 +11,8 @@
 
 ## Correções
 
+- Corrigidos os botões de login que abrem uma janela separada. O provedor agora pode devolver o resultado ao site que abriu a janela.
+
 - Corrigido um possível travamento ao abrir o vídeo flutuante enquanto a aba informa mudanças na reprodução.
 - Corrigido o erro `Command plugin:dialog|message not allowed by ACL` ao exibir diálogos de alerta ou confirmação (`window.alert` / `window.confirm`) na interface, e reduzida a frequência de consulta de mídia em guias sem áudio/vídeo ativos.
 - Corrigida a detecção de adblock no YouTube quando o bloqueio é desativado (globalmente ou por site no painel **Proteção**): os scripts de conteúdo, regras cosméticas e o pulo automático de anúncios agora respeitam o interruptor por site e não instalam proxies em `JSON.parse`/`Response.prototype.json`/`fetch`/`XMLHttpRequest` quando o bloqueio está desligado.

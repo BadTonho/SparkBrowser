@@ -305,7 +305,7 @@
   "settings.retention_twelve_months": "12 meses",
   "settings.retention_always": "Sempre",
   "settings.popup_policy": "Pop-ups",
-  "settings.popup_policy_description": "Permitir que páginas abram links em novas abas do navegador.",
+  "settings.popup_policy_description": "Permitir que sites abram pop-ups automaticamente.",
   "settings.smart_screen": "Microsoft Defender SmartScreen",
   "settings.smart_screen_description": "Verifica sites e downloads quanto a phishing e malware denunciados. O WebView2 envia dados de reputação à Microsoft; as configurações do Windows ou políticas da organização podem prevalecer.",
   "settings.smart_screen_unavailable": "O controle do SmartScreen não está disponível nesta versão do WebView2.",

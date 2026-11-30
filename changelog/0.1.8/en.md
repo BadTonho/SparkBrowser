@@ -11,6 +11,8 @@
 
 ## Fixes
 
+- Fixed sign-in buttons that open a separate window. The provider can now return the result to the site that opened it.
+
 - Fixed a possible freeze when opening the floating video player while the tab is reporting playback changes.
 - Fixed `Command plugin:dialog|message not allowed by ACL` errors when showing alert or confirmation dialogs (`window.alert` / `window.confirm`) in the UI, and reduced media polling frequency on tabs without active audio or video.
 - Fixed YouTube still detecting adblocking after disabling shields (globally or per-site in the **Protection** popover): content shield scripts, cosmetic hiding, and auto-skip ads now respect per-site shield switches and no longer install `JSON.parse`/`Response.prototype.json`/`fetch`/`XMLHttpRequest` wrappers when adblocking is off.

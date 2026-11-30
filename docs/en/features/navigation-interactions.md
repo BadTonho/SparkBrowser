@@ -1,5 +1,7 @@
 # Navigation interactions
 
+Clicking a sign-in button can open a related window in the same browsing profile, including a blank window that the site navigates later. The provider can send its result back to the opener and close the window. The pop-up setting controls windows opened automatically.
+
 Zen mode defaults to Ctrl+Shift+Z. A saved Alt+Z default migrates when the new combination is free; other assignments are retained and a conflict prevents that migration.
 
 The native link context menu routes a selected HTTP(S) link to a background tab in the source workspace, with its container and ephemeral status. Middle-click and Ctrl-click use a trusted gesture on a link in the top-level document. Automatic pop-ups remain governed by the pop-up setting. Links inside frames and gestures intercepted by a page require separate native validation.
