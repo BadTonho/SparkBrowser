@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setImmediate as flushWallpaper, setTimeout as delay } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 
-function createWallpaperFixture(initialStorage = {}) {
+function createWallpaperFixture(initialStorage = {}, options = {}) {
   const storage = new Map(Object.entries(initialStorage));
   const localStorage = {
     getItem: k => storage.get(k) ?? null,
@@ -123,12 +123,58 @@ function createWallpaperFixture(initialStorage = {}) {
     }
   };
 
+  const opfsFiles = new Map();
+  const navigator = options.opfs
+    ? {
+        storage: {
+          async getDirectory() {
+            return {
+              async getFileHandle(name, opts) {
+                if (!opfsFiles.has(name) && !opts?.create) {
+                  const err = new Error('Not found');
+                  err.name = 'NotFoundError';
+                  throw err;
+                }
+                return {
+                  async createWritable() {
+                    let pending = null;
+                    return {
+                      async write(data) { pending = data; },
+                      async close() { opfsFiles.set(name, pending); },
+                      async abort() { pending = null; }
+                    };
+                  },
+                  async getFile() {
+                    const stored = opfsFiles.get(name);
+                    if (!stored) {
+                      const err = new Error('Not found');
+                      err.name = 'NotFoundError';
+                      throw err;
+                    }
+                    return stored;
+                  }
+                };
+              },
+              async removeEntry(name) {
+                opfsFiles.delete(name);
+              }
+            };
+          }
+        }
+      }
+    : undefined;
+
+  if (options.panelOpen !== undefined) {
+    nodes.get('settings-panel').open = options.panelOpen;
+  }
+
   const scripts = ['wallpaper-framing.js', 'wallpaper.js'];
   runInNewContext(scripts.map(file => readFileSync(`public/new-tab/${file}`, 'utf8')).join('\n'), {
     window,
     document,
     localStorage,
     indexedDB,
+    navigator,
     console,
     Date,
     setTimeout,
@@ -136,7 +182,7 @@ function createWallpaperFixture(initialStorage = {}) {
     parseInt,
     Math,
     URL: {
-      createObjectURL: blob => 'blob:http://tauri.localhost/test-blob',
+      createObjectURL: blob => `blob:http://tauri.localhost/${blob?.id ?? 'test-blob'}`,
       revokeObjectURL: () => {}
     },
     CustomEvent: class {
@@ -147,7 +193,7 @@ function createWallpaperFixture(initialStorage = {}) {
     }
   });
 
-  return { nodes, storage, idbStore, window, document, listeners, stats };
+  return { nodes, storage, idbStore, opfsFiles, window, document, listeners, stats };
 }
 
 test('wallpaper reads are shared until another tab changes the stored record', async () => {
@@ -635,4 +681,48 @@ test('keyboard framing follows the arrows with spare space, overflow, or an exac
   key('+');
   assert.equal(f.storage.get('spark_wallpaper_zoom'), '300');
   assert.equal(f.storage.get('spark_wallpaper_pos'), '55,50');
+});
+
+test('videos are stored in OPFS when available and removed cleanly', async () => {
+  const f = createWallpaperFixture({ spark_wallpaper_enabled: 'true' }, { opfs: true });
+  await flushWallpaper();
+
+  const fileInput = f.nodes.get('wallpaper-file');
+  const video = f.nodes.get('wallpaper-video');
+  const removeBtn = f.nodes.get('wallpaper-remove');
+  const file = { id: 'opfs-video', name: 'loop.mp4', type: 'video/mp4', size: 120 * 1024 * 1024 };
+
+  fileInput.files = [file];
+  fileInput.listeners.change();
+  await delay(10);
+
+  const stored = f.idbStore.get('current');
+  assert.equal(stored.storage, 'opfs');
+  assert.equal(stored.blob, undefined);
+  assert.equal(f.opfsFiles.get('spark-wallpaper-media'), file);
+  assert.equal(video.src, 'blob:http://tauri.localhost/opfs-video');
+
+  removeBtn.listeners.click();
+  await delay(10);
+  assert.equal(f.idbStore.has('current'), false);
+  assert.equal(f.opfsFiles.has('spark-wallpaper-media'), false);
+});
+
+test('video preview stays unloaded while settings dialog is closed', async () => {
+  const f = createWallpaperFixture({ spark_wallpaper_enabled: 'true' }, { opfs: true, panelOpen: false });
+  f.idbStore.set('current', {
+    mediaType: 'video',
+    mime: 'video/mp4',
+    blob: { id: 'legacy-video', type: 'video/mp4', size: 80 * 1024 * 1024 }
+  });
+
+  await delay(10);
+
+  const video = f.nodes.get('wallpaper-video');
+  const videoPreview = f.nodes.get('wallpaper-video-preview');
+  assert.equal(video.hidden, false);
+  assert.equal(video.src, 'blob:http://tauri.localhost/legacy-video');
+  assert.equal(videoPreview.hidden, true);
+  assert.equal(videoPreview.src, undefined);
+  assert.equal(f.opfsFiles.has('spark-wallpaper-media'), true);
 });

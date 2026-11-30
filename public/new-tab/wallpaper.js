@@ -4,9 +4,10 @@
   const DB_VERSION = 1;
   const STORE_NAME = 'wallpaper';
   const KEY = 'current';
+  const OPFS_FILE = 'spark-wallpaper-media';
 
   let labels = {};
-  let currentMedia = null; // { mediaType: 'image' | 'video', url: string }
+  let currentMedia = null; // { mediaType: 'image' | 'video', url: string, blob?: Blob }
   let activeBlobUrl = null;
   let databasePromise = null;
   let recordPromise = null;
@@ -101,15 +102,98 @@
     });
   }
 
+  async function getOpfsRoot() {
+    if (typeof navigator === 'undefined' || typeof navigator.storage?.getDirectory !== 'function') return null;
+    try {
+      return await navigator.storage.getDirectory();
+    } catch (error) {
+      logFailure('Wallpaper storage: open OPFS', error);
+      return null;
+    }
+  }
+
+  async function writeOpfsFile(blob) {
+    const root = await getOpfsRoot();
+    if (!root) return false;
+    let writable = null;
+    try {
+      const handle = await root.getFileHandle(OPFS_FILE, { create: true });
+      if (typeof handle?.createWritable !== 'function') return false;
+      writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    } catch (error) {
+      if (writable && typeof writable.abort === 'function') {
+        try { await writable.abort(); } catch (abortError) { logFailure('Wallpaper storage: abort OPFS write', abortError); }
+      }
+      logFailure('Wallpaper storage: write OPFS file', error);
+      return false;
+    }
+  }
+
+  async function readOpfsFile(fileName, mime) {
+    const root = await getOpfsRoot();
+    if (!root) return null;
+    try {
+      const handle = await root.getFileHandle(fileName || OPFS_FILE);
+      const file = await handle.getFile();
+      if (!file || !file.size) return null;
+      if (!file.type && mime && typeof File === 'function') {
+        return new File([file], file.name || OPFS_FILE, { type: mime, lastModified: file.lastModified });
+      }
+      return file;
+    } catch (error) {
+      if (error?.name !== 'NotFoundError') logFailure('Wallpaper storage: read OPFS file', error);
+      return null;
+    }
+  }
+
+  async function deleteOpfsFile(fileName) {
+    const root = await getOpfsRoot();
+    if (!root) return;
+    try {
+      await root.removeEntry(fileName || OPFS_FILE);
+    } catch (error) {
+      if (error?.name !== 'NotFoundError') logFailure('Wallpaper storage: delete OPFS file', error);
+    }
+  }
+
+  function putStoredRecord(record) {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).put(record, KEY);
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      const fail = err => { if (!settled) { settled = true; reject(err); } };
+      if ('oncomplete' in tx) tx.oncomplete = done;
+      else req.onsuccess = done;
+      tx.onabort = () => fail(tx.error ?? new Error('IndexedDB transaction aborted'));
+      tx.onerror = () => fail(tx.error ?? req.error);
+      req.onerror = () => fail(req.error);
+    }));
+  }
+
   async function saveStoredWallpaper(media) {
     try {
-      const db = await openDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const req = tx.objectStore(STORE_NAME).put(media, KEY);
-        req.onsuccess = () => { invalidateRecord(); resolve(); };
-        req.onerror = () => reject(req.error);
-      });
+      let record = media;
+      if (media?.mediaType === 'video' && media.blob) {
+        const storedInOpfs = await writeOpfsFile(media.blob);
+        if (storedInOpfs) {
+          record = {
+            mediaType: 'video',
+            mime: media.mime || media.blob.type || 'video/mp4',
+            storage: 'opfs',
+            fileName: OPFS_FILE
+          };
+        } else {
+          await deleteOpfsFile(OPFS_FILE);
+        }
+      } else {
+        await deleteOpfsFile(OPFS_FILE);
+      }
+      await putStoredRecord(record);
+      invalidateRecord();
     } catch (e) {
       console.error('Failed to save wallpaper', e);
       throw e;
@@ -118,13 +202,21 @@
 
   async function deleteStoredWallpaper() {
     try {
+      await deleteOpfsFile(OPFS_FILE);
       const db = await openDB();
-      return new Promise((resolve, reject) => {
+      await new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const req = tx.objectStore(STORE_NAME).delete(KEY);
-        req.onsuccess = () => { invalidateRecord(); resolve(); };
-        req.onerror = () => reject(req.error);
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        const fail = err => { if (!settled) { settled = true; reject(err); } };
+        if ('oncomplete' in tx) tx.oncomplete = done;
+        else req.onsuccess = done;
+        tx.onabort = () => fail(tx.error ?? new Error('IndexedDB transaction aborted'));
+        tx.onerror = () => fail(tx.error ?? req.error);
+        req.onerror = () => fail(req.error);
       });
+      invalidateRecord();
     } catch (error) { window.__sparkLogIgnored?.(error); }
   }
 
@@ -135,6 +227,42 @@
   function setStatus(msg) {
     const status = $('wallpaper-status');
     if (status) status.textContent = msg;
+  }
+
+  function isPreviewVisible() {
+    const panel = $('settings-panel');
+    if (!panel || typeof panel.open !== 'boolean') return true;
+    if (!panel.open) return false;
+    return !$('wallpaper-section')?.hidden && !$('wallpaper-media-panel')?.hidden;
+  }
+
+  function stopVideoElement(node) {
+    if (!node) return;
+    try { node.pause?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
+    if (node.getAttribute('src')) {
+      node.removeAttribute('src');
+      try { node.load?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
+    }
+  }
+
+  function syncVideoPreview() {
+    const videoPreview = $('wallpaper-video-preview');
+    if (!videoPreview) return;
+    if (currentMedia?.mediaType === 'video' && currentMedia.url && isPreviewVisible()) {
+      videoPreview.hidden = false;
+      if (videoPreview.getAttribute('src') !== currentMedia.url) {
+        videoPreview.src = currentMedia.url;
+        try {
+          videoPreview.play()?.catch(error => logFailure('Wallpaper preview: play video', error));
+        } catch (error) {
+          logFailure('Wallpaper preview: start video playback', error);
+        }
+      }
+      framing.render();
+      return;
+    }
+    videoPreview.hidden = true;
+    stopVideoElement(videoPreview);
   }
 
   async function loadMediaRecord() {
@@ -160,14 +288,51 @@
       return;
     }
 
-    if (record.blob) {
+    if (record.storage === 'opfs') {
+      const file = await readOpfsFile(record.fileName, record.mime);
+      if (version !== recordVersion) return loadMediaRecord();
+      if (!file) {
+        currentMedia = null;
+        return;
+      }
       const url = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-        ? URL.createObjectURL(record.blob)
-        : (record.dataUrl || '');
+        ? URL.createObjectURL(file)
+        : '';
       activeBlobUrl = url;
       currentMedia = {
         mediaType: record.mediaType || (record.mime?.startsWith('video/') ? 'video' : 'image'),
-        url
+        url,
+        blob: file
+      };
+      return;
+    }
+
+    if (record.blob) {
+      const mediaType = record.mediaType || (record.mime?.startsWith('video/') ? 'video' : 'image');
+      let mediaBlob = record.blob;
+      // Migrate existing IndexedDB video blobs to OPFS so Chromium/WebView2 streams from an OS-backed File.
+      if (mediaType === 'video' && await writeOpfsFile(record.blob)) {
+        const migrated = await readOpfsFile(OPFS_FILE, record.mime || record.blob.type || 'video/mp4');
+        if (version !== recordVersion) return loadMediaRecord();
+        if (migrated) {
+          mediaBlob = migrated;
+          const nextRecord = {
+            mediaType: 'video',
+            mime: record.mime || record.blob.type || 'video/mp4',
+            storage: 'opfs',
+            fileName: OPFS_FILE
+          };
+          putStoredRecord(nextRecord).catch(error => logFailure('Wallpaper storage: migrate video to OPFS', error));
+        }
+      }
+      const url = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(mediaBlob)
+        : (record.dataUrl || '');
+      activeBlobUrl = url;
+      currentMedia = {
+        mediaType,
+        url,
+        blob: mediaBlob
       };
       return;
     }
@@ -221,14 +386,17 @@
             video.hidden = false;
             if (video.getAttribute('src') !== currentMedia.url) {
               video.src = currentMedia.url;
-              try { video.play?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
+              try {
+                video.play()?.catch(error => logFailure('Wallpaper: play video', error));
+              } catch (error) {
+                logFailure('Wallpaper: start video playback', error);
+              }
             }
           }
         } else {
           if (video) {
             video.hidden = true;
-            try { video.pause?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
-            video.removeAttribute('src');
+            stopVideoElement(video);
           }
           if (image) {
             image.hidden = false;
@@ -244,8 +412,7 @@
         }
         if (video) {
           video.hidden = true;
-          try { video.pause?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
-          video.removeAttribute('src');
+          stopVideoElement(video);
         }
       }
     }
@@ -259,22 +426,11 @@
             preview.hidden = true;
             preview.removeAttribute('src');
           }
-          if (videoPreview) {
-            videoPreview.hidden = false;
-            if (videoPreview.getAttribute('src') !== currentMedia.url) {
-              videoPreview.src = currentMedia.url;
-              try {
-                videoPreview.play()?.catch(error => logFailure('Wallpaper preview: play video', error));
-              } catch (error) {
-                logFailure('Wallpaper preview: start video playback', error);
-              }
-            }
-          }
+          syncVideoPreview();
         } else {
           if (videoPreview) {
             videoPreview.hidden = true;
-            try { videoPreview.pause?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
-            videoPreview.removeAttribute('src');
+            stopVideoElement(videoPreview);
           }
           if (preview) {
             preview.hidden = false;
@@ -290,8 +446,7 @@
         }
         if (videoPreview) {
           videoPreview.hidden = true;
-          try { videoPreview.pause?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
-          videoPreview.removeAttribute('src');
+          stopVideoElement(videoPreview);
         }
       }
     }
@@ -315,6 +470,29 @@
   function initControls() {
     framing.init();
     initFramingHelp();
+    const backgroundVideo = $('wallpaper-video');
+    backgroundVideo?.addEventListener('error', () => {
+      if (!backgroundVideo.getAttribute('src')) return;
+      logFailure('Wallpaper: play video', backgroundVideo.error ?? new Error('Could not decode media'));
+    });
+    backgroundVideo?.addEventListener('ended', () => {
+      if (!backgroundVideo.getAttribute('src') || !backgroundVideo.loop) return;
+      backgroundVideo.currentTime = 0;
+      try {
+        backgroundVideo.play()?.catch(error => logFailure('Wallpaper: replay video', error));
+      } catch (error) {
+        logFailure('Wallpaper: restart video playback', error);
+      }
+    });
+    if (typeof MutationObserver === 'function') {
+      const previewObserver = new MutationObserver(syncVideoPreview);
+      const settingsPanel = $('settings-panel');
+      if (settingsPanel) previewObserver.observe(settingsPanel, { attributes: true, attributeFilter: ['open'] });
+      for (const id of ['wallpaper-section', 'wallpaper-media-panel']) {
+        const node = $(id);
+        if (node) previewObserver.observe(node, { attributes: true, attributeFilter: ['hidden'] });
+      }
+    }
     for (const type of ['image', 'video']) {
       const preview = $(type === 'image' ? 'wallpaper-preview' : 'wallpaper-video-preview');
       preview?.addEventListener('error', () => {
