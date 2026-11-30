@@ -106,6 +106,7 @@ use commands::minimum_font_probe::set_minimum_font_probe_size;
 use commands::now_playing::{control_now_playing, get_now_playing};
 use commands::windows::{
     detach_tab_to_new_window, get_browser_windows, move_tab_to_window, open_browser_window,
+    open_snap_layouts,
 };
 
 use commands::diagnostics::get_diagnostics;
@@ -759,6 +760,7 @@ pub fn run() {
             open_browser_window,
             move_tab_to_window,
             detach_tab_to_new_window,
+            open_snap_layouts,
             get_browser_windows,
             exit_video_pip,
             get_tab_media,

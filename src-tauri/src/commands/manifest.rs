@@ -32,6 +32,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "open_browser_window",
     "move_tab_to_window",
     "detach_tab_to_new_window",
+    "open_snap_layouts",
     "get_browser_windows",
     "exit_video_pip",
     "enter_video_pip",

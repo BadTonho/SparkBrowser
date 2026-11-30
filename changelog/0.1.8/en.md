@@ -1,5 +1,9 @@
 # Spark 0.1.8
 
+## New features
+
+- Native **Windows 11 Snap Layouts** support when hovering over the window maximize button.
+
 ## Improvements
 
 - Removed the redundant bright top glow strip along the top bar in restored (windowed) mode with Liquid glass.

@@ -91,3 +91,9 @@ export async function closeWindow(): Promise<void> {
   if(!isTauriRuntime()) return;
   await getCurrentWindow().close();
 }
+
+/** Opens Windows 11's native Snap Layouts flyout (no-op on Linux). */
+export function openSnapLayouts(): void {
+  if (!isTauriRuntime()) return;
+  void invoke<void>("open_snap_layouts").catch(logIgnored);
+}

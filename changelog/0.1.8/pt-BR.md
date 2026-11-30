@@ -1,5 +1,9 @@
 # Spark 0.1.8
 
+## Novas funcionalidades
+
+- Suporte nativo ao **Snap Layouts do Windows 11** ao passar o mouse sobre o botão de maximizar da janela.
+
 ## Melhorias
 
 - Removida a linha brilhante superior redundante na barra de guias em modo janela restaurada com Vidro líquido.

@@ -37,3 +37,9 @@ pub async fn detach_tab_to_new_window(
 pub fn get_browser_windows(state: State<'_, BrowserState>) -> Vec<WindowSummary> {
     browser_windows::summaries(&state)
 }
+
+/// Opens Windows 11's native Snap Layouts flyout when hovering over the maximize button.
+#[tauri::command]
+pub fn open_snap_layouts(webview: tauri::Webview) -> Result<(), String> {
+    crate::window::snap_layout::open_snap_layouts(&webview)
+}
