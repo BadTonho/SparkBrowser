@@ -60,7 +60,7 @@
   import type { RestoreGroup, SyncInterval } from "../../types/backup";
   import { cancelNextcloudSignIn, nextcloudLogin, signInToNextcloud } from "../../stores/nextcloudLoginStore";
 
-  const INTERVALS: SyncInterval[] = ["auto", "five_minutes", "fifteen_minutes", "on_exit"];
+  const INTERVALS: SyncInterval[] = ["auto", "five_minutes", "fifteen_minutes"];
   const SYNC_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "settings", "shortcuts"];
 
   /** Turns a group on or off; the last group left stays on (there must be something to sync). */

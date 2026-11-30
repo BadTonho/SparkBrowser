@@ -5,7 +5,7 @@ import { setOverlayVisibility } from "../services/bridge/overlays";
 import { describeError, UserError } from "../services/user-errors.js";
 import { safeStorage } from "../services/storage.js";
 import { reviewNeedsAttention, shutdownPresentation, SHUTDOWN_REVEAL_DELAY_MS } from "../services/shutdown-skip.js";
-import { flushBackupSyncBeforeShutdown } from "./backupStore";
+import { cancelPendingBackupTimers } from "./backupStore";
 import { noteWriter } from "./notesStore";
 import type { ShutdownState } from "../types/shutdown";
 
@@ -57,8 +57,8 @@ export async function retryShutdown() {
   if (!attempt || get(shutdownBusy)) return;
   shutdownBusy.set(true); shutdownError.set("");
   try {
+    cancelPendingBackupTimers();
     await noteWriter.flushAll();
-    await flushBackupSyncBeforeShutdown();
     const state = await prepareShutdown(attempt);
     apply(state);
     if (state.review && !reviewNeedsAttention(state, get(skipExitReview))) {

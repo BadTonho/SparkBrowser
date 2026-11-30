@@ -6,17 +6,16 @@ use crate::database::preferences_repo;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-/// How often the automatic sync sends changes.
+/// How often the automatic sync sends changes in the background while Spark is open.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncInterval {
-    /// A folder follows each change; Google Drive and WebDAV send after a quiet moment, at most every minute.
+    /// A folder follows each change; Google Drive and WebDAV send after a short quiet moment.
     #[default]
+    #[serde(alias = "on_exit")]
     Auto,
     FiveMinutes,
     FifteenMinutes,
-    /// Only when the browser closes.
-    OnExit,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -159,6 +158,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(load(&conn), SyncOptions::default());
+        // Legacy "on_exit" profiles migrate seamlessly to continuous background sync.
+        preferences_repo::store(
+            &conn,
+            preferences_repo::BACKUP_SYNC_OPTIONS_KEY,
+            "{\"interval\":\"on_exit\"}",
+        )
+        .unwrap();
+        assert_eq!(load(&conn).interval, SyncInterval::Auto);
     }
 
     #[test]

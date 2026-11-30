@@ -1,5 +1,5 @@
 //! Local backup history: a bounded set of timestamped snapshots in the app data
-//! directory, produced manually, on a schedule or when the browser closes.
+//! directory, produced manually or automatically in the background while browsing.
 //! Restoring one reuses the reviewed-import pipeline (select → preview → commit).
 use super::{crypto, encryption, files, model::BackupPreferences, service, sync};
 use crate::database::preferences_repo as prefs;
@@ -72,12 +72,24 @@ impl Interval {
     }
 }
 
+/// Accepts legacy `"on_exit"` flags in stored schedule JSON without serializing them back.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(transparent)]
+struct LegacyOnExit(#[allow(dead_code)] Option<bool>);
+impl PartialEq for LegacyOnExit {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl Eq for LegacyOnExit {}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Schedule {
     pub enabled: bool,
     pub interval: Interval,
-    pub on_exit: bool,
+    #[serde(rename = "on_exit", default, skip_serializing)]
+    legacy_on_exit: LegacyOnExit,
     pub max_backups: u32,
     /// Backups older than this many days are deleted; `None` keeps them until the count limit.
     #[serde(default)]
@@ -90,7 +102,7 @@ impl Default for Schedule {
             // saved, including "off", is kept; only profiles that never touched the schedule change.
             enabled: true,
             interval: Interval::Daily,
-            on_exit: true,
+            legacy_on_exit: LegacyOnExit::default(),
             max_backups: DEFAULT_MAX_BACKUPS,
             max_age_days: None,
         }
@@ -283,6 +295,16 @@ fn expired(entries: &[Entry], retention: Retention, now: i64) -> Vec<String> {
         .collect()
 }
 
+/// Id of a recent scheduled snapshot to replace when saving continuously within the same interval,
+/// so background edits keep the newest backup fresh without overwriting older interval checkpoints.
+fn superseded_scheduled(entries: &[Entry], interval_secs: i64, now: i64) -> Option<String> {
+    let mut regular = entries.iter().filter(|entry| entry.reason != Reason::PreRestore);
+    let newest = regular.next()?;
+    let anchor = regular.next()?;
+    (newest.reason == Reason::Scheduled && (0..interval_secs).contains(&(now - anchor.created_at)))
+        .then(|| newest.id.clone())
+}
+
 /// Applies the retention policy and returns how many snapshots were removed.
 fn prune(dir: &Path, retention: Retention, now: i64) -> Result<usize, String> {
     let mut removed = 0;
@@ -420,7 +442,7 @@ async fn create_snapshot(
     let dir = directory(app)?;
 
     let worker = app.clone();
-    let (skip, password, retention) = {
+    let (skip, password, retention, interval_secs) = {
         let (dir, fingerprint) = (dir.clone(), fingerprint.clone());
         crate::database::executor::run(app.clone(), move |conn| {
             let schedule = load_schedule(conn);
@@ -430,11 +452,16 @@ async fn create_snapshot(
                 && !list(&dir)?.is_empty();
             if unchanged {
                 prefs::store(conn, prefs::BACKUP_LOCAL_LAST_RUN_KEY, &now().to_string())?;
-                return Ok((true, None, schedule.retention()));
+                return Ok((true, None, schedule.retention(), schedule.interval.seconds()));
             }
             let credentials = &worker.state::<service::BackupService>().sync.credentials;
             let password = encryption::write_password(conn, credentials)?;
-            Ok((false, password, schedule.retention()))
+            Ok((
+                false,
+                password,
+                schedule.retention(),
+                schedule.interval.seconds(),
+            ))
         })
         .await?
     };
@@ -445,9 +472,20 @@ async fn create_snapshot(
         snapshot_id = Some(
             tauri::async_runtime::spawn_blocking(move || {
                 // Key derivation and fsync stay off the database lock.
+                let existing = (reason == Reason::Scheduled)
+                    .then(|| list(&dir))
+                    .transpose()?;
                 let bytes = files::encode(&document, password.as_deref())?;
-                let id = write_snapshot(&dir, now(), reason, &bytes)?;
-                prune(&dir, retention, now())?;
+                let stamp = now();
+                let id = write_snapshot(&dir, stamp, reason, &bytes)?;
+                if let Some(old_id) = existing
+                    .as_deref()
+                    .and_then(|entries| superseded_scheduled(entries, interval_secs, stamp))
+                    .filter(|old_id| old_id != &id)
+                {
+                    crate::error_log::ignored(fs::remove_file(dir.join(old_id)));
+                }
+                prune(&dir, retention, stamp)?;
                 Ok::<_, String>(id)
             })
             .await
@@ -789,7 +827,7 @@ mod tests {
         let valid = Schedule {
             enabled: true,
             interval: Interval::Weekly,
-            on_exit: true,
+            legacy_on_exit: LegacyOnExit::default(),
             max_backups: 25,
             max_age_days: Some(90),
         };
@@ -800,6 +838,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(load_schedule(&conn), valid);
+        // Legacy schedules containing `"on_exit"` still load cleanly and omit it on save.
+        prefs::store(
+            &conn,
+            prefs::BACKUP_LOCAL_SCHEDULE_KEY,
+            r#"{"enabled":true,"interval":"daily","on_exit":true,"max_backups":10}"#,
+        )
+        .unwrap();
+        assert_eq!(load_schedule(&conn), Schedule::default());
+        assert!(!serde_json::to_string(&Schedule::default())
+            .unwrap()
+            .contains("on_exit"));
         for max_backups in [0, MAX_BACKUPS_LIMIT + 1] {
             assert!(Schedule {
                 max_backups,
@@ -813,18 +862,56 @@ mod tests {
     }
 
     #[test]
+    fn continuous_scheduled_updates_replace_only_the_intra_interval_snapshot() {
+        let base = 1_000_000;
+        let interval = Interval::Daily.seconds();
+        let make = |at: i64, reason: Reason| Entry {
+            id: file_name(at, reason),
+            created_at: at,
+            reason,
+            size_bytes: 1,
+            encrypted: false,
+        };
+        // First two snapshots establish the anchor checkpoint.
+        assert_eq!(superseded_scheduled(&[], interval, base), None);
+        assert_eq!(
+            superseded_scheduled(&[make(base, Reason::Scheduled)], interval, base + 300),
+            None
+        );
+        // Within the interval from the anchor (`base`), the newest scheduled snapshot is replaced.
+        let two = vec![make(base + 300, Reason::Scheduled), make(base, Reason::Scheduled)];
+        assert_eq!(
+            superseded_scheduled(&two, interval, base + 600),
+            Some(two[0].id.clone())
+        );
+        // Once the full interval has elapsed from `base`, `two[0]` is kept as a historical checkpoint.
+        assert_eq!(superseded_scheduled(&two, interval, base + interval), None);
+        // Manual and safety snapshots are never replaced by continuous background updates.
+        let manual = vec![make(base + 300, Reason::Manual), make(base, Reason::Scheduled)];
+        assert_eq!(superseded_scheduled(&manual, interval, base + 600), None);
+        let with_safety = vec![
+            make(base + 400, Reason::PreRestore),
+            make(base + 300, Reason::Scheduled),
+            make(base, Reason::Scheduled),
+        ];
+        assert_eq!(
+            superseded_scheduled(&with_safety, interval, base + 600),
+            Some(with_safety[1].id.clone())
+        );
+    }
+
+    #[test]
     fn state_reports_due_time_from_last_run() {
         let conn = Connection::open_in_memory().unwrap();
         prefs::initialize_preferences_table(&conn).unwrap();
         let dir = temp();
         // Untouched profiles are on by default, so a first backup is due right away.
         let untouched = build_state(&conn, dir.path()).unwrap();
-        assert!(untouched.schedule.enabled && untouched.schedule.on_exit);
+        assert!(untouched.schedule.enabled);
         assert!(untouched.next_due_at.is_some());
         // An explicit "off" is respected and has nothing due.
         let off = Schedule {
             enabled: false,
-            on_exit: false,
             ..Schedule::default()
         };
         prefs::store(
@@ -834,7 +921,7 @@ mod tests {
         )
         .unwrap();
         let declined = build_state(&conn, dir.path()).unwrap();
-        assert!(!declined.schedule.enabled && !declined.schedule.on_exit);
+        assert!(!declined.schedule.enabled);
         assert_eq!(declined.next_due_at, None);
         let schedule = Schedule {
             enabled: true,

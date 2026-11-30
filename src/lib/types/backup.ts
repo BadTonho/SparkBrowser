@@ -61,7 +61,7 @@ export interface SyncStateSnapshot {
   last_device: string | null;
 }
 
-export type SyncInterval = "auto" | "five_minutes" | "fifteen_minutes" | "on_exit";
+export type SyncInterval = "auto" | "five_minutes" | "fifteen_minutes";
 export interface SyncOptions {
   interval: SyncInterval;
   /** Unix seconds until which the automatic sync does nothing. */
@@ -103,7 +103,6 @@ export type LocalBackupInterval = "six_hours" | "daily" | "weekly";
 export interface LocalBackupSchedule {
   enabled: boolean;
   interval: LocalBackupInterval;
-  on_exit: boolean;
   max_backups: number;
   /** Backups older than this many days are deleted; null keeps them until the count limit. */
   max_age_days: number | null;

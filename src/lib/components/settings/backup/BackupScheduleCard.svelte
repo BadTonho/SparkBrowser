@@ -58,7 +58,6 @@
       </select>
     </label>
   {/if}
-  <BackupSwitch label={$t("backup.schedule_on_exit")} checked={schedule.on_exit} disabled={busy} testid="backup-schedule-on-exit" onchange={(on_exit) => update({ on_exit })} />
 
   <div class="pair">
     <label class="field">

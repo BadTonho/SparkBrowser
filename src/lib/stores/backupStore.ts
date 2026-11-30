@@ -1,5 +1,5 @@
 import { createSharedLifecycle } from "../services/lifecycle.js";
-import { settleWithin } from "../services/deadline.js";
+import { createBackupChangeTracker, serializePersistentTabs } from "../services/backup/change-tracker";
 import { applyWorkspaceSnapshot } from "./workspaceStore";
 import type { TabItem } from "../types/browser";
 import { applyBackupZoom } from "../services/bridge/zoom";
@@ -164,7 +164,7 @@ let syncFinishedTimer: ReturnType<typeof setTimeout> | undefined;
 /** Set while an encrypted file waits for its password; `wrong` after a failed attempt. */
 export const backupLocked = writable<{ wrong: boolean } | null>(null);
 export const localBackupState = writable<LocalBackupState>({
-  schedule: { enabled: true, interval: "daily", on_exit: true, max_backups: 10, max_age_days: null },
+  schedule: { enabled: true, interval: "daily", max_backups: 10, max_age_days: null },
   encryption_enabled: false,
   last_run_at: null,
   last_failure: null,
@@ -179,17 +179,20 @@ export const localBackupNotice = writable<"created" | "encryption_saved" | "">("
 
 let source: string | null = null;
 let folderAutoSaveTimer: ReturnType<typeof setTimeout> | undefined;
+let localAutoBackupTimer: ReturnType<typeof setTimeout> | undefined;
 let cloudMinuteInterval: ReturnType<typeof setInterval> | undefined;
 let autoSyncUnsubscribes: (() => void)[] = [];
 let hasPendingChangesForCloud = false;
 /**
- * Changes of the saved data since the last local backup was written or found unchanged. The exit backup
- * builds and fingerprints the whole document, so it only runs when this says something changed: closing
- * with nothing new never waits for it (and never shows the closing dialog).
+ * Changes of the saved data since the last local backup was written or found unchanged, used to
+ * save continuously in the background while Spark is open instead of waiting for browser exit.
  */
 let localChanges = 0;
 let localSavedChanges = 0;
-let autoSyncReady = false;
+const changeTracker = createBackupChangeTracker(notifyPersistentDataChanged);
+export function markBackupHydrated(): void {
+  changeTracker.markStoresHydrated();
+}
 let gdriveLoginRequiredPause = false;
 function setDrivePause(paused: boolean): void {
   gdriveLoginRequiredPause = paused;
@@ -197,7 +200,6 @@ function setDrivePause(paused: boolean): void {
 }
 let awaitingGoogleAccountSelection = false;
 let googleLoginTabId: string | null = null;
-let lastTabsSignature = "";
 let localScheduleInterval: ReturnType<typeof setInterval> | undefined;
 
 /**
@@ -659,11 +661,10 @@ export const undoLastReplace = () =>
     await createPreview();
   });
 
-/** Runs when the schedule is due; failures surface in the panel but never interrupt browsing. */
-async function runScheduledLocalBackup(): Promise<void> {
+/** Writes a local snapshot in the background; failures surface in the panel without interrupting browsing. */
+async function runBackgroundLocalBackup(): Promise<void> {
   if (!isTauriRuntime() || get(localBackupBusy) || get(backupBusy)) return;
-  const { schedule, next_due_at } = get(localBackupState);
-  if (!schedule.enabled || next_due_at === null || Date.now() / 1000 < next_due_at) return;
+  if (!get(localBackupState).schedule.enabled) return;
   localBackupBusy.set(true);
   try {
     await createLocal("scheduled", true);
@@ -675,6 +676,17 @@ async function runScheduledLocalBackup(): Promise<void> {
   } finally {
     localBackupBusy.set(false);
   }
+}
+
+/** Runs when the schedule is due or an earlier background write stayed pending. */
+async function runScheduledLocalBackup(): Promise<void> {
+  if (!isTauriRuntime() || get(localBackupBusy) || get(backupBusy)) return;
+  const { schedule, next_due_at } = get(localBackupState);
+  if (!schedule.enabled) return;
+  const due = next_due_at !== null && Date.now() / 1000 >= next_due_at;
+  const pending = localChanges !== localSavedChanges && localAutoBackupTimer === undefined;
+  if (!due && !pending) return;
+  await runBackgroundLocalBackup();
 }
 
 async function runBackgroundAutoSync(reloadDriveTabOnSuccess = false): Promise<void> {
@@ -712,13 +724,13 @@ async function runBackgroundAutoSync(reloadDriveTabOnSuccess = false): Promise<v
 }
 
 /**
- * A folder is written almost instantly, so it follows each change closely. Google Drive and WebDAV go over
- * the network (Drive through a hidden page), so they wait for a quiet moment instead of uploading on every
- * edit. Either way the changes are already saved by the time the browser closes, which keeps closing fast:
- * only edits made in the last few seconds are left for the exit sync to finish.
+ * Changes are saved continuously in the background while Spark is open: synced folders after 1 s,
+ * remote targets (Google Drive, WebDAV) after 4 s of quiet, and local backup snapshots after 5 s,
+ * so closing the browser never has to build snapshots or wait on network uploads.
  */
 const FOLDER_AUTO_SYNC_DELAY_MS = 1_000;
-const REMOTE_AUTO_SYNC_DELAY_MS = 15_000;
+const REMOTE_AUTO_SYNC_DELAY_MS = 4_000;
+const LOCAL_AUTO_BACKUP_DELAY_MS = 5_000;
 
 function scheduleAutoSync(): void {
   if (folderAutoSaveTimer) clearTimeout(folderAutoSaveTimer);
@@ -726,46 +738,44 @@ function scheduleAutoSync(): void {
   folderAutoSaveTimer = setTimeout(() => {
     folderAutoSaveTimer = undefined;
     const cfg = get(backupSyncState).config;
-    if (cfg.mode !== "disabled" && cfg.auto_save) {
+    if (cfg.mode !== "disabled" && cfg.auto_save && !get(syncPausedNow)) {
       void runBackgroundAutoSync();
     }
   }, delay);
 }
 
+function scheduleLocalAutoBackup(): void {
+  if (localAutoBackupTimer) clearTimeout(localAutoBackupTimer);
+  localAutoBackupTimer = setTimeout(() => {
+    localAutoBackupTimer = undefined;
+    if (get(localBackupState).schedule.enabled && localChanges !== localSavedChanges) {
+      void runBackgroundLocalBackup();
+    }
+  }, LOCAL_AUTO_BACKUP_DELAY_MS);
+}
+
 function notifyPersistentDataChanged(): void {
-  if (!autoSyncReady) return;
+  if (!changeTracker.ready) return;
   localChanges += 1;
   hasPendingChangesForCloud = true;
+  if (get(localBackupState).schedule.enabled) {
+    scheduleLocalAutoBackup();
+  }
   const { config: cfg, options } = get(backupSyncState);
   if (cfg.mode !== "disabled" && cfg.auto_save && followsEachChange(options.interval) && !get(syncPausedNow)) {
     scheduleAutoSync();
   }
 }
 
-/** How long closing the browser waits for the exit backup and the final sync before it gives up on them. */
-export const EXIT_BACKUP_WAIT_MS = 8_000;
-export const EXIT_SYNC_WAIT_MS = 5_000;
-
-export async function flushBackupSyncBeforeShutdown(): Promise<void> {
-  if (!isTauriRuntime()) return;
-  // Both steps are best effort and bounded: a slow disk, an unreachable WebDAV server or a Google
-  // Drive page that never finishes loading must never keep the browser from closing.
-  if (get(localBackupState).schedule.on_exit && localChanges !== localSavedChanges) {
-    await settleWithin(createLocal("exit", true), EXIT_BACKUP_WAIT_MS);
-  }
+/** Clears pending background backup/sync timers when the browser starts closing. */
+export function cancelPendingBackupTimers(): void {
   if (folderAutoSaveTimer) {
     clearTimeout(folderAutoSaveTimer);
     folderAutoSaveTimer = undefined;
   }
-  const cfg = get(backupSyncState).config;
-  if (cfg.mode === "disabled" || !cfg.auto_save || get(syncPausedNow)) return;
-  // Nothing changed since the last successful sync (the automatic sync already ran): closing must not
-  // wait for a network round trip that has nothing to upload.
-  if (!hasPendingChangesForCloud) return;
-  const pushed = await settleWithin(pushBackupSync(capturePreferences(), true), EXIT_SYNC_WAIT_MS);
-  if ("value" in pushed) {
-    backupSyncState.set(pushed.value.state);
-    hasPendingChangesForCloud = false;
+  if (localAutoBackupTimer) {
+    clearTimeout(localAutoBackupTimer);
+    localAutoBackupTimer = undefined;
   }
 }
 
@@ -780,7 +790,6 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
   void fetchBackupSyncState()
     .then(scope.guard((state) => {
       backupSyncState.set(state);
-      autoSyncReady = true;
       const firstSend = () => {
         if (state.config.mode !== "disabled" && state.config.auto_save && !state.last_synced_at) {
           hasPendingChangesForCloud = true;
@@ -796,7 +805,8 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
         firstSend();
       }
     }))
-    .catch(scope.guard((error) => backupError.set(describeError(error))));
+    .catch(scope.guard((error) => backupError.set(describeError(error))))
+    .finally(() => { if (scope.active()) changeTracker.markSyncStateLoaded(); });
 
   void fetchLocalBackupState()
     .then(scope.guard((state) => {
@@ -810,34 +820,25 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
 
   for (const unsub of autoSyncUnsubscribes) unsub();
   autoSyncUnsubscribes = [
-    bookmarks.subscribe(notifyPersistentDataChanged),
-    notesRevision.subscribe(notifyPersistentDataChanged),
-    bookmarkFolders.subscribe(notifyPersistentDataChanged),
-    workspaces.subscribe(notifyPersistentDataChanged),
-    tabs.subscribe((items) => {
-      finishGoogleAccountSelection(items);
-      const sig = items
-        .filter((t) => !t.is_ephemeral)
-        .map((t) => `${t.id}|${t.url}|${t.workspace_id}|${t.is_pinned ? 1 : 0}|${t.container_id ?? ""}`)
-        .join("\n");
-      if (sig === lastTabsSignature) return;
-      lastTabsSignature = sig;
-      notifyPersistentDataChanged();
-    }),
-    splitLayout.subscribe(notifyPersistentDataChanged),
-    tabLayout.subscribe(notifyPersistentDataChanged),
-    showBookmarksBar.subscribe(notifyPersistentDataChanged),
-    overlayBlurPx.subscribe(notifyPersistentDataChanged),
-    workspaceSwitcherDisplay.subscribe(notifyPersistentDataChanged),
-    defaultSearchEngine.subscribe(notifyPersistentDataChanged),
-    autoHibernateMode.subscribe(notifyPersistentDataChanged),
-    residentTabLimit.subscribe(notifyPersistentDataChanged),
-    hibernationExemptions.subscribe(notifyPersistentDataChanged),
-    askDownloadDestination.subscribe(notifyPersistentDataChanged),
-    languagePreference.subscribe(notifyPersistentDataChanged),
-    keyboardShortcuts.subscribe(notifyPersistentDataChanged),
-    pipWindowShadow.subscribe(notifyPersistentDataChanged),
-    workspaceIsolation.subscribe(notifyPersistentDataChanged),
+    changeTracker.watch(bookmarks),
+    changeTracker.watch(notesRevision, String),
+    changeTracker.watch(bookmarkFolders),
+    changeTracker.watch(workspaces),
+    changeTracker.watch(tabs, serializePersistentTabs, finishGoogleAccountSelection),
+    changeTracker.watch(splitLayout),
+    changeTracker.watch(tabLayout, String),
+    changeTracker.watch(showBookmarksBar, String),
+    changeTracker.watch(overlayBlurPx, String),
+    changeTracker.watch(workspaceSwitcherDisplay, String),
+    changeTracker.watch(defaultSearchEngine, String),
+    changeTracker.watch(autoHibernateMode, String),
+    changeTracker.watch(residentTabLimit, String),
+    changeTracker.watch(hibernationExemptions),
+    changeTracker.watch(askDownloadDestination, String),
+    changeTracker.watch(languagePreference, String),
+    changeTracker.watch(keyboardShortcuts),
+    changeTracker.watch(pipWindowShadow, String),
+    changeTracker.watch(workspaceIsolation, String),
   ];
 
   if (cloudMinuteInterval) clearInterval(cloudMinuteInterval);
@@ -850,16 +851,18 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
     }
   }, 60_000);
   return () => {
-    autoSyncReady = false;
+    changeTracker.reset();
     for (const stop of autoSyncUnsubscribes.splice(0)) stop();
     clearInterval(cloudMinuteInterval);
     clearTimeout(folderAutoSaveTimer);
+    clearTimeout(localAutoBackupTimer);
     clearTimeout(startupTimer);
     clearTimeout(startupLocalTimer);
     clearInterval(localScheduleInterval);
     localScheduleInterval = undefined;
     cloudMinuteInterval = undefined;
     folderAutoSaveTimer = undefined;
+    localAutoBackupTimer = undefined;
   };
 }
 

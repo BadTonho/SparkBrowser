@@ -20,7 +20,8 @@
   import { initializeClosedTabEvents, restoreClosedTab } from "./lib/stores/closedTabsStore";
   import { initializeWallpaperEditorEvents } from "./lib/stores/wallpaperEditorStore";
   import BackupNotice from "./lib/components/status/BackupNotice.svelte";
-  import { initializeBackupStatus } from "./lib/stores/backupStore";
+  import { initializeBackupStatus, markBackupHydrated } from "./lib/stores/backupStore";
+  import { logIgnored } from "./lib/services/ignored-error";
   import { initializeGithubBackup } from "./lib/stores/githubBackupStore";
   import { initializePrivateWindow } from "./lib/stores/privateWindowStore";
   import { initializeBrowserSession } from "./lib/stores/browser/lifecycle";
@@ -265,6 +266,8 @@
       await setHibernationExemptions(get(hibernationExemptions));
       await setAskDownloadDestination(get(askDownloadDestination));
       await Promise.all([setResidentTabLimit(get(residentTabLimit)), loadBookmarks(), initializeKeyboardShortcuts()]);
+    }).catch(logIgnored).finally(() => {
+      if (!disposed) markBackupHydrated();
     });
 
     const stopWorkspaceHibernation = initializeWorkspaceHibernation();

@@ -7,7 +7,7 @@ import type { SyncInterval, SyncOptions } from "../../types/backup";
 
 type Mode = "disabled" | "google_drive_web" | "folder" | "direct_webdav";
 
-const INTERVAL_MS: Record<Exclude<SyncInterval, "auto" | "on_exit">, number> = {
+const INTERVAL_MS: Record<Exclude<SyncInterval, "auto">, number> = {
   five_minutes: 5 * 60_000,
   fifteen_minutes: 15 * 60_000,
 };
@@ -26,8 +26,7 @@ export function followsEachChange(interval: SyncInterval): boolean {
 export function tickShouldSync(input: { mode: Mode; options: SyncOptions; pending: boolean; sinceLastMs: number; nowMs: number }): boolean {
   const { mode, options, pending } = input;
   if (mode === "disabled" || !pending || syncPaused(options, input.nowMs)) return false;
-  if (options.interval === "on_exit") return false;
-  // A folder already follows each change; the tick only backs up the network targets.
+  // A folder already follows each change; the tick backs up the network targets.
   if (options.interval === "auto") return mode === "google_drive_web" || mode === "direct_webdav";
   return input.sinceLastMs >= INTERVAL_MS[options.interval];
 }
