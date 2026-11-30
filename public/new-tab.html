@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="/new-tab/timer.css">
   <link rel="stylesheet" href="/new-tab/choice-picker.css">
   <link rel="stylesheet" href="/new-tab/clock-settings.css">
+  <link rel="stylesheet" href="/new-tab/shortcuts.css">
   <link rel="stylesheet" href="/new-tab/window-surface.css">
   <script src="/new-tab/settings-layout.js" defer></script>
   <script src="/new-tab/shortcuts.js" defer></script>
@@ -610,13 +611,15 @@
       </div>
     </section>
     <section id="shortcuts-section" class="settings-view" aria-labelledby="settings-heading" hidden>
-      <label for="shortcuts-source" data-label="shortcutsSource"></label>
-      <select id="shortcuts-source" data-choice="segmented">
-        <option value="history" data-label="shortcutsHistory"></option>
-        <option value="favorites" data-label="shortcutsFavorites"></option>
-        <option value="off" data-label="shortcutsOff"></option>
-      </select>
-      <p class="settings-note" data-label="shortcutsHint"></p>
+      <div class="shortcuts-group">
+        <label for="shortcuts-source" class="shortcuts-title" data-label="shortcutsSource"></label>
+        <select id="shortcuts-source" data-choice="segmented">
+          <option value="history" data-label="shortcutsHistory"></option>
+          <option value="favorites" data-label="shortcutsFavorites"></option>
+          <option value="off" data-label="shortcutsOff"></option>
+        </select>
+        <p class="settings-note" data-label="shortcutsHint"></p>
+      </div>
     </section>
     <section id="calendar-section" class="settings-view" aria-labelledby="settings-heading" hidden>
       <label class="toggle"><span data-label="showCalendar"></span><input id="calendar-enabled" type="checkbox"></label>
