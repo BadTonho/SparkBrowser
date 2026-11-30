@@ -321,6 +321,7 @@ pub fn run() {
         .manage(window::tab_drag_preview::DragPreview::default())
         .manage(window::tab_hover_card::HoverCard::default())
         .manage(window::night_light::NightLight::default())
+        .manage(webview_runtime::process_failure::ProcessFailures::default())
         .manage(backup::nextcloud::NextcloudLogin::default())
         .manage(backup::github_backup::GitHubBackupRuntime::default())
         .manage(zoom::ZoomService::default())

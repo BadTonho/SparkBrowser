@@ -45,7 +45,8 @@ pub async fn go_forward(app: AppHandle, webview: tauri::Webview) -> Result<(), S
 pub async fn reload_page(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
     active_content_webview_in(&app, &super::access::caller_window(&webview))
         .ok_or("Active WebView was not found")?
-        .eval("window.location.reload();")
+        // The engine's own reload: a script would need a living page, and after a crash there is none.
+        .reload()
         .map_err(|e| e.to_string())
 }
 

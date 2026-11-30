@@ -1,0 +1,349 @@
+//! A web engine process that dies must not take more of Spark with it than it has to. Every WebView
+//! reports here (see `security::harden`), the failure is logged, and what was lost is rebuilt: a
+//! page, a panel, the interface of one window, or, only when the engine behind the interface is
+//! gone, the whole application.
+use crate::sync::Mutex;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+
+/// Failures of the same thing are counted inside this window, so recovery cannot loop.
+const WINDOW: Duration = Duration::from_secs(60);
+const RECOVERIES_PER_WINDOW: usize = 3;
+/// The old engine process needs a moment to release its data folder before a view is created again.
+const SETTLE: Duration = Duration::from_millis(1500);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// The engine process behind this WebView ended: the WebView itself is gone.
+    Engine,
+    /// The process that draws the document ended. The WebView survives and can load again.
+    Renderer,
+    /// The renderer stopped answering but is still there.
+    Unresponsive,
+    /// A helper (frame, graphics, utility). The engine replaces it by itself.
+    Helper,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    /// The interface of a browser window.
+    Interface,
+    /// The page of a tab.
+    Page,
+    /// A panel, menu or other internal layer. It is created again when next used.
+    Panel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recovery {
+    /// Nothing to rebuild.
+    None,
+    /// The page keeps the engine's error screen, which offers to load it again.
+    LeaveErrorPage,
+    RecreatePage,
+    ReloadInterface,
+    DiscardPanel,
+    RestartApplication,
+    /// It keeps failing: rebuilding again would only loop.
+    GiveUp,
+}
+
+/// What to rebuild. `recent` counts this failure and the earlier ones of the same view in `WINDOW`.
+pub fn decide(failure: Failure, view: View, recent: usize) -> Recovery {
+    let looping = recent > RECOVERIES_PER_WINDOW;
+    match (failure, view) {
+        (Failure::Unresponsive | Failure::Helper, _) => Recovery::None,
+        (Failure::Renderer, View::Page) => Recovery::LeaveErrorPage,
+        (Failure::Engine, View::Interface) => Recovery::RestartApplication,
+        (Failure::Renderer, View::Interface) if looping => Recovery::RestartApplication,
+        (Failure::Renderer, View::Interface) => Recovery::ReloadInterface,
+        (_, View::Panel) => Recovery::DiscardPanel,
+        (Failure::Engine, View::Page) if looping => Recovery::GiveUp,
+        (Failure::Engine, View::Page) => Recovery::RecreatePage,
+    }
+}
+
+pub fn view_of(label: &str) -> View {
+    if crate::state::tab_model::is_window_label(label) {
+        View::Interface
+    } else if label.starts_with(crate::window::webview_manager::CONTENT_WEBVIEW_PREFIX) {
+        View::Page
+    } else {
+        View::Panel
+    }
+}
+
+#[derive(Default)]
+pub struct ProcessFailures {
+    recent: Mutex<HashMap<String, Vec<Instant>>>,
+    restarting: AtomicBool,
+}
+
+impl ProcessFailures {
+    fn count(&self, label: &str, now: Instant) -> usize {
+        let mut recent = self.recent.guard();
+        let times = recent.entry(label.to_string()).or_default();
+        times.retain(|time| now.duration_since(*time) < WINDOW);
+        times.push(now);
+        times.len()
+    }
+}
+
+/// Called from the engine's own callback, on the interface thread: the work happens later, so the
+/// engine is never re-entered from inside its notification.
+pub fn handle(app: &AppHandle, label: &str, failure: Failure, details: String) {
+    let app = app.clone();
+    let label = label.to_string();
+    tauri::async_runtime::spawn(async move {
+        recover(&app, &label, failure, &details).await;
+    });
+}
+
+async fn recover(app: &AppHandle, label: &str, failure: Failure, details: &str) {
+    let Some(service) = app.try_state::<ProcessFailures>() else {
+        return;
+    };
+    // While the application restarts, every other view reports the same loss.
+    if service.restarting.load(Ordering::Acquire) {
+        return;
+    }
+    let view = view_of(label);
+    let recent = service.count(label, Instant::now());
+    let recovery = decide(failure, view, recent);
+    report(label, failure, recovery, details);
+    let outcome = match recovery {
+        Recovery::None | Recovery::LeaveErrorPage | Recovery::GiveUp => Ok(()),
+        Recovery::DiscardPanel => discard_panel(app, label),
+        Recovery::RecreatePage => recreate_page(app, label).await,
+        Recovery::ReloadInterface => reload_interface(app, label),
+        Recovery::RestartApplication => {
+            service.restarting.store(true, Ordering::Release);
+            super::engine_restart::restart(app)
+        }
+    };
+    if let Err(error) = outcome {
+        crate::error_log::report(
+            crate::error_log::Level::Critical,
+            "webview-process",
+            &format!("Could not recover {label} after a process failure: {error}"),
+            "",
+        );
+    }
+}
+
+fn report(label: &str, failure: Failure, recovery: Recovery, details: &str) {
+    use crate::error_log::Level;
+    let level = match (recovery, failure) {
+        (Recovery::RestartApplication | Recovery::GiveUp, _) => Level::Critical,
+        (Recovery::None, Failure::Helper) => Level::Warning,
+        _ => Level::Error,
+    };
+    let what = match failure {
+        Failure::Engine => "The web engine process ended",
+        Failure::Renderer => "The process drawing a web view ended",
+        Failure::Unresponsive => "The process drawing a web view stopped answering",
+        Failure::Helper => "A helper process of the web engine ended",
+    };
+    let then = match recovery {
+        Recovery::None => "nothing needs rebuilding",
+        Recovery::LeaveErrorPage => "the tab shows an error page that can be reloaded",
+        Recovery::RecreatePage => "the page is being opened again",
+        Recovery::ReloadInterface => "the interface is being reloaded",
+        Recovery::DiscardPanel => "the panel was discarded and opens again when used",
+        Recovery::RestartApplication => "Spark is restarting",
+        Recovery::GiveUp => "it keeps failing, so it was not opened again",
+    };
+    crate::error_log::report(
+        level,
+        "webview-process",
+        &format!("{what} ({label}): {then}"),
+        details,
+    );
+}
+
+fn discard_panel(app: &AppHandle, label: &str) -> Result<(), String> {
+    crate::window::overlay_host::dismiss_label(app, label);
+    if let Some(view) = app.get_webview(label) {
+        // A panel in a window of its own (a pop-up, for instance) goes away with that window.
+        let window = view.window();
+        if window.label() == label && !crate::state::tab_model::is_window_label(label) {
+            window.destroy().map_err(|e| e.to_string())?;
+        } else {
+            view.close().map_err(|e| e.to_string())?;
+            #[cfg(target_os = "linux")]
+            crate::window::linux_layout::remove_child(app, label);
+        }
+    }
+    Ok(())
+}
+
+async fn recreate_page(app: &AppHandle, label: &str) -> Result<(), String> {
+    let Some(tab_id) = label.strip_prefix(crate::window::webview_manager::CONTENT_WEBVIEW_PREFIX)
+    else {
+        return Err("not a tab view".into());
+    };
+    tokio::time::sleep(SETTLE).await;
+    let state = app.state::<crate::state::browser_state::BrowserState>();
+    let _operation = state.session().operation().await;
+    crate::window::webview_manager::close_tab_webview(app, tab_id)?;
+    crate::window::webview_manager::sync_all_webviews(app, &state)
+}
+
+fn reload_interface(app: &AppHandle, window_id: &str) -> Result<(), String> {
+    let state = app.state::<crate::state::browser_state::BrowserState>();
+    // The reloaded interface starts with nothing open, so nothing may keep covering the page.
+    crate::window::overlay_host::release_window(app, window_id);
+    if let Ok(mut overlay) = state.surfaces().is_overlay_open().lock() {
+        *overlay = false;
+    }
+    let view = app
+        .get_webview(window_id)
+        .ok_or("the interface WebView no longer exists")?;
+    view.reload().map_err(|e| e.to_string())?;
+    crate::window::webview_manager::sync_all_webviews(app, &state)
+}
+
+#[cfg(windows)]
+pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
+    let app = app.clone();
+    let label = view.label().to_string();
+    view.with_webview(move |platform| {
+        let watched = label.clone();
+        let result = (|| -> windows_core::Result<()> {
+            let core = unsafe { platform.controller().CoreWebView2()? };
+            let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                unsafe { args.ProcessFailedKind(&mut kind)? };
+                let failure = match kind {
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Failure::Engine,
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Failure::Renderer,
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => {
+                        Failure::Unresponsive
+                    }
+                    _ => Failure::Helper,
+                };
+                handle(
+                    &app,
+                    &watched,
+                    failure,
+                    format!("engine failure kind {}", kind.0),
+                );
+                Ok(())
+            }));
+            let mut registration = 0;
+            unsafe { core.add_ProcessFailed(&handler, &mut registration) }
+        })();
+        if let Err(error) = result {
+            crate::error_log::warn(&format!(
+                "Could not watch the processes of {label}: {error}"
+            ));
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "linux")]
+pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
+    use webkit2gtk::WebViewExt;
+    let app = app.clone();
+    let label = view.label().to_string();
+    view.with_webview(move |platform| {
+        platform
+            .inner()
+            .connect_web_process_terminated(move |_, reason| {
+                // WebKitGTK keeps the view and has no separate engine process to lose.
+                handle(&app, &label, Failure::Renderer, format!("{reason:?}"));
+            });
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn install(_app: &AppHandle, _view: &tauri::Webview) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn losing_a_tab_or_a_panel_never_restarts_spark() {
+        for failure in [
+            Failure::Engine,
+            Failure::Renderer,
+            Failure::Unresponsive,
+            Failure::Helper,
+        ] {
+            for view in [View::Page, View::Panel] {
+                for recent in [1, 10] {
+                    assert_ne!(
+                        decide(failure, view, recent),
+                        Recovery::RestartApplication,
+                        "{failure:?} {view:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn each_loss_rebuilds_only_what_was_lost() {
+        use Failure::*;
+        assert_eq!(decide(Renderer, View::Page, 1), Recovery::LeaveErrorPage);
+        assert_eq!(decide(Engine, View::Page, 1), Recovery::RecreatePage);
+        assert_eq!(decide(Renderer, View::Panel, 1), Recovery::DiscardPanel);
+        assert_eq!(decide(Engine, View::Panel, 1), Recovery::DiscardPanel);
+        assert_eq!(
+            decide(Renderer, View::Interface, 1),
+            Recovery::ReloadInterface
+        );
+        assert_eq!(
+            decide(Engine, View::Interface, 1),
+            Recovery::RestartApplication
+        );
+        assert_eq!(decide(Helper, View::Interface, 9), Recovery::None);
+        assert_eq!(decide(Unresponsive, View::Interface, 9), Recovery::None);
+    }
+
+    #[test]
+    fn repeated_failures_stop_the_loop() {
+        assert_eq!(
+            decide(Failure::Engine, View::Page, RECOVERIES_PER_WINDOW + 1),
+            Recovery::GiveUp
+        );
+        assert_eq!(
+            decide(
+                Failure::Renderer,
+                View::Interface,
+                RECOVERIES_PER_WINDOW + 1
+            ),
+            Recovery::RestartApplication
+        );
+    }
+
+    #[test]
+    fn only_recent_failures_are_counted() {
+        let service = ProcessFailures::default();
+        let start = Instant::now();
+        assert_eq!(service.count("a", start), 1);
+        assert_eq!(service.count("a", start + Duration::from_secs(1)), 2);
+        assert_eq!(service.count("b", start), 1);
+        assert_eq!(
+            service.count("a", start + WINDOW + Duration::from_secs(2)),
+            1
+        );
+    }
+
+    #[test]
+    fn views_are_told_apart_by_their_label() {
+        assert_eq!(view_of("main"), View::Interface);
+        assert_eq!(view_of("window-2"), View::Interface);
+        assert_eq!(view_of("content-webview-tab-1"), View::Page);
+        assert_eq!(view_of("workspace-switcher-webview"), View::Panel);
+    }
+}

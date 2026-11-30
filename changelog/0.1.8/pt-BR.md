@@ -16,6 +16,7 @@
 
 ## Correções
 
+- Uma falha no motor das páginas não deixa mais o Spark inutilizável: uma aba, um painel ou a interface de uma janela que cair é recuperado sozinho, e o Spark só reinicia, trazendo suas abas de volta, quando o motor da interface deixa de existir. Toda falha desse tipo é registrada no log de erros.
 - Corrigido o problema em que a janela principal não voltava à posição e ao tamanho salvos quando o Spark era reaberto.
 - Corrigido o problema em que a página não recuperava o foco do teclado depois que o seletor de workspaces fechava.
 - Corrigido o problema em que a nova janela abria atrás de outros programas ao iniciar o Spark com ele já aberto.

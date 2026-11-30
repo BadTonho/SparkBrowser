@@ -1,3 +1,5 @@
+mod engine_restart;
+pub mod process_failure;
 pub mod restart;
 mod testing;
 #[cfg(windows)]

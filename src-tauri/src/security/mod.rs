@@ -101,6 +101,13 @@ pub fn harden(app: &tauri::AppHandle, view: &tauri::Webview, internal: bool) -> 
     linux::install(app, view, internal)?;
     #[cfg(not(any(windows, target_os = "linux")))]
     let _ = (app, view, internal);
+    // Every WebView passes here, so none can lose its process unnoticed.
+    if let Err(error) = crate::webview_runtime::process_failure::install(app, view) {
+        crate::error_log::warn(&format!(
+            "Could not watch the processes of {}: {error}",
+            view.label()
+        ));
+    }
     Ok(())
 }
 

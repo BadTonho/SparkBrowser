@@ -40,6 +40,48 @@ pub fn emit_to_host<S: serde::Serialize + Clone>(
     crate::security::emit_shell_to(app, &host_id(app, label), event, payload)
 }
 
+type Dismiss = fn(&AppHandle);
+
+/// Ends whatever panel is shown by the web view `label`, so the interface stops waiting for it.
+pub fn dismiss_label(app: &AppHandle, label: &str) {
+    use super::panel_popover as panel;
+    use super::{
+        commands_popover, downloads_popover, history_overlay, media_popover, permission_popover,
+        privacy_popover, quick_settings_popover, resources_popover, settings_overlay,
+        suggestions_popover, tools_popover, video_download_popover, zoom_popover,
+    };
+    let panels: [(&str, Dismiss); 13] = [
+        (media_popover::LABEL, |app| media_popover::dismiss(app)),
+        (history_overlay::LABEL, |app| history_overlay::dismiss(app)),
+        (zoom_popover::LABEL, |app| zoom_popover::dismiss(app)),
+        (permission_popover::LABEL, |app| {
+            permission_popover::dismiss(app)
+        }),
+        (privacy_popover::LABEL, |app| privacy_popover::dismiss(app)),
+        (panel::TOOLS_LABEL, |app| tools_popover::dismiss(app)),
+        (panel::DOWNLOADS_LABEL, |app| {
+            downloads_popover::dismiss(app)
+        }),
+        (panel::SUGGESTIONS_LABEL, |app| {
+            suggestions_popover::dismiss(app)
+        }),
+        (panel::COMMANDS_LABEL, |app| commands_popover::dismiss(app)),
+        (panel::RESOURCES_LABEL, |app| {
+            resources_popover::dismiss(app)
+        }),
+        (panel::VIDEO_DOWNLOAD_LABEL, |app| {
+            video_download_popover::dismiss(app)
+        }),
+        (panel::QUICK_SETTINGS_LABEL, |app| {
+            quick_settings_popover::dismiss(app)
+        }),
+        (panel::SETTINGS_LABEL, |app| settings_overlay::dismiss(app)),
+    ];
+    if let Some((_, dismiss)) = panels.iter().find(|(known, _)| *known == label) {
+        dismiss(app);
+    }
+}
+
 /// Closes every overlay hosted by a window that is going away, so none keeps the interface blocked.
 pub fn release_window(app: &AppHandle, window_id: &str) {
     use super::{
