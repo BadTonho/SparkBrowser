@@ -2,6 +2,7 @@
 
 ## New features
 
+- A **Discord** widget on Windows for the new tab page and the vertical-tabs sidebar: your call (people with their pictures and who is speaking, mute, deafen, leave), the shared screen you are watching at the top of the card, and your unread messages with counters. Turn it on in **Customize new tab > Discord**; Spark then keeps your Discord connected in the background. It never reads message text. It is not an official Discord feature, so a Discord update can break it.
 - **Discord** and **ChatGPT** panels on Windows, like the WhatsApp one: turn their buttons on in the menu of the **Settings** button and use each as a pop-up or a side panel. The login is kept, and a hidden panel stays connected.
 - Six new looks in the custom background editor: **Ocean**, **Sunset**, **Black hole**, **Blizzard**, **Rain** and **Ripples**. Each look now keeps its own colors and gradient.
 - Right-clicking the Spark icon on the Windows taskbar now offers **New window** and **New private window**, plus your **Most visited** sites and **Recently closed** tabs. With Spark closed, **New private window** opens only the private window. The sites are hidden with an app lock or with history set to Never, and can be turned off in **Settings > Privacy and security**. On Linux (deb and rpm), the icon offers the two window actions.

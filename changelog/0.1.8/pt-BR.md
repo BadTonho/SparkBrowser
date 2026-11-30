@@ -2,6 +2,7 @@
 
 ## Novas funcionalidades
 
+- Widget do **Discord** no Windows para a página de nova guia e a barra de abas vertical: sua chamada (pessoas com foto e quem está falando, silenciar, ensurdecer, sair), a tela transmitida que você está assistindo no topo do card e as mensagens não lidas com contadores. Ative em **Personalizar nova guia > Discord**; o Spark passa a manter seu Discord conectado em segundo plano. Ele nunca lê o texto das mensagens. Não é um recurso oficial do Discord, então uma atualização dele pode quebrá-lo.
 - Painéis do **Discord** e do **ChatGPT** no Windows, como o do WhatsApp: ative os botões no menu do botão **Configurações** e use cada um como pop-up ou painel lateral. O login é mantido, e um painel oculto continua conectado.
 - Seis novos visuais no editor de plano de fundo personalizado: **Mar**, **Pôr do sol**, **Buraco negro**, **Nevasca**, **Chuva** e **Gotas**. Cada visual agora mantém as próprias cores e o próprio gradiente.
 - Clicar com o botão direito no ícone do Spark na barra de tarefas do Windows agora oferece **Nova janela** e **Nova janela privada**, além dos sites **Mais visitados** e das abas **Fechadas recentemente**. Com o Spark fechado, **Nova janela privada** abre só a janela privada. Os sites ficam ocultos com bloqueio do app ou com o histórico em Nunca, e podem ser desativados em **Configurações > Privacidade e segurança**. No Linux (deb e rpm), o ícone oferece as duas ações de janela.

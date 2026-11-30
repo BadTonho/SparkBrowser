@@ -357,6 +357,12 @@
           "markdownDescription": "Enables the connect_github_sync command without any pre-configured scope."
         },
         {
+          "description": "Enables the control_discord_widget command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-control-discord-widget",
+          "markdownDescription": "Enables the control_discord_widget command without any pre-configured scope."
+        },
+        {
           "description": "Enables the control_download command without any pre-configured scope.",
           "type": "string",
           "const": "allow-control-download",
@@ -637,6 +643,12 @@
           "type": "string",
           "const": "allow-get-diagnostics",
           "markdownDescription": "Enables the get_diagnostics command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_discord_widget command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-discord-widget",
+          "markdownDescription": "Enables the get_discord_widget command without any pre-configured scope."
         },
         {
           "description": "Enables the get_download_location command without any pre-configured scope.",
@@ -2145,6 +2157,12 @@
           "markdownDescription": "Denies the connect_github_sync command without any pre-configured scope."
         },
         {
+          "description": "Denies the control_discord_widget command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-control-discord-widget",
+          "markdownDescription": "Denies the control_discord_widget command without any pre-configured scope."
+        },
+        {
           "description": "Denies the control_download command without any pre-configured scope.",
           "type": "string",
           "const": "deny-control-download",
@@ -2425,6 +2443,12 @@
           "type": "string",
           "const": "deny-get-diagnostics",
           "markdownDescription": "Denies the get_diagnostics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_discord_widget command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-discord-widget",
+          "markdownDescription": "Denies the get_discord_widget command without any pre-configured scope."
         },
         {
           "description": "Denies the get_download_location command without any pre-configured scope.",

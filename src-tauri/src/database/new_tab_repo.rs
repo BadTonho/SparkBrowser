@@ -24,6 +24,10 @@ pub struct Settings {
     pub youtube_sidebar: bool,
     /// Show the now-playing card on the new tab page (can be off while the sidebar card is on).
     pub youtube_new_tab: bool,
+    /// The Discord card on the new tab page. Either place turned on keeps the Discord panel connected.
+    pub discord_new_tab: bool,
+    /// The Discord card at the bottom of the vertical-tabs sidebar.
+    pub discord_sidebar: bool,
     pub automatic_location: bool,
     pub fahrenheit: bool,
     pub city: Option<City>,
@@ -39,6 +43,8 @@ impl Default for Settings {
             youtube_enabled: false,
             youtube_sidebar: true,
             youtube_new_tab: true,
+            discord_new_tab: false,
+            discord_sidebar: false,
             automatic_location: false,
             fahrenheit: false,
             city: None,
@@ -235,6 +241,14 @@ mod tests {
         save(&db, &s).unwrap();
         assert_eq!(load(&db).unwrap(), s);
     }
+    #[test]
+    fn the_discord_widget_is_off_until_chosen() {
+        let fresh = Settings::default();
+        assert!(!fresh.discord_new_tab && !fresh.discord_sidebar);
+        let old: Settings = serde_json::from_str(r#"{"youtube_enabled":true}"#).unwrap();
+        assert!(!old.discord_new_tab && !old.discord_sidebar);
+    }
+
     #[test]
     fn youtube_widget_is_off_by_default_and_old_settings_show_it_in_the_sidebar_once_enabled() {
         let fresh = Settings::default();

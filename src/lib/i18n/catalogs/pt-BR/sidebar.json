@@ -9,5 +9,21 @@
   "sidebar.now_playing_next": "Próximo",
   "sidebar.now_playing_play": "Reproduzir",
   "sidebar.now_playing_pause": "Pausar",
-  "sidebar.now_playing_progress": "Progresso do vídeo"
+  "sidebar.now_playing_progress": "Progresso do vídeo",
+  "sidebar.discord_region": "Chamada e mensagens não lidas do Discord",
+  "sidebar.discord_open": "Abrir o Discord",
+  "sidebar.discord_loading": "Conectando ao Discord…",
+  "sidebar.discord_signed_out": "Entre no Discord.",
+  "sidebar.discord_unreadable": "Não consegui ler o Discord.",
+  "sidebar.discord_quiet": "Nada novo.",
+  "sidebar.discord_unread_only": "Há mensagens não lidas.",
+  "sidebar.discord_mentions": "Menções e mensagens diretas",
+  "sidebar.discord_live": "AO VIVO",
+  "sidebar.discord_watch": "Abrir a transmissão",
+  "sidebar.discord_call": "Em chamada",
+  "sidebar.discord_mute": "Silenciar microfone",
+  "sidebar.discord_unmute": "Ativar microfone",
+  "sidebar.discord_deafen": "Ensurdecer",
+  "sidebar.discord_undeafen": "Voltar a ouvir",
+  "sidebar.discord_hangup": "Sair da chamada"
 }

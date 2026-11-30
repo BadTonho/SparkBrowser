@@ -41,6 +41,8 @@
     "allow-refresh-tab-media",
     "allow-get-tab-media",
     "allow-get-now-playing",
+    "allow-get-discord-widget",
+    "allow-control-discord-widget",
     "allow-control-now-playing",
     "allow-set-tab-muted",
     "allow-control-download",

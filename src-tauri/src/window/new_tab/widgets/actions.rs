@@ -137,7 +137,9 @@ async fn perform(
         return Err("cancelled".into());
     }
     let app = &source.app;
-    if (operation.starts_with("spotify_") || operation.starts_with("youtube_"))
+    if (operation.starts_with("spotify_")
+        || operation.starts_with("youtube_")
+        || operation.starts_with("discord_"))
         && spotify::private(app)
     {
         return Err("cancelled".into());
@@ -181,6 +183,15 @@ async fn perform(
         }
         "youtube_toggle" | "youtube_next" | "youtube_previous" | "youtube_open" => {
             youtube::control(app, operation, None).await?;
+            Ok(serde_json::json!({}))
+        }
+        "discord_open" | "discord_mute" | "discord_deafen" | "discord_hangup" => {
+            discord::control(app, operation.trim_start_matches("discord_"), "")?;
+            Ok(serde_json::json!({}))
+        }
+        "discord_item" => {
+            let key = data["key"].as_str().ok_or("invalid_action")?;
+            discord::control(app, "item", key)?;
             Ok(serde_json::json!({}))
         }
         "wallpaper_editor" => {

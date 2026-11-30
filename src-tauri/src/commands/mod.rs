@@ -29,6 +29,7 @@ pub mod workspaces;
 
 pub mod access;
 pub mod diagnostics;
+pub mod discord_widget;
 pub mod extensions;
 pub mod overlays;
 pub mod panels;

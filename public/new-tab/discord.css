@@ -1,0 +1,53 @@
+/* The Discord card: the shared screen being watched, the current call and the unread counters. It
+   builds on media-card.css. */
+#discord-widget .widget-heading { display:flex; align-items:center; gap:8px; }
+.dc-brand { flex:1; min-width:0; font-size:13px; font-weight:800; }
+.dc-total, .dc-count { flex:none; min-width:18px; padding:1px 6px; border-radius:999px; background:#f23f43; color:#fff; font-size:11px; font-weight:700; line-height:16px; text-align:center; }
+.dc-total[hidden], .dc-stream[hidden], #discord-call[hidden], #discord-unread[hidden], #discord-open-button[hidden] { display:none; }
+
+/* The shared screen sits at the top of the card, edge to edge with its content. */
+#discord-widget .dc-stream { position:relative; display:block; width:100%; aspect-ratio:16 / 9; margin:0 0 12px; padding:0; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.14); border-radius:10px; background:#000; cursor:pointer; }
+#discord-widget .dc-stream[hidden] { display:none; }
+.dc-stream img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.dc-stream img[hidden] { display:none; }
+.dc-live { position:absolute; top:7px; left:7px; padding:1px 7px; border-radius:5px; background:#f23f43; color:#fff; font-size:10px; font-weight:800; letter-spacing:0.4px; line-height:16px; }
+.dc-stream-name { position:absolute; right:0; bottom:0; left:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:14px 9px 6px; background:linear-gradient(transparent, rgba(0, 0, 0, 0.75)); color:#fff; font-size:11px; font-weight:600; text-align:left; }
+.dc-stream-name:empty { display:none; }
+.dc-stream:hover { filter:brightness(1.1); }
+.dc-stream:focus-visible { outline:2px solid var(--nt-focus-ring); outline-offset:2px; }
+
+#discord-call { position:relative; margin-top:10px; }
+.dc-room { padding:7px 10px; border:1px solid rgba(35, 165, 90, 0.35); border-radius:10px; background:rgba(35, 165, 90, 0.12); }
+.dc-channel { display:flex; align-items:center; gap:7px; margin:0 !important; overflow:hidden; white-space:nowrap; color:#3ddc84; font-size:13px; font-weight:700; }
+.dc-channel::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:#23a55a; box-shadow:0 0 0 3px rgba(35, 165, 90, 0.25); }
+.dc-place { margin:2px 0 0 !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; opacity:0.75; }
+.dc-place:empty { display:none; }
+
+#discord-people { display:flex; flex-direction:column; gap:2px; max-height:208px; overflow-y:auto; margin:8px 0 0; padding:0; list-style:none; scrollbar-width:thin; }
+#discord-people:empty { display:none; }
+.dc-person { display:flex; align-items:center; gap:9px; min-width:0; padding:4px 6px; border-radius:8px; font-size:12px; }
+.dc-person:hover { background:rgba(255, 255, 255, 0.06); }
+.dc-avatar { flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:#5865f2; color:#fff; font-size:12px; font-weight:700; object-fit:cover; box-shadow:0 0 0 2px transparent; transition:box-shadow 0.12s ease; }
+.dc-person.speaking .dc-avatar { box-shadow:0 0 0 2px #23a55a, 0 0 8px rgba(35, 165, 90, 0.6); }
+.dc-person.speaking .dc-name { font-weight:700; }
+
+#discord-call .mc-controls { margin-top:10px; padding-top:10px; border-top:1px solid rgba(255, 255, 255, 0.1); }
+#discord-call .mc-controls .icon-button[hidden] { display:none; }
+#discord-call .mc-controls .icon-button { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; }
+#discord-call .mc-controls .icon-button[aria-pressed="true"] { border-color:#f23f43; background:rgba(242, 63, 67, 0.18); color:#f23f43; }
+#discord-call #discord-hangup { width:52px; border-color:#da373c; border-radius:999px; background:#da373c; color:#fff; }
+#discord-call #discord-hangup:hover { filter:brightness(1.12); }
+
+#discord-unread { position:relative; display:flex; flex-direction:column; gap:4px; margin:10px 0 0; padding:0; list-style:none; }
+.dc-entry { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:6px 9px; border:1px solid transparent; border-radius:8px; background:rgba(255, 255, 255, 0.06); color:inherit; font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+.dc-entry:hover { background:rgba(255, 255, 255, 0.12); }
+.dc-entry:focus-visible { outline:2px solid var(--nt-focus-ring); outline-offset:2px; }
+.dc-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#discord-status:empty { display:none; }
+#discord-open-button { margin-top:8px; width:100%; }
+html[data-theme="light"] .dc-channel { color:#157a43; }
+html[data-theme="light"] .dc-person:hover { background:rgba(0, 0, 0, 0.05); }
+html[data-theme="light"] #discord-call .mc-controls { border-top-color:rgba(0, 0, 0, 0.1); }
+html[data-theme="light"] .dc-entry { background:rgba(0, 0, 0, 0.05); }
+html[data-theme="light"] .dc-entry:hover { background:rgba(0, 0, 0, 0.09); }
+@media (prefers-reduced-motion:reduce) { .dc-avatar { transition:none; } }

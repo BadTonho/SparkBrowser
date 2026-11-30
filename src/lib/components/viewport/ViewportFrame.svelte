@@ -19,7 +19,8 @@
   import { syncViewportBounds, isTauriRuntime } from "../../services/tauri-bridge";
   import { createViewportSync } from "../../services/viewport-sync.js";
   import { logIgnored } from "../../services/ignored-error";
-  import { onWebAppHidden } from "../../services/bridge/web-apps";
+  import { onWebAppHidden, onWebAppOpenRequest } from "../../services/bridge/web-apps";
+  import { openWebAppPanel } from "../../services/web-app-panel";
   import {
     openWebApp,
     activeWebAppDisplayMode,
@@ -92,8 +93,12 @@
     measureAndSync();
     let disposed = false;
     let stopHidden = () => {};
+    let stopOpen = () => {};
     onWebAppHidden(() => openWebApp.set(null))
       .then(stop => { if (disposed) stop(); else stopHidden = stop; })
+      .catch(logIgnored);
+    onWebAppOpenRequest(openWebAppPanel)
+      .then(stop => { if (disposed) stop(); else stopOpen = stop; })
       .catch(logIgnored);
 
     const resizeObserver = new ResizeObserver(() => {
@@ -108,6 +113,7 @@
     return () => {
       disposed = true;
       stopHidden();
+      stopOpen();
       resizeObserver.disconnect();
       viewportSync.dispose();
       window.removeEventListener("resize", measureAndSync);

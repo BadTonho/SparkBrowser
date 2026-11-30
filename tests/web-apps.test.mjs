@@ -47,7 +47,8 @@ test('the interface and the command know the same apps, and their buttons stay h
   assert.match(read('src-tauri/src/commands/web_apps.rs'), /rename_all = "lowercase"\)\]\npub enum WebApp \{\s*WhatsApp,\s*Discord,\s*ChatGpt,/);
   const actions = read('src/lib/components/titlebar/TitlebarActions.svelte');
   assert.match(actions, /\(!isWebAppId\(id\) \|\| supportsWebApps\)/);
-  assert.match(actions, /invoke\("toggle_web_app", \{ webApp, anchor, mode/);
+  assert.match(actions, /toggleWebApp\(id, readPanelAnchor\(event\.currentTarget\)\)/);
+  assert.match(read('src/lib/services/web-app-panel.ts'), /invoke\("toggle_web_app", \{ webApp, anchor, mode/);
   assert.match(read('src/lib/components/settings/SettingsQuickMenu.svelte'), /\(!isWebAppId\(id\) \|\| supportsWebApps\)/);
   assert.match(read('src/lib/stores/titlebarActionsStore.ts'), /"whatsapp", "discord", "chatgpt", "resources"/);
 });

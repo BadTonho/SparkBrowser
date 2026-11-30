@@ -1,7 +1,5 @@
 <script lang="ts">
   import { prepares } from "../../actions/preparePanel";
-  import { tick } from "svelte";
-  import { get } from "svelte/store";
   import { onMount } from "svelte";
   import TitlebarActionIcon from "./TitlebarActionIcon.svelte";
   import DownloadProgressIndicator from "../downloads/DownloadProgressIndicator.svelte";
@@ -10,9 +8,10 @@
   import { openHistoryDrawer } from "../../stores/persistenceStore";
   import { openDownloadsDrawer, downloadProgressText, isDownloadsDrawerOpen } from "../../stores/downloadsStore";
   import { openCommandBar } from "../../stores/commandBarStore";
-  import { tabLayout, showBookmarksBar, toggleBookmarksBar, toggleZenMode, webAppDisplayModes } from "../../stores/settingsStore";
-  import { openWebApp, activeWebAppDisplayMode } from "../../stores/webAppStore";
-  import { isWebAppId, supportsWebApps, type WebAppId } from "../../services/web-apps";
+  import { tabLayout, showBookmarksBar, toggleBookmarksBar, toggleZenMode } from "../../stores/settingsStore";
+  import { openWebApp } from "../../stores/webAppStore";
+  import { toggleWebApp } from "../../services/web-app-panel";
+  import { isWebAppId, supportsWebApps } from "../../services/web-apps";
   import { isSettingsQuickOpen, openSettingsQuickMenu } from "../../stores/settingsQuickPopoverStore";
   import { privacyStats } from "../../stores/privacyStore";
   import { openPrivacy, privacyPopover } from "../../stores/privacyPopoverStore";
@@ -23,8 +22,6 @@
   import { isQrCodeOpen, openQrCode } from "../../stores/qrCodeStore";
   import { isVideoDownloadOpen, openVideoDownload } from "../../stores/videoDownloadStore";
   import { isResourcesOpen, openResourcesPanel } from "../../stores/resourcesPopoverStore";
-  import { invoke } from "../../services/tauri-bridge";
-  import { logIgnored } from "../../services/ignored-error";
   import { readPanelAnchor } from "../../services/panel-presentation";
 
   let { vertical = false }: { vertical?: boolean } = $props();
@@ -33,31 +30,6 @@
   let scrollArea = $state<HTMLDivElement>();
   let preview = $state<ActionDragPreview | null>(null);
   let drag: ReturnType<typeof createActionDrag> | undefined;
-  const toggleWebApp = async (webApp: WebAppId, button: HTMLButtonElement) => {
-    const anchor = readPanelAnchor(button);
-    if (get(openWebApp) === webApp) {
-      try {
-        await invoke("toggle_web_app", { webApp, anchor, mode: get(activeWebAppDisplayMode) });
-        openWebApp.set(null);
-      } catch (error) {
-        logIgnored(new Error(`Failed to close the ${webApp} panel: ${String(error)}`));
-      }
-      return;
-    }
-
-    const mode = get(webAppDisplayModes)[webApp];
-    activeWebAppDisplayMode.set(mode);
-    openWebApp.set(webApp);
-    await tick();
-    try {
-      const slot = document.querySelector(".web-app-panel-slot")?.getBoundingClientRect();
-      const sidePanel = mode === "side_panel" && slot ? { x: slot.x, y: slot.y, width: slot.width, height: slot.height } : null;
-      await invoke("toggle_web_app", { webApp, anchor, mode, sidePanel });
-    } catch (error) {
-      openWebApp.set(null);
-      logIgnored(new Error(`Failed to open the ${webApp} panel: ${String(error)}`));
-    }
-  };
   const visible = $derived($titlebarActionOrder.filter(id => $shownTitlebarActions.includes(id) && (id !== "bookmarks" || $tabLayout === "horizontal") && (!isWebAppId(id) || supportsWebApps)));
   $effect(() => { void visible; drag?.cancel(); });
 
@@ -325,7 +297,7 @@
         class:dragging={preview?.id === id}
         style:translate={dragTranslation(id)}
         class="icon-btn"
-        onclick={event => toggleWebApp(id, event.currentTarget)}
+        onclick={event => toggleWebApp(id, readPanelAnchor(event.currentTarget))}
         title={$t(`${id}.open`) + " · " + $t("titlebar.reorder_hint")}
         aria-label={$t(`${id}.open`)}
         aria-pressed={$openWebApp === id}

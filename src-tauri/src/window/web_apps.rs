@@ -112,7 +112,9 @@ fn show(
 
     let view = match app.get_webview(web_app.label()) {
         Some(view) => view,
-        None => create(app, &main, web_app, x, y, width, height)?,
+        // A background load may have created it in the meantime.
+        None => create(app, &main, web_app, x, y, width, height)
+            .or_else(|error| app.get_webview(web_app.label()).ok_or(error))?,
     };
     set_bounds(&view, (x, y, width, height))?;
     apply_popover_corners(
@@ -128,6 +130,21 @@ fn show(
     *LAST_ANCHOR.lock().map_err(|error| error.to_string())? = Some(anchor);
     ACTIVE_MODE.store(mode_code(mode), Ordering::Release);
     set_active(Some(web_app))
+}
+
+/// Loads an app without showing it, so it can connect in the background (the Discord widget). It is
+/// created outside the window, then hidden.
+pub fn preload(app: &AppHandle, web_app: WebApp) -> Result<(), String> {
+    if app.get_webview(web_app.label()).is_some() {
+        return Ok(());
+    }
+    let main = app.get_window("main").ok_or("Main window not found")?;
+    let view = create(app, &main, web_app, -2.0 * WIDTH, 0.0, WIDTH, HEIGHT)?;
+    // The person may have opened it while it was being created.
+    if active() != Some(web_app) {
+        view.hide().map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 /// Keeps the active child aligned with the visible browser viewport while the window changes.

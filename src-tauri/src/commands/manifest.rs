@@ -41,6 +41,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "refresh_tab_media",
     "get_tab_media",
     "get_now_playing",
+    "get_discord_widget",
+    "control_discord_widget",
     "control_now_playing",
     "set_tab_muted",
     "search_command_items",

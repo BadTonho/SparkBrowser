@@ -4,6 +4,7 @@
   import WorkspaceSwitcher from "../workspaces/WorkspaceSwitcher.svelte";
   import TabList from "../tabs/TabList.svelte";
   import NowPlaying from "./NowPlaying.svelte";
+  import DiscordCard from "./DiscordCard.svelte";
   import {
     currentUrl,
     sidebarWidth,
@@ -97,6 +98,9 @@
 
     <!-- YouTube / YouTube Music video playing in an open tab (Customize new tab → Music and video) -->
     <NowPlaying />
+
+    <!-- The call and the unread counters of the Discord panel (Customize new tab → Discord) -->
+    <DiscordCard />
   </div>
 </aside>
 

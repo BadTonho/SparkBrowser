@@ -46,7 +46,7 @@
   });
   panel.addEventListener('close', () => gear.setAttribute('aria-expanded', 'false'));
 
-  const categories = ['weather', 'gmail', 'spotify', 'wallpaper', 'clock', 'calendar', 'timer'];
+  const categories = ['weather', 'gmail', 'spotify', 'discord', 'wallpaper', 'clock', 'calendar', 'timer'];
   let currentCategory = null;
 
   function showCategory(cat, direction = null) {
@@ -62,7 +62,7 @@
     if (cat && categories.includes(cat)) {
       if (mainView) mainView.hidden = true;
       if (backBtn) backBtn.hidden = false;
-      if (heading) heading.textContent = cat === 'gmail' ? 'Gmail' : cat === 'spotify' ? text('mediaCategory') : text(cat);
+      if (heading) heading.textContent = cat === 'gmail' ? 'Gmail' : cat === 'discord' ? 'Discord' : cat === 'spotify' ? text('mediaCategory') : text(cat);
       for (const c of categories) {
         const sec = $(`${c}-section`);
         if (sec) sec.hidden = c !== cat;
@@ -108,6 +108,11 @@
   window.addEventListener('spark-youtube-setting', event => {
     const patch = {};
     for (const key of ['youtube_enabled', 'youtube_sidebar', 'youtube_new_tab']) if (typeof event.detail[key] === 'boolean') patch[key] = event.detail[key];
+    if (Object.keys(patch).length) change(patch);
+  });
+  window.addEventListener('spark-discord-setting', event => {
+    const patch = {};
+    for (const key of ['discord_new_tab', 'discord_sidebar']) if (typeof event.detail[key] === 'boolean') patch[key] = event.detail[key];
     if (Object.keys(patch).length) change(patch);
   });
   window.addEventListener('spark-audio-setting', event => {
@@ -199,6 +204,7 @@
     const gmailOn = Boolean(config?.gmail_enabled);
     const spotifyOn = Boolean(config?.spotify_enabled);
     const youtubeOn = Boolean(config?.youtube_enabled && config?.youtube_new_tab !== false);
+    const discordOn = Boolean(config?.discord_new_tab && snapshot?.discord_supported);
     const clockCard = $('clock-card-widget');
     const calendar = $('calendar-widget');
     const timer = $('timer-widget');
@@ -210,9 +216,9 @@
     const timerVisible = Boolean(timer && !timer.hidden);
     const timerOnLeft = timerVisible && leftHost && timer.parentNode === leftHost;
     const timerOnRight = timerVisible && (!leftHost || timer.parentNode !== leftHost);
-    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !calendarOnLeft && !timerOnLeft;
+    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !discordOn && !calendarOnLeft && !timerOnLeft;
     if (rightHost) rightHost.hidden = !gmailOn && !calendarOnRight && !timerOnRight;
-    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && (!clockCard || clockCard.hidden) && !calendarVisible && !timerVisible;
+    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && !discordOn && (!clockCard || clockCard.hidden) && !calendarVisible && !timerVisible;
   }
   window.__sparkSyncWidgetsVisibility = syncWidgetsVisibility;
 
@@ -223,6 +229,7 @@
     syncWidgetsVisibility();
     window.__sparkSpotifyRender?.(config, snapshot.spotify, saving);
     window.__sparkYoutubeRender?.(config, snapshot.youtube, saving);
+    window.__sparkDiscordRender?.(config, snapshot.discord, saving, Boolean(snapshot.discord_supported));
     window.__sparkAudioRender?.(config.audio_background, saving);
     $('weather-enabled').checked = config.weather_enabled; $('gmail-enabled').checked = config.gmail_enabled;
     $('weather-options').hidden = !config.weather_enabled; $('gmail-options').hidden = !config.gmail_enabled;

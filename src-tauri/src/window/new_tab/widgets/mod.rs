@@ -1,6 +1,7 @@
 //! Shared, device-local widgets. Neither account data nor tokens enter backups.
 mod actions;
 mod cookies;
+mod discord;
 mod gmail;
 mod http;
 mod oauth;
@@ -17,6 +18,10 @@ use crate::{
     state::browser_state::BrowserState,
 };
 pub use actions::handle;
+pub(crate) use discord::{
+    control as discord_control, sidebar_snapshot as discord_sidebar, valid_key as discord_key,
+    Card as DiscordCard,
+};
 use serde::Serialize;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -127,6 +132,7 @@ struct Runtime {
 pub struct Widgets {
     spotify: spotify::Service,
     youtube: youtube::Service,
+    discord: discord::Service,
     runtime: Mutex<Runtime>,
     mutations: tauri::async_runtime::Mutex<()>,
     version: std::sync::atomic::AtomicU64,
@@ -222,6 +228,7 @@ pub fn initialize(app: &AppHandle) {
             schedule(&app);
         }
     });
+    discord::start(&app_for_sidebar);
     let app = app_for_sidebar;
     tauri::async_runtime::spawn(async move {
         loop {
@@ -249,9 +256,10 @@ pub fn revoke(app: &AppHandle, label: &str) {
     }
 }
 fn snapshot(app: &AppHandle) -> serde_json::Value {
+    let discord_card = discord::snapshot(app);
     let service = app.state::<Widgets>();
     let state = crate::error_log::lock(&service.runtime);
-    serde_json::json!({"version":service.version.fetch_add(1,Ordering::SeqCst),"settings":state.settings,"revision":state.revision,"settings_error":state.settings_error,"weather":state.weather,"spotify":spotify::snapshot(app),"youtube":if state.settings.youtube_enabled {youtube::snapshot(app)}else{None},"gmail":if state.settings.gmail_enabled {state.gmail.clone()}else{GmailState {configured:state.gmail.configured,email:state.gmail.email.clone(),..Default::default()}},"location_busy":state.location_busy})
+    serde_json::json!({"version":service.version.fetch_add(1,Ordering::SeqCst),"settings":state.settings,"revision":state.revision,"settings_error":state.settings_error,"weather":state.weather,"spotify":spotify::snapshot(app),"youtube":if state.settings.youtube_enabled {youtube::snapshot(app)}else{None},"discord_supported":discord::supported(app),"discord":discord_card,"gmail":if state.settings.gmail_enabled {state.gmail.clone()}else{GmailState {configured:state.gmail.configured,email:state.gmail.email.clone(),..Default::default()}},"location_busy":state.location_busy})
 }
 fn broadcast(app: &AppHandle) {
     for tab in app.state::<BrowserState>().snapshot_tabs() {

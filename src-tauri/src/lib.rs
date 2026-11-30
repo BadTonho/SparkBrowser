@@ -114,6 +114,7 @@ use commands::windows::{
 };
 
 use commands::diagnostics::get_diagnostics;
+use commands::discord_widget::{control_discord_widget, get_discord_widget};
 use commands::downloads::{
     cancel_download, choose_download_location, clear_all_downloads, control_download,
     enqueue_download, get_download_location, get_download_tasks, get_download_visual,
@@ -839,6 +840,8 @@ pub fn run() {
             exit_video_pip,
             get_tab_media,
             get_now_playing,
+            get_discord_widget,
+            control_discord_widget,
             control_now_playing,
             set_tab_muted,
             search_command_items,

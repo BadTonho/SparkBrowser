@@ -212,6 +212,9 @@ pub fn copy_profile(conn: &Connection, source_db: &Path) -> Result<(), String> {
     copied.and(detached)?;
     let mut settings = crate::database::new_tab_repo::load(conn)?;
     settings.spotify_enabled = false;
+    // A private window has no signed-in Discord and must not connect one.
+    settings.discord_new_tab = false;
+    settings.discord_sidebar = false;
     settings.spotify_client_id.clear();
     settings.audio_background = Default::default();
     crate::database::new_tab_repo::save(conn, &settings)
