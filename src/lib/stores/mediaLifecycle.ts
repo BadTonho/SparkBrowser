@@ -45,7 +45,7 @@ function startMedia() {
   function activeTabHasMedia() {
     const active = get(tabs).find(tab => tab.is_active);
     const media = get(mediaState).tabs.find(tab => tab.tab_id === active?.id);
-    return Boolean(media && (media.audible || media.mute_available || media.frames.some(frame => frame.playing || frame.picture_in_picture || frame.videos.length > 0)));
+    return Boolean(media && (media.audible || media.frames.some(frame => frame.playing || frame.picture_in_picture || frame.videos.length > 0)));
   }
   function schedulePoll() {
     if (disposed) return;

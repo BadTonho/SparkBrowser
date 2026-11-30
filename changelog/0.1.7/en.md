@@ -48,3 +48,4 @@
 - Fixed the **QR Code** dialog from the action bar opening behind the active page WebView instead of appearing on top.
 - Fixed the **Site permission request** popover showing `undefined` instead of the site domain and locking its buttons and the page behind it when the site changed routes on the same origin (such as Gemini), and allowed dismissing requests via the `×` button or clicking outside.
 - Fixed links inside websites that open in a new tab (`target="_blank"`, such as on Gemini, Google and GitHub) being blocked by default by the pop-up blocker; they now open in a new tab while still respecting the ad/tracker shield, keeping sized/positioned pop-up windows gated by **Allow pop-ups**.
+- Fixed `Command plugin:dialog|message not allowed by ACL` errors when showing alert or confirmation dialogs (`window.alert` / `window.confirm`) in the UI, and reduced media polling frequency on tabs without active audio or video.

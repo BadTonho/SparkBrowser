@@ -49,3 +49,4 @@
 - Corrigido o diálogo de **QR Code** da barra de ações, que abria atrás da WebView da página ativa em vez de aparecer por cima.
 - Corrigido o pop-up de **Pedido de permissão do site**, que mostrava `undefined` no lugar do domínio e travava os botões e a página atrás quando o site mudava de rota na mesma origem (como no Gemini), além de permitir fechar o pedido pelo botão `×` ou clicando fora.
 - Corrigidos os links que abrem em nova guia (`target="_blank"`) dentro de sites (como Gemini, Google e GitHub), que eram bloqueados por padrão pelo bloqueador de pop-ups; agora abrem em uma nova guia respeitando o bloqueador de anúncios, mantendo janelas pop-up dimensionadas sujeitas à configuração **Permitir pop-ups**.
+- Corrigido o erro `Command plugin:dialog|message not allowed by ACL` ao exibir diálogos de alerta ou confirmação (`window.alert` / `window.confirm`) na interface, e reduzida a frequência de consulta de mídia em guias sem áudio/vídeo ativos.
