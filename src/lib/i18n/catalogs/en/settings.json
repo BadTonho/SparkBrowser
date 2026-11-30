@@ -346,6 +346,8 @@
   "settings.retention_always": "Always",
   "settings.popup_policy": "Pop-ups",
   "settings.popup_policy_description": "Allow sites to open pop-ups automatically.",
+  "settings.taskbar_sites": "Sites in the taskbar icon menu",
+  "settings.taskbar_sites_description": "Right-clicking the Spark icon shows your most visited sites and recently closed tabs, visible without opening Spark. They are never shown while the app lock is on or history is set to Never.",
   "settings.smart_screen": "Microsoft Defender SmartScreen",
   "settings.smart_screen_description": "Check sites and downloads for reported phishing and malware. WebView2 sends reputation data to Microsoft; Windows settings or organization policies can override this choice.",
   "settings.smart_screen_unavailable": "SmartScreen controls are unavailable in this WebView2 runtime.",

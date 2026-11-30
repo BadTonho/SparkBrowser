@@ -7,6 +7,8 @@ export interface PrivacySettings {
   https_only: boolean;
   smart_screen_supported: boolean;
   smart_screen_enabled: boolean;
+  taskbar_sites_supported: boolean;
+  taskbar_sites_enabled: boolean;
 }
 
 const defaults: PrivacySettings = {
@@ -15,6 +17,8 @@ const defaults: PrivacySettings = {
   https_only: false,
   smart_screen_supported: false,
   smart_screen_enabled: true,
+  taskbar_sites_supported: false,
+  taskbar_sites_enabled: true,
 };
 
 export async function fetchPrivacySettings(): Promise<PrivacySettings> {
@@ -27,6 +31,10 @@ export async function setHistoryRetention(retention: HistoryRetention): Promise<
 
 export async function setPopupSetting(enabled: boolean): Promise<void> {
   if (isTauriRuntime()) await invoke("set_popup_setting", { enabled });
+}
+
+export async function setTaskbarSites(enabled: boolean): Promise<void> {
+  if (isTauriRuntime()) await invoke("set_taskbar_sites", { enabled });
 }
 
 export async function setHttpsOnly(enabled: boolean): Promise<void> {

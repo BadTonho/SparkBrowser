@@ -25,5 +25,8 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         .startup_ready()
         .store(true, Ordering::Release);
     crate::feeds::start(app.clone());
+    // What the launch asked for (and what arrived while the profile was locked) happens now.
+    crate::launch_action::run_pending(app);
+    crate::taskbar::refresh(app);
     Ok(())
 }

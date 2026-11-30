@@ -60,6 +60,7 @@ impl NavigationWriter {
                                 ));
                             } else {
                                 crate::window::new_tab::invalidate(&app);
+                                crate::taskbar::refresh(&app);
                             }
                         }
                         Write::Flush(reply) => {

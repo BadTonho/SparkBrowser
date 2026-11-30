@@ -134,6 +134,7 @@ pub async fn commit_backup_import(
     let mut result =
         backup::service::import(&app, token, apply_preferences, current_preferences).await?;
     result.safety_snapshot = snapshot;
+    crate::taskbar::refresh(&app);
     Ok(result)
 }
 #[tauri::command]
@@ -380,5 +381,7 @@ pub async fn delete_local_backup(
 
 #[tauri::command]
 pub async fn restore_local_backup(app: AppHandle, id: String) -> Result<String, String> {
-    backup::local::restore(&app, id).await
+    let restored = backup::local::restore(&app, id).await;
+    crate::taskbar::refresh(&app);
+    restored
 }

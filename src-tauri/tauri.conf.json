@@ -43,11 +43,13 @@
     ],
     "linux": {
       "deb": {
+        "desktopTemplate": "resources/linux/spark.desktop",
         "recommends": [
           "libpulse0"
         ]
       },
       "rpm": {
+        "desktopTemplate": "resources/linux/spark.desktop",
         "recommends": [
           "pulseaudio-libs"
         ]

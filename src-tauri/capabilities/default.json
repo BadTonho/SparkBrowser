@@ -191,6 +191,7 @@
     "allow-set-https-only",
     "allow-allow-http-once",
     "allow-set-smart-screen",
+    "allow-set-taskbar-sites",
     "allow-get-bookmark-data",
     "allow-save-bookmark",
     "allow-remove-bookmark",

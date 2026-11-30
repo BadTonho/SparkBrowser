@@ -1,6 +1,6 @@
 # Janela privada
 
-Abra uma com **Ctrl+Shift+N** ou pelo menu **⋯ Mais** → **Nova janela privada**. Ela tem a mesma interface, as mesmas configurações, atalhos e favoritos de uma janela normal, e nada do que acontece nela é mantido depois que ela fecha.
+Abra uma com **Ctrl+Shift+N**, pelo menu **⋯ Mais** → **Nova janela privada** ou pelo [menu do ícone na barra de tarefas](./taskbar-menu.md), que a abre sozinha quando o Spark está fechado. Ela tem a mesma interface, as mesmas configurações, atalhos e favoritos de uma janela normal, e nada do que acontece nela é mantido depois que ela fecha.
 
 ## Como saber que você está em uma
 

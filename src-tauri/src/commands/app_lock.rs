@@ -260,6 +260,7 @@ pub async fn app_lock_enable(
     } else {
         None
     };
+    let refresh = app.clone();
     let result = executor::run(app, move |conn| {
         let typed = typed.as_deref().map(String::as_str);
         match (method, typed, hello_secret.as_deref()) {
@@ -274,6 +275,7 @@ pub async fn app_lock_enable(
         forget_hello_key().await;
     }
     result?;
+    crate::taskbar::refresh(&refresh);
     changed("the app lock was turned on");
     Ok(())
 }
@@ -348,10 +350,11 @@ pub async fn app_lock_remove_method(
 pub async fn app_lock_disable(app: AppHandle, proof: ProofInput) -> Result<(), String> {
     allowed(&app)?;
     let proof = gather(proof, "confirming Windows Hello to turn the app lock off").await?;
-    executor::run(app, move |conn| {
+    executor::run(app.clone(), move |conn| {
         ops::disable(conn, &proof.proof(), unix_now())
     })
     .await?;
+    crate::taskbar::refresh(&app);
     forget_hello_key().await;
     changed("the app lock was turned off");
     Ok(())

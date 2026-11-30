@@ -180,6 +180,32 @@ pub fn suggest_history(
         .map_err(|e| e.to_string())
 }
 
+/// The web addresses visited most since `since`, each with the title of its latest visit.
+pub fn most_visited(
+    conn: &Connection,
+    since: i64,
+    limit: usize,
+) -> Result<Vec<(String, String)>, String> {
+    // With a single max() aggregate, SQLite takes the title from the row that has it.
+    let mut stmt = conn
+        .prepare_cached(
+            "SELECT title, url, MAX(visited_at) AS last, COUNT(*) AS visits
+             FROM history
+             WHERE visited_at >= ?1 AND (url LIKE 'http://%' OR url LIKE 'https://%')
+             GROUP BY url
+             ORDER BY visits DESC, last DESC, url
+             LIMIT ?2",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![since, limit.clamp(1, 200) as i64], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
 pub fn search_history(
     conn: &Connection,
     limit: usize,
@@ -290,6 +316,29 @@ pub fn clear_history_data(conn: &Connection) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn most_visited_counts_recent_web_visits_per_address() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE history (id INTEGER PRIMARY KEY, title TEXT, url TEXT, visited_at INTEGER);
+             INSERT INTO history (title, url, visited_at) VALUES
+             ('Old name', 'https://a.example/', 100), ('A', 'https://a.example/', 200),
+             ('B', 'https://b.example/', 300),
+             ('Local', 'spark://settings', 300), ('Local', 'spark://settings', 301),
+             ('Past', 'https://c.example/', 1), ('Past', 'https://c.example/', 2),
+             ('Past', 'https://c.example/', 3);",
+        )
+        .unwrap();
+        assert_eq!(
+            most_visited(&conn, 50, 5).unwrap(),
+            vec![
+                ("A".to_string(), "https://a.example/".to_string()),
+                ("B".to_string(), "https://b.example/".to_string()),
+            ]
+        );
+        assert_eq!(most_visited(&conn, 50, 1).unwrap().len(), 1);
+    }
 
     #[test]
     fn deleting_entries_removes_only_the_chosen_visits() {

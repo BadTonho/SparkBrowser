@@ -42,6 +42,7 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Hardware acceleration](./features/hardware-acceleration.md)
 - [Dark mode for websites](./features/forced-dark-mode.md)
 - [Night light](./features/night-light.md)
+- [Taskbar icon menu](./features/taskbar-menu.md)
 - [Failure isolation](./features/failure-isolation.md)
 - [Page notes](./features/page-notes.md)
 - [Feed reader](./features/feed-reader.md)

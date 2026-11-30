@@ -2,6 +2,7 @@
 
 ## Novas funcionalidades
 
+- Clicar com o botão direito no ícone do Spark na barra de tarefas do Windows agora oferece **Nova janela** e **Nova janela privada**, além dos sites **Mais visitados** e das abas **Fechadas recentemente**. Com o Spark fechado, **Nova janela privada** abre só a janela privada. Os sites ficam ocultos com bloqueio do app ou com o histórico em Nunca, e podem ser desativados em **Configurações > Privacidade e segurança**. No Linux (deb e rpm), o ícone oferece as duas ações de janela.
 - **Luz noturna**: escurece a janela do Spark, incluindo sites e vídeos. Escolha a tonalidade (o preto apenas escurece) e a intensidade, programe por dia, por dia da semana ou em faixas de horário com transição gradual, e ligue ou desligue quando quiser, em **Configurações > Aparência e disposição**.
 - Suporte nativo ao **Snap Layouts do Windows 11** ao passar o mouse sobre o botão de maximizar da janela.
 - Novo widget de **Calendário** para a Nova guia com navegação mensal, retorno rápido para **Hoje**, resumo do dia atual com os lembretes de hoje, diálogo ao clicar em qualquer data para adicionar/gerenciar lembretes locais com marcação de concluído, exibição opcional do número da semana (ISO), destaque de fins de semana, início da semana configurável (Domingo/Segunda) e posicionamento à direita ou à esquerda.

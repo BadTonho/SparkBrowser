@@ -146,6 +146,12 @@ pub fn open_window(app: &AppHandle, role: &PrivateRole) -> Result<(), String> {
         .path()
         .app_data_dir()
         .map_err(|e| format!("private.paths: {e}"))?;
+    spawn_window(&local, &source)
+}
+
+/// Starts the private process for the profile whose data folder is `source`. It needs no running
+/// Spark, so a private window can be opened alone from the taskbar menu.
+pub fn spawn_window(local: &Path, source: &Path) -> Result<(), String> {
     let root = local.join(SESSIONS_DIR).join(session_name());
     std::fs::create_dir_all(&root).map_err(|e| format!("private.create_failed: {e}"))?;
     let exe = std::env::current_exe().map_err(|e| format!("private.spawn_failed: {e}"))?;
@@ -153,7 +159,7 @@ pub fn open_window(app: &AppHandle, role: &PrivateRole) -> Result<(), String> {
         .arg(ROOT_FLAG)
         .arg(&root)
         .arg(SOURCE_FLAG)
-        .arg(&source)
+        .arg(source)
         .spawn()
     {
         crate::error_log::ignored(std::fs::remove_dir_all(&root));

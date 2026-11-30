@@ -82,6 +82,16 @@ pub fn store_current(
     store(conn, key, bytes)
 }
 
+/// The cached icon of a site, as PNG.
+pub fn png(conn: &Connection, key: &str) -> Option<Vec<u8>> {
+    conn.query_row(
+        "SELECT png FROM site_icons WHERE site_key=?1 AND length(png)<=65536",
+        [key],
+        |r| r.get(0),
+    )
+    .ok()
+}
+
 pub fn data_url(conn: &Connection, key: &str) -> Option<String> {
     let bytes: Vec<u8> = conn
         .query_row("SELECT png FROM site_icons WHERE site_key=?1", [key], |r| {

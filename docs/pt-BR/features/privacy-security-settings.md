@@ -12,6 +12,8 @@ A retenção automática do histórico começa em **3 meses**. Escolha 1, 3, 6 o
 
 **Nunca salvar** impede o registro de novas visitas, inclusive as pendentes quando a configuração muda. O histórico anterior permanece disponível até ser apagado manualmente ou expirar por outra opção de retenção. A preferência é mantida após reiniciar.
 
+No Windows, a opção **Sites no menu do ícone da barra de tarefas** (ativada por padrão, só no perfil Padrão) controla se o [menu do ícone na barra de tarefas](./taskbar-menu.md) lista os sites mais visitados e as abas fechadas recentemente. Eles também não aparecem com bloqueio do app ou com **Nunca salvar**.
+
 ## Navegação segura
 
 No Windows, a configuração do Microsoft Defender SmartScreen controla a verificação de reputação do WebView2 e fica ativada por padrão quando o runtime oferece suporte. O WebView2 pode enviar URLs e informações relacionadas à Microsoft para verificar a reputação de uma página. As políticas do Windows ou da organização podem prevalecer sobre a configuração do navegador. Consulte a [documentação de privacidade de dados do WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy?tabs=dotnetcsharp), da Microsoft.

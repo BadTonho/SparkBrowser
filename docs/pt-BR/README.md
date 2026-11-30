@@ -42,6 +42,7 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Aceleração de hardware](./features/hardware-acceleration.md)
 - [Modo escuro nos sites](./features/forced-dark-mode.md)
 - [Luz noturna](./features/night-light.md)
+- [Menu do ícone na barra de tarefas](./features/taskbar-menu.md)
 - [Isolamento de falhas](./features/failure-isolation.md)
 - [Notas por página](./features/page-notes.md)
 - [Leitor de feeds](./features/feed-reader.md)

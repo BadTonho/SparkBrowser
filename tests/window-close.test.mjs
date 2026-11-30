@@ -20,5 +20,7 @@ test('windows that already host tabs are looked up as windows, never as single w
   const overlays = read('src-tauri/src/commands/overlays.rs');
   assert.match(overlays, /\.get_window\(&hide_window\)/, 'closing the workspace switcher gives focus back');
   assert.doesNotMatch(overlays, /get_webview_window\(&hide_window\)/);
-  assert.match(read('src-tauri/src/instance_link.rs'), /app\.get_window\(&id\)/, 'a second launch brings its window forward');
+  const launches = read('src-tauri/src/launch_action.rs');
+  assert.match(launches, /app\.get_window\(window_id\)/, 'a second launch brings its window forward');
+  assert.doesNotMatch(launches, /get_webview_window/);
 });

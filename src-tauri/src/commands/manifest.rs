@@ -243,6 +243,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "set_https_only",
     "allow_http_once",
     "set_smart_screen",
+    "set_taskbar_sites",
     "get_bookmark_data",
     "save_bookmark",
     "remove_bookmark",

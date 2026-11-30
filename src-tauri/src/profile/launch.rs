@@ -3,6 +3,7 @@
 use super::{store, ProfileRole, DEFAULT_ID, FLAG};
 use crate::error_log::{self, Level};
 use crate::instance_link;
+use crate::launch_action::LaunchAction;
 use std::process::Command;
 
 pub fn open(role: &ProfileRole, id: &str) -> Result<(), String> {
@@ -12,7 +13,7 @@ pub fn open(role: &ProfileRole, id: &str) -> Result<(), String> {
     if store::get(role.local_root(), id).is_none() {
         return Err("profile.not_found".into());
     }
-    match instance_link::ask_running_instance(&role.data_dir_of(id)) {
+    match instance_link::ask_running_instance(&role.data_dir_of(id), &LaunchAction::NewWindow) {
         Ok(true) => return Ok(()),
         Ok(false) => {}
         Err(details) => error_log::report(

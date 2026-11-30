@@ -1,6 +1,6 @@
 # Private window
 
-Open one with **Ctrl+Shift+N** or from the **⋯ More** menu → **New private window**. It has the same interface, settings, shortcuts and favorites as a normal window, and nothing it does is kept after it closes.
+Open one with **Ctrl+Shift+N**, from the **⋯ More** menu → **New private window**, or from the [taskbar icon menu](./taskbar-menu.md), which opens it alone when Spark is closed. It has the same interface, settings, shortcuts and favorites as a normal window, and nothing it does is kept after it closes.
 
 ## How you can tell you are in one
 

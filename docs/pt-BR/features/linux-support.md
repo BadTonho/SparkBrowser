@@ -38,6 +38,7 @@ A URL do shell nos builds de release é `tauri://localhost`. Esquemas personaliz
 - **Downloads:** o WebKitGTK não pausa nem retoma uma transferência, então essas ações ficam ocultas; cancelar e o progresso funcionam.
 - **Permissões:** captura de tela e outros tipos de pedido são negados. O WebKit não informa o quadro que pediu, então o diálogo mostra a origem da página.
 - **Atualização automática:** só no Windows. No Linux a instalação vem do gerenciador de pacotes (deb, rpm) ou de um novo AppImage.
+- **Menu do ícone na barra de tarefas:** `deb` e `rpm` adicionam apenas as ações fixas **Nova janela** e **Nova janela privada**; as listas de mais visitados e fechadas recentemente são exclusivas do Windows. Veja [Menu do ícone na barra de tarefas](./taskbar-menu.md).
 - **Widget de localização:** indisponível; o WebKitGTK não tem API de localização do sistema sem o GeoClue.
 - **Aparência da janela:** Mica/Acrylic não têm equivalente no Linux, e o GTK registra `gtk_window_set_titlebar() called on a realized window`, o que é inofensivo.
 

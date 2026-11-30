@@ -77,6 +77,7 @@ pub mod graphics;
 pub mod hang_stack;
 pub mod instance_link;
 pub mod isolate;
+pub mod launch_action;
 pub mod legacy;
 pub mod media;
 mod native_tests;
@@ -93,6 +94,7 @@ pub mod shutdown;
 pub mod site_permissions;
 pub mod state;
 pub mod sync;
+pub mod taskbar;
 pub mod updates;
 pub mod vault;
 pub mod video_download;
@@ -147,7 +149,7 @@ use commands::privacy::{
 };
 use commands::privacy_settings::{
     allow_http_once, get_privacy_settings, set_history_retention, set_https_only,
-    set_popup_setting, set_smart_screen,
+    set_popup_setting, set_smart_screen, set_taskbar_sites,
 };
 use commands::qr_code::save_qr_code_png;
 use commands::reader::get_reader_article;
@@ -203,6 +205,8 @@ pub fn run() {
     updates::initialize_crypto();
     let mut context = tauri::generate_context!();
     native_tests::configure(&mut context).expect("invalid native test directory");
+    // Every Spark process shares one taskbar identity, so their windows group under one icon.
+    taskbar::identify_process(&context.config().identifier);
     let role = private_session::PrivateRole::from_mode(mode);
     // Private windows are not profiles: they ignore `--profile`.
     let mut profile_id = if role.is_private() {
@@ -254,6 +258,15 @@ pub fn run() {
     vault::hello::use_profile(profile_id.as_deref());
     let profile_role = profile::ProfileRole::new(profile_id.as_deref(), local_root, default_data)
         .with_picker(picker);
+    // What this launch was asked to do. A private window ignores these arguments. An invalid one is
+    // reported once the error log is available.
+    let (requested, invalid_argument) = match role.is_private() {
+        true => (None, None),
+        false => match launch_action::parse(&std::env::args().collect::<Vec<_>>()) {
+            Ok(action) => (action, None),
+            Err(details) => (None, Some(details)),
+        },
+    };
     let Some(data_directory) = graphics::data_directory(context.config()) else {
         eprintln!("Spark startup failed: application data directory is unavailable");
         return;
@@ -263,7 +276,10 @@ pub fn run() {
         Err(error) => {
             if matches!(error, std::fs::TryLockError::WouldBlock) && !role.is_private() {
                 // Spark is already running: it opens the window this launch was meant to show.
-                match instance_link::ask_running_instance(&data_directory) {
+                let action = requested
+                    .clone()
+                    .unwrap_or(launch_action::LaunchAction::NewWindow);
+                match instance_link::ask_running_instance(&data_directory, &action) {
                     Ok(true) => return,
                     Ok(false) => {}
                     Err(details) => error_log::rejected_launch(
@@ -300,6 +316,30 @@ pub fn run() {
         network::apply_environment(network::load(&data_directory));
         error_log::install(&data_directory);
     }
+    if let Some(details) = invalid_argument {
+        error_log::report(
+            error_log::Level::Warning,
+            "launch",
+            "Spark ignored an invalid launch argument",
+            &details,
+        );
+    }
+    if requested == Some(launch_action::LaunchAction::NewPrivateWindow) && !picker {
+        if let Some(local) = profile::local_root(context.config()) {
+            match launch_action::open_private_alone(&data_directory, &local) {
+                Ok(true) => return,
+                Ok(false) => {}
+                Err(details) => error_log::report(
+                    error_log::Level::Warning,
+                    "launch",
+                    "Spark could not open a private window alone, so it is starting normally",
+                    &details,
+                ),
+            }
+        }
+    }
+    let pending_launches = launch_action::PendingLaunches::default();
+    let mut requested_at_start = requested;
     let graphics_service = graphics::GraphicsService::new(graphics::running_accelerated());
     let builder = tauri::Builder::default();
     #[cfg(target_os = "linux")]
@@ -311,6 +351,8 @@ pub fn run() {
         .manage(app_lock::AppLockService::default())
         .manage(profile_lock)
         .manage(graphics_service)
+        .manage(pending_launches)
+        .manage(taskbar::TaskbarService::default())
         .manage(BrowserState::default())
         .manage(autofill::AutofillService::default())
         .manage(window::fullscreen::FullscreenState::default())
@@ -457,7 +499,7 @@ pub fn run() {
                 }
             });
         })
-        .setup(|app| {
+        .setup(move |app| {
             network::start();
             #[cfg(windows)]
             app.handle()
@@ -626,6 +668,16 @@ pub fn run() {
             state
                 .policies()
                 .set_history_retention_months(history_retention.state_value());
+            app.state::<taskbar::TaskbarService>().set_sites_enabled(
+                crate::database::preferences_repo::load(
+                    &conn,
+                    crate::database::preferences_repo::TASKBAR_SITES_KEY,
+                )
+                .ok()
+                .flatten()
+                .as_deref()
+                    != Some("false"),
+            );
             state.policies().set_allow_popups(
                 crate::database::preferences_repo::load_bool(
                     &conn,
@@ -695,6 +747,14 @@ pub fn run() {
                 let handle = app.handle().clone();
                 lists.set_on_update(move || privacy::content_filter_linux::refresh(&handle));
                 privacy::content_filter_linux::refresh(app.handle());
+            }
+            taskbar::start(app.handle());
+            // A new window is what starting Spark already does; the rest waits for the pages.
+            if let Some(action) = requested_at_start
+                .take()
+                .filter(|action| *action != launch_action::LaunchAction::NewWindow)
+            {
+                launch_action::keep_for_later(app.handle(), action);
             }
             if app.state::<app_lock::AppLockService>().is_locked() {
                 // A profile with an app lock shows nothing of itself until it is unlocked: no tab, page
@@ -965,6 +1025,7 @@ pub fn run() {
             set_https_only,
             allow_http_once,
             set_smart_screen,
+            set_taskbar_sites,
             get_bookmark_data,
             save_bookmark,
             remove_bookmark,

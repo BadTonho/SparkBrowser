@@ -15,10 +15,13 @@ pub struct PrivacySettings {
     pub https_only: bool,
     pub smart_screen_supported: bool,
     pub smart_screen_enabled: bool,
+    /// This profile publishes sites in the menu of the taskbar icon (Windows, Default profile).
+    pub taskbar_sites_supported: bool,
+    pub taskbar_sites_enabled: bool,
 }
 
 #[tauri::command]
-pub fn get_privacy_settings(state: State<'_, BrowserState>) -> PrivacySettings {
+pub fn get_privacy_settings(app: AppHandle, state: State<'_, BrowserState>) -> PrivacySettings {
     PrivacySettings {
         history_retention: HistoryRetention::from_months(
             state.policies().history_retention_months(),
@@ -27,7 +30,27 @@ pub fn get_privacy_settings(state: State<'_, BrowserState>) -> PrivacySettings {
         https_only: state.policies().https_only().enabled(),
         smart_screen_supported: state.policies().smart_screen_supported(),
         smart_screen_enabled: state.policies().smart_screen_enabled(),
+        taskbar_sites_supported: crate::taskbar::supported(&app),
+        taskbar_sites_enabled: app
+            .state::<crate::taskbar::TaskbarService>()
+            .sites_enabled(),
     }
+}
+
+#[tauri::command]
+pub async fn set_taskbar_sites(app: AppHandle, enabled: bool) -> Result<(), String> {
+    executor::run(app.clone(), move |conn| {
+        crate::database::preferences_repo::store(
+            conn,
+            crate::database::preferences_repo::TASKBAR_SITES_KEY,
+            if enabled { "true" } else { "false" },
+        )
+    })
+    .await?;
+    app.state::<crate::taskbar::TaskbarService>()
+        .set_sites_enabled(enabled);
+    crate::taskbar::refresh(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -50,7 +73,7 @@ pub async fn set_history_retention(
     }
     let _operation = state.session().operation().await;
     let now = history_repo::current_unix_timestamp();
-    let result = executor::run(app, move |conn| {
+    let result = executor::run(app.clone(), move |conn| {
         crate::database::preferences_repo::store(
             conn,
             crate::database::preferences_repo::HISTORY_RETENTION_KEY,
@@ -73,6 +96,7 @@ pub async fn set_history_retention(
     state
         .policies()
         .set_history_retention_months(retention.state_value());
+    crate::taskbar::refresh(&app);
     Ok(())
 }
 

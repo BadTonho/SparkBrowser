@@ -181,7 +181,11 @@ pub fn set_preferences(app: &AppHandle, engine: String, language: String) -> Res
     *app.state::<NewTabService>()
         .preferences
         .lock()
-        .map_err(|e| e.to_string())? = Preferences { engine, language };
+        .map_err(|e| e.to_string())? = Preferences {
+        engine,
+        language: language.clone(),
+    };
+    crate::taskbar::set_language(app, &language);
     invalidate(app);
     Ok(())
 }

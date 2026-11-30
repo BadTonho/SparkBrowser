@@ -80,6 +80,7 @@ pub async fn delete_history_entries(app: AppHandle, ids: Vec<i64>) -> Result<usi
         crate::error_log::warn(&format!("history: deleting entries failed: {error}"));
     })?;
     crate::window::new_tab::invalidate(&app);
+    crate::taskbar::refresh(&app);
     Ok(removed)
 }
 

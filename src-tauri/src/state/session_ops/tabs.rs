@@ -270,6 +270,16 @@ pub async fn create_ephemeral_tab(
     result
 }
 
+/// Opens an address in a new, active tab of a window. The caller holds the tab operation.
+pub(crate) fn open_url_in_window(
+    app: &AppHandle,
+    state: &BrowserState,
+    url: &str,
+    window_id: &str,
+) -> Result<(), String> {
+    create_tab_inner(app, state, Some(url.to_string()), None, None, window_id).map(drop)
+}
+
 pub(super) fn create_tab_inner(
     app: &AppHandle,
     state: &BrowserState,

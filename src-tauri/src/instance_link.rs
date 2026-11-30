@@ -1,10 +1,12 @@
 //! Opening Spark a second time hands over to the running one. The profile can only be used by one
-//! process, so the new process asks the running one for a new window and exits.
+//! process, so the new process asks the running one for what it was launched to do (a new window,
+//! unless the taskbar menu asked for something else) and exits.
 //!
 //! The running process listens on a loopback port that only it knows, together with a random token;
 //! both are saved in `instance.json` inside the profile folder. A process that cannot find a live
 //! listener there knows nobody is running (the file of a crashed run is simply ignored).
 use crate::error_log::{self, Level};
+use crate::launch_action::{self, LaunchAction};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Write},
@@ -15,7 +17,6 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 const FILE: &str = "instance.json";
-const NEW_WINDOW: &str = "new-window";
 const REPLY_OK: &str = "ok";
 const IO_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -35,9 +36,9 @@ fn new_token() -> Result<String, String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Asks the running Spark to open a new window. `Ok(true)` when it did, `Ok(false)` when there is
-/// no running Spark to talk to.
-pub fn ask_running_instance(directory: &Path) -> Result<bool, String> {
+/// Asks the running Spark to carry out `action`. `Ok(true)` when it accepted, `Ok(false)` when there
+/// is no running Spark to talk to.
+pub fn ask_running_instance(directory: &Path, action: &LaunchAction) -> Result<bool, String> {
     let Ok(text) = std::fs::read_to_string(file(directory)) else {
         return Ok(false);
     };
@@ -50,7 +51,7 @@ pub fn ask_running_instance(directory: &Path) -> Result<bool, String> {
         .set_read_timeout(Some(IO_TIMEOUT))
         .and_then(|()| stream.set_write_timeout(Some(IO_TIMEOUT)))
         .map_err(|e| e.to_string())?;
-    writeln!(stream, "{}\n{NEW_WINDOW}", endpoint.token).map_err(|e| e.to_string())?;
+    writeln!(stream, "{}\n{}", endpoint.token, action.to_wire()).map_err(|e| e.to_string())?;
     let mut reply = String::new();
     BufReader::new(stream)
         .read_line(&mut reply)
@@ -108,7 +109,7 @@ fn handle(app: &AppHandle, token: &str, mut stream: TcpStream) {
     let received_token = lines.next().and_then(Result::ok).unwrap_or_default();
     let command = lines.next().and_then(Result::ok).unwrap_or_default();
     drop(lines);
-    if received_token != token || command != NEW_WINDOW {
+    let Some(action) = LaunchAction::from_wire(&command).filter(|_| received_token == token) else {
         error_log::report(
             Level::Warning,
             "instance-link",
@@ -116,9 +117,13 @@ fn handle(app: &AppHandle, token: &str, mut stream: TcpStream) {
             "",
         );
         return;
-    }
+    };
     if crate::app_lock::is_locked(app) {
-        // A locked profile opens no window for anyone: the lock screen comes forward instead.
+        // A locked profile opens nothing for anyone: the lock screen comes forward instead, and
+        // what was asked for happens after it is answered. A plain new window is not kept.
+        if action != LaunchAction::NewWindow {
+            launch_action::keep_for_later(app, action);
+        }
         if let Some(window) = app.get_webview_window("main") {
             error_log::ignored(window.unminimize());
             error_log::ignored(window.set_focus());
@@ -126,26 +131,7 @@ fn handle(app: &AppHandle, token: &str, mut stream: TcpStream) {
         error_log::ignored(writeln!(stream, "{REPLY_OK}"));
         return;
     }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        match crate::window::browser_windows::open(&app, crate::state::tab_model::MAIN_WINDOW_ID)
-            .await
-        {
-            Ok(id) => {
-                // The new window already hosts its tab, so it is only found as a Window.
-                if let Some(window) = app.get_window(&id) {
-                    error_log::ignored(window.unminimize());
-                    error_log::ignored(window.set_focus());
-                }
-            }
-            Err(error) => error_log::report(
-                Level::Error,
-                "instance-link",
-                "Spark could not open the window asked for by a second launch",
-                &error,
-            ),
-        }
-    });
+    launch_action::spawn(app, action);
     error_log::ignored(writeln!(stream, "{REPLY_OK}"));
 }
 
@@ -156,7 +142,8 @@ mod tests {
     #[test]
     fn without_a_running_spark_there_is_nobody_to_ask() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(!ask_running_instance(dir.path()).unwrap());
+        let action = LaunchAction::NewWindow;
+        assert!(!ask_running_instance(dir.path(), &action).unwrap());
         // A file left by a crashed run points to a port nobody listens on.
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -166,7 +153,7 @@ mod tests {
             token: "x".into(),
         };
         std::fs::write(file(dir.path()), serde_json::to_vec(&stale).unwrap()).unwrap();
-        assert!(!ask_running_instance(dir.path()).unwrap());
+        assert!(!ask_running_instance(dir.path(), &action).unwrap());
     }
 
     #[test]

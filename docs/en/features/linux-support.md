@@ -38,6 +38,7 @@ The shell URL on release builds is `tauri://localhost`. Custom schemes have an e
 - **Downloads:** WebKitGTK cannot pause or resume a transfer, so those actions stay hidden; cancel and progress work.
 - **Permissions:** screen capture and other request types are denied. WebKit does not report the frame that asked, so the dialog names the page origin.
 - **Automatic updates:** Windows only. Linux installs come from the package manager (deb, rpm) or a new AppImage.
+- **Taskbar icon menu:** `deb` and `rpm` add only the static actions **New window** and **New private window**; most visited and recently closed lists are Windows only. See [Taskbar icon menu](./taskbar-menu.md).
 - **Location widget:** unavailable; WebKitGTK has no system location API without GeoClue.
 - **Window appearance:** Mica/Acrylic have no Linux equivalent, and GTK logs `gtk_window_set_titlebar() called on a realized window`, which is harmless.
 

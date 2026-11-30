@@ -346,6 +346,8 @@
   "settings.retention_always": "Sempre",
   "settings.popup_policy": "Pop-ups",
   "settings.popup_policy_description": "Permitir que sites abram pop-ups automaticamente.",
+  "settings.taskbar_sites": "Sites no menu do ícone da barra de tarefas",
+  "settings.taskbar_sites_description": "Clicar com o botão direito no ícone do Spark mostra os sites mais visitados e as abas fechadas recentemente, visíveis sem abrir o Spark. Eles nunca aparecem com o bloqueio do app ativado ou com o histórico em Nunca.",
   "settings.smart_screen": "Microsoft Defender SmartScreen",
   "settings.smart_screen_description": "Verifica sites e downloads quanto a phishing e malware denunciados. O WebView2 envia dados de reputação à Microsoft; as configurações do Windows ou políticas da organização podem prevalecer.",
   "settings.smart_screen_unavailable": "O controle do SmartScreen não está disponível nesta versão do WebView2.",

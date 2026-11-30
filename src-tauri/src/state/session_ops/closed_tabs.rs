@@ -24,6 +24,7 @@ fn next_id(state: &BrowserState) -> Result<String, String> {
     Ok(id)
 }
 pub fn notify(app: &AppHandle, state: &BrowserState) {
+    crate::taskbar::refresh(app);
     let rows = state.infrastructure().db().lock().ok().and_then(|db| {
         db.as_ref()
             .and_then(|conn| closed_tabs_repo::list(conn, now()).ok())

@@ -2,6 +2,7 @@
 
 ## New features
 
+- Right-clicking the Spark icon on the Windows taskbar now offers **New window** and **New private window**, plus your **Most visited** sites and **Recently closed** tabs. With Spark closed, **New private window** opens only the private window. The sites are hidden with an app lock or with history set to Never, and can be turned off in **Settings > Privacy and security**. On Linux (deb and rpm), the icon offers the two window actions.
 - **Night light**: darken the Spark window, including websites and videos. Choose the tone (black only darkens) and the intensity, schedule it daily, by weekday or in time ranges with a gradual transition, and turn it on or off at any moment, in **Settings > Appearance & Layout**.
 - Native **Windows 11 Snap Layouts** support when hovering over the window maximize button.
 - New **Calendar** widget for the New Tab page with monthly navigation, quick jump to **Today**, a live summary of today's date and reminders, click-any-date modal to manage local reminders with completion checkboxes, optional ISO week numbers, weekend highlighting, configurable week start (Sunday/Monday), and left/right column placement.

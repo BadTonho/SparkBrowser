@@ -15,6 +15,7 @@
     setHttpsOnly,
     setPopupSetting,
     setSmartScreen,
+    setTaskbarSites,
     type HistoryRetention,
     type PrivacySettings,
   } from "../../services/bridge/privacy-settings";
@@ -91,6 +92,17 @@
     finally { busy = false; }
   }
 
+  async function changeTaskbarSites(event: Event): Promise<void> {
+    if (!settings) return;
+    const enabled = (event.currentTarget as HTMLInputElement).checked;
+    busy = true; error = "";
+    try {
+      await setTaskbarSites(enabled);
+      settings = { ...settings, taskbar_sites_enabled: enabled };
+    } catch (cause) { error = describeError(cause); }
+    finally { busy = false; }
+  }
+
   async function clearHistory(): Promise<void> {
     if (!desktop || busy || !window.confirm($t("settings.clear_history_confirm"))) return;
     busy = true; error = ""; notice = "";
@@ -162,6 +174,15 @@
         {#each retentionOptions as option (option.value)}<option value={option.value}>{$t(`settings.retention_${option.value}` as never)}</option>{/each}
       </select>
     </div>
+    {#if settings?.taskbar_sites_supported}
+      <label class="setting-row" id="setting-taskbar-sites" tabindex="-1">
+        <span class="row-text">
+          <span class="row-label">{$t("settings.taskbar_sites")}</span>
+          <span class="row-desc">{$t("settings.taskbar_sites_description")}</span>
+        </span>
+        <input type="checkbox" role="switch" aria-label={$t("settings.taskbar_sites")} checked={settings.taskbar_sites_enabled} disabled={busy} onchange={changeTaskbarSites} />
+      </label>
+    {/if}
   </div>
 
   <div class="setting-subgroup" role="group" aria-labelledby="privacy-safe-browsing-heading">
