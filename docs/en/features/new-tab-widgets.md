@@ -41,7 +41,7 @@ Enable the optional [audio-reactive background](audio-background.md) in this cat
 
 You can set a custom background image or looping video from your device through the **Customize new tab** panel (`⚙️`).
 - **Choose image or video**: Opens the system file picker to select an image (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, `.avif`) or video (`.mp4`, `.webm`, `.ogg`).
-- **Video Playback**: Videos play automatically on loop, muted, and scaled to fill the viewport (`object-fit: cover`) behind the central search area and widgets. Files up to 50 MB are supported.
+- **Video Playback**: Videos play automatically on loop, muted, and scaled to fill the viewport (`object-fit: cover`) behind the central search area and widgets. Files up to 1 GB are supported.
 - **Image Scaling & Optimization**: High-resolution images are scaled and optimized locally via HTML Canvas to preserve smooth rendering performance and minimize memory usage.
 - **Background dimming**: A slider adjusts the dark overlay in the preview and on the new tab (0% to 90%, default 40%).
 - **Glassmorphism**: When a wallpaper is active, widgets and search cards gain subtle translucency and backdrop blur.

@@ -7,6 +7,7 @@
 ## Melhorias
 
 - Removida a linha brilhante superior redundante na barra de guias em modo janela restaurada com Vidro líquido.
+- Aumentado o limite de tamanho para imagens e vídeos de plano de fundo da Nova guia de 20 MB / 50 MB para **1 GB**.
 
 ## Correções
 

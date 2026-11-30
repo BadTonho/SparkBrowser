@@ -43,7 +43,7 @@ Ative o [plano de fundo que reage ao áudio](audio-background.md) nesta categori
 
 Você pode definir uma imagem ou vídeo em loop personalizado a partir do seu dispositivo pelo painel **Personalizar nova guia** (`⚙️`).
 - **Escolher imagem ou vídeo**: Abre o seletor de arquivos do sistema para escolher uma imagem (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, `.avif`) ou vídeo (`.mp4`, `.webm`, `.ogg`).
-- **Reprodução de vídeo**: Vídeos são reproduzidos automaticamente em loop contínuo, sem som (*muted*) e ajustados para cobrir a tela (`object-fit: cover`) sob a busca e os widgets. Há suporte para arquivos de até 50 MB.
+- **Reprodução de vídeo**: Vídeos são reproduzidos automaticamente em loop contínuo, sem som (*muted*) e ajustados para cobrir a tela (`object-fit: cover`) sob a busca e os widgets. Há suporte para arquivos de até 1 GB.
 - **Escala e Otimização de imagens**: Imagens de alta resolução são redimensionadas e otimizadas localmente via HTML Canvas para manter a fluidez e reduzir o uso de memória.
 - **Escurecimento do fundo**: Um controle deslizante ajusta a camada escura na prévia e na nova aba (0% a 90%, padrão de 40%).
 - **Efeito translúcido (Glassmorphism)**: Com uma mídia de fundo ativa, os cartões de busca e widgets adotam transparência com desfoque de fundo (*backdrop blur*).

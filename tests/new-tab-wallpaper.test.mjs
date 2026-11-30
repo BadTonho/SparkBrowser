@@ -173,9 +173,9 @@ test('images are size-limited and replacing media resets framing', async () => {
   const labels = JSON.parse(readFileSync('src/lib/i18n/catalogs/en/newtab.json', 'utf8'));
   f.window.dispatchEvent({ type: 'spark-new-tab', detail: { labels } });
   const input = f.nodes.get('wallpaper-file');
-  input.files = [{ name: 'large.png', type: 'image/png', size: 21 * 1024 * 1024 }];
+  input.files = [{ name: 'large.png', type: 'image/png', size: 1025 * 1024 * 1024 }];
   input.listeners.change();
-  assert.match(f.nodes.get('wallpaper-status').textContent, /20 MB/);
+  assert.match(f.nodes.get('wallpaper-status').textContent, /1 GB/);
   assert.equal(f.idbStore.has('current'), false);
   const image = { name: 'small.png', type: 'image/png', size: 100 };
   input.files = [image];
@@ -358,7 +358,7 @@ test('wallpaper applies stored video and plays in wallpaper-video element', asyn
   assert.equal(Number.parseFloat(video.style.width), 2 * Number.parseFloat(videoPreview.style.width));
 });
 
-test('video file size limit rejects files larger than 50MB', async () => {
+test('video file size limit rejects files larger than 1 GB', async () => {
   const f = createWallpaperFixture({
     spark_wallpaper_enabled: 'true'
   });
@@ -370,17 +370,17 @@ test('video file size limit rejects files larger than 50MB', async () => {
   const fileInput = f.nodes.get('wallpaper-file');
   const status = f.nodes.get('wallpaper-status');
 
-  // Simulate file > 50MB
+  // Simulate file > 1 GB
   fileInput.files = [{
     name: 'huge-video.mp4',
     type: 'video/mp4',
-    size: 55 * 1024 * 1024
+    size: 1025 * 1024 * 1024
   }];
 
   fileInput.listeners.change();
   await flushWallpaper();
 
-  assert.match(status.textContent, /50 MB/i);
+  assert.match(status.textContent, /1 GB/i);
   assert.equal(f.idbStore.has('current'), false);
 });
 

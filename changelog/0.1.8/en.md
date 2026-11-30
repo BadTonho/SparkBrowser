@@ -7,6 +7,7 @@
 ## Improvements
 
 - Removed the redundant bright top glow strip along the top bar in restored (windowed) mode with Liquid glass.
+- Increased the New Tab background image and video file size limit from 20 MB / 50 MB to **1 GB**.
 
 ## Fixes
 

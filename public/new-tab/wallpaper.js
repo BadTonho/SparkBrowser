@@ -361,10 +361,10 @@
         if (!file) return;
 
         const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg)$/i.test(file.name);
-        const maxVideoSize = 50 * 1024 * 1024; // 50MB
+        const maxMediaSize = 1024 * 1024 * 1024; // 1 GB
 
         if (isVideo) {
-          if (file.size > maxVideoSize) {
+          if (file.size > maxMediaSize) {
             setStatus(text('wallpaperVideoTooLarge'));
             return;
           }
@@ -386,7 +386,7 @@
           return;
         }
 
-        if (file.size > 20 * 1024 * 1024) {
+        if (file.size > maxMediaSize) {
           setStatus(text('wallpaperImageTooLarge'));
           return;
         }
