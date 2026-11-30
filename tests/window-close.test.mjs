@@ -9,3 +9,16 @@ test('closing a browser window destroys the native window, which hosts several w
   // get_webview_window answers None for a window with child web views, so nothing would be destroyed.
   assert.doesNotMatch(closed, /app\.get_webview_window\(/);
 });
+
+test('windows that already host tabs are looked up as windows, never as single web view windows', () => {
+  const read = path => readFileSync(path, 'utf8');
+  const browser = read('src-tauri/src/window/browser_windows.rs');
+  const restore = browser.slice(browser.indexOf('pub async fn restore_saved('));
+  assert.match(restore, /app\.get_window\(&id\)/, 'the main window gets its saved place back');
+  const profiles = read('src-tauri/src/commands/profiles.rs');
+  assert.match(profiles.slice(profiles.indexOf('pub fn refresh_title(')), /app\.get_window\("main"\)/, 'renaming updates the title');
+  const overlays = read('src-tauri/src/commands/overlays.rs');
+  assert.match(overlays, /\.get_window\(&hide_window\)/, 'closing the workspace switcher gives focus back');
+  assert.doesNotMatch(overlays, /get_webview_window\(&hide_window\)/);
+  assert.match(read('src-tauri/src/instance_link.rs'), /app\.get_window\(&id\)/, 'a second launch brings its window forward');
+});

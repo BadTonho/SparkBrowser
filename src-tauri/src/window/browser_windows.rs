@@ -233,7 +233,7 @@ fn can_place_windows() -> bool {
 /// Puts a window back where it was. A place that no monitor shows any more is ignored, so the
 /// window never reopens out of reach.
 pub fn apply_geometry(
-    window: &WebviewWindow,
+    window: &tauri::Window,
     record: &crate::database::session_windows_repo::WindowRecord,
 ) {
     use tauri::{PhysicalPosition, PhysicalSize};
@@ -272,7 +272,8 @@ pub async fn restore_saved(app: &AppHandle) {
     for id in ids {
         let record = state.surfaces().window_geometry(&id);
         if id == MAIN_WINDOW_ID {
-            if let (Some(window), Some(record)) = (app.get_webview_window(&id), record) {
+            // By now the main window hosts its tabs, so it is only found as a Window.
+            if let (Some(window), Some(record)) = (app.get_window(&id), record) {
                 apply_geometry(&window, &record);
             }
             continue;
@@ -280,7 +281,7 @@ pub async fn restore_saved(app: &AppHandle) {
         match build(app, &id) {
             Ok(window) => {
                 if let Some(record) = record {
-                    apply_geometry(&window, &record);
+                    apply_geometry(&window.as_ref().window(), &record);
                 }
             }
             Err(error) => {

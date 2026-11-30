@@ -132,7 +132,8 @@ fn handle(app: &AppHandle, token: &str, mut stream: TcpStream) {
             .await
         {
             Ok(id) => {
-                if let Some(window) = app.get_webview_window(&id) {
+                // The new window already hosts its tab, so it is only found as a Window.
+                if let Some(window) = app.get_window(&id) {
                     error_log::ignored(window.unminimize());
                     error_log::ignored(window.set_focus());
                 }

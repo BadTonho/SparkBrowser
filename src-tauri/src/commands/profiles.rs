@@ -163,7 +163,8 @@ pub fn refresh_title(app: &AppHandle) {
     let Some(profile) = store::get(role.local_root(), role.id()) else {
         return;
     };
-    if let Some(window) = app.get_webview_window("main") {
+    // A Window, not a WebviewWindow: while browsing it hosts several WebViews.
+    if let Some(window) = app.get_window("main") {
         error_log::ignored(window.set_title(&format!("Spark - {}", profile.name)));
     }
 }

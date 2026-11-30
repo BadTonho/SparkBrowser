@@ -433,13 +433,14 @@ pub async fn set_workspace_switcher_overlay(
                 .lock()
                 .map(|overlay| *overlay)
                 .unwrap_or(true);
+            // Looked up as a Window: get_webview_window finds nothing once it hosts several WebViews.
             let app_is_focused = app_for_hide
-                .get_webview_window(&hide_window)
+                .get_window(&hide_window)
                 .and_then(|window| window.is_focused().ok())
                 .unwrap_or(false);
             if app_is_focused {
                 if another_overlay_open {
-                    if let Some(main_window) = app_for_hide.get_webview_window(&hide_window) {
+                    if let Some(main_window) = app_for_hide.get_window(&hide_window) {
                         crate::error_log::ignored(main_window.set_focus());
                     }
                 } else if let Some(content_webview) =

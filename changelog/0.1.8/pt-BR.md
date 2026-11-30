@@ -15,6 +15,10 @@
 
 ## Correções
 
+- Corrigido o problema em que a janela principal não voltava à posição e ao tamanho salvos quando o Spark era reaberto.
+- Corrigido o problema em que a página não recuperava o foco do teclado depois que o seletor de workspaces fechava.
+- Corrigido o problema em que a nova janela abria atrás de outros programas ao iniciar o Spark com ele já aberto.
+- Corrigido o título da janela, que mantinha o nome antigo do perfil depois de renomeá-lo.
 - Corrigido o problema em que janelas adicionais do navegador continuavam na tela depois de fechadas, o que também impedia abrir uma nova janela em seguida.
 - Corrigidos os botões de login que abrem uma janela separada. O provedor agora pode devolver o resultado ao site que abriu a janela.
 

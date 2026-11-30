@@ -15,6 +15,10 @@
 
 ## Fixes
 
+- Fixed the main window not returning to its saved position and size when Spark reopens.
+- Fixed the page not getting the keyboard focus back after the workspace switcher closes.
+- Fixed the new window opening behind other programs when Spark is started again while already running.
+- Fixed the window title keeping the old profile name after the profile is renamed.
 - Fixed additional browser windows staying on screen after being closed, which also prevented opening a new window afterwards.
 - Fixed sign-in buttons that open a separate window. The provider can now return the result to the site that opened it.
 
