@@ -19,6 +19,7 @@ function load(path) {
 const color = load('src/lib/wallpaper/color.ts');
 const params = load('src/lib/wallpaper/params.ts');
 const looks = load('src/lib/wallpaper/looks.ts');
+const LOOK_IDS = ['nebula', 'space', 'galaxy', 'ocean', 'sunset', 'blackhole', 'blizzard', 'rain', 'ripples'];
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} is not close to ${b}`);
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -84,7 +85,7 @@ test('defaults are the reference values and every number sits inside its range',
   assert.deepEqual(plain(p.shapes.nebula), { scale: 3, billow: 1.42, contrast: 1.35, stars: 1.8, drift: 0.29, direction: 1, angle: 0 });
   assert.equal(p.shapes.galaxy.speed, 0.5);
   assert.equal(p.shapes.galaxy.direction, 1);
-  assert.deepEqual(Object.keys(p.shapes), ['nebula', 'space', 'galaxy']);
+  assert.deepEqual(Object.keys(p.shapes), LOOK_IDS);
   assert.equal(p.effects.grain.type, 'film');
   assert.equal(p.effects.tone.mode, 'aces');
   const { SPECS } = params;
@@ -179,7 +180,7 @@ test('settings read from storage are checked, clamped and completed with default
 
 test('looks are listed with valid controls, a speed and a direction, and an unknown look is Nebula', () => {
   const ids = looks.LOOKS.map(look => look.id);
-  assert.deepEqual(plain(ids), ['nebula', 'space', 'galaxy']);
+  assert.deepEqual(plain(ids), LOOK_IDS);
   assert.equal(new Set(ids).size, ids.length);
   for (const look of looks.LOOKS) {
     const keys = look.controls.map(item => item.key);
@@ -199,17 +200,54 @@ test('looks are listed with valid controls, a speed and a direction, and an unkn
     const speed = look.controls.find(item => item.key === look.speed);
     assert.equal(speed?.type, 'slider', `${look.id} has a speed slider`);
     assert.ok(speed.spec.min >= 0, 'a speed is never negative: the direction turns it around');
-    const way = look.controls.find(item => item.key === look.direction);
-    assert.equal(way?.type, 'choice', `${look.id} has a direction choice`);
-    assert.deepEqual(plain(way.options.map(option => option.value)), [1, -1]);
+    // Snow and rain have none: running their time backwards would make them rise.
+    if (look.direction) {
+      const way = look.controls.find(item => item.key === look.direction);
+      assert.equal(way?.type, 'choice', `${look.id} has a direction choice`);
+      assert.deepEqual(plain(way.options.map(option => option.value)), [1, -1]);
+    }
+    assert.ok(look.name.en && look.name.pt, `${look.id} name`);
     assert.ok(look.controls.filter(item => item.group === 'motion').length >= 2, `${look.id} has motion controls`);
     assert.ok(look.controls.filter(item => item.group === 'shape').length >= 1, `${look.id} has shape controls`);
   }
   assert.equal(looks.lookById('nope').id, 'nebula');
-  assert.equal(looks.lookById('galaxy').name, 'Galaxy');
+  assert.equal(looks.lookById('galaxy').name.en, 'Galaxy');
+  assert.equal(looks.lookById('sunset').name.pt, 'Pôr do sol');
+  assert.deepEqual(plain(looks.LOOKS.filter(look => !look.direction).map(look => look.id)), ['blizzard', 'rain', 'ripples']);
   assert.equal(looks.isLook('space'), true);
   assert.equal(looks.isLook('x'), false);
   assert.deepEqual(plain(looks.shaderControls(looks.lookById('galaxy')).map(item => item.key)), ['arms', 'twist', 'core', 'dust', 'stars', 'tilt', 'breathing']);
+});
+
+test('every look starts with a valid palette of its own', () => {
+  for (const look of looks.LOOKS) {
+    const palette = params.defaultPalette(look.id);
+    assert.equal(palette.colors.length, 8, look.id);
+    for (const hex of palette.colors) assert.match(hex, /^#[0-9a-f]{6}$/, look.id);
+    assert.equal(palette.stops.length, 8, look.id);
+    for (let i = 1; i < palette.activeColors; i++) assert.ok(palette.stops[i] > palette.stops[i - 1], `${look.id} stops rise`);
+    assert.ok(palette.stops.every(stop => stop >= 0 && stop <= 1), `${look.id} stops stay in range`);
+    // What the editor shows for it survives being saved as a preset.
+    const shown = { ...params.defaultParams(), ...palette };
+    assert.deepEqual(plain(params.paletteOf(params.sanitizeParams(plain(shown)))), plain(palette), look.id);
+  }
+  assert.notDeepEqual(plain(params.defaultPalette('ocean').colors), plain(params.defaultPalette('nebula').colors));
+});
+
+test('each look keeps its own colors and gradient, and everything else is shared', () => {
+  const start = params.defaultParams();
+  start.colors[0] = '#123456'; start.grade.brightness = 1.5;
+  const ocean = params.switchLook(start, {}, 'nebula', 'ocean');
+  assert.deepEqual(plain(ocean.params.colors), plain(params.defaultPalette('ocean').colors));
+  assert.equal(ocean.params.grade.brightness, 1.5, 'the grade is shared');
+  ocean.params.bias = 0.5;
+  const back = params.switchLook(ocean.params, ocean.palettes, 'ocean', 'nebula');
+  assert.equal(back.params.colors[0], '#123456');
+  assert.equal(back.params.bias, start.bias);
+  const again = params.switchLook(back.params, back.palettes, 'nebula', 'ocean');
+  assert.equal(again.params.bias, 0.5);
+  // Reset goes back to the palette of the look being shown.
+  assert.equal(params.resetGradient(again.params, 'ocean').bias, params.defaultPalette('ocean').bias);
 });
 
 test('every look has a shader, and the controls reach it', () => {

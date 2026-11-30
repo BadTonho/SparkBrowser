@@ -1,7 +1,7 @@
 /** What the background editor can change, with ranges and the defaults taken from the reference. No browser
  *  APIs here, so it can be tested in node. */
 import type { Blend } from "./color";
-import { LOOKS, type Control } from "./looks";
+import { DEFAULT_LOOK, LOOKS, lookById, type Control } from "./looks";
 
 export type GrainType = "classic" | "film";
 export type ToneMode = "none" | "aces";
@@ -56,13 +56,30 @@ export const evenStops = (count = 8) => Array.from({ length: count }, (_, i) => 
 export const defaultShapes = (): Record<string, Record<string, number>> =>
   Object.fromEntries(LOOKS.map(look => [look.id, Object.fromEntries(look.controls.map(item => [item.key, item.default]))]));
 
+/** The part of the settings each look keeps for itself: its colors and gradient map. */
+export type Palette = Pick<EditorParams, "colors" | "activeColors" | "stops" | "blend" | "bias" | "sharpness">;
+
+/** A copy of the palette of some settings. */
+export const paletteOf = ({ colors, activeColors, stops, blend, bias, sharpness }: Palette): Palette =>
+  ({ colors: [...colors], activeColors, stops: [...stops], blend, bias, sharpness });
+
+/** The palette a look starts with. The unused colors sit at the end of the strip. */
+export function defaultPalette(id: string): Palette {
+  const { colors, activeColors, blend, bias, sharpness } = lookById(id).palette;
+  const spare = 8 - activeColors;
+  const rest = Array.from({ length: spare }, (_, i) => Number((0.8 + (0.2 * (i + 1)) / spare).toFixed(6)));
+  return paletteOf({ colors, activeColors, stops: evenStops(activeColors).concat(rest), blend, bias, sharpness });
+}
+
+/** Changes the look: the palette in use is kept for the look being left, and the one of the look being
+ *  shown comes back as it was left (or as it starts). Every other setting is shared and stays. */
+export function switchLook(params: EditorParams, kept: Record<string, Palette>, from: string, to: string) {
+  const palettes = { ...kept, [from]: paletteOf(params) };
+  return { params: { ...params, ...paletteOf(palettes[to] ?? defaultPalette(to)) }, palettes };
+}
+
 export const defaultParams = (): EditorParams => ({
-  colors: ["#05050c", "#120f2e", "#ff9a3d", "#ffc566", "#ff6b61", "#ffe6c2", "#2a1a0c", "#3a2412"],
-  activeColors: 6,
-  stops: evenStops(6).concat([0.9, 1]),
-  blend: "oklab",
-  bias: 0.22,
-  sharpness: 0.18,
+  ...defaultPalette(DEFAULT_LOOK),
   shapes: defaultShapes(),
   grade: { brightness: 0.87, contrast: 1, saturation: 1 },
   effects: {
@@ -73,9 +90,9 @@ export const defaultParams = (): EditorParams => ({
   },
 });
 
-/** The gradient section (blend, stops, bias, sharpness) back to its defaults. */
-export function resetGradient(params: EditorParams): EditorParams {
-  const fresh = defaultParams();
+/** The gradient section (blend, stops, bias, sharpness) back to the defaults of the look. */
+export function resetGradient(params: EditorParams, look: string = DEFAULT_LOOK): EditorParams {
+  const fresh = defaultPalette(look);
   return { ...params, blend: fresh.blend, stops: fresh.stops, bias: fresh.bias, sharpness: fresh.sharpness };
 }
 /** The effects section back to its defaults. */

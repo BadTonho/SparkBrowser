@@ -47,7 +47,8 @@ class Presets {
   apply(id: string) {
     const preset = this.items.find(item => item.id === id);
     if (!preset) return;
-    editor.look = isLook(preset.look) ? preset.look : DEFAULT_LOOK;
+    // Switching first keeps the palette of the look being left; the preset then replaces this one's.
+    editor.chooseLook(isLook(preset.look) ? preset.look : DEFAULT_LOOK);
     editor.params = sanitizeParams(preset.params);
   }
   remove(id: string) {

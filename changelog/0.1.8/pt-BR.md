@@ -2,6 +2,7 @@
 
 ## Novas funcionalidades
 
+- Seis novos visuais no editor de plano de fundo personalizado: **Mar**, **Pôr do sol**, **Buraco negro**, **Nevasca**, **Chuva** e **Gotas**. Cada visual agora mantém as próprias cores e o próprio gradiente.
 - Clicar com o botão direito no ícone do Spark na barra de tarefas do Windows agora oferece **Nova janela** e **Nova janela privada**, além dos sites **Mais visitados** e das abas **Fechadas recentemente**. Com o Spark fechado, **Nova janela privada** abre só a janela privada. Os sites ficam ocultos com bloqueio do app ou com o histórico em Nunca, e podem ser desativados em **Configurações > Privacidade e segurança**. No Linux (deb e rpm), o ícone oferece as duas ações de janela.
 - **Luz noturna**: escurece a janela do Spark, incluindo sites e vídeos. Escolha a tonalidade (o preto apenas escurece) e a intensidade, programe por dia, por dia da semana ou em faixas de horário com transição gradual, e ligue ou desligue quando quiser, em **Configurações > Aparência e disposição**.
 - Suporte nativo ao **Snap Layouts do Windows 11** ao passar o mouse sobre o botão de maximizar da janela.
@@ -10,6 +11,7 @@
 
 ## Melhorias
 
+- O plano de fundo **Galaxy** parece muito mais uma galáxia de verdade: braços irregulares, aglomerados de estrelas, faixas de poeira mais suaves, um núcleo que brilha em vez de uma mancha branca chapada, paleta azulada própria e vista inclinada por padrão.
 - O painel **Personalizar nova guia** no layout Centro não escurece mais a página atrás dele, então você vê as mudanças enquanto as faz.
 - Removida a linha brilhante superior redundante na barra de guias em modo janela restaurada com Vidro líquido.
 - Aumentado o limite de tamanho para imagens e vídeos de plano de fundo da Nova guia de 20 MB / 50 MB para **1 GB**.

@@ -103,20 +103,350 @@ float lookValue(vec2 uv) {
 `;
   var GALAXY = `
 float lookValue(vec2 uv) {
-  uv.y /= mix(1.0, 0.3, u_p5);
-  vec2 p = rotation(-u_phase * 0.12) * uv;
+  vec2 view = rotation(-0.42) * uv * 1.1;
+  vec2 flat_ = vec2(view.x, view.y / mix(1.0, 0.34, u_p5));
+  vec2 p = rotation(-u_phase * 0.12) * flat_;
   float r = length(p);
   float angle = atan(p.y, p.x);
   float arms = floor(u_p0 + 0.5);
   // A logarithmic spiral: the angle of the arm depends on the radius.
   float twist = u_p1 + u_p6 * 1.5 * sin(u_phase * 0.35);
-  float wind = angle * arms + twist * arms * 0.5 * log(r + 0.08);
-  float cloud = fbm(p * 4.0 + 3.0, 0.6);
-  float arm = pow(0.5 + 0.5 * cos(wind), 2.5) * (0.55 + 0.9 * cloud) * exp(-r * 2.2);
-  float core = u_p2 * exp(-r * r * 38.0);
-  float dust = u_p3 * 0.55 * pow(0.5 + 0.5 * cos(wind + 1.4), 3.0) * cloud * exp(-r * 1.4);
-  float stars = starLayer(p * 1.2, 60.0, 5.0, u_p4 * 0.08, 1.0, 0.4) * (0.4 + arm * 2.0);
-  return clamp(arm * 0.9 + core + stars - dust, 0.0, 1.0);
+  float radial = log(r + 0.07);
+  float swirl = angle + twist * 0.5 * radial;
+  // Noise bends the arms, so they are not two perfect curves.
+  float bend = fbm(p * 4.5 + 3.0, 0.25) - 0.5;
+  float wind = swirl * arms + bend * 2.6;
+  // Sampled around the spiral, noise comes out stretched along the arms. Going through cosine and
+  // sine keeps it free of a seam.
+  vec2 around = vec2(cos(swirl), sin(swirl));
+  float filament = fbm(around * 4.0 + vec2(radial * 3.2, r * 8.0), 0.45);
+  float clumps = fbm(p * 17.0 + 8.0, 0.45);
+  float crest = 0.5 + 0.5 * cos(wind);
+  float reach = exp(-r * 2.1) * smoothstep(0.02, 0.14, r) * (1.0 - smoothstep(0.5, 0.95, r + bend * 0.25));
+  float arm = pow(crest, 1.8) * reach * (0.5 + smoothstep(0.28, 0.72, filament)) * (0.22 + 1.55 * smoothstep(0.24, 0.74, clumps));
+  // Fainter spurs between the main arms.
+  float spur = pow(0.5 + 0.5 * cos(wind * 2.0 + filament * 5.0), 3.0) * reach * smoothstep(0.4, 0.75, filament);
+  float disc = exp(-r * 3.7) * (0.2 + 0.36 * clumps);
+  float knots = starLayer(p, 34.0, 41.0, 0.2, 1.5, 0.0) * pow(crest, 3.0) * reach;
+
+  // Dust: thin dark threads along the inner edge of the arms. It dims the light instead of cutting it.
+  float lane = pow(0.5 + 0.5 * cos(wind + 1.25), 3.0);
+  float thread = smoothstep(0.26, 0.82, fbm(around * 6.5 + vec2(radial * 4.0, r * 7.0), 0.4));
+  float dust = clamp(u_p3 * lane * (0.2 + thread * 0.85) * exp(-r * 1.2) * smoothstep(0.035, 0.2, r), 0.0, 0.72);
+
+  float light = (disc + arm * 1.2 + spur * 0.3 + knots * 1.1) * (1.0 - dust);
+  // The core is a ball, so tilting the disc flattens it much less.
+  float middle = length(vec2(view.x * 0.85, view.y / mix(1.0, 0.68, u_p5)));
+  float bulge = u_p2 * (exp(-middle * middle * 520.0) * 1.9 + exp(-middle * 15.0) * 0.95);
+  light += bulge * (1.0 - dust * 0.55);
+  // A soft shoulder: the core grows brighter gradually instead of turning into a flat white shape.
+  float value = 1.0 - exp(-light * 1.3);
+
+  float grain = starLayer(p, 130.0, 5.0, u_p4 * 0.28, 1.3, 0.3) * (arm * 1.3 + disc * 1.1 + reach * 0.2);
+  grain += starLayer(p, 62.0, 17.0, u_p4 * 0.07, 0.8, 0.5) * (arm * 1.2 + reach * 0.18);
+  float sky = starLayer(uv, 38.0, 23.0, u_p4 * 0.06, 0.85, 0.6) * 0.95 + starLayer(uv, 100.0, 31.0, u_p4 * 0.09, 1.0, 0.2) * 0.48;
+  value += grain * (1.0 - dust * 0.6) + sky * (1.0 - value);
+  return clamp(value, 0.0, 1.0);
+}
+`;
+  var OCEAN = `
+// Distance between the two nearest of a grid of wandering points: thin bright lines where it is small.
+float waterCells(vec2 p, float t) {
+  vec2 i = floor(p), f = fract(p);
+  float first = 8.0, second = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = vec2(float(x), float(y)), id = i + cell;
+      vec2 seed = vec2(hash21(id), hash21(id + 19.19));
+      vec2 point = cell + 0.5 + 0.38 * sin(t + 6.2831 * seed) - f;
+      float d = dot(point, point);
+      if (d < first) { second = first; first = d; } else if (d < second) { second = d; }
+    }
+  }
+  return sqrt(second) - sqrt(first);
+}
+float lookValue(vec2 uv) {
+  mat2 way = rotation(radians(u_p4));
+  vec2 p = way * uv * u_p0 * 3.0;
+  float t = u_phase;
+  p.y += t * 0.35;
+  vec2 warp = vec2(fbm(p * 0.7 + vec2(0.0, t * 0.15), 0.2), fbm(p * 0.7 + vec2(4.7, 1.9) - vec2(t * 0.12, 0.0), 0.2)) - 0.5;
+  vec2 q = p + warp * 1.6 * u_p1;
+  float swell = 0.5 + 0.5 * sin(q.y * 2.1 + q.x * 0.5 + t * 1.3);
+  float depth = fbm(q * 0.55, 0.25);
+  float net = pow(1.0 - smoothstep(0.0, 0.55, waterCells(q * 1.5, t * 1.1)), 3.0);
+  float fine = pow(1.0 - smoothstep(0.0, 0.45, waterCells(q * 2.7 + 7.0, t * 1.6)), 3.0);
+  float light = (net * 0.75 + fine * 0.35) * (0.35 + depth);
+  float crest = smoothstep(0.62, 0.98, swell * 0.55 + fbm(q * 1.4 - vec2(0.0, t * 0.2), 0.5) * 0.75);
+  float foam = crest * smoothstep(0.35, 0.75, fbm(q * 7.0, 1.1)) * u_p3;
+  float value = 0.08 + depth * 0.34 + swell * 0.16 * u_p1 + light * 0.36 * u_p2 + foam * 0.75;
+  return clamp(value, 0.0, 1.0);
+}
+`;
+  var SUNSET = `
+float sunsetSky(vec2 uv, float horizon, float t) {
+  float high = max(uv.y - horizon, 0.0);
+  vec2 sun = vec2(0.0, horizon + u_p1);
+  float radius = 0.11 * u_p0;
+  float d = length(uv - sun);
+  float value = mix(0.58, 0.08, smoothstep(0.0, 0.62, high));
+  value += exp(-d * 5.5) * 0.3;
+  value = mix(value, 1.0, smoothstep(radius + 0.004, radius - 0.004, d));
+  // Long thin clouds: dark against the sky, with their edges lit near the sun.
+  float cloud = fbm(vec2(uv.x * 1.7 + t * 0.06, high * 9.0 + 3.0), 0.35);
+  float cover = smoothstep(0.5, 0.72, cloud) * smoothstep(0.02, 0.12, high) * clamp(u_p4, 0.0, 2.0) * 0.5;
+  float lit = 0.22 + 0.5 * exp(-d * 3.0) + (1.0 - smoothstep(0.5, 0.64, cloud)) * 0.2;
+  return mix(value, lit, clamp(cover, 0.0, 1.0));
+}
+float lookValue(vec2 uv) {
+  float horizon = u_p5, t = u_phase;
+  if (uv.y >= horizon) return clamp(sunsetSky(uv, horizon, t), 0.0, 1.0);
+  float depth = horizon - uv.y;
+  // Perspective: the same wave looks smaller and flatter the closer it is to the horizon.
+  float z = 1.0 / (depth + 0.05);
+  vec2 sea = vec2(uv.x * z * 1.4, z * 2.2);
+  float calm = smoothstep(0.0, 0.14, depth);
+  float wave = (fbm(sea * vec2(1.0, 2.2) + vec2(t * 0.15, t * 1.1), 0.35) - 0.5) * calm;
+  float ripple = (noise(sea * vec2(3.0, 7.0) - vec2(t * 0.4, -t * 2.3)) - 0.5) * calm;
+  float slope = (wave * 1.3 + ripple * 0.5) * u_p2;
+  vec2 mirror = vec2(uv.x + slope * 0.12, horizon + depth * 0.85 + max(slope * 0.18, -depth * 0.8));
+  float value = sunsetSky(mirror, horizon, t) * mix(0.75, 0.34, smoothstep(0.0, 0.45, depth));
+  value += slope * 0.2;
+  // The column of light under the sun, broken into glints.
+  float width = 0.11 * u_p0 * (0.7 + depth * 2.6);
+  float offset = (uv.x + slope * 0.16) / max(width, 0.01);
+  float glint = smoothstep(0.42, 0.78, noise(sea * vec2(5.0, 9.0) + vec2(0.0, t * 3.0)) + wave * 0.6);
+  value += exp(-offset * offset) * (0.2 + glint * 0.85) * u_p3 * 0.65;
+  value = mix(value, 0.62, exp(-depth * 90.0) * 0.5);
+  return clamp(value, 0.0, 1.0);
+}
+`;
+  var BLACKHOLE = `
+// Streaks of gas around a circle. Two layers turn at different speeds, so the disc never repeats and
+// the pattern never winds itself ever tighter as time goes by.
+float gas(float angle, float radius, float t) {
+  float a = angle + log(radius) * 2.6 - t * 0.9;
+  float first = fbm(vec2(cos(a), sin(a)) * 1.7 + vec2(radius * 3.4, -radius * 2.1), 0.5);
+  float b = angle + log(radius) * 1.5 - t * 0.55;
+  float second = noise(vec2(cos(b), sin(b)) * 3.1 + vec2(radius * 9.0, radius * 4.0));
+  return smoothstep(0.2, 0.85, first) * (0.55 + 0.75 * second);
+}
+float lookValue(vec2 uv) {
+  float size = 0.12 * u_p0, t = u_phase;
+  uv = rotation(0.16) * uv;
+  float r = length(uv);
+  float angle = atan(uv.y, uv.x);
+  vec2 bent = uv - uv / max(r, 0.001) * u_p3 * size * size * 1.7 / max(r, size);
+  float sky = starLayer(bent, 26.0, 3.0, 0.1 * u_p5, 0.9, 0.35) + starLayer(bent, 55.0, 11.0, 0.08 * u_p5, 0.8, 0.2) * 0.6;
+  sky += fbm(bent * 2.0 + 9.0, 0.4) * 0.07;
+
+  // The far side of the disc, bent by gravity into a band above and (fainter) below the shadow.
+  float around = r / size;
+  float band = smoothstep(1.08, 1.28, around) * (1.0 - smoothstep(1.3, 2.35, around));
+  float side = mix(0.42, 1.0, smoothstep(-0.6, 0.8, uv.y / max(r, 0.001)));
+  float arc = band * side * (0.35 + gas(angle * 1.0, max(around, 0.2), t) * 0.85) * u_p3 * u_p1;
+  float ring = exp(-pow((around - 1.08) / 0.045, 2.0)) * 0.9;
+  float glow = exp(-max(around - 1.0, 0.0) * 1.25) * 0.24 * u_p4;
+
+  float outside = smoothstep(0.97, 1.03, around);
+  float value = (sky + arc * 0.9 + ring + glow) * outside;
+
+  // The disc itself: its near half passes in front of the shadow, its far half is hidden by it.
+  float flatness = mix(0.62, 0.07, u_p2);
+  vec2 plane = vec2(uv.x, uv.y / flatness);
+  float far = length(plane) / size;
+  float ringed = smoothstep(1.35, 1.8, far) * (1.0 - smoothstep(2.3, 4.8, far));
+  if (ringed > 0.0) {
+    float turn = atan(plane.y, plane.x);
+    // The side coming toward the viewer looks brighter.
+    float boost = 1.0 + 0.45 * cos(turn);
+    float matter = ringed * (0.22 + gas(turn, far, t) * 0.95) * boost * u_p1;
+    float visible = max(1.0 - smoothstep(-0.01, 0.02, uv.y), outside);
+    float cover = clamp(matter * 1.5, 0.0, 1.0) * visible;
+    value = mix(value, min(matter * (1.25 - far * 0.12) + glow, 1.0), cover);
+  }
+  return clamp(value, 0.0, 1.0);
+}
+`;
+  var BLIZZARD = `
+float lookValue(vec2 uv) {
+  float t = u_phase;
+  float gust = (noise(vec2(uv.y * 1.6 + t * 0.35, t * 0.25)) - 0.5) * u_p3;
+  vec2 drift = vec2(uv.x - t * u_p2 * 0.55, uv.y + t * 0.18);
+  float mist = fbm(vec2(drift.x * 1.3 + gust, drift.y * 2.6 + drift.x * u_p2 * 0.35), 0.3);
+  float value = 0.1 + mist * 0.42 * u_p4 + (0.5 - uv.y) * 0.1 * u_p4;
+  for (int i = 0; i < 6; i++) {
+    float layer = float(i), near = layer / 5.0;
+    float cells = mix(34.0, 6.0, near);
+    float fall = mix(0.16, 0.62, near);
+    vec2 p = uv;
+    p.x += uv.y * u_p2 * 0.45 + gust * (0.1 + near * 0.22);
+    p.x -= t * u_p2 * fall * 1.1;
+    p.y += t * fall;
+    vec2 g = p * cells + layer * 17.3, id = floor(g), f = fract(g) - 0.5;
+    float h = hash21(id + layer * 7.0);
+    vec2 offset = (vec2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5) * 0.55;
+    offset += vec2(sin(t * (1.5 + h * 2.0) + h * 40.0), cos(t * (1.1 + h) + h * 23.0)) * 0.08 * (0.4 + u_p3);
+    vec2 d = f - offset;
+    // Flakes stretch along the way they travel when the wind is strong.
+    vec2 along = normalize(vec2(u_p2 * 1.1, -1.0));
+    float length_ = dot(d, along), across = dot(d, vec2(-along.y, along.x));
+    float stretch = 1.0 + min(abs(u_p2), 2.0) * 0.55 * near;
+    float distance_ = length(vec2(length_ / stretch, across));
+    float radius = mix(0.07, 0.15, fract(h * 13.7)) * u_p1;
+    // The nearest flakes are out of focus.
+    float soft = mix(0.7, 1.0, near);
+    float flake = smoothstep(radius, radius * (1.0 - soft), distance_);
+    float keep = step(1.0 - clamp(u_p0 * 0.28, 0.0, 0.85), h);
+    value += keep * flake * mix(0.45, 0.8, near) * (1.0 - near * near * 0.35);
+  }
+  return clamp(value, 0.0, 1.0);
+}
+`;
+  var RAIN = `
+const float FLOOR_HORIZON = 0.2;
+// The light of a few lamps far away; spread stretches them into the reflections on the floor.
+float lamps(float x, float y, float spread) {
+  float total = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float n = float(i);
+    float place = (n - 2.0) * 0.36 + (hash21(vec2(n, 4.0)) - 0.5) * 0.22;
+    float height = FLOOR_HORIZON + 0.05 + hash21(vec2(n, 9.0)) * 0.16;
+    vec2 d = vec2((x - place) / (0.035 + hash21(vec2(n, 2.0)) * 0.03), (y - height) / (0.04 * spread));
+    total += exp(-dot(d, d)) * (0.45 + hash21(vec2(n, 6.0)) * 0.55);
+  }
+  return total;
+}
+float fallingRain(vec2 uv, float t) {
+  float total = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float layer = float(i);
+    vec2 columns = vec2(70.0 - layer * 18.0, 5.0 - layer);
+    vec2 p = vec2(uv.x - uv.y * u_p5 * 0.3, uv.y + t * (1.5 + layer * 0.55));
+    vec2 g = p * columns;
+    g.y += hash21(vec2(floor(g.x), layer * 31.0)) * 7.0;
+    vec2 id = floor(g), f = fract(g);
+    float h = hash21(id + layer * 11.0);
+    // Never thinner than a couple of pixels, so the streaks do not turn into stair steps.
+    float width = max(0.11, columns.x * 2.2 / u_res.y);
+    float line = smoothstep(width, 0.0, abs(f.x - 0.25 - h * 0.5)) * 0.11 / width * 1.15;
+    float tail = smoothstep(0.0, 0.5, f.y) * smoothstep(0.85, 0.5, f.y);
+    total += step(1.0 - clamp(u_p0 * 0.2, 0.0, 0.7), h) * line * tail * (0.14 + layer * 0.07);
+  }
+  return total * u_p3;
+}
+float lookValue(vec2 uv) {
+  float t = u_phase;
+  float value;
+  if (uv.y >= FLOOR_HORIZON) {
+    value = 0.08 + exp(-(uv.y - FLOOR_HORIZON) * 7.0) * 0.18 + fbm(uv * 2.5 + vec2(t * 0.03, 0.0), 0.3) * 0.08;
+    value += lamps(uv.x, uv.y, 1.0) * 0.6 * u_p4;
+  } else {
+    float depth = FLOOR_HORIZON - uv.y;
+    float lens = depth + 0.13;
+    vec2 floor_ = vec2(uv.x / lens, 1.0 / lens) * 2.6;
+    // How much floor one pixel covers, across and into the distance. Anything finer than that has to be
+    // widened or faded out, or it comes out jagged: there are no screen derivatives here to do it.
+    float pixel = 1.0 / u_res.y;
+    float across = 2.6 / lens * pixel, into = across / lens;
+    float rings = 0.0, sparks = 0.0;
+    vec2 base = floor(floor_);
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 id = base + vec2(float(x), float(y));
+        float start = hash21(id + 0.5);
+        float cycle = t * (0.9 + hash21(id + 2.3) * 0.5) + start;
+        float age = fract(cycle);
+        vec2 turn = id + floor(cycle) * 7.31;
+        if (hash21(turn + 5.0) > clamp(u_p0 * 0.55, 0.0, 1.0)) continue;
+        vec2 centre = id + 0.2 + 0.6 * vec2(hash21(turn), hash21(turn + 13.7));
+        vec2 from = floor_ - centre;
+        float d = length(from);
+        float reach = age * 0.75 * u_p1;
+        float thick = 0.045 + age * 0.045;
+        float fade = (1.0 - age) * (1.0 - age);
+        // The size of a pixel measured across this ring. A thinner ring is drawn that wide, and fainter.
+        vec2 side = from / max(d, 0.001);
+        float blur = length(vec2(side.x * across, (side.x * uv.x / lens + side.y) * into));
+        float width = max(thick, blur * 2.2);
+        float strength = fade * thick / width;
+        rings += smoothstep(width, 0.0, abs(d - reach)) * strength;
+        rings += smoothstep(width, 0.0, abs(d - reach * 0.55)) * strength * 0.5;
+        // The splash stands up from the floor, so it is drawn on the screen around the point of impact.
+        float jump = age / 0.3;
+        if (jump >= 1.0) continue;
+        float away = 2.6 / centre.y - 0.13;
+        if (away <= 0.0) continue;
+        vec2 hit = vec2(centre.x * (away + 0.13) / 2.6, FLOOR_HORIZON - away);
+        // A splash is only looked for in the cells around its point of impact, so far away it has to
+        // stay small enough to fit in them; the farthest ones fade out instead of being cut.
+        float near_ = away + 0.13;
+        float scale = min(near_ * 0.16, near_ * near_ * 0.3);
+        float shown = (1.0 - jump) * smoothstep(0.08, 0.24, away);
+        float dot_ = scale * 0.18;
+        float size = max(dot_, pixel * 2.8);
+        for (int k = 0; k < 5; k++) {
+          float n = float(k) - 2.0;
+          float lift = 0.55 + hash21(turn + float(k)) * 0.65;
+          vec2 drop = hit + vec2(n * 0.28 * jump, lift * 4.0 * jump * (1.0 - jump) * 0.55) * scale;
+          sparks += (1.0 - smoothstep(0.0, size, length(uv - drop))) * shown * min(dot_ / size * 1.6, 1.0) * 1.15;
+        }
+        vec2 flash = (uv - hit) / max(scale * vec2(0.45, 0.2), vec2(pixel * 2.0));
+        sparks += exp(-dot(flash, flash)) * shown * 0.55;
+      }
+    }
+    float calm = smoothstep(0.0, 0.1, depth);
+    rings *= calm;
+    // The grain of the wet floor evens out where it would be smaller than the pixels.
+    float wet = mix(fbm(floor_ * 0.55, 0.15), 0.47, smoothstep(0.012, 0.09, into));
+    float fine = 1.0 - smoothstep(0.025, 0.13, into);
+    float wobble = (noise(floor_ * 2.5 + vec2(0.0, t * 1.5)) - 0.5) * 0.05 * fine + rings * 0.018;
+    float mirrored = FLOOR_HORIZON + depth * 0.75 + 0.02;
+    float reflection = lamps(uv.x + wobble, mirrored, 3.2 + depth * 7.0) * (0.45 + wet * 0.8);
+    value = 0.1 + wet * 0.24 + exp(-depth * 9.0) * 0.14 + reflection * 0.55 * u_p4;
+    // Sparks add less where the floor is already bright, so they never burn into flat white shapes.
+    value += rings * (0.3 + reflection * 0.6 + depth * 0.2);
+    value += sparks * u_p2 * 0.75 * calm * (1.0 - clamp(value, 0.0, 1.0) * 0.5);
+  }
+  // Sky and floor melt into the same haze, so the horizon is not a hard line.
+  float haze = 0.25 + lamps(uv.x, FLOOR_HORIZON + 0.03, 3.4) * 0.28 * u_p4;
+  float gap = (uv.y - FLOOR_HORIZON) / 0.045;
+  value = mix(value, haze, exp(-gap * gap));
+  return clamp(value + fallingRain(uv, t), 0.0, 1.0);
+}
+`;
+  var RIPPLES = `
+float lookValue(vec2 uv) {
+  float t = u_phase;
+  float height = 0.0, flash = 0.0;
+  for (int layer = 0; layer < 2; layer++) {
+    float shift = float(layer) * 41.3;
+    vec2 p = uv * (3.2 + float(layer) * 1.1) + shift;
+    vec2 base = floor(p);
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 id = base + vec2(float(x), float(y));
+        float cycle = t * (0.55 + hash21(id + 2.3) * 0.35) + hash21(id + 0.5);
+        float age = fract(cycle);
+        vec2 turn = id + floor(cycle) * 7.31;
+        if (hash21(turn + 5.0) > clamp(u_p0 * 0.5, 0.0, 1.0)) continue;
+        vec2 centre = id + 0.2 + 0.6 * vec2(hash21(turn), hash21(turn + 13.7));
+        float d = length(p - centre);
+        float reach = age * 1.05 * u_p1;
+        float behind = d - reach;
+        // Rings trail inward from the front of the wave and die out as it spreads.
+        float envelope = smoothstep(0.07, 0.0, behind) * smoothstep(-0.1 * u_p2, 0.0, behind);
+        float fade = (1.0 - age) * (1.0 - age) * smoothstep(1.2, 0.7, d);
+        height += sin(behind * 62.0) * envelope * fade;
+        flash += exp(-d * d * 520.0) * smoothstep(0.09, 0.0, age);
+      }
+    }
+  }
+  vec2 view = uv * 1.5 + vec2(height * 0.09);
+  float sky = fbm(view + vec2(t * 0.03, t * 0.015) * u_p4, 0.25);
+  float value = 0.24 + smoothstep(0.25, 0.75, sky) * 0.42 * u_p3 + height * 0.42 + flash * 0.85;
+  value += noise(uv * 90.0) * 0.025;
+  return clamp(value, 0.0, 1.0);
 }
 `;
   var POST = `
@@ -171,12 +501,23 @@ void main() {
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }
 `;
-  var BODIES = { nebula: NEBULA, space: SPACE, galaxy: GALAXY };
+  var BODIES = {
+    nebula: NEBULA,
+    space: SPACE,
+    galaxy: GALAXY,
+    ocean: OCEAN,
+    sunset: SUNSET,
+    blackhole: BLACKHOLE,
+    blizzard: BLIZZARD,
+    rain: RAIN,
+    ripples: RIPPLES
+  };
   var fragmentShader = (look) => COMMON + (BODIES[look] ?? NEBULA) + POST;
   var SHADER_LOOKS = Object.keys(BODIES);
 
   // src/lib/wallpaper/looks.ts
   var MAX_SHADER_CONTROLS = 8;
+  var DEFAULT_LOOK = "nebula";
   var slider = (group, key, en, pt, min, max, step, decimals, value) => ({ type: "slider", key, label: { en, pt }, group, spec: { min, max, step, decimals }, default: value });
   var direction = (forward, backward) => ({
     type: "choice",
@@ -186,10 +527,14 @@ void main() {
     default: 1,
     options: [{ value: 1, label: forward }, { value: -1, label: backward }]
   });
+  var palette = (colors, bias = 0, sharpness = 0) => ({ colors, activeColors: 6, blend: "oklab", bias, sharpness });
+  var EMBER = palette(["#05050c", "#120f2e", "#ff9a3d", "#ffc566", "#ff6b61", "#ffe6c2", "#2a1a0c", "#3a2412"], 0.22, 0.18);
+  var same = (en) => ({ en, pt: en });
   var LOOKS = [
     {
       id: "nebula",
-      name: "Nebula",
+      name: same("Nebula"),
+      palette: EMBER,
       speed: "drift",
       direction: "direction",
       controls: [
@@ -204,7 +549,8 @@ void main() {
     },
     {
       id: "space",
-      name: "Space",
+      name: same("Space"),
+      palette: EMBER,
       speed: "speed",
       direction: "direction",
       controls: [
@@ -220,7 +566,8 @@ void main() {
     },
     {
       id: "galaxy",
-      name: "Galaxy",
+      name: same("Galaxy"),
+      palette: palette(["#010106", "#0b0d21", "#293259", "#6d7cab", "#d9bcb2", "#fff5e3", "#15102a", "#3a2a52"]),
       speed: "speed",
       direction: "direction",
       controls: [
@@ -229,10 +576,103 @@ void main() {
         slider("shape", "core", "Core", "N\xFAcleo", 0, 2, 0.01, 2, 1),
         slider("shape", "dust", "Dust", "Poeira", 0, 2, 0.01, 2, 1),
         slider("shape", "stars", "Stars", "Estrelas", 0, 3, 0.01, 2, 1),
-        slider("shape", "tilt", "Tilt", "Inclina\xE7\xE3o", 0, 1, 0.01, 2, 0),
+        slider("shape", "tilt", "Tilt", "Inclina\xE7\xE3o", 0, 1, 0.01, 2, 0.45),
         slider("motion", "speed", "Rotation speed", "Velocidade de rota\xE7\xE3o", 0, 2, 5e-3, 3, 0.5),
         direction({ en: "Clockwise", pt: "Hor\xE1rio" }, { en: "Counterclockwise", pt: "Anti-hor\xE1rio" }),
         slider("motion", "breathing", "Breathing", "Respira\xE7\xE3o", 0, 1, 0.01, 2, 0)
+      ]
+    },
+    {
+      id: "ocean",
+      name: { en: "Ocean", pt: "Mar" },
+      speed: "speed",
+      direction: "direction",
+      palette: palette(["#02111f", "#043654", "#06647e", "#0a97a4", "#58cfc6", "#ecfffb", "#0b2033", "#103248"]),
+      controls: [
+        slider("shape", "scale", "Scale", "Escala", 0.4, 3, 0.01, 2, 1),
+        slider("shape", "swell", "Swell", "Ondula\xE7\xE3o", 0, 2, 0.01, 2, 1),
+        slider("shape", "caustics", "Light reflections", "Reflexos de luz", 0, 2, 0.01, 2, 1),
+        slider("shape", "foam", "Foam", "Espuma", 0, 2, 0.01, 2, 0.55),
+        slider("motion", "speed", "Speed", "Velocidade", 0, 2, 5e-3, 3, 0.35),
+        direction({ en: "Forward", pt: "Para frente" }, { en: "Backward", pt: "Para tr\xE1s" }),
+        slider("motion", "angle", "Angle", "\xC2ngulo", 0, 360, 1, 0, 20)
+      ]
+    },
+    {
+      id: "sunset",
+      name: { en: "Sunset", pt: "P\xF4r do sol" },
+      speed: "speed",
+      direction: "direction",
+      palette: palette(["#0d0b24", "#2c1b4f", "#7c2a5e", "#d9503f", "#ff9d45", "#fff0c2", "#1a1236", "#3a2058"]),
+      controls: [
+        slider("shape", "sunSize", "Sun size", "Tamanho do sol", 0.3, 2.5, 0.01, 2, 1),
+        slider("shape", "sunHeight", "Sun height", "Altura do sol", -0.1, 0.4, 5e-3, 3, 0.09),
+        slider("shape", "waves", "Waves", "Ondas", 0, 2, 0.01, 2, 1),
+        slider("shape", "reflection", "Reflection", "Reflexo", 0, 2, 0.01, 2, 1),
+        slider("shape", "clouds", "Clouds", "Nuvens", 0, 2, 0.01, 2, 1),
+        slider("shape", "horizon", "Horizon", "Horizonte", -0.25, 0.25, 5e-3, 3, 0),
+        slider("motion", "speed", "Speed", "Velocidade", 0, 2, 5e-3, 3, 0.3),
+        direction({ en: "Toward you", pt: "Na sua dire\xE7\xE3o" }, { en: "Away from you", pt: "Para longe" })
+      ]
+    },
+    {
+      id: "blackhole",
+      name: { en: "Black hole", pt: "Buraco negro" },
+      speed: "speed",
+      direction: "direction",
+      palette: palette(["#000002", "#1c0604", "#6e1a05", "#df570c", "#ffb347", "#fff3da", "#10040a", "#3a0c06"]),
+      controls: [
+        slider("shape", "size", "Size", "Tamanho", 0.4, 2.2, 0.01, 2, 1.1),
+        slider("shape", "disk", "Disk", "Disco", 0, 2, 0.01, 2, 1),
+        slider("shape", "tilt", "Tilt", "Inclina\xE7\xE3o", 0, 1, 0.01, 2, 0.82),
+        slider("shape", "lensing", "Lensing", "Lente gravitacional", 0, 2, 0.01, 2, 1),
+        slider("shape", "glow", "Glow", "Brilho", 0, 2, 0.01, 2, 1),
+        slider("shape", "stars", "Stars", "Estrelas", 0, 3, 0.01, 2, 1),
+        slider("motion", "speed", "Rotation speed", "Velocidade de rota\xE7\xE3o", 0, 2, 5e-3, 3, 0.4),
+        direction({ en: "Clockwise", pt: "Hor\xE1rio" }, { en: "Counterclockwise", pt: "Anti-hor\xE1rio" })
+      ]
+    },
+    {
+      id: "blizzard",
+      name: { en: "Blizzard", pt: "Nevasca" },
+      speed: "speed",
+      palette: palette(["#0b1220", "#1c2b44", "#3e5575", "#7b95b3", "#c2d4e7", "#ffffff", "#101a2c", "#2a3c58"]),
+      controls: [
+        slider("shape", "density", "Density", "Densidade", 0.2, 3, 0.01, 2, 1.4),
+        slider("shape", "size", "Flake size", "Tamanho dos flocos", 0.3, 2.5, 0.01, 2, 1),
+        slider("motion", "speed", "Speed", "Velocidade", 0, 2, 5e-3, 3, 0.6),
+        slider("motion", "wind", "Wind", "Vento", -2, 2, 0.01, 2, 0.9),
+        slider("motion", "gusts", "Gusts", "Rajadas", 0, 2, 0.01, 2, 1),
+        slider("shape", "fog", "Fog", "N\xE9voa", 0, 2, 0.01, 2, 1)
+      ]
+    },
+    {
+      id: "rain",
+      name: { en: "Rain", pt: "Chuva" },
+      speed: "speed",
+      palette: palette(["#04060c", "#0e1a2c", "#1f3a57", "#3d6a8b", "#8fbbd2", "#eef8ff", "#0a1220", "#162a40"]),
+      controls: [
+        slider("shape", "density", "Density", "Densidade", 0.2, 2, 0.01, 2, 1.3),
+        slider("shape", "rings", "Ring size", "Tamanho dos an\xE9is", 0.3, 1.6, 0.01, 2, 1),
+        slider("shape", "splash", "Splashes", "Respingos", 0, 2, 0.01, 2, 1),
+        slider("shape", "streaks", "Falling rain", "Chuva caindo", 0, 2, 0.01, 2, 1),
+        slider("shape", "reflections", "Reflections", "Reflexos", 0, 2, 0.01, 2, 1),
+        slider("motion", "speed", "Speed", "Velocidade", 0, 2, 5e-3, 3, 0.55),
+        slider("motion", "wind", "Wind", "Vento", -2, 2, 0.01, 2, 0.4)
+      ]
+    },
+    {
+      id: "ripples",
+      name: { en: "Ripples", pt: "Gotas" },
+      speed: "speed",
+      palette: palette(["#05100f", "#0c2325", "#163f40", "#2e6a69", "#8ac3bc", "#f0fffb", "#091a1a", "#102f30"]),
+      controls: [
+        slider("shape", "density", "Density", "Densidade", 0.2, 2, 0.01, 2, 1),
+        slider("shape", "size", "Ring size", "Tamanho dos an\xE9is", 0.3, 1.1, 0.01, 2, 0.9),
+        slider("shape", "count", "Rings per drop", "An\xE9is por gota", 1, 5, 0.1, 1, 3),
+        slider("shape", "reflection", "Reflection", "Reflexo", 0, 2, 0.01, 2, 1),
+        slider("motion", "speed", "Speed", "Velocidade", 0, 2, 5e-3, 3, 0.45),
+        slider("motion", "drift", "Reflection drift", "Deriva do reflexo", 0, 3, 0.01, 2, 1)
       ]
     }
   ];
@@ -556,13 +996,15 @@ void main() {
   };
   var evenStops = (count = 8) => Array.from({ length: count }, (_, i) => i / (count - 1));
   var defaultShapes = () => Object.fromEntries(LOOKS.map((look) => [look.id, Object.fromEntries(look.controls.map((item) => [item.key, item.default]))]));
+  var paletteOf = ({ colors, activeColors, stops, blend, bias, sharpness }) => ({ colors: [...colors], activeColors, stops: [...stops], blend, bias, sharpness });
+  function defaultPalette(id) {
+    const { colors, activeColors, blend, bias, sharpness } = lookById(id).palette;
+    const spare = 8 - activeColors;
+    const rest = Array.from({ length: spare }, (_, i) => Number((0.8 + 0.2 * (i + 1) / spare).toFixed(6)));
+    return paletteOf({ colors, activeColors, stops: evenStops(activeColors).concat(rest), blend, bias, sharpness });
+  }
   var defaultParams = () => ({
-    colors: ["#05050c", "#120f2e", "#ff9a3d", "#ffc566", "#ff6b61", "#ffe6c2", "#2a1a0c", "#3a2412"],
-    activeColors: 6,
-    stops: evenStops(6).concat([0.9, 1]),
-    blend: "oklab",
-    bias: 0.22,
-    sharpness: 0.18,
+    ...defaultPalette(DEFAULT_LOOK),
     shapes: defaultShapes(),
     grade: { brightness: 0.87, contrast: 1, saturation: 1 },
     effects: {

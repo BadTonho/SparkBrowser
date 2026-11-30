@@ -2,6 +2,7 @@
 
 ## New features
 
+- Six new looks in the custom background editor: **Ocean**, **Sunset**, **Black hole**, **Blizzard**, **Rain** and **Ripples**. Each look now keeps its own colors and gradient.
 - Right-clicking the Spark icon on the Windows taskbar now offers **New window** and **New private window**, plus your **Most visited** sites and **Recently closed** tabs. With Spark closed, **New private window** opens only the private window. The sites are hidden with an app lock or with history set to Never, and can be turned off in **Settings > Privacy and security**. On Linux (deb and rpm), the icon offers the two window actions.
 - **Night light**: darken the Spark window, including websites and videos. Choose the tone (black only darkens) and the intensity, schedule it daily, by weekday or in time ranges with a gradual transition, and turn it on or off at any moment, in **Settings > Appearance & Layout**.
 - Native **Windows 11 Snap Layouts** support when hovering over the window maximize button.
@@ -10,6 +11,7 @@
 
 ## Improvements
 
+- The **Galaxy** background looks much more like a real galaxy: broken arms, star clusters, softer dust lanes, a core that glows instead of a flat white shape, a blue palette of its own and a tilted view by default.
 - The centered **Customize New Tab** panel no longer darkens the page behind it, so you can see your changes as you make them.
 - Removed the redundant bright top glow strip along the top bar in restored (windowed) mode with Liquid glass.
 - Increased the New Tab background image and video file size limit from 20 MB / 50 MB to **1 GB**.

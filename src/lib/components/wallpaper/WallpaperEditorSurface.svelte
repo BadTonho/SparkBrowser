@@ -8,7 +8,7 @@
   import Segmented from "./controls/Segmented.svelte";
   import { LOOKS } from "../../wallpaper/looks";
   import { editor } from "./editorState.svelte";
-  import { L } from "./strings";
+  import { L, portuguese } from "./strings";
 
   document.title = L.title;
   let tab = $state<"options" | "presets">("options");
@@ -22,7 +22,7 @@
     {#if tab === "options"}
       <div class="looks" role="radiogroup" aria-label={L.leftPanel}>
         {#each LOOKS as look (look.id)}
-          <button type="button" role="radio" aria-checked={editor.look === look.id} class="look" class:selected={editor.look === look.id} onclick={() => (editor.look = look.id)}>{look.name}</button>
+          <button type="button" role="radio" aria-checked={editor.look === look.id} class="look" class:selected={editor.look === look.id} onclick={() => editor.chooseLook(look.id)}>{portuguese ? look.name.pt : look.name.en}</button>
         {/each}
       </div>
     {:else}
@@ -38,7 +38,7 @@
   :global(html), :global(body) { margin: 0; height: 100%; overflow: hidden; }
   :global(body) { background: #0b0b10; color: #f5f5f5; font: 14px/1.5 system-ui, sans-serif; }
   main { position: relative; z-index: 1; display: flex; justify-content: space-between; height: 100vh; box-sizing: border-box; padding: 16px; pointer-events: none; }
-  .looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .looks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 12px; }
   .look {
     display: flex; align-items: center; justify-content: center;
     min-width: 0; height: 36px; padding: 0 10px; box-sizing: border-box;
