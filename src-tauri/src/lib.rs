@@ -180,7 +180,7 @@ use commands::updates::{
     set_update_channel,
 };
 use commands::video_download::{download_video, scan_page_videos};
-use commands::whatsapp::toggle_whatsapp_popover;
+use commands::web_apps::toggle_web_app;
 use commands::workspaces::{
     create_workspace, delete_workspace, get_active_workspace, get_workspace_isolation,
     get_workspaces, set_workspace_isolation, switch_workspace, update_workspace,
@@ -1083,7 +1083,7 @@ pub fn run() {
             install_extension_from_url,
             install_extension_from_archive,
             save_qr_code_png,
-            toggle_whatsapp_popover,
+            toggle_web_app,
             report_frontend_error,
             get_recent_errors
         ]))

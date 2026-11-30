@@ -56,6 +56,8 @@
   "qr_code.saved": "QR image saved.",
   "qr_code.invalid_png": "The generated QR image is invalid.",
   "qr_code.invalid_extension": "Choose a PNG file name.",
+  "discord.open": "Open Discord",
+  "chatgpt.open": "Open ChatGPT",
   "whatsapp.open": "Open WhatsApp",
   "titlebar.new_window": "New window",
   "titlebar.suggestions_label": "Address suggestions",

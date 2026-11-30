@@ -11,3 +11,4 @@ export * from "./bridge/events";
 export * from "./bridge/windows";
 export * from "./bridge/diagnostics";
 export * from "./bridge/extensions";
+export * from "./bridge/web-apps";

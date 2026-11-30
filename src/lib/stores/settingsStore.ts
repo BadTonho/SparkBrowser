@@ -1,4 +1,5 @@
 import { setSidebarOpen } from "./browserStore";
+import { WEB_APPS, type WebAppId } from "../services/web-apps.js";
 import {
   createThemePreference,
   type ThemeMode,
@@ -607,20 +608,23 @@ export function setWorkspaceSwitcherDisplay(display: WorkspaceSwitcherDisplay): 
   }
 }
 
-export type WhatsAppDisplayMode = "popover" | "side_panel";
-const WHATSAPP_DISPLAY_MODE_STORAGE_KEY = "spark_whatsapp_display_mode";
+export type WebAppDisplayMode = "popover" | "side_panel";
+/** WhatsApp keeps the key it has always used: `spark_whatsapp_display_mode`. */
+const displayModeKey = (app: WebAppId) => `spark_${app}_display_mode`;
 
-function getInitialWhatsAppDisplayMode(): WhatsAppDisplayMode {
-  const saved = safeStorage.getItem(WHATSAPP_DISPLAY_MODE_STORAGE_KEY);
+function savedDisplayMode(app: WebAppId): WebAppDisplayMode {
+  const saved = safeStorage.getItem(displayModeKey(app));
   return saved === "side_panel" ? "side_panel" : "popover";
 }
 
-export const whatsappDisplayMode = writable<WhatsAppDisplayMode>(getInitialWhatsAppDisplayMode());
+export const webAppDisplayModes = writable(
+  Object.fromEntries(WEB_APPS.map(app => [app.id, savedDisplayMode(app.id)])) as Record<WebAppId, WebAppDisplayMode>,
+);
 
-export function setWhatsAppDisplayMode(mode: WhatsAppDisplayMode): void {
+export function setWebAppDisplayMode(app: WebAppId, mode: WebAppDisplayMode): void {
   const next = mode === "side_panel" ? "side_panel" : "popover";
-  whatsappDisplayMode.set(next);
-  safeStorage.setItem(WHATSAPP_DISPLAY_MODE_STORAGE_KEY, next);
+  webAppDisplayModes.update(modes => ({ ...modes, [app]: next }));
+  safeStorage.setItem(displayModeKey(app), next);
 }
 
 const initialTabLayout: TabLayout = (() => {

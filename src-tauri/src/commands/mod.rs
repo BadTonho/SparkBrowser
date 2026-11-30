@@ -64,5 +64,5 @@ pub mod reader;
 pub mod search_suggestions;
 
 pub mod qr_code;
+pub mod web_apps;
 pub mod webview_runtime;
-pub mod whatsapp;

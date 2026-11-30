@@ -10,8 +10,9 @@
   import { openHistoryDrawer } from "../../stores/persistenceStore";
   import { openDownloadsDrawer, downloadProgressText, isDownloadsDrawerOpen } from "../../stores/downloadsStore";
   import { openCommandBar } from "../../stores/commandBarStore";
-  import { tabLayout, showBookmarksBar, toggleBookmarksBar, toggleZenMode, whatsappDisplayMode } from "../../stores/settingsStore";
-  import { isWhatsAppWindowOpen, activeWhatsAppDisplayMode } from "../../stores/whatsappStore";
+  import { tabLayout, showBookmarksBar, toggleBookmarksBar, toggleZenMode, webAppDisplayModes } from "../../stores/settingsStore";
+  import { openWebApp, activeWebAppDisplayMode } from "../../stores/webAppStore";
+  import { isWebAppId, supportsWebApps, type WebAppId } from "../../services/web-apps";
   import { isSettingsQuickOpen, openSettingsQuickMenu } from "../../stores/settingsQuickPopoverStore";
   import { privacyStats } from "../../stores/privacyStore";
   import { openPrivacy, privacyPopover } from "../../stores/privacyPopoverStore";
@@ -32,34 +33,32 @@
   let scrollArea = $state<HTMLDivElement>();
   let preview = $state<ActionDragPreview | null>(null);
   let drag: ReturnType<typeof createActionDrag> | undefined;
-  // The standalone WhatsApp window ships on Windows first; elsewhere the button stays hidden.
-  const supportsWhatsApp = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
-  const openWhatsApp = async (button: HTMLButtonElement) => {
+  const toggleWebApp = async (webApp: WebAppId, button: HTMLButtonElement) => {
     const anchor = readPanelAnchor(button);
-    if (get(isWhatsAppWindowOpen)) {
+    if (get(openWebApp) === webApp) {
       try {
-        await invoke("toggle_whatsapp_popover", { anchor, mode: get(activeWhatsAppDisplayMode) });
-        isWhatsAppWindowOpen.set(false);
+        await invoke("toggle_web_app", { webApp, anchor, mode: get(activeWebAppDisplayMode) });
+        openWebApp.set(null);
       } catch (error) {
-        logIgnored(new Error(`Failed to close the WhatsApp window: ${String(error)}`));
+        logIgnored(new Error(`Failed to close the ${webApp} panel: ${String(error)}`));
       }
       return;
     }
 
-    const mode = get(whatsappDisplayMode);
-    activeWhatsAppDisplayMode.set(mode);
-    isWhatsAppWindowOpen.set(true);
+    const mode = get(webAppDisplayModes)[webApp];
+    activeWebAppDisplayMode.set(mode);
+    openWebApp.set(webApp);
     await tick();
     try {
-      const slot = document.querySelector(".whatsapp-panel-slot")?.getBoundingClientRect();
+      const slot = document.querySelector(".web-app-panel-slot")?.getBoundingClientRect();
       const sidePanel = mode === "side_panel" && slot ? { x: slot.x, y: slot.y, width: slot.width, height: slot.height } : null;
-      await invoke("toggle_whatsapp_popover", { anchor, mode, sidePanel });
+      await invoke("toggle_web_app", { webApp, anchor, mode, sidePanel });
     } catch (error) {
-      isWhatsAppWindowOpen.set(false);
-      logIgnored(new Error(`Failed to open the WhatsApp window: ${String(error)}`));
+      openWebApp.set(null);
+      logIgnored(new Error(`Failed to open the ${webApp} panel: ${String(error)}`));
     }
   };
-  const visible = $derived($titlebarActionOrder.filter(id => $shownTitlebarActions.includes(id) && (id !== "bookmarks" || $tabLayout === "horizontal") && (id !== "whatsapp" || supportsWhatsApp)));
+  const visible = $derived($titlebarActionOrder.filter(id => $shownTitlebarActions.includes(id) && (id !== "bookmarks" || $tabLayout === "horizontal") && (!isWebAppId(id) || supportsWebApps)));
   $effect(() => { void visible; drag?.cancel(); });
 
   onMount(() => {
@@ -319,16 +318,17 @@
         <TitlebarActionIcon action={id} />
       </button>
     {/if}
-    {#if id === "whatsapp"}
+    {#if isWebAppId(id)}
       <button
-        data-action="whatsapp"
+        data-action={id}
         aria-describedby="titlebar-reorder-hint"
-        class:dragging={preview?.id === "whatsapp"}
+        class:dragging={preview?.id === id}
         style:translate={dragTranslation(id)}
         class="icon-btn"
-        onclick={event => openWhatsApp(event.currentTarget)}
-        title={$t("whatsapp.open") + " · " + $t("titlebar.reorder_hint")}
-        aria-label={$t("whatsapp.open")}
+        onclick={event => toggleWebApp(id, event.currentTarget)}
+        title={$t(`${id}.open`) + " · " + $t("titlebar.reorder_hint")}
+        aria-label={$t(`${id}.open`)}
+        aria-pressed={$openWebApp === id}
       >
         <TitlebarActionIcon action={id} />
       </button>

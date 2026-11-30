@@ -43,6 +43,7 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Modo escuro nos sites](./features/forced-dark-mode.md)
 - [Luz noturna](./features/night-light.md)
 - [Menu do ícone na barra de tarefas](./features/taskbar-menu.md)
+- [Painéis de apps da web: WhatsApp, Discord e ChatGPT](./features/web-apps.md)
 - [Isolamento de falhas](./features/failure-isolation.md)
 - [Notas por página](./features/page-notes.md)
 - [Leitor de feeds](./features/feed-reader.md)

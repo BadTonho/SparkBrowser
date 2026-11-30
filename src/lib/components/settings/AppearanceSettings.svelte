@@ -52,15 +52,15 @@ import {
   setCompactToolbar,
   roundedContentFrame,
   setRoundedContentFrame,
-  whatsappDisplayMode,
-  setWhatsAppDisplayMode,
+  webAppDisplayModes,
+  setWebAppDisplayMode,
   MIN_WINDOW_SURFACE_OPACITY,
   MAX_WINDOW_SURFACE_OPACITY,
   MAX_WINDOW_SURFACE_BLUR_PX,
 } from "../../stores/settingsStore";
+import { WEB_APPS, supportsWebApps } from "../../services/web-apps";
 import { formatShortcut, getShortcutBinding, keyboardShortcuts } from "../../stores/shortcutsStore";
 
-const supportsWhatsApp = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
 let settingsDisplayError = $state("");
 let settingsDisplayBusy = $state(false);
 async function changeSettingsDisplay(mode: "popup" | "tab") {
@@ -98,31 +98,33 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
         <button data-testid="history-display-tab" class="mini-pill" class:selected={$historyDisplayMode === "tab"} aria-pressed={$historyDisplayMode === "tab"} disabled={!isTauriRuntime()} onclick={() => changeHistoryDisplay("tab")}>{$t("settings.display_tab")}</button>
       </div>
     </div>
-    {#if supportsWhatsApp}
-      <div class="setting-row" id="setting-whatsapp-display-mode" tabindex="-1">
-        <div class="row-text">
-          <span class="row-label">{$t("settings.whatsapp_display_mode")}</span>
-          <span class="row-desc">{$t("settings.whatsapp_display_mode_description")}</span>
+    {#if supportsWebApps}
+      {#each WEB_APPS as app (app.id)}
+        <div class="setting-row" id={`setting-${app.id}-display-mode`} tabindex="-1">
+          <div class="row-text">
+            <span class="row-label">{$t(`settings.${app.id}_display_mode`)}</span>
+            <span class="row-desc">{$t("settings.web_app_display_mode_description")}</span>
+          </div>
+          <div class="timer-pills">
+            <button
+              class="mini-pill"
+              class:selected={$webAppDisplayModes[app.id] === "popover"}
+              aria-pressed={$webAppDisplayModes[app.id] === "popover"}
+              onclick={() => setWebAppDisplayMode(app.id, "popover")}
+            >
+              {$t("settings.web_app_popover")}
+            </button>
+            <button
+              class="mini-pill"
+              class:selected={$webAppDisplayModes[app.id] === "side_panel"}
+              aria-pressed={$webAppDisplayModes[app.id] === "side_panel"}
+              onclick={() => setWebAppDisplayMode(app.id, "side_panel")}
+            >
+              {$t("settings.web_app_side_panel")}
+            </button>
+          </div>
         </div>
-        <div class="timer-pills">
-          <button
-            class="mini-pill"
-            class:selected={$whatsappDisplayMode === "popover"}
-            aria-pressed={$whatsappDisplayMode === "popover"}
-            onclick={() => setWhatsAppDisplayMode("popover")}
-          >
-            {$t("settings.whatsapp_popover")}
-          </button>
-          <button
-            class="mini-pill"
-            class:selected={$whatsappDisplayMode === "side_panel"}
-            aria-pressed={$whatsappDisplayMode === "side_panel"}
-            onclick={() => setWhatsAppDisplayMode("side_panel")}
-          >
-            {$t("settings.whatsapp_side_panel")}
-          </button>
-        </div>
-      </div>
+      {/each}
     {/if}
     <PipAppearanceSettings />
   </div>

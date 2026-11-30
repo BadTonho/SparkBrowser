@@ -1,18 +1,23 @@
-//! WhatsApp Web hosted as a child WebView anchored to its action button (Windows).
-//! The child has no IPC grants and shares the default WebView2 profile, so the login
-//! survives restarts. It is hidden rather than destroyed, so the connection stays alive.
-use crate::commands::whatsapp::{Anchor, DisplayMode};
+//! Web apps (WhatsApp, Discord, ChatGPT) hosted as child WebViews anchored to their action buttons
+//! (Windows). A child has no IPC grants and shares the default WebView2 profile, so the login
+//! survives restarts. It is hidden rather than destroyed, so the connection stays alive. They share
+//! one place on screen, so only one is shown at a time. A link that asks for a new window opens in
+//! a new browser tab.
+use crate::commands::web_apps::{Anchor, DisplayMode, WebApp};
+use crate::error_log::{self, Level};
 use crate::isolate::PlatformAccess as _;
-use crate::state::browser_state::ViewportBounds;
+use crate::state::browser_state::{BrowserState, ViewportBounds};
+use crate::state::session_ops::tabs::{open_url_in_window, popup_target_allowed};
+use crate::state::tab_model::MAIN_WINDOW_ID;
 use crate::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use tauri::{
     webview::NewWindowResponse, AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Url,
     WebviewUrl,
 };
 
-pub const LABEL: &str = "whatsapp-popover-webview";
-const START_URL: &str = "https://web.whatsapp.com/";
+/// Tells the interface that the panel hid itself, so its button and its column follow.
+const HIDDEN_EVENT: &str = "web-app-hidden";
 const WIDTH: f64 = 780.0;
 const HEIGHT: f64 = 700.0;
 const SIDE_PANEL_WIDTH: f64 = 520.0;
@@ -27,24 +32,57 @@ const POPOVER_CORNER_RADIUS: f64 = 14.0;
 const MODE_POPOVER: u8 = 0;
 const MODE_SIDE_PANEL: u8 = 1;
 
-static OPEN: AtomicBool = AtomicBool::new(false);
+/// The app on screen. It is only copied out: no lock is held while a view is being changed.
+static ACTIVE: Mutex<Option<WebApp>> = Mutex::new(None);
 static ACTIVE_MODE: AtomicU8 = AtomicU8::new(MODE_POPOVER);
 static LAST_ANCHOR: Mutex<Option<Anchor>> = Mutex::new(None);
 
+impl WebApp {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "whatsapp-popover-webview",
+            Self::Discord => "discord-popover-webview",
+            Self::ChatGpt => "chatgpt-popover-webview",
+        }
+    }
+
+    pub fn start_url(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "https://web.whatsapp.com/",
+            Self::Discord => "https://discord.com/app",
+            Self::ChatGpt => "https://chatgpt.com/",
+        }
+    }
+}
+
+fn active() -> Option<WebApp> {
+    ACTIVE.lock().ok().and_then(|active| *active)
+}
+
+fn set_active(next: Option<WebApp>) -> Result<(), String> {
+    *ACTIVE.lock().map_err(|error| error.to_string())? = next;
+    Ok(())
+}
+
+/// Hides the app asked for when it is on screen; otherwise shows it in place of any other.
 pub fn toggle(
     app: &AppHandle,
+    web_app: WebApp,
     anchor: Anchor,
     mode: DisplayMode,
     side_panel: Option<ViewportBounds>,
 ) -> Result<(), String> {
-    if OPEN.load(Ordering::Acquire) {
-        return hide(app);
+    match active() {
+        Some(shown) if shown == web_app => return hide(app),
+        Some(_) => hide(app)?,
+        None => {}
     }
-    show(app, anchor, mode, side_panel)
+    show(app, web_app, anchor, mode, side_panel)
 }
 
 fn show(
     app: &AppHandle,
+    web_app: WebApp,
     anchor: Anchor,
     mode: DisplayMode,
     side_panel: Option<ViewportBounds>,
@@ -67,14 +105,14 @@ fn show(
             {
                 (bounds.x, bounds.y, bounds.width, bounds.height)
             }
-            Some(_) => return Err("Invalid WhatsApp side panel bounds".into()),
+            Some(_) => return Err("Invalid web app side panel bounds".into()),
             None => side_panel_from_anchor(anchor, window.width, window.height),
         },
     };
 
-    let view = match app.get_webview(LABEL) {
+    let view = match app.get_webview(web_app.label()) {
         Some(view) => view,
-        None => create(app, &main, x, y, width, height)?,
+        None => create(app, &main, web_app, x, y, width, height)?,
     };
     set_bounds(&view, (x, y, width, height))?;
     apply_popover_corners(
@@ -89,18 +127,16 @@ fn show(
     view.set_focus().map_err(|error| error.to_string())?;
     *LAST_ANCHOR.lock().map_err(|error| error.to_string())? = Some(anchor);
     ACTIVE_MODE.store(mode_code(mode), Ordering::Release);
-    OPEN.store(true, Ordering::Release);
-    Ok(())
+    set_active(Some(web_app))
 }
 
 /// Keeps the active child aligned with the visible browser viewport while the window changes.
 pub fn resize(app: &AppHandle, viewport: ViewportBounds) -> Result<(), String> {
-    if !OPEN.load(Ordering::Acquire) {
+    let Some(web_app) = active() else {
         return Ok(());
-    }
-    let Some(view) = app.get_webview(LABEL) else {
-        OPEN.store(false, Ordering::Release);
-        return Ok(());
+    };
+    let Some(view) = app.get_webview(web_app.label()) else {
+        return set_active(None);
     };
     let main = app.get_window("main").ok_or("Main window not found")?;
     let scale = main.scale_factor().map_err(|error| error.to_string())?;
@@ -132,16 +168,22 @@ pub fn resize(app: &AppHandle, viewport: ViewportBounds) -> Result<(), String> {
 fn create(
     app: &AppHandle,
     main: &tauri::Window,
+    web_app: WebApp,
     x: f64,
     y: f64,
     width: f64,
     height: f64,
 ) -> Result<tauri::Webview, String> {
-    let url = Url::parse(START_URL).map_err(|error| error.to_string())?;
+    let url = Url::parse(web_app.start_url()).map_err(|error| error.to_string())?;
+    let links = app.clone();
     let view = main
         .add_child(
-            crate::window::create_webview_builder(LABEL, WebviewUrl::External(url))
-                .on_new_window(crate::isolate::new_window(|_, _| NewWindowResponse::Deny)),
+            crate::window::create_webview_builder(web_app.label(), WebviewUrl::External(url))
+                .on_new_window(crate::isolate::new_window(move |url, _| {
+                    // The app never gets a window of its own; an ordinary link becomes a tab.
+                    open_link(&links, web_app, url);
+                    NewWindowResponse::Deny
+                })),
             LogicalPosition::new(x, y),
             LogicalSize::new(width, height),
         )
@@ -154,11 +196,60 @@ fn create(
 }
 
 pub fn hide(app: &AppHandle) -> Result<(), String> {
-    OPEN.store(false, Ordering::Release);
-    if let Some(view) = app.get_webview(LABEL) {
+    let Some(web_app) = active() else {
+        return Ok(());
+    };
+    set_active(None)?;
+    if let Some(view) = app.get_webview(web_app.label()) {
         view.hide().map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Whether a link asked for by an app may become a tab: only web addresses without credentials, and
+/// only from the app the person is looking at.
+fn link_allowed(shown: Option<WebApp>, source: WebApp, url: &Url) -> bool {
+    shown == Some(source) && popup_target_allowed(true, url)
+}
+
+/// Opens the link in a tab, on a task of its own: this runs inside a web engine callback. A pop-up
+/// covers the page, so it hides to show the tab; the side panel stays beside it.
+fn open_link(app: &AppHandle, source: WebApp, url: Url) {
+    if !link_allowed(active(), source, &url) {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<BrowserState>();
+        let _operation = state.session().operation().await;
+        // The address is left out of the log.
+        if let Err(error) = open_url_in_window(&app, &state, url.as_str(), MAIN_WINDOW_ID) {
+            error_log::report(
+                Level::Error,
+                "web-apps",
+                "A link from a web app panel could not be opened in a tab",
+                &error,
+            );
+            return;
+        }
+        if ACTIVE_MODE.load(Ordering::Acquire) == MODE_POPOVER && active() == Some(source) {
+            if let Err(error) = hide(&app) {
+                error_log::report(
+                    Level::Warning,
+                    "web-apps",
+                    "A web app panel could not be hidden after opening a link",
+                    &error,
+                );
+                return;
+            }
+            error_log::ignored(crate::security::emit_shell_to(
+                &app,
+                MAIN_WINDOW_ID,
+                HIDDEN_EVENT,
+                (),
+            ));
+        }
+    });
 }
 
 fn set_bounds(
@@ -298,6 +389,39 @@ fn popover_rect(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_app_has_its_own_view_and_secure_address() {
+        let apps = [WebApp::WhatsApp, WebApp::Discord, WebApp::ChatGpt];
+        for (index, app) in apps.iter().enumerate() {
+            let url = Url::parse(app.start_url()).unwrap();
+            assert_eq!(url.scheme(), "https");
+            assert!(app.label().ends_with("-popover-webview"));
+            assert!(apps[index + 1..]
+                .iter()
+                .all(|other| other.label() != app.label()));
+        }
+    }
+
+    #[test]
+    fn only_web_links_from_the_app_on_screen_become_tabs() {
+        let web = Url::parse("https://example.com/page").unwrap();
+        assert!(link_allowed(Some(WebApp::Discord), WebApp::Discord, &web));
+        assert!(!link_allowed(None, WebApp::Discord, &web));
+        assert!(!link_allowed(Some(WebApp::ChatGpt), WebApp::Discord, &web));
+        for bad in [
+            "file:///c:/x",
+            "javascript:alert(1)",
+            "https://user:pass@example.com/",
+            "about:blank",
+        ] {
+            let url = Url::parse(bad).unwrap();
+            assert!(
+                !link_allowed(Some(WebApp::Discord), WebApp::Discord, &url),
+                "{bad}"
+            );
+        }
+    }
 
     #[test]
     fn compact_popover_uses_reference_size_and_shrinks_to_window() {

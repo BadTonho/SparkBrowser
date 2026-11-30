@@ -25,6 +25,7 @@
   } from "../../stores/settingsStore";
   import TitlebarActionIcon from "../titlebar/TitlebarActionIcon.svelte";
   import { DEFAULT_TITLEBAR_ACTIONS, ALWAYS_SHOWN_ACTIONS, shownTitlebarActions, setTitlebarActionShown, type TitlebarAction } from "../../stores/titlebarActionsStore";
+  import { isWebAppId, supportsWebApps } from "../../services/web-apps";
   import "./settings-quick.css";
 
   const native = isTauriRuntime();
@@ -48,17 +49,16 @@
     return { destroy() { cancelAnimationFrame(frame); stop(); focus?.destroy(); } };
   }
 
-  // The standalone WhatsApp window ships on Windows first; the bookmarks button only exists with the horizontal layout.
-  const supportsWhatsApp = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
+  // The web app panels ship on Windows first; the bookmarks button only exists with the horizontal layout.
   const toolbarLabels: Record<TitlebarAction, MessageKey> = {
     tools: "settings.toolbar_tools", bookmarks: "settings.toolbar_bookmarks", commands: "settings.toolbar_commands",
     history: "settings.toolbar_history", downloads: "settings.toolbar_downloads", privacy: "settings.toolbar_privacy",
     extensions: "settings.toolbar_extensions", settings: "settings.toolbar_settings", zen: "settings.toolbar_zen",
-    qr: "settings.toolbar_qr", whatsapp: "settings.toolbar_whatsapp", resources: "settings.toolbar_resources",
+    qr: "settings.toolbar_qr", whatsapp: "settings.toolbar_whatsapp", discord: "settings.toolbar_discord", chatgpt: "settings.toolbar_chatgpt", resources: "settings.toolbar_resources",
     video: "settings.toolbar_video",
   };
   const toolbarButtons = $derived(DEFAULT_TITLEBAR_ACTIONS.filter(id =>
-    !ALWAYS_SHOWN_ACTIONS.includes(id) && (id !== "whatsapp" || supportsWhatsApp) && (id !== "bookmarks" || $tabLayout === "horizontal")));
+    !ALWAYS_SHOWN_ACTIONS.includes(id) && (!isWebAppId(id) || supportsWebApps) && (id !== "bookmarks" || $tabLayout === "horizontal")));
 
   function openAllSettings() {
     void openSettingsModal();

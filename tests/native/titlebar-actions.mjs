@@ -89,9 +89,9 @@ export async function checkTitlebarActions(context) {
   await until(async () => (await order()).length === 10, 'vertical layout hides bookmark action');
   const verticalRect = await request('GET', `/session/${sessionId()}/window/rect`);
   await gesture('zen','left');
-  // The saved order lists every button; the ones that are off (WhatsApp, Resources) keep their slots and are not on the toolbar.
-  const savedOrder = ['zen', 'bookmarks', 'tools', 'commands', 'history', 'video', 'extensions', 'whatsapp', 'resources', 'privacy', 'downloads', 'settings', 'qr'];
-  const expected = savedOrder.filter(action => !['whatsapp', 'resources'].includes(action));
+  // The saved order lists every button; the ones that are off (the web apps, Resources) keep their slots and are not on the toolbar.
+  const savedOrder = ['zen', 'bookmarks', 'tools', 'commands', 'history', 'video', 'extensions', 'whatsapp', 'discord', 'chatgpt', 'resources', 'privacy', 'downloads', 'settings', 'qr'];
+  const expected = savedOrder.filter(action => !['whatsapp', 'discord', 'chatgpt', 'resources'].includes(action));
   assert.deepEqual(JSON.parse(await saved()), savedOrder);
   assert.deepEqual(await request('GET', `/session/${sessionId()}/window/rect`), verticalRect, 'vertical drag region does not move the window');
   await context.openSettings();

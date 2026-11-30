@@ -1,6 +1,15 @@
 use crate::state::browser_state::ViewportBounds;
 use serde::Deserialize;
 
+/// The web apps that have a button of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WebApp {
+    WhatsApp,
+    Discord,
+    ChatGpt,
+}
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DisplayMode {
@@ -19,21 +28,22 @@ pub struct Anchor {
     pub right_rail: bool,
 }
 
-/// Shows or hides the WhatsApp popover. Available on Windows only in this release.
+/// Shows or hides the panel of a web app. Available on Windows only.
 #[tauri::command]
-pub async fn toggle_whatsapp_popover(
+pub async fn toggle_web_app(
     app: tauri::AppHandle,
+    web_app: WebApp,
     anchor: Anchor,
     mode: DisplayMode,
     side_panel: Option<ViewportBounds>,
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
-        crate::window::whatsapp_window::toggle(&app, anchor, mode, side_panel)
+        crate::window::web_apps::toggle(&app, web_app, anchor, mode, side_panel)
     }
     #[cfg(not(windows))]
     {
-        let _ = (app, anchor, mode, side_panel);
-        Err("whatsapp.unsupported_platform".into())
+        let _ = (app, web_app, anchor, mode, side_panel);
+        Err("web_apps.unsupported_platform".into())
     }
 }

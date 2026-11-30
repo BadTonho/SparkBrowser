@@ -1755,10 +1755,10 @@
           "markdownDescription": "Enables the toggle_extension command without any pre-configured scope."
         },
         {
-          "description": "Enables the toggle_whatsapp_popover command without any pre-configured scope.",
+          "description": "Enables the toggle_web_app command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-toggle-whatsapp-popover",
-          "markdownDescription": "Enables the toggle_whatsapp_popover command without any pre-configured scope."
+          "const": "allow-toggle-web-app",
+          "markdownDescription": "Enables the toggle_web_app command without any pre-configured scope."
         },
         {
           "description": "Enables the unlock_backup_file command without any pre-configured scope.",
@@ -3543,10 +3543,10 @@
           "markdownDescription": "Denies the toggle_extension command without any pre-configured scope."
         },
         {
-          "description": "Denies the toggle_whatsapp_popover command without any pre-configured scope.",
+          "description": "Denies the toggle_web_app command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-toggle-whatsapp-popover",
-          "markdownDescription": "Denies the toggle_whatsapp_popover command without any pre-configured scope."
+          "const": "deny-toggle-web-app",
+          "markdownDescription": "Denies the toggle_web_app command without any pre-configured scope."
         },
         {
           "description": "Denies the unlock_backup_file command without any pre-configured scope.",

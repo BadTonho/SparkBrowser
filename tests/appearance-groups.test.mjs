@@ -9,7 +9,7 @@ test('the appearance section is split into titled categories, each with its own 
   const groups = [...appearance.matchAll(/<div class="setting-subgroup" role="group" aria-labelledby="(appearance-[a-z]+-heading)">\s*<h3 class="subgroup-title" id="\1">\{\$t\("([^"]+)"\)\}<\/h3>([\s\S]*?)\n  <\/div>/g)];
   const byTitle = Object.fromEntries(groups.map(([, , key, body]) => [key, body]));
   const expected = {
-    'settings.appearance_group_language': ['settings-display', 'whatsapp-display-mode'],
+    'settings.appearance_group_language': ['settings-display', 'whatsapp-display-mode', 'discord-display-mode', 'chatgpt-display-mode'],
     'settings.appearance_group_theme': ['theme-mode', 'color-palette'],
     'settings.appearance_group_surface': ['window-surface-style', 'glass-variant', 'window-surface-opacity', 'window-surface-blur', 'themed-browser-bars', 'background-blur'],
     'settings.appearance_group_layout': ['browser-layout', 'workspace-switcher-display', 'bookmarks-bar', 'zen-mode'],
@@ -17,7 +17,14 @@ test('the appearance section is split into titled categories, each with its own 
   };
   assert.deepEqual(Object.keys(byTitle), Object.keys(expected));
   for (const [key, ids] of Object.entries(expected)) {
-    for (const id of ids) assert.match(byTitle[key], new RegExp(`id="setting-${id}"`), `${id} is under ${key}`);
+    for (const id of ids) {
+      // The display rows of the web apps are drawn from their list, one per app.
+      const app = /^(whatsapp|discord|chatgpt)-display-mode$/.exec(id)?.[1];
+      if (app) {
+        assert.ok(byTitle[key].includes('id={`setting-${app.id}-display-mode`}'), `${id} is under ${key}`);
+        assert.ok(read('src/lib/services/web-apps.ts').includes(`id: "${app}"`), `${app} is listed`);
+      } else assert.match(byTitle[key], new RegExp(`id="setting-${id}"`), `${id} is under ${key}`);
+    }
   }
   assert.match(byTitle['settings.appearance_group_language'], /<LanguageSettings \/>[\s\S]*<PipAppearanceSettings \/>/);
   for (const language of ['en', 'pt-BR']) {

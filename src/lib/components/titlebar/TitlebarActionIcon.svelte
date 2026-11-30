@@ -45,6 +45,14 @@
   {:else if action === "resources"}
     <path d="m12 14 4-4" />
     <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+  {:else if action === "discord"}
+    <path d="M8.5 6.8c2.3-.6 4.7-.6 7 0L16.6 5c1.5.3 2.7.8 3.6 1.4 1.5 3 2.2 6.3 2 9.9-1.3 1.2-2.8 2.1-4.6 2.7l-1.3-2.1c-2.8.8-5.8.8-8.6 0L6.4 19c-1.8-.6-3.3-1.5-4.6-2.7-.2-3.6.5-6.9 2-9.9.9-.6 2.1-1.1 3.6-1.4Z" />
+    <circle cx="9" cy="12.2" r="1.1" />
+    <circle cx="15" cy="12.2" r="1.1" />
+  {:else if action === "chatgpt"}
+    <rect x="8.2" y="3" width="7.6" height="18" rx="3.8" />
+    <rect x="8.2" y="3" width="7.6" height="18" rx="3.8" transform="rotate(60 12 12)" />
+    <rect x="8.2" y="3" width="7.6" height="18" rx="3.8" transform="rotate(120 12 12)" />
   {:else if action === "whatsapp"}
     <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
     <path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1" />

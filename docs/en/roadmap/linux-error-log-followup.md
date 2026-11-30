@@ -35,7 +35,7 @@ Line numbers are from commit `b1c365f`. The list is every remaining `let _ = cal
 - [`commands/privacy.rs`](../../../src-tauri/src/commands/privacy.rs): 273, 279
 - [`commands/site_permissions.rs`](../../../src-tauri/src/commands/site_permissions.rs): 41, 61
 - [`commands/updates.rs`](../../../src-tauri/src/commands/updates.rs): 41, 64, 90
-- [`commands/whatsapp.rs`](../../../src-tauri/src/commands/whatsapp.rs): 32
+- [`commands/web_apps.rs`](../../../src-tauri/src/commands/web_apps.rs): 32
 - [`downloads/native.rs`](../../../src-tauri/src/downloads/native.rs): 14
 - [`downloads/native_fallback.rs`](../../../src-tauri/src/downloads/native_fallback.rs): 21, 105, 122, 133, 135
 - [`downloads/native_windows.rs`](../../../src-tauri/src/downloads/native_windows.rs): 565, 569

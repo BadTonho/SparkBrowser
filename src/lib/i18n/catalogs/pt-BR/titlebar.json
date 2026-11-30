@@ -56,6 +56,8 @@
   "qr_code.saved": "Imagem do QR Code salva.",
   "qr_code.invalid_png": "A imagem gerada para o QR Code é inválida.",
   "qr_code.invalid_extension": "Escolha um nome de arquivo PNG.",
+  "discord.open": "Abrir Discord",
+  "chatgpt.open": "Abrir ChatGPT",
   "whatsapp.open": "Abrir WhatsApp",
   "titlebar.new_window": "Nova janela",
   "titlebar.suggestions_label": "Sugestões de endereço",

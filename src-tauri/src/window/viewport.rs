@@ -15,7 +15,7 @@ pub fn resize_visible_webviews(app: &AppHandle, state: &BrowserState) -> Result<
     };
     sync_content_geometry(app, state)?;
     #[cfg(windows)]
-    super::whatsapp_window::resize(app, bounds)?;
+    super::web_apps::resize(app, bounds)?;
     if *state
         .surfaces()
         .workspace_switcher_open()

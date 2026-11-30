@@ -28,9 +28,9 @@ pub mod tab_memory;
 pub(crate) mod url_input;
 pub mod vibrancy;
 pub mod viewport;
-pub mod webview_manager;
 #[cfg(windows)]
-pub mod whatsapp_window;
+pub mod web_apps;
+pub mod webview_manager;
 pub mod workspace_data;
 pub mod zoom_popover;
 
