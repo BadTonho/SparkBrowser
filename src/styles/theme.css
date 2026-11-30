@@ -304,6 +304,10 @@ html[data-theme="light"][data-window-style="solid"],
   & .browser-root.window-outline {
     border: 1px solid var(--window-surface-edge);
     border-radius: 8px;
+
+    & > .browser-chrome .browser-bar-surface {
+      --browser-bar-top-glow: transparent;
+    }
   }
 
   & .browser-bar-surface {

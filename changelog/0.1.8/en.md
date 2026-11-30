@@ -1,5 +1,9 @@
 # Spark 0.1.8
 
+## Improvements
+
+- Removed the redundant bright top glow strip along the top bar in restored (windowed) mode with Liquid glass.
+
 ## Fixes
 
 - Fixed `Command plugin:dialog|message not allowed by ACL` errors when showing alert or confirmation dialogs (`window.alert` / `window.confirm`) in the UI, and reduced media polling frequency on tabs without active audio or video.

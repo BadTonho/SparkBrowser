@@ -1,5 +1,9 @@
 # Spark 0.1.8
 
+## Melhorias
+
+- Removida a linha brilhante superior redundante na barra de guias em modo janela restaurada com Vidro líquido.
+
 ## Correções
 
 - Corrigido o erro `Command plugin:dialog|message not allowed by ACL` ao exibir diálogos de alerta ou confirmação (`window.alert` / `window.confirm`) na interface, e reduzida a frequência de consulta de mídia em guias sem áudio/vídeo ativos.
