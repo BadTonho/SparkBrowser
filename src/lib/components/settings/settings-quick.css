@@ -33,6 +33,7 @@
   border-color: color-mix(in srgb, currentColor 52%, transparent);
   border-radius: 12px;
   box-shadow: var(--modal-surface-shadow);
+  text-shadow: var(--modal-text-shadow, none);
   font-size: 12px;
   line-height: 1.4;
 }

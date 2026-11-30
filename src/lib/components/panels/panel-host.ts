@@ -46,7 +46,7 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
     "--text-primary", "--text-secondary", "--text-muted", "--status-on", "--status-on-bg", "--status-on-border",
     "--accent-primary", "--accent-secondary", "--accent-gradient", "--accent-foreground", "--border-subtle",
     "--bg-glass-elevated", "--bg-glass-hover", "--bg-downloads-panel", "--bg-permission-popover",
-    "--modal-surface-bg", "--suggestions-surface-bg", "--modal-surface-filter", "--modal-surface-border", "--modal-surface-shadow",
+    "--modal-surface-bg", "--suggestions-surface-bg", "--modal-surface-filter", "--modal-surface-border", "--modal-surface-shadow", "--modal-text-shadow",
     "--settings-backdrop-bg", "--settings-tab-bg", "--settings-row-bg", "--settings-row-border",
     "--settings-control-scheme",
     "--overlay-backdrop-blur",
