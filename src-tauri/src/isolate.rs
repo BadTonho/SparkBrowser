@@ -6,7 +6,7 @@
 //!
 //! Code must not call the unprotected versions: `tests/isolation.test.mjs` checks it.
 use std::panic::{catch_unwind, AssertUnwindSafe, Location};
-use tauri::{AppHandle, Url, Webview, WebviewWindow, Window};
+use tauri::{webview::DownloadEvent, AppHandle, Url, Webview, WebviewWindow, Window};
 
 /// Runs `work`; `None` when it panicked.
 #[track_caller]
@@ -127,13 +127,15 @@ pub fn navigation(
     move |url| contain(place, || guard(url)).unwrap_or(false)
 }
 
-/// A decision about two things (a download, for instance). One that fails says no.
+/// A decision about a download. One that fails says no.
+// The event is named in the signature because it borrows: the engine requires a guard that accepts it
+// with any lifetime, which a generic second argument cannot express (only non-Windows builds use it).
 #[track_caller]
-pub fn refusal<A, B>(
-    guard: impl Fn(A, B) -> bool + Send + Sync + 'static,
-) -> impl Fn(A, B) -> bool + Send + Sync + 'static {
+pub fn refusal<A>(
+    guard: impl Fn(A, DownloadEvent<'_>) -> bool + Send + Sync + 'static,
+) -> impl Fn(A, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
     let place = Location::caller();
-    move |a, b| contain(place, || guard(a, b)).unwrap_or(false)
+    move |a, event: DownloadEvent<'_>| contain(place, || guard(a, event)).unwrap_or(false)
 }
 
 /// A new-window request. One that fails opens nothing.
@@ -164,10 +166,23 @@ mod tests {
         let url = Url::parse("https://example.com").unwrap();
         assert!(!navigation(|_| panic!("expected by the test"))(&url));
         assert!(navigation(|_| true)(&url));
-        assert!(!refusal(|_: u8, _: u8| -> bool {
+        let finished = || DownloadEvent::Finished {
+            url: url.clone(),
+            path: None,
+            success: true,
+        };
+        assert!(!refusal(|_: u8, _: DownloadEvent<'_>| -> bool {
             panic!("expected by the test")
-        })(1, 2));
-        assert!(refusal(|a: u8, b: u8| a < b)(1, 2));
+        })(1, finished()));
+        assert!(refusal(|a: u8, _: DownloadEvent<'_>| a == 1)(1, finished()));
+    }
+
+    /// What the engine asks of a download handler. Checked on every platform, so the one that does not
+    /// use the guard still catches a signature that only fails to compile elsewhere.
+    #[test]
+    fn the_download_guard_accepts_an_event_of_any_lifetime() {
+        fn engine<F: Fn(Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static>(_: &F) {}
+        engine(&refusal(|_: Webview, _: DownloadEvent<'_>| true));
     }
 
     #[cfg(windows)]
