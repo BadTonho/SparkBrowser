@@ -22,7 +22,7 @@ use std::{
     panic::Location,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Mutex, OnceLock,
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -60,6 +60,8 @@ static TRAIL: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
 const TRAIL_LENGTH: usize = 40;
 /// Set when the previous run left its marker behind, which means it did not close normally.
 static PREVIOUS_RUN_ENDED_BADLY: OnceLock<bool> = OnceLock::new();
+/// Ensures `clean_exit()` only logs and removes the session marker once per process.
+static CLEAN_EXITED: AtomicBool = AtomicBool::new(false);
 
 /// How serious an entry is. See the module documentation for what each level means.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -401,8 +403,12 @@ pub fn read_recent(max_entries: usize) -> (String, Vec<LogEntry>) {
 }
 
 /// Removes the running marker so the next start knows this run ended normally.
+/// Safe to call more than once (for example, from the updater's `on_before_exit` hook and `RunEvent::Exit`).
 pub fn clean_exit() {
     if let Some(path) = LOG_FILE.get() {
+        if CLEAN_EXITED.swap(true, Ordering::AcqRel) {
+            return;
+        }
         report(Level::Info, "lifecycle", "Spark closed normally", "");
         ignored(fs::remove_file(path.with_file_name(SESSION_MARKER)));
     }

@@ -98,11 +98,18 @@ pub fn install_pending(
     }
     // The endpoint is required by the builder but never contacted: the update is restored from the manifest.
     let endpoint = super::releases::asset_url(&format!("v{}", staged.version), "updater.json");
+    let app_for_exit = app.clone();
     let updater = app
         .updater_builder()
         .endpoints(vec![endpoint.parse().map_err(|e| format!("{e}"))?])
         .map_err(|e| e.to_string())?
         .target(super::releases::TARGET)
+        .on_before_exit(move || {
+            // The updater exits the process directly without firing `RunEvent::Exit`, so remove
+            // the running marker here to avoid a false `unclean-exit` report on the updated start.
+            crate::error_log::clean_exit();
+            app_for_exit.cleanup_before_exit();
+        })
         .build()
         .map_err(|e| e.to_string())?;
     let update = updater

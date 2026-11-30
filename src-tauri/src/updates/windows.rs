@@ -32,9 +32,12 @@ pub async fn find(
             .target(releases::TARGET)
             .on_before_exit(move || {
                 // Persistence was frozen/drained and the session committed before install().
+                // The updater exits directly without firing `RunEvent::Exit`, so mirror its cleanup.
                 app_for_exit
                     .state::<crate::downloads::manager::DownloadManager>()
                     .shutdown();
+                crate::vault::clipboard::clear_on_exit(&app_for_exit);
+                crate::error_log::clean_exit();
                 app_for_exit.cleanup_before_exit();
             })
             .build()
