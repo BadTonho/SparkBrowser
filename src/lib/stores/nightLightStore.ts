@@ -6,13 +6,13 @@ import {
   NIGHT_LIGHT_PREVIEW_KEY,
   NIGHT_LIGHT_STORAGE_KEY,
   PREVIEW_MS,
-  intensityAt,
   isStaleOverride,
   manualOverride,
   nextTickDelay,
   normalizeNightLight,
   parseNightLight,
   parsePreview,
+  shownIntensity,
   type NightLightConfig,
 } from "../services/night-light-schedule.js";
 
@@ -32,15 +32,27 @@ export function updateNightLight(patch: Partial<NightLightConfig>): void {
   // A manual choice lasts until the schedule changes; editing the schedule makes its end meaningless.
   const rescheduled = ["enabled", "mode", "daily", "weekly", "bands"].some(key => key in patch);
   const current = get(nightLight);
+  if (patch.enabled === false) endPreview();
   save(normalizeNightLight({ ...current, ...(rescheduled ? { override: null } : {}), ...patch }));
 }
 
+/** An explicit choice shows at once, instead of waiting for a preview to run out. */
+function endPreview(): void {
+  preview = null;
+  // An empty value reaches the window running the clock through the storage event.
+  safeStorage.setItem(NIGHT_LIGHT_PREVIEW_KEY, "");
+}
+
 export function setNightLightManual(on: boolean): void {
+  endPreview();
   const config = get(nightLight);
   save({ ...config, override: manualOverride(config, on, Date.now()) });
 }
 
-export const resumeNightLightSchedule = (): void => updateNightLight({ override: null });
+export function resumeNightLightSchedule(): void {
+  endPreview();
+  updateNightLight({ override: null });
+}
 
 /** Shows a strength for a few seconds, so it can be judged outside the scheduled hours. */
 export function previewNightLight(intensity: number): void {
@@ -78,7 +90,7 @@ export function startNightLightClock(): () => void {
       safeStorage.setItem(NIGHT_LIGHT_STORAGE_KEY, JSON.stringify(config));
     }
     if (preview && preview.until <= now) preview = null;
-    const intensity = preview ? preview.intensity : Math.round(intensityAt(config, now));
+    const intensity = shownIntensity(config, preview, now);
     const next = `${config.color}/${intensity}`;
     if (next !== sent) {
       sent = next;

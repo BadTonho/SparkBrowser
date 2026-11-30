@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_BANDS, MAX_INTENSITY, PREVIEW_MS, defaultNightLight, intensityAt, isStaleOverride, manualOverride,
-  nextChange, nextTickDelay, normalizeNightLight, parseNightLight, parsePreview, targetIntensity,
+  nextChange, nextTickDelay, normalizeNightLight, parseNightLight, parsePreview, shownIntensity, targetIntensity,
 } from '../src/lib/services/night-light-schedule.js';
 
 // Local wall-clock moments; 2 March 2026 is a Monday.
@@ -129,4 +129,12 @@ test('a preview is only accepted while it is recent', () => {
   for (const saved of [null, 'x', JSON.stringify({ intensity: 20, until: now }), JSON.stringify({ intensity: 20, until: now + PREVIEW_MS + 1 })]) {
     assert.equal(parsePreview(saved, now), null);
   }
+});
+
+test('a running preview shows outside the hours, but never once the night light is turned off', () => {
+  const now = at(2, 12);
+  const preview = { intensity: 30, until: now + 3000 };
+  assert.equal(shownIntensity(config(), preview, now), 30);
+  assert.equal(shownIntensity(config(), preview, now + 3000), 0, 'it ends by itself');
+  assert.equal(shownIntensity(config({ enabled: false }), preview, now), 0);
 });

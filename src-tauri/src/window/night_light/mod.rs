@@ -65,8 +65,8 @@ pub fn sync(window: &Window) {
         let Some(service) = target.try_state::<NightLight>() else {
             return;
         };
-        let veil = *crate::error_log::lock(&service.veil);
-        if let Err(error) = apply(&target, veil) {
+        let latest = || *crate::error_log::lock(&service.veil);
+        if let Err(error) = apply(&target, latest) {
             crate::error_log::warn(&format!(
                 "Night light could not be drawn on {}: {error}",
                 target.label()
@@ -89,18 +89,18 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
 }
 
 #[cfg(windows)]
-fn apply(window: &Window, veil: Veil) -> Result<(), String> {
-    windows::apply(window, veil)
+fn apply(window: &Window, latest: impl Fn() -> Veil) -> Result<(), String> {
+    windows::apply(window, latest)
 }
 
 #[cfg(target_os = "linux")]
-fn apply(window: &Window, veil: Veil) -> Result<(), String> {
-    super::linux_layout::set_veil(window.label(), veil);
+fn apply(window: &Window, latest: impl Fn() -> Veil) -> Result<(), String> {
+    super::linux_layout::set_veil(window.label(), latest());
     Ok(())
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-fn apply(_window: &Window, _veil: Veil) -> Result<(), String> {
+fn apply(_window: &Window, _latest: impl Fn() -> Veil) -> Result<(), String> {
     Ok(())
 }
 

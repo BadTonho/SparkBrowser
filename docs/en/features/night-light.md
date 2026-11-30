@@ -26,7 +26,7 @@ Moving an intensity slider or choosing a tone shows the result for a few seconds
 
 Pages live in native web views that cover the interface, so an HTML filter cannot darken them. The veil is native:
 
-- **Windows:** a layered, click-through popup owned by each browser window ([`windows.rs`](../../../src-tauri/src/window/night_light/windows.rs)). Being owned, it stays above that window only, and hides and closes with it. It follows the window through move, resize, scale and focus events.
+- **Windows:** a layered, click-through popup owned by each browser window ([`windows.rs`](../../../src-tauri/src/window/night_light/windows.rs)). Being owned, it stays above that window only and closes with it. Each update asks Windows which veils the window has, keeps at most one, and destroys them when none is needed. It follows the window through move, resize, scale and focus events.
 - **Linux:** a pass-through drawing area on top of the window's GTK overlay ([`linux_layout.rs`](../../../src-tauri/src/window/linux_layout.rs)). Not yet tested on a Linux machine.
 
 The rules live in [`night-light-schedule.js`](../../../src/lib/services/night-light-schedule.js). Only the main window runs the clock; it sends colour and intensity to the native side (`set_night_light`), which keeps them in memory and draws them on every browser window. Other windows change the settings through the shared storage.

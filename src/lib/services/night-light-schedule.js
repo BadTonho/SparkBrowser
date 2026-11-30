@@ -172,6 +172,16 @@ export function intensityAt(config, now) {
   return total / span;
 }
 
+/**
+ * What goes on screen: a running preview wins over the schedule, but never while the night light is
+ * turned off.
+ * @param {NightLightConfig} config @param {{intensity:number,until:number}|null} preview @param {number} now
+ */
+export function shownIntensity(config, preview, now) {
+  if (!config.enabled) return 0;
+  return preview && preview.until > now ? preview.intensity : Math.round(intensityAt(config, now));
+}
+
 /** The next moment the schedule asks for something else, or null when it never does. @param {NightLightConfig} config @param {number} now */
 export function nextChange(config, now) {
   const list = intervals(config, now);

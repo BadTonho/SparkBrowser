@@ -26,7 +26,7 @@ Mover um controle de intensidade ou escolher uma tonalidade mostra o resultado p
 
 As páginas ficam em webviews nativas que cobrem a interface, então um filtro em HTML não consegue escurecê-las. O véu é nativo:
 
-- **Windows:** uma janela em camadas, que deixa os cliques passarem, pertencente a cada janela do navegador ([`windows.rs`](../../../src-tauri/src/window/night_light/windows.rs)). Por pertencer à janela, fica acima somente dela, e é ocultada e fechada junto. Ela acompanha os eventos de mover, redimensionar, escala e foco.
+- **Windows:** uma janela em camadas, que deixa os cliques passarem, pertencente a cada janela do navegador ([`windows.rs`](../../../src-tauri/src/window/night_light/windows.rs)). Por pertencer à janela, fica acima somente dela e é fechada junto. A cada atualização, o Spark pergunta ao Windows quais véus a janela tem, mantém no máximo um e os destrói quando nenhum é necessário. Ela acompanha os eventos de mover, redimensionar, escala e foco.
 - **Linux:** uma área de desenho que não captura o ponteiro, no topo do overlay GTK da janela ([`linux_layout.rs`](../../../src-tauri/src/window/linux_layout.rs)). Ainda não foi testada em uma máquina Linux.
 
 As regras estão em [`night-light-schedule.js`](../../../src/lib/services/night-light-schedule.js). Só a janela principal executa o relógio; ela envia cor e intensidade ao lado nativo (`set_night_light`), que as guarda em memória e as desenha em todas as janelas do navegador. As outras janelas alteram as configurações pelo armazenamento compartilhado.
