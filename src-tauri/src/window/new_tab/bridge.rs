@@ -158,7 +158,7 @@ pub fn handle(app: &AppHandle, id: &str, label: &str, token: &str, url: &Url) {
             crate::error_log::warn(&format!("New tab sites could not be loaded: {error:?}"));
         }
         // Read apart from the history, so one failing does not hide the other.
-        let favorites = executor::run(app.clone(), |conn| super::recent::favorites(conn)).await;
+        let favorites = executor::run(app.clone(), super::recent::favorites).await;
         if let Err(error) = &favorites {
             crate::error_log::warn(&format!("New tab favorites could not be loaded: {error:?}"));
         }

@@ -41,9 +41,14 @@ test('history cleanup deletes history, derived icons and closed tabs, and expiry
 test('pop-ups accept only enabled web destinations and keep the PiP path separate', () => {
   const tabs = read('src-tauri/src/state/session_ops/tabs.rs');
   const windows = read('src-tauri/src/window/content_factory.rs');
+  const popups = read('src-tauri/src/window/site_popup/mod.rs');
   const pip = read('src-tauri/src/media/pip_window.rs');
   assert.match(tabs, /enabled\s*&&\s*matches!\(url\.scheme\(\), "http" \| "https"\)/);
-  assert.match(windows, /pip_window::new_window[\s\S]*open_popup_url/);
+  // Windows and Linux handle new windows in site_popup, installed on every tab; other platforms use the builder.
+  assert.match(windows, /#\[cfg\(any\(windows, target_os = "linux"\)\)\]\s*super::site_popup::install\(/);
+  assert.match(windows, /#\[cfg\(not\(any\(windows, target_os = "linux"\)\)\)\][\s\S]*?on_new_window[\s\S]*?open_popup_url/);
+  // The floating player leaves first; anything else needs a gesture or enabled pop-ups, and an allowed address.
+  assert.match(popups, /starts_with\("about:blank#spark-pip-"\)[\s\S]*?pip_window::new_window[\s\S]*?!gesture && !app\.state::<BrowserState>\(\)\.policies\(\)\.allow_popups\(\)[\s\S]*?open_popup_url[\s\S]*?if !allowed\(app, &url\)/);
   assert.match(pip, /about:blank#spark-pip-/);
 });
 

@@ -298,7 +298,9 @@ fn expired(entries: &[Entry], retention: Retention, now: i64) -> Vec<String> {
 /// Id of a recent scheduled snapshot to replace when saving continuously within the same interval,
 /// so background edits keep the newest backup fresh without overwriting older interval checkpoints.
 fn superseded_scheduled(entries: &[Entry], interval_secs: i64, now: i64) -> Option<String> {
-    let mut regular = entries.iter().filter(|entry| entry.reason != Reason::PreRestore);
+    let mut regular = entries
+        .iter()
+        .filter(|entry| entry.reason != Reason::PreRestore);
     let newest = regular.next()?;
     let anchor = regular.next()?;
     (newest.reason == Reason::Scheduled && (0..interval_secs).contains(&(now - anchor.created_at)))
@@ -452,7 +454,12 @@ async fn create_snapshot(
                 && !list(&dir)?.is_empty();
             if unchanged {
                 prefs::store(conn, prefs::BACKUP_LOCAL_LAST_RUN_KEY, &now().to_string())?;
-                return Ok((true, None, schedule.retention(), schedule.interval.seconds()));
+                return Ok((
+                    true,
+                    None,
+                    schedule.retention(),
+                    schedule.interval.seconds(),
+                ));
             }
             let credentials = &worker.state::<service::BackupService>().sync.credentials;
             let password = encryption::write_password(conn, credentials)?;
@@ -879,7 +886,10 @@ mod tests {
             None
         );
         // Within the interval from the anchor (`base`), the newest scheduled snapshot is replaced.
-        let two = vec![make(base + 300, Reason::Scheduled), make(base, Reason::Scheduled)];
+        let two = vec![
+            make(base + 300, Reason::Scheduled),
+            make(base, Reason::Scheduled),
+        ];
         assert_eq!(
             superseded_scheduled(&two, interval, base + 600),
             Some(two[0].id.clone())
@@ -887,7 +897,10 @@ mod tests {
         // Once the full interval has elapsed from `base`, `two[0]` is kept as a historical checkpoint.
         assert_eq!(superseded_scheduled(&two, interval, base + interval), None);
         // Manual and safety snapshots are never replaced by continuous background updates.
-        let manual = vec![make(base + 300, Reason::Manual), make(base, Reason::Scheduled)];
+        let manual = vec![
+            make(base + 300, Reason::Manual),
+            make(base, Reason::Scheduled),
+        ];
         assert_eq!(superseded_scheduled(&manual, interval, base + 600), None);
         let with_safety = vec![
             make(base + 400, Reason::PreRestore),
