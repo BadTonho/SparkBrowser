@@ -2,6 +2,7 @@
 
 ## Novas funcionalidades
 
+- **Luz noturna**: escurece a janela do Spark, incluindo sites e vídeos. Escolha a tonalidade (o preto apenas escurece) e a intensidade, programe por dia, por dia da semana ou em faixas de horário com transição gradual, e ligue ou desligue quando quiser, em **Configurações > Aparência e disposição**.
 - Suporte nativo ao **Snap Layouts do Windows 11** ao passar o mouse sobre o botão de maximizar da janela.
 - Novo widget de **Calendário** para a Nova guia com navegação mensal, retorno rápido para **Hoje**, resumo do dia atual com os lembretes de hoje, diálogo ao clicar em qualquer data para adicionar/gerenciar lembretes locais com marcação de concluído, exibição opcional do número da semana (ISO), destaque de fins de semana, início da semana configurável (Domingo/Segunda) e posicionamento à direita ou à esquerda.
 - Novo widget de **Timer, cronômetro e alarme** para a Nova guia reunindo **Timer** regressivo (atalhos rápidos, duração personalizada e barra de progresso), **Cronômetro** (precisão em centésimos e registro de voltas) e **Alarmes** locais (horário, rótulo, ativar/desativar e sinal sonoro opcional via Web Audio), com sincronização entre guias e posicionamento à esquerda ou à direita.
@@ -14,6 +15,7 @@
 
 ## Correções
 
+- Corrigido o problema em que janelas adicionais do navegador continuavam na tela depois de fechadas, o que também impedia abrir uma nova janela em seguida.
 - Corrigidos os botões de login que abrem uma janela separada. O provedor agora pode devolver o resultado ao site que abriu a janela.
 
 - Corrigido um possível travamento ao abrir o vídeo flutuante enquanto a aba informa mudanças na reprodução.

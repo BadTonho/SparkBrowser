@@ -2,6 +2,7 @@
   import AppIcon from "../icons/AppIcon.svelte";
   import LanguageSettings from "./LanguageSettings.svelte";
   import PipAppearanceSettings from "./PipAppearanceSettings.svelte";
+  import NightLightSettings from "./NightLightSettings.svelte";
   import { t } from "../../i18n";
   import ErrorMessage from "../status/ErrorMessage.svelte";
   import { describeError } from "../../services/user-errors.js";
@@ -187,6 +188,7 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
         </label>
       </div>
     </div>
+    <NightLightSettings />
   </div>
 
   <div class="setting-subgroup" role="group" aria-labelledby="appearance-surface-heading">

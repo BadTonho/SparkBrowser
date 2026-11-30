@@ -38,6 +38,7 @@ fn build(app: &AppHandle, id: &str) -> Result<WebviewWindow, String> {
         .map_err(|e| e.to_string())?;
     }
     super::vibrancy::apply_native_vibrancy(&window);
+    super::night_light::sync(&window.as_ref().window());
     if let Some(view) = app.get_webview(id) {
         crate::security::harden(app, &view, true)?;
         crate::webview_runtime::initialize(app, &view)?;
@@ -143,8 +144,11 @@ pub async fn closed(app: &AppHandle, window_id: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     super::linux_layout::forget_window(window_id);
     state.surfaces().forget_window_geometry(window_id);
-    if let Some(window) = app.get_webview_window(window_id) {
-        crate::error_log::ignored(window.destroy());
+    // The shell is a Window that hosts several WebViews: get_webview_window only finds windows made of
+    // a single one, so it would leave this window on screen and keep its labels taken.
+    match app.get_window(window_id) {
+        Some(window) => crate::error_log::ignored(window.destroy()),
+        None => crate::error_log::warn(&format!("No native window to destroy for {window_id}")),
     }
     crate::state::session_ops::closed_tabs::notify(app, &state);
     crate::state::publish::publish_tabs(app, &state, MAIN_WINDOW_ID);

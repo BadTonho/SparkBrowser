@@ -6,6 +6,7 @@ pub mod error_report;
 pub mod experiments;
 pub mod feeds;
 pub mod navigation;
+pub mod night_light;
 pub mod notes;
 pub mod persistence;
 pub mod privacy;

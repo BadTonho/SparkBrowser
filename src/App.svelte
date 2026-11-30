@@ -58,6 +58,8 @@
   import { HISTORY_URL } from "./lib/stores/historyDisplayStore";
   import { isDownloadsDrawerOpen } from "./lib/stores/downloadsStore";
   import { glassVariant, isSettingsModalOpen, settingsTabSession, syncSettingsTabSession, themedBrowserBars, windowSurfaceStyle } from "./lib/stores/settingsStore";
+  import { startNightLightClock } from "./lib/stores/nightLightStore";
+  import { currentWindowId } from "./lib/services/bridge/windows";
   import { onSettingsTabLoaded } from "./lib/services/bridge/settings-overlay";
   import { preparePanel } from "./lib/services/bridge/panels";
   import { startResourceLimits } from "./lib/stores/resourceLimitsController";
@@ -232,6 +234,7 @@
     let unlistenSettingsTab: (() => void) | undefined;
     let stopResourceLimits: (() => void) | undefined;
     let stopAutoClean: (() => void) | undefined;
+    let stopNightLight: (() => void) | undefined;
     const stopWorkspaceShortcutBridge = initializeWorkspaceShortcutBridge();
 
     let disposed = false;
@@ -259,6 +262,8 @@
     void Promise.all([session.ready, privacyListener, shortcutListener]).then(async () => {
       if (disposed) return;
       void syncForcedDarkPages();
+      // One clock drives every window; the main one lives as long as the browser.
+      if (currentWindowId() === "main") stopNightLight = startNightLightClock();
       stopResourceLimits = startResourceLimits();
       stopAutoClean = startAutoClean();
       // The command bar opens with a shortcut, not a click on a button, so there is no pointer to warn us: its layer is prepared once the browser is up.
@@ -381,6 +386,7 @@
       disposed = true;
       stopResourceLimits?.();
       stopAutoClean?.();
+      stopNightLight?.();
       session.stop();
       if (unlistenPrivacy) unlistenPrivacy();
       if (unlistenBrowserShortcut) unlistenBrowserShortcut();

@@ -2,6 +2,7 @@
 
 ## New features
 
+- **Night light**: darken the Spark window, including websites and videos. Choose the tone (black only darkens) and the intensity, schedule it daily, by weekday or in time ranges with a gradual transition, and turn it on or off at any moment, in **Settings > Appearance & Layout**.
 - Native **Windows 11 Snap Layouts** support when hovering over the window maximize button.
 - New **Calendar** widget for the New Tab page with monthly navigation, quick jump to **Today**, a live summary of today's date and reminders, click-any-date modal to manage local reminders with completion checkboxes, optional ISO week numbers, weekend highlighting, configurable week start (Sunday/Monday), and left/right column placement.
 - New **Timer & alarm** widget for the New Tab page combining a countdown **Timer** (presets, custom duration, progress bar), **Stopwatch** (centisecond precision and lap recording), and local **Alarms** (time, label, toggle, optional Web Audio alert chime), with cross-tab persistence and left/right placement.
@@ -14,6 +15,7 @@
 
 ## Fixes
 
+- Fixed additional browser windows staying on screen after being closed, which also prevented opening a new window afterwards.
 - Fixed sign-in buttons that open a separate window. The provider can now return the result to the site that opened it.
 
 - Fixed a possible freeze when opening the floating video player while the tab is reporting playback changes.

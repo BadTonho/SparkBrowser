@@ -32,6 +32,7 @@
     "allow-focus-address-bar",
     "allow-set-new-tab-preferences",
     "allow-set-pip-window-shadow",
+    "allow-set-night-light",
     "allow-open-browser-window",
     "allow-get-browser-windows",
     "allow-exit-video-pip",

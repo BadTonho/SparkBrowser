@@ -1,7 +1,9 @@
 #[cfg(target_os = "linux")]
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 #[cfg(target_os = "linux")]
 use std::collections::HashMap;
+#[cfg(target_os = "linux")]
+use std::rc::Rc;
 #[cfg(target_os = "linux")]
 use tauri::{AppHandle, Manager, WebviewWindow};
 
@@ -11,6 +13,15 @@ struct LinuxLayoutState {
     window: gtk::Widget,
     overlay: gtk::Overlay,
     vbox: gtk::Box,
+    veil: Option<LinuxVeil>,
+}
+
+/// The night light layer of a window and the colour it paints (red, green, blue, opacity).
+#[cfg(target_os = "linux")]
+#[derive(Clone)]
+struct LinuxVeil {
+    area: gtk::DrawingArea,
+    color: Rc<Cell<(f64, f64, f64, f64)>>,
 }
 
 /// The overlay and box of the window a widget sits in.
@@ -67,6 +78,7 @@ pub fn setup(window: &WebviewWindow) -> Result<(), String> {
                 window: window_widget,
                 overlay,
                 vbox,
+                veil: None,
             },
         );
     });
@@ -115,6 +127,7 @@ pub fn update_bounds(
                         vbox.remove(&widget);
                         overlay.add_overlay(&widget);
                         overlay.set_overlay_pass_through(&widget, false);
+                        raise_veil(&overlay);
                     }
                 }
 
@@ -152,6 +165,72 @@ pub fn set_visible(app: &AppHandle, label: &str, visible: bool) -> Result<(), St
             }
         })
         .map_err(|e| e.to_string())
+}
+
+/// Puts the night light above a web view that has just been added to the window.
+#[cfg(target_os = "linux")]
+fn raise_veil(overlay: &gtk::Overlay) {
+    use gtk::prelude::*;
+    let area = LAYOUT_CONTAINERS.with(|c| {
+        c.borrow()
+            .values()
+            .find(|state| &state.overlay == overlay)
+            .and_then(|state| state.veil.as_ref().map(|veil| veil.area.clone()))
+    });
+    if let Some(area) = area {
+        overlay.reorder_overlay(&area, -1);
+    }
+}
+
+/// Paints the night light over a whole window, letting the pointer through. Interface thread only.
+#[cfg(target_os = "linux")]
+pub fn set_veil(window_id: &str, value: super::night_light::Veil) {
+    use gtk::prelude::*;
+    let found = LAYOUT_CONTAINERS.with(|c| {
+        c.borrow()
+            .get(window_id)
+            .map(|state| (state.overlay.clone(), state.veil.clone()))
+    });
+    let Some((overlay, veil)) = found else {
+        return;
+    };
+    let veil = match veil {
+        Some(veil) => veil,
+        None if value.intensity == 0 => return,
+        None => {
+            let area = gtk::DrawingArea::new();
+            let color = Rc::new(Cell::new((0.0, 0.0, 0.0, 0.0)));
+            let painted = color.clone();
+            area.connect_draw(move |_, context| {
+                let (red, green, blue, opacity) = painted.get();
+                context.set_source_rgba(red, green, blue, opacity);
+                crate::error_log::ignored(context.paint());
+                gtk::glib::Propagation::Proceed
+            });
+            overlay.add_overlay(&area);
+            overlay.set_overlay_pass_through(&area, true);
+            let veil = LinuxVeil { area, color };
+            LAYOUT_CONTAINERS.with(|c| {
+                if let Some(state) = c.borrow_mut().get_mut(window_id) {
+                    state.veil = Some(veil.clone());
+                }
+            });
+            veil
+        }
+    };
+    veil.color.set((
+        f64::from(value.red) / 255.0,
+        f64::from(value.green) / 255.0,
+        f64::from(value.blue) / 255.0,
+        f64::from(value.intensity) / 100.0,
+    ));
+    if value.intensity == 0 {
+        veil.area.hide();
+    } else {
+        veil.area.show();
+        overlay.reorder_overlay(&veil.area, -1);
+        veil.area.queue_draw();
+    }
 }
 
 /// Drops the layout of a closed window.

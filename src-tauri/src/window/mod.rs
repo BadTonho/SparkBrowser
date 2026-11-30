@@ -14,6 +14,7 @@ mod link_context_menu;
 pub mod media_popover;
 pub(crate) mod navigation_state;
 pub mod new_tab;
+pub mod night_light;
 pub(crate) mod overlay_host;
 pub mod permission_popover;
 pub mod privacy_popover;

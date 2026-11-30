@@ -1497,6 +1497,12 @@
           "markdownDescription": "Enables the set_new_tab_preferences command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_night_light command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-night-light",
+          "markdownDescription": "Enables the set_night_light command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_overlay_visibility command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-overlay-visibility",
@@ -3271,6 +3277,12 @@
           "type": "string",
           "const": "deny-set-new-tab-preferences",
           "markdownDescription": "Denies the set_new_tab_preferences command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_night_light command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-night-light",
+          "markdownDescription": "Denies the set_night_light command without any pre-configured scope."
         },
         {
           "description": "Denies the set_overlay_visibility command without any pre-configured scope.",
