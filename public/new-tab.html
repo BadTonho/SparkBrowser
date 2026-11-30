@@ -31,11 +31,13 @@
   <link rel="stylesheet" href="/new-tab/settings-layout.css">
   <link rel="stylesheet" href="/new-tab/clock.css">
   <link rel="stylesheet" href="/new-tab/calendar.css">
+  <link rel="stylesheet" href="/new-tab/timer.css">
   <link rel="stylesheet" href="/new-tab/choice-picker.css">
   <link rel="stylesheet" href="/new-tab/window-surface.css">
   <script src="/new-tab/settings-layout.js" defer></script>
   <script src="/new-tab/clock.js" defer></script>
   <script src="/new-tab/calendar.js" defer></script>
+  <script src="/new-tab/timer.js" defer></script>
   <script src="/new-tab/choice-picker.js" defer></script>
 </head>
 <body>
@@ -115,6 +117,64 @@
       <p id="youtube-status" class="mc-status" role="status"></p>
     </section>
     </div>
+    <section id="timer-widget" class="widget" aria-label="Timer, stopwatch and alarm" hidden>
+      <div class="timer-tabs" role="tablist">
+        <button id="timer-tab-timer" type="button" class="timer-tab" role="tab" aria-selected="true" aria-controls="timer-panel-timer">
+          <span data-label="timerTabTimer"></span>
+          <span id="timer-dot-timer" class="timer-tab-dot" aria-hidden="true" hidden></span>
+        </button>
+        <button id="timer-tab-stopwatch" type="button" class="timer-tab" role="tab" aria-selected="false" aria-controls="timer-panel-stopwatch" tabindex="-1">
+          <span data-label="timerTabStopwatch"></span>
+          <span id="timer-dot-stopwatch" class="timer-tab-dot" aria-hidden="true" hidden></span>
+        </button>
+        <button id="timer-tab-alarm" type="button" class="timer-tab" role="tab" aria-selected="false" aria-controls="timer-panel-alarm" tabindex="-1">
+          <span data-label="timerTabAlarm"></span>
+          <span id="timer-dot-alarm" class="timer-tab-dot" aria-hidden="true" hidden></span>
+        </button>
+      </div>
+      <div id="timer-alert" class="timer-alert" role="alert" hidden>
+        <span id="timer-alert-text" class="timer-alert-text"></span>
+        <button id="timer-alert-dismiss" type="button" class="timer-alert-dismiss" data-label="timerDismiss"></button>
+      </div>
+      <div id="timer-panel-timer" class="timer-panel" role="tabpanel" aria-labelledby="timer-tab-timer">
+        <div id="timer-display" class="timer-display" aria-live="off">05:00</div>
+        <div class="timer-progress-track" aria-hidden="true"><div id="timer-progress-bar" class="timer-progress-bar"></div></div>
+        <div id="timer-presets" class="timer-presets">
+          <button type="button" class="timer-preset" data-minutes="1">1m</button>
+          <button type="button" class="timer-preset" data-minutes="5">5m</button>
+          <button type="button" class="timer-preset" data-minutes="10">10m</button>
+          <button type="button" class="timer-preset" data-minutes="15">15m</button>
+          <button type="button" class="timer-preset" data-minutes="25">25m</button>
+        </div>
+        <div id="timer-custom-inputs" class="timer-custom-inputs">
+          <label class="timer-unit-field"><input id="timer-input-h" type="number" min="0" max="23" value="0" aria-label="Hours"><span>h</span></label>
+          <label class="timer-unit-field"><input id="timer-input-m" type="number" min="0" max="59" value="5" aria-label="Minutes"><span>m</span></label>
+          <label class="timer-unit-field"><input id="timer-input-s" type="number" min="0" max="59" value="0" aria-label="Seconds"><span>s</span></label>
+        </div>
+        <div class="timer-controls">
+          <button id="timer-start" type="button" class="timer-primary-btn" data-label="timerStart"></button>
+          <button id="timer-reset" type="button" data-label="timerReset"></button>
+        </div>
+      </div>
+      <div id="timer-panel-stopwatch" class="timer-panel" role="tabpanel" aria-labelledby="timer-tab-stopwatch" hidden>
+        <div id="stopwatch-display" class="timer-display is-stopwatch" aria-live="off">00:00.00</div>
+        <div class="timer-controls">
+          <button id="stopwatch-start" type="button" class="timer-primary-btn" data-label="timerStart"></button>
+          <button id="stopwatch-lap" type="button" data-label="timerLap" disabled></button>
+          <button id="stopwatch-reset" type="button" data-label="timerReset"></button>
+        </div>
+        <ul id="stopwatch-laps" class="stopwatch-laps"></ul>
+      </div>
+      <div id="timer-panel-alarm" class="timer-panel" role="tabpanel" aria-labelledby="timer-tab-alarm" hidden>
+        <div class="alarm-add-row">
+          <input id="alarm-time-input" class="alarm-time-input" type="time" value="08:00" aria-label="Alarm time">
+          <input id="alarm-label-input" class="alarm-label-input" type="text" maxlength="60" autocomplete="off">
+          <button id="alarm-add" type="button" class="icon-button alarm-add-btn" data-label="timerAddAlarm">+</button>
+        </div>
+        <ul id="alarm-list" class="alarm-list"></ul>
+        <p id="alarm-empty" class="alarm-empty" data-label="timerNoAlarms"></p>
+      </div>
+    </section>
     </div>
     <div id="widgets-right" hidden>
     <section id="gmail-widget" class="widget" aria-labelledby="gmail-heading" hidden>
@@ -282,6 +342,11 @@
         <button id="menu-item-calendar" type="button" class="settings-menu-item" data-category="calendar" role="menuitem">
           <span class="menu-item-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
           <span class="menu-item-label" data-label="calendar"></span>
+          <span class="menu-item-chevron" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+        <button id="menu-item-timer" type="button" class="settings-menu-item" data-category="timer" role="menuitem">
+          <span class="menu-item-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M12 2v3"/></svg></span>
+          <span class="menu-item-label" data-label="timer"></span>
           <span class="menu-item-chevron" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
         </button>
       </nav>
@@ -466,6 +531,17 @@
         </select>
         <label class="toggle"><span data-label="calendarWeekNumbers"></span><input id="calendar-week-numbers" type="checkbox"></label>
         <label class="toggle"><span data-label="calendarWeekends"></span><input id="calendar-weekends" type="checkbox"></label>
+      </div>
+    </section>
+    <section id="timer-section" class="settings-view" aria-labelledby="settings-heading" hidden>
+      <label class="toggle"><span data-label="showTimer"></span><input id="timer-enabled" type="checkbox"></label>
+      <div id="timer-options" hidden>
+        <label for="timer-position" data-label="timerPosition"></label>
+        <select id="timer-position" data-choice="segmented">
+          <option value="left" data-label="calendarPositionLeft"></option>
+          <option value="right" data-label="calendarPositionRight"></option>
+        </select>
+        <label class="toggle"><span data-label="timerSound"></span><input id="timer-sound" type="checkbox"></label>
       </div>
     </section>
     </div>

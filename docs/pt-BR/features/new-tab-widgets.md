@@ -4,7 +4,7 @@ Abra **Personalizar nova guia** no canto inferior direito. Por padrão o painel 
 
 O Spotify e o YouTube dividem a entrada **Música e vídeo** do menu de personalização, como uma lista vertical (Spotify, depois YouTube). Consulte [Widget do Spotify](spotify-widget.md) para configuração, controles e requisitos de plataforma, e [Widget do YouTube](youtube-widget.md) para o cartão do que está tocando nas suas abas do YouTube.
 
-Abra **Personalizar nova guia** no canto inferior direito para configurar **Clima**, **Gmail**, **Spotify**, **Plano de fundo**, **Relógio** e **Calendário**. O painel compacto abre acima do botão, com ícones SVG e um menu vertical de categorias. Seu tamanho responsivo permanece estável ao alternar entre categorias; configurações mais longas rolam dentro do painel. Ao selecionar uma categoria, as opções deslizam da esquerda para a direita; o botão de voltar inverte a transição. O movimento é reduzido quando solicitado pelo sistema operacional. As preferências são locais do dispositivo, compartilhadas entre workspaces e restauradas após reiniciar. O clima fica no canto superior esquerdo e o Gmail no superior direito; painéis estreitos os empilham acima da busca. O diálogo aceita Tab, Escape e clique externo, devolvendo o foco ao botão ao fechar. Rascunhos da busca e sites recentes são preservados durante as atualizações dos widgets.
+Abra **Personalizar nova guia** no canto inferior direito para configurar **Clima**, **Gmail**, **Spotify**, **Plano de fundo**, **Relógio**, **Calendário** e **Timer e alarme**. O painel compacto abre acima do botão, com ícones SVG e um menu vertical de categorias. Seu tamanho responsivo permanece estável ao alternar entre categorias; configurações mais longas rolam dentro do painel. Ao selecionar uma categoria, as opções deslizam da esquerda para a direita; o botão de voltar inverte a transição. O movimento é reduzido quando solicitado pelo sistema operacional. As preferências são locais do dispositivo, compartilhadas entre workspaces e restauradas após reiniciar. O clima fica no canto superior esquerdo e o Gmail no superior direito; painéis estreitos os empilham acima da busca. O diálogo aceita Tab, Escape e clique externo, devolvendo o foco ao botão ao fechar. Rascunhos da busca e sites recentes são preservados durante as atualizações dos widgets.
 
 ## Clima
 
@@ -74,6 +74,14 @@ O widget de calendário local e offline oferece uma grade mensal com lembretes p
 - **Lembretes por dia e resumo de hoje**: A parte inferior do cartão exibe a data de hoje e os lembretes do dia. Clique em qualquer data do calendário para abrir a janela de lembretes e adicionar, marcar como concluído ou excluir itens. Dias com lembretes exibem um ponto indicador na cor de destaque.
 - **Personalização**: Escolha a **Posição** (coluna **Direita** ou **Esquerda**), o início da semana (**Domingo** ou **Segunda**), exiba o **Número da semana** (ISO) e ative ou desative o destaque de **Fins de semana**.
 - **Persistência local e sincronização**: Preferências e lembretes ficam salvos por dispositivo em `localStorage`, sincronizam em tempo real entre novas guias abertas e atualizam automaticamente à meia-noite.
+
+## Timer, cronômetro e alarme
+
+O widget offline **Timer e alarme** reúne três ferramentas em abas dentro de um único cartão na nova guia:
+- **Timer**: Contagem regressiva com barra de progresso, atalhos rápidos (`1m`, `5m`, `10m`, `15m`, `25m`), entrada personalizada de horas/minutos/segundos, Iniciar/Pausar e Reiniciar. Mantém o tempo preciso entre guias usando marcação de horário.
+- **Cronômetro**: Contagem de alta precisão (`MM:SS.cc`) com Iniciar/Pausar, registro de **Voltas** (parcial e total) e Reiniciar.
+- **Alarme**: Adicione alarmes locais com horário e rótulo opcional, ative/desative ou exclua. Alarmes disparados e timers concluídos exibem um banner de alerta no cartão e tocam um sinal sonoro suave via Web Audio quando **Tocar som de alerta** está ativado.
+- **Personalização**: Escolha a posição na coluna **Esquerda** ou **Direita** e ative ou desative o som de alerta. Estado e preferências sincronizam entre novas guias abertas via `localStorage`.
 
 ## Dados e validação
 

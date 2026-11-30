@@ -46,7 +46,7 @@
   });
   panel.addEventListener('close', () => gear.setAttribute('aria-expanded', 'false'));
 
-  const categories = ['weather', 'gmail', 'spotify', 'wallpaper', 'clock', 'calendar'];
+  const categories = ['weather', 'gmail', 'spotify', 'wallpaper', 'clock', 'calendar', 'timer'];
   let currentCategory = null;
 
   function showCategory(cat, direction = null) {
@@ -201,14 +201,18 @@
     const youtubeOn = Boolean(config?.youtube_enabled && config?.youtube_new_tab !== false);
     const clockCard = $('clock-card-widget');
     const calendar = $('calendar-widget');
+    const timer = $('timer-widget');
     const leftHost = $('widgets-left');
     const rightHost = $('widgets-right');
     const calendarVisible = Boolean(calendar && !calendar.hidden);
     const calendarOnLeft = calendarVisible && leftHost && calendar.parentNode === leftHost;
     const calendarOnRight = calendarVisible && (!leftHost || calendar.parentNode !== leftHost);
-    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !calendarOnLeft;
-    if (rightHost) rightHost.hidden = !gmailOn && !calendarOnRight;
-    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && (!clockCard || clockCard.hidden) && !calendarVisible;
+    const timerVisible = Boolean(timer && !timer.hidden);
+    const timerOnLeft = timerVisible && leftHost && timer.parentNode === leftHost;
+    const timerOnRight = timerVisible && (!leftHost || timer.parentNode !== leftHost);
+    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !calendarOnLeft && !timerOnLeft;
+    if (rightHost) rightHost.hidden = !gmailOn && !calendarOnRight && !timerOnRight;
+    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && (!clockCard || clockCard.hidden) && !calendarVisible && !timerVisible;
   }
   window.__sparkSyncWidgetsVisibility = syncWidgetsVisibility;
 

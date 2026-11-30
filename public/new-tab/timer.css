@@ -1,0 +1,498 @@
+/* Timer, Stopwatch & Alarm widget for the New Tab page. Uses .widget so Matte, Glass,
+   Liquid glass and Ice styles apply automatically. */
+#timer-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#timer-widget[hidden] {
+  display: none;
+}
+
+.timer-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.timer-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 6px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px !important;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.timer-tab:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.timer-tab[aria-selected="true"] {
+  background: var(--nt-accent) !important;
+  color: var(--nt-accent-fg) !important;
+  text-shadow: none;
+}
+
+.timer-tab-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  flex: none;
+}
+
+.timer-tab[aria-selected="true"] .timer-tab-dot {
+  background: var(--nt-accent-fg);
+}
+
+.timer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.timer-panel[hidden] {
+  display: none;
+}
+
+.timer-display {
+  text-align: center;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 0 2px;
+}
+
+.timer-display.is-stopwatch {
+  font-size: 30px;
+}
+
+.timer-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.timer-progress-bar {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--nt-accent);
+  transition: width 150ms linear;
+}
+
+.timer-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.timer-preset {
+  padding: 5px 2px !important;
+  border-radius: 8px !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.timer-custom-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.timer-unit-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.timer-unit-field:focus-within {
+  border-color: var(--nt-accent);
+  background: rgba(0, 0, 0, 0.40);
+}
+
+.timer-unit-field input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 !important;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.timer-unit-field input::-webkit-outer-spin-button,
+.timer-unit-field input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.timer-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.timer-controls button {
+  flex: 1;
+  min-height: 32px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.timer-primary-btn {
+  background: var(--nt-accent) !important;
+  border-color: var(--nt-accent) !important;
+  color: var(--nt-accent-fg) !important;
+  text-shadow: none;
+}
+
+.timer-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+/* Ringing alert banner */
+.timer-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--nt-accent) 22%, rgba(0, 0, 0, 0.28));
+  border: 1px solid var(--nt-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.timer-alert[hidden] {
+  display: none;
+}
+
+.timer-alert-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timer-alert-dismiss {
+  flex: none;
+  padding: 4px 10px !important;
+  border-radius: 7px !important;
+  background: var(--nt-accent) !important;
+  border-color: var(--nt-accent) !important;
+  color: var(--nt-accent-fg) !important;
+  font-size: 11px !important;
+  font-weight: 650;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+/* Stopwatch laps */
+.stopwatch-laps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 112px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.stopwatch-lap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stopwatch-lap-num {
+  color: rgba(255, 255, 255, 0.60);
+  font-weight: 600;
+}
+
+.stopwatch-lap-split {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Alarms */
+.alarm-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.alarm-time-input {
+  flex: none;
+  width: 84px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.alarm-label-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.alarm-label-input::placeholder {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.alarm-add-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  font-size: 17px !important;
+  font-weight: 600;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.alarm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 148px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.alarm-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.alarm-item.is-off {
+  opacity: 0.58;
+}
+
+.alarm-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.alarm-item-time {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.alarm-item-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alarm-item-toggle {
+  flex: none;
+}
+
+.alarm-item-delete {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 14px !important;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.alarm-item-delete:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff;
+}
+
+.alarm-empty {
+  margin: 0 !important;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+/* Settings panel options for Timer */
+#timer-options {
+  display: grid;
+  gap: 3px;
+}
+
+#timer-options .toggle {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* Liquid glass readability boost */
+html[data-window-style="glass"][data-glass-variant="liquid"] #timer-widget {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] .timer-tab {
+  color: rgba(255, 255, 255, 0.90);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] .alarm-item-label,
+html[data-window-style="glass"][data-glass-variant="liquid"] .alarm-empty,
+html[data-window-style="glass"][data-glass-variant="liquid"] .stopwatch-lap-num,
+html[data-window-style="glass"][data-glass-variant="liquid"] .stopwatch-lap-split {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+/* Light theme overrides */
+html[data-theme="light"] .timer-tabs {
+  background: rgba(0, 0, 0, 0.045);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+html[data-theme="light"] .timer-tab {
+  color: rgba(23, 23, 23, 0.72);
+}
+html[data-theme="light"] .timer-tab:hover {
+  color: #171717;
+  background: rgba(0, 0, 0, 0.06) !important;
+}
+html[data-theme="light"] .timer-progress-track {
+  background: rgba(0, 0, 0, 0.10);
+}
+html[data-theme="light"] .timer-unit-field {
+  border-color: rgba(0, 0, 0, 0.18);
+  background: rgba(255, 255, 255, 0.62);
+  color: rgba(23, 23, 23, 0.72);
+}
+html[data-theme="light"] .timer-unit-field:focus-within {
+  border-color: var(--nt-accent);
+  background: rgba(255, 255, 255, 0.85);
+}
+html[data-theme="light"] .timer-unit-field input {
+  color: #111111;
+}
+html[data-theme="light"] .stopwatch-lap {
+  background: rgba(0, 0, 0, 0.04);
+}
+html[data-theme="light"] .stopwatch-lap-num,
+html[data-theme="light"] .stopwatch-lap-split {
+  color: rgba(23, 23, 23, 0.65);
+}
+html[data-theme="light"] .alarm-time-input,
+html[data-theme="light"] .alarm-label-input {
+  border-color: rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.035);
+  color-scheme: light;
+}
+html[data-theme="light"] .alarm-label-input::placeholder {
+  color: rgba(23, 23, 23, 0.50);
+}
+html[data-theme="light"] .alarm-item {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+html[data-theme="light"] .alarm-item-label,
+html[data-theme="light"] .alarm-empty {
+  color: rgba(23, 23, 23, 0.65);
+}
+html[data-theme="light"] .alarm-item-delete {
+  color: rgba(23, 23, 23, 0.55);
+}
+html[data-theme="light"] .alarm-item-delete:hover {
+  background: rgba(0, 0, 0, 0.08) !important;
+  color: #171717;
+}
+html[data-theme="light"] #timer-options .toggle {
+  border-color: rgba(0, 0, 0, 0.09);
+  background: rgba(0, 0, 0, 0.025);
+}
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] #timer-widget {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.68);
+}
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .timer-tab,
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .alarm-item-label,
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] .alarm-empty {
+  color: rgba(15, 15, 18, 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-tab,
+  .timer-progress-bar {
+    transition: none;
+  }
+}

@@ -126,7 +126,7 @@ test('settings categories slide in, return to the menu and keep the panel layout
 
   const html=readFileSync('public/new-tab.html','utf8'),css=readFileSync('public/new-tab/widgets.css','utf8');
   const menu=html.match(/<nav class="settings-menu-list"[\s\S]*?<\/nav>/)?.[0]??'';
-  assert.equal([...menu.matchAll(/class="menu-item-icon"[^>]*><svg/g)].length,6);
+  assert.equal([...menu.matchAll(/class="menu-item-icon"[^>]*><svg/g)].length,7);
   assert.match(html,/id="settings-content"/);
   assert.match(css,/#settings-panel\s*\{[^}]*height:min\(520px, calc\(100vh - 90px\)\)/);
   assert.match(css,/#settings-panel:not\(\[open\]\)\s*\{\s*display:none/);
