@@ -10,9 +10,11 @@
 - Suporte nativo ao **Snap Layouts do Windows 11** ao passar o mouse sobre o botão de maximizar da janela.
 - Novo widget de **Calendário** para a Nova guia com navegação mensal, retorno rápido para **Hoje**, resumo do dia atual com os lembretes de hoje, diálogo ao clicar em qualquer data para adicionar/gerenciar lembretes locais com marcação de concluído, exibição opcional do número da semana (ISO), destaque de fins de semana, início da semana configurável (Domingo/Segunda) e posicionamento à direita ou à esquerda.
 - Novo widget de **Timer, cronômetro e alarme** para a Nova guia reunindo **Timer** regressivo (atalhos rápidos, duração personalizada e barra de progresso), **Cronômetro** (precisão em centésimos e registro de voltas) e **Alarmes** locais (horário, rótulo, ativar/desativar e sinal sonoro opcional via Web Audio), com sincronização entre guias e posicionamento à esquerda ou à direita.
+- Novo estilo de relógio **Medalhão**: um mostrador analógico inspirado nos relógios de meditação de jogos de fantasia. O anel de fora, com os medalhões de dia, entardecer, noite e amanhecer, dá uma volta a cada 24 horas, então o período atual fica sempre no topo. Ative em **Personalizar nova guia > Relógio > Estilo**.
 
 ## Melhorias
 
+- As opções do **Relógio** ficaram mais fáceis de usar: prévia ao vivo, cartões grandes de estilo, opções agrupadas em blocos que mostram só o que vale para o estilo escolhido e a opção marcada bem visível sobre qualquer plano de fundo.
 - **Configurações rápidas** não tem mais o título, sobrando mais espaço para as opções.
 - Os links do painel do WhatsApp que abririam uma nova janela, e antes não faziam nada, agora abrem em uma nova aba (o mesmo vale para os painéis do Discord e do ChatGPT).
 - O plano de fundo **Galaxy** parece muito mais uma galáxia de verdade: braços irregulares, aglomerados de estrelas, faixas de poeira mais suaves, um núcleo que brilha em vez de uma mancha branca chapada, paleta azulada própria e vista inclinada por padrão.

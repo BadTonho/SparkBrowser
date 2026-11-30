@@ -55,6 +55,8 @@ You can set a custom background image or looping video from your device through 
 
 The customizable clock widget provides local, offline time presentation on the new tab page:
 - **Enabled by Default**: Starts active and positioned centered in the lower area of the page below the recent shortcuts.
+- **Styles**: **Digital** (default) or **Medallion (24 h)**, an analog dial with hour, minute and optional second hands and a light arc between the hour and minute hands. Its toothed outer ring carries four medallions (day, sunset, night, dawn) and makes one turn every 24 hours: the day medallion is at the top at 12:00, sunset at 18:00, night at 00:00 and dawn at 06:00. The medallion of the current period (the one closest to the top) is lit and the others are dimmed, and all of them stay upright. **Show digital time** adds or removes the written time below the dial. The artwork is original SVG drawn by `public/new-tab/clock-dial.js`; if it cannot be drawn, the digital time is shown and the error is logged.
+- **Settings Screen**: A live preview, then the **Style**, **Text**, **Position** and **Show** blocks. Only the options that apply are listed (the font and format are hidden for a medallion without digital time). In the centered panel the preview stays at the left while the options scroll.
 - **Position Options**: Selectable via the Clock settings category:
   - **Bottom (centered)** (default): Spacious display positioned below recent shortcuts.
   - **Above search**: Center dashboard style prominent time display above the search form.

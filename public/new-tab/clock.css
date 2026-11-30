@@ -152,3 +152,19 @@ html[data-theme="light"] body:not(.has-wallpaper) .clock-card {
   border-color: rgba(0, 0, 0, 0.08);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
+
+/* Medallion (analog) style */
+.clock-dial { flex:none; aspect-ratio:1; max-width:100%; }
+.clock-dial-art { display:block; width:100%; height:100%; overflow:visible; }
+.clock-bottom .clock-dial { width:clamp(180px, 32vh, 270px); }
+.clock-top .clock-dial { width:clamp(170px, 30vh, 250px); }
+.clock-card .clock-dial { width:168px; margin:10px auto 6px; }
+.clock-preview .clock-dial { width:190px; margin:2px 0; }
+
+/* The written time is secondary below the dial. */
+.clock-widget.clock-style-medallion .clock-time { margin:6px 0 0; font-size:26px; font-weight:500; }
+.clock-card.clock-style-medallion { align-items:stretch; text-align:center; }
+.clock-card.clock-style-medallion :is(.clock-date, .clock-greeting) { text-align:center; }
+.clock-widget.clock-style-medallion.clock-card .clock-time { font-size:20px; }
+
+body.has-wallpaper :is(.clock-top, .clock-bottom) .clock-dial-art { filter:drop-shadow(0 3px 12px rgba(0, 0, 0, 0.65)); }

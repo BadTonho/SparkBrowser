@@ -44,6 +44,7 @@ function createClockFixture(initialStorage = {}) {
     setAttribute(k, v) { this.attributes[k] = v; }
     getAttribute(k) { return this.attributes[k]; }
     click() { this.listeners.click?.({ target: this }); }
+    appendChild(child) { this.children.push(child); return child; }
   }
 
   const nodes = new Map();
@@ -59,6 +60,7 @@ function createClockFixture(initialStorage = {}) {
     readyState: 'complete',
     body: new ElementNode('body'),
     getElementById: id => nodes.get(id) ?? null,
+    createElementNS: (_namespace, tag) => new ElementNode(tag),
     querySelectorAll: selector => {
       if (selector === '.clock-widget') {
         return [
@@ -100,6 +102,7 @@ function createClockFixture(initialStorage = {}) {
     }
   };
 
+  runInNewContext(readFileSync('public/new-tab/clock-dial.js', 'utf8'), context);
   runInNewContext(readFileSync('public/new-tab/clock.js', 'utf8'), context);
 
   const labels = JSON.parse(readFileSync('src/lib/i18n/catalogs/pt-BR/newtab.json', 'utf8'));
@@ -198,4 +201,122 @@ test('clock synchronizes from storage event in another tab', () => {
   }
 
   assert.equal(f.nodes.get('clock-bottom-time').textContent, '2:30 PM');
+});
+
+// Every node of the drawn dial that has the given class.
+function dialPart(f, host, name) {
+  const pending = [...f.nodes.get(host).children];
+  while (pending.length) {
+    const node = pending.shift();
+    if (node.attributes.class?.split(' ').includes(name)) return node;
+    pending.push(...node.children);
+  }
+  return null;
+}
+
+function choose(f, id, value) {
+  const node = f.nodes.get(id);
+  if (typeof value === 'boolean') node.checked = value;
+  else node.value = value;
+  node.listeners.change?.({ target: node });
+}
+
+test('the medallion ring turns once a day, bringing each period to the top', () => {
+  const { angles } = createClockFixture().window.__sparkClockDial;
+  const ring = hour => angles(new Date(2026, 10, 5, hour, 0, 0), false).ring;
+
+  // The medallions sit at 0 (day), 90 (sunset), 180 (night) and 270 (dawn) degrees on the ring.
+  for (const [hour, medallion] of [[12, 0], [18, 90], [0, 180], [6, 270]]) {
+    assert.equal((ring(hour) + medallion) % 360, 0, `${hour}:00`);
+  }
+});
+
+test('the medallion hands follow the time and the seconds toggle', () => {
+  const { angles, arcPath } = createClockFixture().window.__sparkClockDial;
+  const now = new Date(2026, 10, 5, 14, 30, 45);
+
+  assert.deepEqual({ ...angles(now, false) }, { ring: 322.5, hour: 75, minute: 180, second: 270 });
+  assert.equal(angles(now, true).minute, 184.5);
+  assert.equal(arcPath(90, 90), '');
+  assert.match(arcPath(75, 180), / 0 0 1 /);
+  assert.match(arcPath(180, 75), / 0 1 1 /);
+});
+
+test('medallion style draws an upright dial in place of the digital-only clock', () => {
+  const f = createClockFixture();
+  assert.equal(f.nodes.get('clock-bottom-dial').hidden, true);
+
+  choose(f, 'clock-style', 'medallion');
+
+  const dial = f.nodes.get('clock-bottom-dial');
+  assert.equal(f.storage.get('spark_clock_style'), 'medallion');
+  assert.equal(dial.hidden, false);
+  assert.equal(dial.attributes.role, 'img');
+  assert.equal(dial.attributes['aria-label'], '14:30');
+  assert.equal(dialPart(f, 'clock-bottom-dial', 'clock-dial-ring').attributes.transform, 'rotate(322.5)');
+  assert.equal(dialPart(f, 'clock-bottom-dial', 'clock-dial-night').attributes.transform, 'rotate(180) translate(0 -126) rotate(-502.5)');
+  assert.equal(dialPart(f, 'clock-bottom-dial', 'clock-dial-second').attributes.visibility, 'hidden');
+  // At 14:30 it is still the day period.
+  assert.equal(dialPart(f, 'clock-bottom-dial', 'clock-dial-day').attributes.opacity, '1');
+  assert.equal(dialPart(f, 'clock-bottom-dial', 'clock-dial-night').attributes.opacity, '0.62');
+  assert.equal(f.nodes.get('clock-bottom-widget').classList.contains('clock-style-medallion'), true);
+  assert.equal(f.nodes.get('clock-bottom-time').hidden, false);
+
+  // Redrawing reuses the same drawing.
+  choose(f, 'clock-seconds', true);
+  assert.equal(dial.children.length, 1);
+  assert.equal(dialPart(f, 'clock-bottom-dial', 'clock-dial-second').attributes.visibility, 'visible');
+
+  choose(f, 'clock-style', 'digital');
+  assert.equal(dial.hidden, true);
+  assert.equal(f.nodes.get('clock-bottom-widget').classList.contains('clock-style-medallion'), false);
+});
+
+test('options that do not apply to the chosen style stay hidden', () => {
+  const f = createClockFixture();
+  const row = f.nodes.get('clock-dial-time-row');
+  const textGroup = f.nodes.get('clock-text-group');
+  assert.equal(row.hidden, true);
+  assert.equal(textGroup.hidden, false);
+
+  choose(f, 'clock-style', 'medallion');
+  assert.equal(row.hidden, false);
+  assert.equal(textGroup.hidden, false);
+
+  choose(f, 'clock-dial-time', false);
+  assert.equal(f.storage.get('spark_clock_dial_time'), 'false');
+  assert.equal(textGroup.hidden, true);
+  assert.equal(f.nodes.get('clock-bottom-time').hidden, true);
+
+  // The saved choice does not hide the time of the digital style.
+  choose(f, 'clock-style', 'digital');
+  assert.equal(textGroup.hidden, false);
+  assert.equal(f.nodes.get('clock-bottom-time').hidden, false);
+});
+
+test('the settings preview follows the clock options', () => {
+  const f = createClockFixture({ spark_clock_position: 'card' });
+  assert.equal(f.nodes.get('clock-preview-time').textContent, '14:30');
+
+  choose(f, 'clock-format', '12h');
+  choose(f, 'clock-style', 'medallion');
+  choose(f, 'clock-font', 'serif');
+
+  assert.equal(f.nodes.get('clock-preview-time').textContent, '2:30 PM');
+  assert.equal(f.nodes.get('clock-preview-dial').hidden, false);
+  assert.equal(f.nodes.get('clock-card-dial').hidden, false);
+});
+
+test('a dial that cannot be drawn falls back to the digital time and is logged', () => {
+  const f = createClockFixture();
+  const logged = [];
+  f.window.__sparkLogIgnored = error => logged.push(error);
+  f.window.__sparkClockDial.render = () => { throw new Error('boom'); };
+
+  choose(f, 'clock-dial-time', false);
+  choose(f, 'clock-style', 'medallion');
+
+  assert.equal(f.nodes.get('clock-bottom-dial').hidden, true);
+  assert.equal(f.nodes.get('clock-bottom-time').hidden, false);
+  assert.ok(logged.length > 0);
 });

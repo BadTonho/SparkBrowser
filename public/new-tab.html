@@ -35,8 +35,10 @@
   <link rel="stylesheet" href="/new-tab/calendar.css">
   <link rel="stylesheet" href="/new-tab/timer.css">
   <link rel="stylesheet" href="/new-tab/choice-picker.css">
+  <link rel="stylesheet" href="/new-tab/clock-settings.css">
   <link rel="stylesheet" href="/new-tab/window-surface.css">
   <script src="/new-tab/settings-layout.js" defer></script>
+  <script src="/new-tab/clock-dial.js" defer></script>
   <script src="/new-tab/clock.js" defer></script>
   <script src="/new-tab/calendar.js" defer></script>
   <script src="/new-tab/timer.js" defer></script>
@@ -54,6 +56,7 @@
     <section id="clock-card-widget" class="widget clock-widget clock-card" aria-labelledby="clock-card-heading" hidden>
       <div class="widget-heading"><h2 id="clock-card-heading" data-label="clock"></h2></div>
       <p id="clock-card-greeting" class="clock-greeting" hidden></p>
+      <div id="clock-card-dial" class="clock-dial" hidden></div>
       <div id="clock-card-time" class="clock-time" aria-live="off"></div>
       <p id="clock-card-date" class="clock-date"></p>
     </section>
@@ -239,6 +242,7 @@
     <section class="content" aria-label="Search">
       <section id="clock-top-widget" class="clock-widget clock-top" aria-label="Clock" hidden>
         <p id="clock-top-greeting" class="clock-greeting" hidden></p>
+        <div id="clock-top-dial" class="clock-dial" hidden></div>
         <div id="clock-top-time" class="clock-time" aria-live="off"></div>
         <p id="clock-top-date" class="clock-date"></p>
       </section>
@@ -258,6 +262,7 @@
       <div id="error" role="status" hidden><span id="error-text"></span> <button id="retry" type="button">Try again</button></div>
       <section id="clock-bottom-widget" class="clock-widget clock-bottom" aria-label="Clock" hidden>
         <p id="clock-bottom-greeting" class="clock-greeting" hidden></p>
+        <div id="clock-bottom-dial" class="clock-dial" hidden></div>
         <div id="clock-bottom-time" class="clock-time" aria-live="off"></div>
         <p id="clock-bottom-date" class="clock-date"></p>
       </section>
@@ -532,28 +537,70 @@
     <section id="clock-section" class="settings-view" aria-labelledby="settings-heading" hidden>
       <label class="toggle"><span data-label="showClock"></span><input id="clock-enabled" type="checkbox"></label>
       <div id="clock-options" hidden>
-        <label for="clock-font" data-label="clockFont"></label>
-        <select id="clock-font" data-choice="font">
-          <option value="system" data-label="clockFontSystem"></option>
-          <option value="monospace" data-label="clockFontMonospace"></option>
-          <option value="serif" data-label="clockFontSerif"></option>
-          <option value="rounded" data-label="clockFontRounded"></option>
-          <option value="display" data-label="clockFontDisplay"></option>
-        </select>
-        <label for="clock-format" data-label="clockFormat"></label>
-        <select id="clock-format" data-choice="segmented">
-          <option value="24h" data-label="clockFormat24"></option>
-          <option value="12h" data-label="clockFormat12"></option>
-        </select>
-        <label for="clock-position" data-label="clockPosition"></label>
-        <select id="clock-position" data-choice="segmented">
-          <option value="bottom" data-label="clockPositionBottom"></option>
-          <option value="top" data-label="clockPositionTop"></option>
-          <option value="card" data-label="clockPositionCard"></option>
-        </select>
-        <label class="toggle"><span data-label="clockShowSeconds"></span><input id="clock-seconds" type="checkbox"></label>
-        <label class="toggle"><span data-label="clockShowDate"></span><input id="clock-date" type="checkbox"></label>
-        <label class="toggle"><span data-label="clockShowGreeting"></span><input id="clock-greeting" type="checkbox"></label>
+        <div class="clock-preview-pane">
+          <h3 class="clock-group-title" data-label="clockPreview"></h3>
+          <div id="clock-preview" class="clock-widget clock-preview">
+            <p id="clock-preview-greeting" class="clock-greeting" hidden></p>
+            <div id="clock-preview-dial" class="clock-dial" hidden></div>
+            <div id="clock-preview-time" class="clock-time" aria-live="off"></div>
+            <p id="clock-preview-date" class="clock-date"></p>
+          </div>
+        </div>
+        <div class="clock-groups">
+          <div class="clock-group">
+            <label for="clock-style" class="clock-group-title" data-label="clockStyle"></label>
+            <select id="clock-style" data-choice="clock-style" data-choice-sample="clock-style-sample">
+              <option value="digital" data-label="clockStyleDigital"></option>
+              <option value="medallion" data-label="clockStyleMedallion"></option>
+            </select>
+            <template id="clock-style-sample">
+              <span class="clock-style-sample" aria-hidden="true">
+                <span class="clock-style-sample-digital">14:30</span>
+                <svg class="clock-style-sample-medallion" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor">
+                  <circle cx="32" cy="32" r="19" stroke-width="3"/>
+                  <circle cx="32" cy="32" r="22" stroke-width="2" stroke-dasharray="2 3.76"/>
+                  <circle cx="32" cy="8" r="6.5" fill="#f4f1e4" stroke="none"/>
+                  <circle cx="56" cy="32" r="6.5" fill="#e0904a" stroke="none"/>
+                  <circle cx="32" cy="56" r="6.5" fill="#3b5080" stroke="none"/>
+                  <circle cx="8" cy="32" r="6.5" fill="#8794a1" stroke="none"/>
+                  <path d="M32 32 22 27M32 32l-4 9" stroke-width="2.2" stroke-linecap="round"/>
+                  <circle cx="32" cy="32" r="2.5" fill="currentColor" stroke="none"/>
+                </svg>
+              </span>
+            </template>
+          </div>
+          <div id="clock-text-group" class="clock-group">
+            <h3 class="clock-group-title" data-label="clockGroupText"></h3>
+            <label for="clock-font" data-label="clockFont"></label>
+            <select id="clock-font" data-choice="font">
+              <option value="system" data-label="clockFontSystem"></option>
+              <option value="monospace" data-label="clockFontMonospace"></option>
+              <option value="serif" data-label="clockFontSerif"></option>
+              <option value="rounded" data-label="clockFontRounded"></option>
+              <option value="display" data-label="clockFontDisplay"></option>
+            </select>
+            <label for="clock-format" data-label="clockFormat"></label>
+            <select id="clock-format" data-choice="segmented">
+              <option value="24h" data-label="clockFormat24"></option>
+              <option value="12h" data-label="clockFormat12"></option>
+            </select>
+          </div>
+          <div class="clock-group">
+            <label for="clock-position" class="clock-group-title" data-label="clockPosition"></label>
+            <select id="clock-position" data-choice="segmented">
+              <option value="bottom" data-label="clockPositionBottom"></option>
+              <option value="top" data-label="clockPositionTop"></option>
+              <option value="card" data-label="clockPositionCard"></option>
+            </select>
+          </div>
+          <div class="clock-group">
+            <h3 class="clock-group-title" data-label="clockGroupShow"></h3>
+            <label class="toggle"><span data-label="clockShowSeconds"></span><input id="clock-seconds" type="checkbox"></label>
+            <label id="clock-dial-time-row" class="toggle" hidden><span data-label="clockShowDialTime"></span><input id="clock-dial-time" type="checkbox"></label>
+            <label class="toggle"><span data-label="clockShowDate"></span><input id="clock-date" type="checkbox"></label>
+            <label class="toggle"><span data-label="clockShowGreeting"></span><input id="clock-greeting" type="checkbox"></label>
+          </div>
+        </div>
       </div>
     </section>
     <section id="calendar-section" class="settings-view" aria-labelledby="settings-heading" hidden>

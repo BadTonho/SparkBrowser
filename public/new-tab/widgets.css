@@ -57,8 +57,6 @@ dialog input:focus-visible,dialog select:focus-visible { outline:2px solid var(-
 #city-results button { padding:9px 10px; text-align:left; }
 #gmail-options > p,
 #wallpaper-options > p { line-height:1.55; }
-#clock-options { display:grid; gap:3px; }
-#clock-options .toggle { min-height:42px; padding:0 10px; border:1px solid rgba(255, 255, 255, 0.07); border-radius:9px; background:rgba(255, 255, 255, 0.025); }
 #settings-status,#city-status,#weather-status,#gmail-status,#gmail-config-status { color:#a3a3a3; font-size:12px; }
 .weather-temperature { display:flex; align-items:center; gap:10px; margin:12px 0; font-size:32px; }
 .weather-symbol { width:32px; height:32px; }
@@ -146,8 +144,7 @@ html[data-theme="light"] .toggle input::before { background:#737373; }
 html[data-theme="light"] .toggle input:checked { border-color:var(--nt-accent); background:var(--nt-accent); }
 html[data-theme="light"] .toggle input:checked::before { background:var(--nt-accent-fg); }
 html[data-theme="light"] .toggle input:focus-visible { outline-color:var(--nt-focus-ring); }
-html[data-theme="light"] .settings-view > .toggle,
-html[data-theme="light"] #clock-options .toggle {
+html[data-theme="light"] .settings-view > .toggle {
   border-color:rgba(0, 0, 0, 0.09);
   background:rgba(0, 0, 0, 0.025);
 }
@@ -177,10 +174,6 @@ html[data-theme="light"] .settings-view button:not(.icon-button) {
 html[data-theme="light"] .settings-view button:not(.icon-button):hover {
   background: rgba(0, 0, 0, 0.07);
   border-color: rgba(0, 0, 0, 0.18);
-}
-
-html[data-theme="light"] #clock-options .toggle + .toggle {
-  border-color: rgba(0, 0, 0, 0.08);
 }
 
 html[data-theme="light"] #settings-status,

@@ -2,6 +2,7 @@
   const $ = id => document.getElementById(id);
   const FONTS = ['system', 'monospace', 'serif', 'rounded', 'display'];
   const POSITIONS = ['bottom', 'top', 'card'];
+  const STYLES = ['digital', 'medallion'];
 
   let labels = {};
   let language = 'en';
@@ -35,7 +36,11 @@
     const showDate = getStorage('spark_clock_date', 'true') === 'true';
     const showGreeting = getStorage('spark_clock_greeting', 'false') === 'true';
 
-    return { enabled, font, format, position, seconds, showDate, showGreeting };
+    const rawStyle = getStorage('spark_clock_style', 'digital');
+    const style = STYLES.includes(rawStyle) ? rawStyle : 'digital';
+    const dialTime = getStorage('spark_clock_dial_time', 'true') === 'true';
+
+    return { enabled, style, font, format, position, seconds, dialTime, showDate, showGreeting };
   }
 
   function getGreeting(hour) {
@@ -85,13 +90,46 @@
     }
   }
 
+  function drawDial(host, now, config, label) {
+    try {
+      window.__sparkClockDial.render(host, { now, showSeconds: config.seconds, label });
+      return true;
+    } catch (error) {
+      window.__sparkLogIgnored?.(error);
+      return false;
+    }
+  }
+
+  // Fills one copy of the clock: a position on the page or the settings preview.
+  function fillClock(prefix, widget, config, now) {
+    const timeEl = $(`${prefix}-time`);
+    const dateEl = $(`${prefix}-date`);
+    const greetingEl = $(`${prefix}-greeting`);
+    const dialEl = $(`${prefix}-dial`);
+    const timeStr = formatTime(now, config.format, config.seconds);
+
+    // If the dial cannot be drawn, the digital time takes its place.
+    const medallion = config.style === 'medallion' && Boolean(dialEl) && drawDial(dialEl, now, config, timeStr);
+    if (dialEl) dialEl.hidden = !medallion;
+    widget.classList[medallion ? 'add' : 'remove']('clock-style-medallion');
+
+    if (timeEl) {
+      timeEl.textContent = timeStr;
+      timeEl.hidden = medallion && !config.dialTime;
+    }
+    if (dateEl) {
+      dateEl.textContent = config.showDate ? formatDate(now, language) : '';
+      dateEl.hidden = !config.showDate;
+    }
+    if (greetingEl) {
+      greetingEl.textContent = config.showGreeting ? getGreeting(now.getHours()) : '';
+      greetingEl.hidden = !config.showGreeting;
+    }
+  }
+
   function updateClockDisplay() {
     const config = getConfig();
     const now = new Date();
-
-    const timeStr = formatTime(now, config.format, config.seconds);
-    const dateStr = config.showDate ? formatDate(now, language) : '';
-    const greetingStr = config.showGreeting ? getGreeting(now.getHours()) : '';
 
     const bottomWidget = $('clock-bottom-widget');
     const topWidget = $('clock-top-widget');
@@ -128,20 +166,11 @@
 
     if (activeWidget) {
       activeWidget.hidden = false;
-      const timeEl = $(`${activePrefix}-time`);
-      const dateEl = $(`${activePrefix}-date`);
-      const greetingEl = $(`${activePrefix}-greeting`);
-
-      if (timeEl) timeEl.textContent = timeStr;
-      if (dateEl) {
-        dateEl.textContent = dateStr;
-        dateEl.hidden = !config.showDate;
-      }
-      if (greetingEl) {
-        greetingEl.textContent = greetingStr;
-        greetingEl.hidden = !config.showGreeting;
-      }
+      fillClock(activePrefix, activeWidget, config, now);
     }
+
+    const preview = $('clock-preview');
+    if (preview) fillClock('clock-preview', preview, config, now);
   }
 
   function scheduleNextTick() {
@@ -182,6 +211,11 @@
     const secondsInput = $('clock-seconds');
     const dateInput = $('clock-date');
     const greetingInput = $('clock-greeting');
+    const styleInput = $('clock-style');
+    const dialTimeInput = $('clock-dial-time');
+    const dialTimeRow = $('clock-dial-time-row');
+    const textGroup = $('clock-text-group');
+    const medallion = config.style === 'medallion';
 
     if (enabledInput) enabledInput.checked = config.enabled;
     if (optionsWrap) optionsWrap.hidden = !config.enabled;
@@ -191,6 +225,10 @@
     if (secondsInput) secondsInput.checked = config.seconds;
     if (dateInput) dateInput.checked = config.showDate;
     if (greetingInput) greetingInput.checked = config.showGreeting;
+    if (styleInput) styleInput.value = config.style;
+    if (dialTimeInput) dialTimeInput.checked = config.dialTime;
+    if (dialTimeRow) dialTimeRow.hidden = !medallion;
+    if (textGroup) textGroup.hidden = medallion && !config.dialTime;
     window.__sparkChoicePickers?.sync();
   }
 
@@ -203,6 +241,20 @@
   function bindEvents() {
     $('clock-enabled')?.addEventListener('change', event => {
       setStorage('spark_clock_enabled', event.target.checked ? 'true' : 'false');
+      syncControls();
+      scheduleNextTick();
+      notifyUpdated();
+    });
+
+    $('clock-style')?.addEventListener('change', event => {
+      setStorage('spark_clock_style', event.target.value);
+      syncControls();
+      scheduleNextTick();
+      notifyUpdated();
+    });
+
+    $('clock-dial-time')?.addEventListener('change', event => {
+      setStorage('spark_clock_dial_time', event.target.checked ? 'true' : 'false');
       syncControls();
       scheduleNextTick();
       notifyUpdated();

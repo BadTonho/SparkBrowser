@@ -1,0 +1,54 @@
+/* Customize new tab > Clock: live preview and grouped options. Every rule is scoped by #clock-section, whose id
+   also lets the selected choice win over the generic `.settings-view button` rule in widgets.css. */
+#clock-options { display:grid; gap:14px; }
+.clock-groups { display:grid; align-content:start; gap:12px; min-width:0; }
+#clock-section .clock-group,
+#clock-section .clock-preview-pane { min-width:0; padding:14px; border:1px solid rgba(255, 255, 255, 0.12); border-radius:14px; background:rgba(0, 0, 0, 0.28); }
+#settings-content #clock-section .clock-group-title { display:block; margin:0 0 10px; color:#f4f4f5; font-size:13px; font-weight:700; letter-spacing:.2px; }
+#clock-section .clock-group label:not(.toggle, .clock-group-title) { margin:12px 0 6px; color:#d4d4d8; font-size:11.5px; }
+#clock-section .clock-group h3 + label:not(.toggle) { margin-top:0; }
+
+#clock-section .choice { border:1px solid rgba(255, 255, 255, 0.14); background:rgba(255, 255, 255, 0.06); color:#e4e4e7; }
+#clock-section .choice:hover:not(:disabled) { border-color:rgba(255, 255, 255, 0.34); background:rgba(255, 255, 255, 0.12); }
+#clock-section .choice[aria-checked="true"] { border-color:var(--nt-accent); background:var(--nt-selected-bg); box-shadow:inset 0 0 0 1px var(--nt-accent); color:#fff; }
+#clock-section .choice:focus-visible { outline:2px solid var(--nt-focus-ring); outline-offset:2px; }
+#clock-section .choice-font { grid-template-columns:repeat(auto-fill, minmax(116px, 1fr)); }
+#clock-section .choice-font .choice-label { opacity:1; }
+
+/* Style cards: a miniature of each style above its name. */
+#clock-section .choice-clock-style { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+#clock-section .choice-clock-style .choice { flex-direction:column; justify-content:center; gap:8px; min-height:118px; padding:12px 8px; text-align:center; }
+.clock-style-sample { display:grid; place-items:center; height:68px; }
+.clock-style-sample-digital { font-size:34px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
+.choice[data-value="digital"] .clock-style-sample-medallion,
+.choice[data-value="medallion"] .clock-style-sample-digital { display:none; }
+
+#clock-section .clock-group .toggle { min-height:42px; margin:0; padding:0 2px; border:0; border-radius:0; background:transparent; color:#f4f4f5; font-size:12.5px; }
+#clock-section .clock-group .toggle ~ .toggle { border-top:1px solid rgba(255, 255, 255, 0.1); }
+
+.clock-preview { gap:2px; min-height:150px; padding:6px 4px; color:#f4f4f5; }
+.clock-preview .clock-time { font-size:42px; font-weight:300; line-height:1.1; }
+#clock-section .clock-preview p { margin:2px 0; text-align:center; }
+.clock-preview :is(.clock-date, .clock-greeting) { color:inherit; }
+.clock-preview .clock-date { font-size:12px; opacity:.85; text-transform:capitalize; }
+.clock-preview .clock-greeting { font-size:13.5px; font-weight:500; }
+
+/* Centered panel: the preview stays in view at the left while the options scroll. */
+#settings-panel[data-layout="center"] #clock-options { grid-template-columns:minmax(240px, 340px) minmax(0, 1fr); align-items:start; gap:16px; }
+#settings-panel[data-layout="center"] #clock-options > .clock-preview-pane { position:sticky; top:0; }
+@media (max-width:760px) {
+  #settings-panel[data-layout="center"] #clock-options { grid-template-columns:minmax(0, 1fr); }
+  #settings-panel[data-layout="center"] #clock-options > .clock-preview-pane { position:static; }
+}
+
+html[data-theme="light"] #clock-section .clock-group,
+html[data-theme="light"] #clock-section .clock-preview-pane { border-color:rgba(0, 0, 0, 0.12); background:rgba(255, 255, 255, 0.72); }
+html[data-theme="light"] #settings-content #clock-section .clock-group-title,
+html[data-theme="light"] #clock-section .clock-group .toggle { color:#18181b; }
+html[data-theme="light"] #clock-section .clock-group label:not(.toggle, .clock-group-title) { color:#3f3f46; }
+html[data-theme="light"] #clock-section .clock-group .toggle ~ .toggle { border-top-color:rgba(0, 0, 0, 0.1); }
+html[data-theme="light"] #clock-section .choice { border-color:rgba(0, 0, 0, 0.14); background:rgba(0, 0, 0, 0.04); color:#27272a; }
+html[data-theme="light"] #clock-section .choice:hover:not(:disabled) { border-color:rgba(0, 0, 0, 0.3); background:rgba(0, 0, 0, 0.08); }
+html[data-theme="light"] #clock-section .choice[aria-checked="true"] { border-color:var(--nt-accent); background:var(--nt-selected-bg); color:#111; }
+html[data-theme="light"] #clock-section .clock-preview,
+html[data-theme="light"] body #clock-section .clock-preview :is(.clock-time, .clock-date, .clock-greeting) { color:#18181b; }
