@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="/new-tab/clock-settings.css">
   <link rel="stylesheet" href="/new-tab/window-surface.css">
   <script src="/new-tab/settings-layout.js" defer></script>
+  <script src="/new-tab/shortcuts.js" defer></script>
   <script src="/new-tab/clock-dial.js" defer></script>
   <script src="/new-tab/clock.js" defer></script>
   <script src="/new-tab/calendar.js" defer></script>
@@ -394,6 +395,11 @@
           <span class="menu-item-label" data-label="timer"></span>
           <span class="menu-item-chevron" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
         </button>
+        <button id="menu-item-shortcuts" type="button" class="settings-menu-item" data-category="shortcuts" role="menuitem">
+          <span class="menu-item-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span>
+          <span class="menu-item-label" data-label="shortcuts"></span>
+          <span class="menu-item-chevron" aria-hidden="true">›</span>
+        </button>
       </nav>
       <div id="settings-layout-field">
         <fieldset id="settings-layout" class="segmented">
@@ -602,6 +608,15 @@
           </div>
         </div>
       </div>
+    </section>
+    <section id="shortcuts-section" class="settings-view" aria-labelledby="settings-heading" hidden>
+      <label for="shortcuts-source" data-label="shortcutsSource"></label>
+      <select id="shortcuts-source" data-choice="segmented">
+        <option value="history" data-label="shortcutsHistory"></option>
+        <option value="favorites" data-label="shortcutsFavorites"></option>
+        <option value="off" data-label="shortcutsOff"></option>
+      </select>
+      <p class="settings-note" data-label="shortcutsHint"></p>
     </section>
     <section id="calendar-section" class="settings-view" aria-labelledby="settings-heading" hidden>
       <label class="toggle"><span data-label="showCalendar"></span><input id="calendar-enabled" type="checkbox"></label>

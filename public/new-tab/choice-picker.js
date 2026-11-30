@@ -6,6 +6,9 @@
 //  - data-choice-sample: clone the supplied template into each option and expose its value for styling.
 (() => {
   const ICONS = {
+    'shortcuts-source:history': '<circle cx="14" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M14 5.5V10l3 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    'shortcuts-source:favorites': '<path d="m14 2 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+    'shortcuts-source:off': '<circle cx="14" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m8.5 15.5 11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
     'clock-position:bottom': '<rect x="1" y="1" width="26" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="8" y="6" width="12" height="3" rx="1.5" fill="currentColor" opacity=".45"/><rect x="9" y="12" width="10" height="4" rx="1" fill="currentColor" opacity=".8"/>',
     'clock-position:top': '<rect x="1" y="1" width="26" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="4" width="10" height="4" rx="1" fill="currentColor" opacity=".8"/><rect x="8" y="11" width="12" height="3" rx="1.5" fill="currentColor" opacity=".45"/>',
     'clock-position:card': '<rect x="1" y="1" width="26" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="3.5" y="3.5" width="8" height="6" rx="1.5" fill="currentColor" opacity=".8"/><rect x="8" y="13" width="12" height="3" rx="1.5" fill="currentColor" opacity=".45"/>',

@@ -46,7 +46,7 @@
   });
   panel.addEventListener('close', () => gear.setAttribute('aria-expanded', 'false'));
 
-  const categories = ['weather', 'gmail', 'spotify', 'discord', 'wallpaper', 'clock', 'calendar', 'timer'];
+  const categories = ['weather', 'gmail', 'spotify', 'discord', 'wallpaper', 'clock', 'calendar', 'timer', 'shortcuts'];
   let currentCategory = null;
 
   function showCategory(cat, direction = null) {

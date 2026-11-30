@@ -11,6 +11,7 @@
 - Novo widget de **Calendário** para a Nova guia com navegação mensal, retorno rápido para **Hoje**, resumo do dia atual com os lembretes de hoje, diálogo ao clicar em qualquer data para adicionar/gerenciar lembretes locais com marcação de concluído, exibição opcional do número da semana (ISO), destaque de fins de semana, início da semana configurável (Domingo/Segunda) e posicionamento à direita ou à esquerda.
 - Novo widget de **Timer, cronômetro e alarme** para a Nova guia reunindo **Timer** regressivo (atalhos rápidos, duração personalizada e barra de progresso), **Cronômetro** (precisão em centésimos e registro de voltas) e **Alarmes** locais (horário, rótulo, ativar/desativar e sinal sonoro opcional via Web Audio), com sincronização entre guias e posicionamento à esquerda ou à direita.
 - Novo estilo de relógio **Medalhão**: um mostrador analógico inspirado nos relógios de meditação de jogos de fantasia. O anel de fora, com os medalhões de dia, entardecer, noite e amanhecer, dá uma volta a cada 24 horas, então o período atual fica sempre no topo. Ative em **Personalizar nova guia > Relógio > Estilo**.
+- Escolha o que os cartões abaixo da busca da nova guia mostram, em **Personalizar nova guia > Atalhos**: o **Histórico** (como antes), os **Favoritos** (até dez) ou **Desligado** para escondê-los.
 
 ## Melhorias
 

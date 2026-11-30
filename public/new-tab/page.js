@@ -79,6 +79,8 @@
   applyWindowSurface();
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', event => {
+      // Another new tab changed what the cards show.
+      if (event.key === 'spark_shortcuts_source') window.dispatchEvent(new CustomEvent('spark-shortcuts-updated', { detail: null }));
       if (event.key === 'spark_theme_mode') applyTheme();
       if (event.key === 'spark_color_palette' || event.key === 'spark_custom_palette_color') applyPalette();
       if (event.key === null || SURFACE_KEYS.has(event.key)) applyWindowSurface();
@@ -88,6 +90,60 @@
   const recent = document.querySelector('#recent');
   let focused = false;
   const send = detail => window.dispatchEvent(new CustomEvent('spark-new-tab-action', { detail }));
+  // What the cards below the search show, chosen in Customize new tab > Shortcuts.
+  const SHORTCUT_SOURCES = ['history', 'favorites', 'off'];
+  const shortcutSource = () => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_shortcuts_source') : null;
+      return SHORTCUT_SOURCES.includes(saved) ? saved : 'history';
+    } catch (error) { window.__sparkLogIgnored?.(error); return 'history'; }
+  };
+  let latest = null;
+  const renderShortcuts = () => {
+    if (!latest) return;
+    const { labels, sites, favorites, error } = latest;
+    const source = shortcutSource();
+    const fromFavorites = source === 'favorites';
+    const off = source === 'off';
+    const items = off ? [] : (fromFavorites ? favorites : sites) ?? [];
+    // `null` favorites mean they could not be read; older payloads have none at all.
+    const failed = !off && (fromFavorites ? favorites === null : Boolean(error));
+    recent.hidden = off;
+    recent.setAttribute('aria-label', labels[fromFavorites ? 'newtab.favorites' : 'newtab.recent']);
+    const empty = document.querySelector('#empty');
+    empty.textContent = labels[fromFavorites ? 'newtab.empty_favorites' : 'newtab.empty'];
+    empty.hidden = off || failed || items.length > 0;
+    document.querySelector('#error-text').textContent = labels[fromFavorites ? 'newtab.error_favorites' : 'newtab.error'];
+    document.querySelector('#error').hidden = !failed;
+    document.querySelector('#retry').textContent = labels['newtab.retry'];
+    // Retain existing controls when content is unchanged: updates must preserve keyboard focus.
+    const key = JSON.stringify([source, items]);
+    if (recent.dataset.key === key) return;
+    const oldFocus = recent.contains(document.activeElement) ? document.activeElement?.dataset.siteKey : null;
+    recent.replaceChildren(); recent.dataset.key = key;
+    for (const item of items) {
+      const button = document.createElement('button');
+      // Two favorites may share a site, so they are told apart by address.
+      button.type = 'button'; button.className = 'recent-site'; button.dataset.siteKey = fromFavorites ? item.url : item.site_key;
+      button.title = `${item.domain} · ${item.title}`;
+      button.setAttribute('aria-label', button.title);
+      const icon = document.createElement('img'); icon.className = 'site-icon'; icon.alt = ''; icon.width = 24; icon.height = 24;
+      const fallback = '/new-tab/site-fallback.svg';
+      icon.src = typeof item.icon === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(item.icon) ? item.icon : fallback;
+      icon.addEventListener('error', () => { if (icon.getAttribute('src') !== fallback) icon.src = fallback; });
+      // A favorite leads with the name the user gave it.
+      const name = document.createElement('span'); name.className = 'site-domain'; name.textContent = fromFavorites ? item.title : item.domain;
+      const detail = document.createElement('span'); detail.className = 'site-title'; detail.textContent = fromFavorites ? item.domain : item.title;
+      button.append(icon, name, detail);
+      // A visit is checked against the recent history; a favorite opens like a typed address.
+      button.addEventListener('click', () => send(fromFavorites
+        ? { action:'navigate', input:item.url }
+        : { action:'visit', input:item.url, site_key:item.site_key }));
+      recent.append(button);
+    }
+    if (oldFocus) ([...recent.children].find(node => node.dataset.siteKey === oldFocus) ?? input).focus();
+  };
+  window.addEventListener('spark-shortcuts-updated', renderShortcuts);
   document.querySelector('#search-form').addEventListener('submit', event => {
     event.preventDefault();
     if (input.value.trim()) send({ action:'navigate', input:input.value.trim() });
@@ -97,7 +153,7 @@
     applyTheme();
     applyPalette();
     applyWindowSurface();
-    const { labels, preferences, sites, error, autofocus, private: isPrivate } = event.detail;
+    const { labels, preferences, sites, favorites, error, autofocus, private: isPrivate } = event.detail;
     document.documentElement.lang = preferences.language;
     document.title = labels['newtab.title'];
     // Private window: say so on the page you see first. Optional elements keep older fixtures working.
@@ -115,34 +171,8 @@
     input.setAttribute('aria-label', labels['newtab.placeholder']);
     const submit = document.querySelector('#submit');
     submit.title = labels['newtab.search']; submit.setAttribute('aria-label', labels['newtab.search']);
-    recent.setAttribute('aria-label', labels['newtab.recent']);
-    document.querySelector('#empty').textContent = labels['newtab.empty'];
-    document.querySelector('#empty').hidden = error || Boolean(sites?.length);
-    document.querySelector('#error-text').textContent = labels['newtab.error'];
-    document.querySelector('#error').hidden = !error;
-    document.querySelector('#retry').textContent = labels['newtab.retry'];
-    // Retain existing controls when content is unchanged: updates must preserve keyboard focus.
-    const key = JSON.stringify(sites ?? []);
-    if (recent.dataset.key !== key) {
-      const oldFocus = recent.contains(document.activeElement) ? document.activeElement?.dataset.siteKey : null;
-      recent.replaceChildren(); recent.dataset.key = key;
-      for (const item of sites ?? []) {
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = 'recent-site'; button.dataset.siteKey = item.site_key;
-        button.title = `${item.domain} · ${item.title}`;
-        button.setAttribute('aria-label', button.title);
-        const icon = document.createElement('img'); icon.className = 'site-icon'; icon.alt = ''; icon.width = 24; icon.height = 24;
-        const fallback = '/new-tab/site-fallback.svg';
-        icon.src = typeof item.icon === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(item.icon) ? item.icon : fallback;
-        icon.addEventListener('error', () => { if (icon.getAttribute('src') !== fallback) icon.src = fallback; });
-        const domain = document.createElement('span'); domain.className = 'site-domain'; domain.textContent = item.domain;
-        const title = document.createElement('span'); title.className = 'site-title'; title.textContent = item.title;
-        button.append(icon, domain, title);
-        button.addEventListener('click', () => send({ action:'visit', input:item.url, site_key:item.site_key }));
-        recent.append(button);
-      }
-      if (oldFocus) ([...recent.children].find(node => node.dataset.siteKey === oldFocus) ?? input).focus();
-    }
+    latest = { labels, sites, favorites, error };
+    renderShortcuts();
     if (!focused && autofocus) { focused = true; input.focus(); }
   });
 })();

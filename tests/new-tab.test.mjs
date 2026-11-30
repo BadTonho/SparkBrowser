@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-function fixture() {
+function fixture(storage=new Map()) {
   const listeners=new Map(), actions=[];
+  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
   const document={activeElement:null,documentElement:{lang:'en'}};
   class Node {
     constructor(){this.children=[];this.dataset={};this.value='';this.hidden=true;this.attributes={};}
@@ -19,10 +20,11 @@ function fixture() {
   const nodes=new Map(['#search','#recent','#search-form','#submit','#empty','#error-text','#error','#retry','.content','#private-notice','#private-title','#private-body'].map(id=>[id,new Node()]));
   document.querySelector=id=>nodes.get(id);document.createElement=()=>new Node();
   const window={addEventListener:(t,fn)=>listeners.set(t,fn),dispatchEvent:event=>actions.push(event.detail)};
-  runInNewContext(readFileSync('public/new-tab/page.js','utf8'),{window,document,CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}}});
+  runInNewContext(readFileSync('public/new-tab/page.js','utf8'),{window,document,localStorage,CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}}});
   const labels=JSON.parse(readFileSync('src/lib/i18n/catalogs/en/newtab.json','utf8'));
   const update=patch=>listeners.get('spark-new-tab')({detail:{labels,preferences:{language:'en',engine:'google'},sites:[],error:false,autofocus:true,...patch}});
-  return {document,nodes,actions,update};
+  const emit=(type,event={})=>listeners.get(type)?.(event);
+  return {document,nodes,actions,update,storage,emit};
 }
 
 test('new tab submits only nonempty input and opens recent sites with safe text and local icons',()=>{
@@ -51,6 +53,56 @@ test('history refresh and errors preserve draft and focus, clear cards, and allo
   f.update({error:true,sites:null});assert.equal(input.value,'unfinished input');assert.equal(f.nodes.get('#error').hidden,false);
   f.nodes.get('#retry').listeners.click();assert.equal(f.actions.at(-1).action,'read');
   f.update({autofocus:false});assert.equal(f.nodes.get('#empty').hidden,false);assert.equal(recent.children.length,0);
+});
+
+const favoriteCards=[
+  {site_key:'one.test',domain:'one.test',title:'Work mail',url:'https://one.test/mail'},
+  {site_key:'one.test',domain:'one.test',title:'Docs',url:'https://one.test/docs'},
+];
+const historyCards=[{site_key:'two.test',domain:'two.test',title:'Two',url:'https://two.test/'}];
+
+test('the cards can show the favorites, which open like a typed address',()=>{
+  const f=fixture(new Map([['spark_shortcuts_source','favorites']]));const recent=f.nodes.get('#recent');
+  f.update({sites:historyCards,favorites:favoriteCards});
+  assert.equal(recent.hidden,false);
+  assert.equal(recent.attributes['aria-label'],'Favorites');
+  assert.equal(recent.children.length,2);
+  assert.equal(recent.children[1].children[1].textContent,'Docs');
+  assert.equal(recent.children[1].children[2].textContent,'one.test');
+  recent.children[1].listeners.click();
+  assert.deepEqual({...f.actions.at(-1)},{action:'navigate',input:'https://one.test/docs'});
+  // A refresh keeps the focus on the same favorite, not just on the same site.
+  recent.children[1].focus();
+  f.update({sites:historyCards,favorites:[favoriteCards[1],favoriteCards[0]]});
+  assert.equal(f.document.activeElement,recent.children[0]);
+});
+
+test('empty and unreadable favorites have their own messages, whatever the history does',()=>{
+  const f=fixture(new Map([['spark_shortcuts_source','favorites']]));
+  f.update({sites:null,error:true,favorites:[]});
+  assert.equal(f.nodes.get('#error').hidden,true);
+  assert.equal(f.nodes.get('#empty').hidden,false);
+  assert.equal(f.nodes.get('#empty').textContent,'Your favorites will appear here.');
+  f.update({favorites:null});
+  assert.equal(f.nodes.get('#error').hidden,false);
+  assert.equal(f.nodes.get('#empty').hidden,true);
+  assert.equal(f.nodes.get('#error-text').textContent,'Could not load your favorites.');
+});
+
+test('the cards can be turned off and the choice applies without a new reply',()=>{
+  const f=fixture();const recent=f.nodes.get('#recent');
+  f.update({sites:historyCards,favorites:favoriteCards});
+  assert.equal(recent.children.length,1);
+  f.storage.set('spark_shortcuts_source','off');f.emit('spark-shortcuts-updated');
+  assert.equal(recent.hidden,true);
+  assert.equal(recent.children.length,0);
+  f.update({sites:null,error:true,favorites:null});
+  assert.equal(f.nodes.get('#error').hidden,true);
+  assert.equal(f.nodes.get('#empty').hidden,true);
+  f.storage.set('spark_shortcuts_source','something else');
+  f.update({sites:historyCards});
+  assert.equal(recent.hidden,false);
+  assert.equal(recent.children[0].children[1].textContent,'two.test');
 });
 
 for (const transport of ['navigation', 'native message']) test(`new tab bridge rejects delayed replies and captures monotonic actions over ${transport}`,()=>{

@@ -157,6 +157,11 @@ pub fn handle(app: &AppHandle, id: &str, label: &str, token: &str, url: &Url) {
         if let Err(error) = &rows {
             crate::error_log::warn(&format!("New tab sites could not be loaded: {error:?}"));
         }
+        // Read apart from the history, so one failing does not hide the other.
+        let favorites = executor::run(app.clone(), |conn| super::recent::favorites(conn)).await;
+        if let Err(error) = &favorites {
+            crate::error_log::warn(&format!("New tab favorites could not be loaded: {error:?}"));
+        }
         if !valid(&app, &id, &label, &token)
             || super::super::favicon::epoch(&app) != epoch
             || app.state::<NewTabService>().revision.load(Ordering::SeqCst) != revision
@@ -201,7 +206,7 @@ pub fn handle(app: &AppHandle, id: &str, label: &str, token: &str, url: &Url) {
         let private = app
             .try_state::<crate::private_session::PrivateRole>()
             .is_some_and(|role| role.is_private());
-        let payload = serde_json::json!({"preferences":prefs,"labels":text,"sites":rows.as_ref().ok(),"error":rows.is_err(),"autofocus":autofocus,"private":private});
+        let payload = serde_json::json!({"preferences":prefs,"labels":text,"sites":rows.as_ref().ok(),"error":rows.is_err(),"favorites":favorites.ok(),"autofocus":autofocus,"private":private});
         if let Some(view) = app.get_webview(&label) {
             if autofocus {
                 crate::error_log::ignored(view.set_focus());

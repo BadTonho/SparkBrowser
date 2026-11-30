@@ -11,6 +11,7 @@
 - New **Calendar** widget for the New Tab page with monthly navigation, quick jump to **Today**, a live summary of today's date and reminders, click-any-date modal to manage local reminders with completion checkboxes, optional ISO week numbers, weekend highlighting, configurable week start (Sunday/Monday), and left/right column placement.
 - New **Timer & alarm** widget for the New Tab page combining a countdown **Timer** (presets, custom duration, progress bar), **Stopwatch** (centisecond precision and lap recording), and local **Alarms** (time, label, toggle, optional Web Audio alert chime), with cross-tab persistence and left/right placement.
 - A new **Medallion** clock style: an analog dial inspired by fantasy game meditation clocks. Its outer ring, with the day, sunset, night and dawn medallions, makes one turn every 24 hours, so the current period is always at the top. Turn it on in **Customize new tab > Clock > Style**.
+- Choose what the cards below the new tab search show, in **Customize new tab > Shortcuts**: your **History** (as before), your **Favorites** (up to ten), or **Off** to hide them.
 
 ## Improvements
 

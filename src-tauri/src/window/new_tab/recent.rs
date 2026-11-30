@@ -1,4 +1,5 @@
 use crate::database::{
+    bookmarks_repo,
     history_repo::{search_history, HistoryCursor},
     site_icons_repo,
 };
@@ -109,6 +110,41 @@ pub fn list(conn: &Connection) -> Result<Vec<RecentSite>, String> {
     }
 }
 
+/// Two rows of cards.
+const FAVORITE_CARDS: usize = 10;
+
+/// The bookmarks shown as cards: those outside folders first, each group in the order they were saved.
+/// Only web addresses without embedded credentials can be opened from the page.
+pub fn favorites(conn: &Connection) -> Result<Vec<RecentSite>, String> {
+    let mut bookmarks = bookmarks_repo::list_bookmarks(conn)?;
+    bookmarks.sort_by_key(|item| item.folder_id.is_some());
+    Ok(bookmarks
+        .into_iter()
+        .filter_map(|item| {
+            let url = url::Url::parse(&item.url).ok()?;
+            if !matches!(url.scheme(), "http" | "https")
+                || !url.username().is_empty()
+                || url.password().is_some()
+            {
+                return None;
+            }
+            let key = site_icons_repo::site_key(&item.url)?;
+            Some(RecentSite {
+                icon: site_icons_repo::data_url(conn, &key),
+                title: if item.title.trim().is_empty() {
+                    key.clone()
+                } else {
+                    item.title
+                },
+                domain: key.clone(),
+                site_key: key,
+                url: item.url,
+            })
+        })
+        .take(FAVORITE_CARDS)
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,6 +206,34 @@ mod tests {
         assert!(sites.iter().all(|s| s.icon.is_none()));
         db.execute("DELETE FROM history", []).unwrap();
         assert!(list(&db).unwrap().is_empty());
+    }
+
+    #[test]
+    fn favorites_list_loose_bookmarks_first_and_only_openable_addresses() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE bookmarks(id INTEGER PRIMARY KEY,title TEXT,url TEXT,icon TEXT,folder_id INTEGER);
+             INSERT INTO bookmarks VALUES
+             (1,'Filed','https://filed.test/','',7),
+             (2,'','https://www.untitled.test/a?q=1','',NULL),
+             (3,'Local','file:///tmp/x','',NULL),
+             (4,'Secret','https://user:pass@secret.test/','',NULL),
+             (5,'Search','https://google.com/search?q=x','',NULL);",
+        )
+        .unwrap();
+        let cards = favorites(&db).unwrap();
+        let titles: Vec<&str> = cards.iter().map(|card| card.title.as_str()).collect();
+        assert_eq!(titles, ["untitled.test", "Search", "Filed"]);
+        assert_eq!(cards[0].url, "https://www.untitled.test/a?q=1");
+
+        for id in 10..30 {
+            db.execute(
+                "INSERT INTO bookmarks VALUES(?1,'More','https://more.test/','',NULL)",
+                [id],
+            )
+            .unwrap();
+        }
+        assert_eq!(favorites(&db).unwrap().len(), FAVORITE_CARDS);
     }
 
     #[test]

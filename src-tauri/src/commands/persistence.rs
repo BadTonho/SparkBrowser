@@ -97,7 +97,7 @@ pub async fn save_bookmark(
     icon: Option<String>,
     folder_id: Option<i64>,
 ) -> Result<BookmarkData, String> {
-    executor::run(app, move |conn| {
+    let data = executor::run(app.clone(), move |conn| {
         bookmarks_repo::save_bookmark(
             conn,
             bookmark_id,
@@ -107,14 +107,19 @@ pub async fn save_bookmark(
             folder_id,
         )
     })
-    .await
+    .await?;
+    // Open new tabs may be showing the favorites.
+    crate::window::new_tab::invalidate(&app);
+    Ok(data)
 }
 #[tauri::command]
 pub async fn remove_bookmark(app: AppHandle, bookmark_id: i64) -> Result<BookmarkData, String> {
-    executor::run(app, move |conn| {
+    let data = executor::run(app.clone(), move |conn| {
         bookmarks_repo::remove_bookmark(conn, bookmark_id)
     })
-    .await
+    .await?;
+    crate::window::new_tab::invalidate(&app);
+    Ok(data)
 }
 #[tauri::command]
 pub async fn create_bookmark_folder(app: AppHandle, name: String) -> Result<BookmarkData, String> {
@@ -136,10 +141,13 @@ pub async fn delete_bookmark_folder(
     app: AppHandle,
     folder_id: i64,
 ) -> Result<BookmarkData, String> {
-    executor::run(app, move |conn| {
+    let data = executor::run(app.clone(), move |conn| {
         bookmarks_repo::delete_folder(conn, folder_id)
     })
-    .await
+    .await?;
+    // Its bookmarks leave the folder, which changes the order of the new tab cards.
+    crate::window::new_tab::invalidate(&app);
+    Ok(data)
 }
 
 pub(crate) async fn flush_navigation(app: AppHandle) -> Result<(), String> {
