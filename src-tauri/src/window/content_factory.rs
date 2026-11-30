@@ -148,12 +148,9 @@ pub(super) fn create_tab_webview(
         .initialization_script(build_content_shield_script_with_exceptions(
             shield_enabled,
             &keyboard_bridge_token,
-            &app.state::<BrowserState>()
-                .policies()
-                .shield_settings()
-                .lock()
-                .map_err(|e| e.to_string())?
-                .exceptions,
+            &crate::privacy::adblock_engine::effective_shield_exceptions(
+                &app.state::<BrowserState>(),
+            ),
         ))
         .initialization_script(crate::privacy::tracking_parameters::click_script(
             &*app

@@ -71,7 +71,11 @@ pub async fn set_site_protection(
         .map_err(|e| e.to_string())?;
     state.commit_content_policy(preferences_repo::SITE_PROTECTIONS_KEY, &encoded, shield)?;
     state.policies().set_site_protections(updated)?;
-    // Reload the active tab if it matches this host so script/fingerprint/cookie policies apply right away.
+    #[cfg(windows)]
+    crate::error_log::ignored(
+        crate::window::shield_policy::apply_content_policy(&app, shield).await,
+    );
+    // Reload the active tab if it matches this host so script/fingerprint/cookie/adblock policies apply right away.
     let active_tab_id = state.session().tabs().lock().ok().and_then(|tabs| {
         tabs.iter()
             .find(|t| t.is_active && normalize_site_host(&t.url).as_deref() == Some(host.as_str()))
@@ -401,6 +405,10 @@ pub async fn toggle_adblock_shield(
             "This engine rebuilt WebViews to update the shield; page state and history were reset",
         ));
     }
+    crate::error_log::ignored(crate::privacy::auto_skip::apply(
+        &app,
+        enabled && state.policies().auto_skip_ads_enabled(),
+    ));
     crate::state::publish::publish_tabs(&app, &state, crate::state::tab_model::MAIN_WINDOW_ID);
 
     let stats = state.snapshot_privacy_stats();

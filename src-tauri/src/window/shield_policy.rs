@@ -14,13 +14,7 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
         .lock()
         .map_err(|e| e.to_string())?
         .clone();
-    let exceptions = state
-        .policies()
-        .shield_settings()
-        .lock()
-        .map_err(|e| e.to_string())?
-        .exceptions
-        .clone();
+    let exceptions = crate::privacy::adblock_engine::effective_shield_exceptions(&state);
     for (label, token) in tokens {
         let Some(view) = app.get_webview(&label) else {
             continue;

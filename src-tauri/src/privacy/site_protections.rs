@@ -152,6 +152,14 @@ impl SiteProtections {
         let p = self.get_for_host(raw_host);
         p.shields_up && p.forget_on_close
     }
+
+    pub fn disabled_adblock_hosts(&self) -> Vec<String> {
+        self.sites
+            .iter()
+            .filter(|(_, p)| !p.shields_up || !p.block_trackers)
+            .map(|(host, _)| host.clone())
+            .collect()
+    }
 }
 
 /// Builds a lightweight document-start anti-fingerprinting script that respects per-site rules.

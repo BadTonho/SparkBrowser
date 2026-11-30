@@ -95,14 +95,45 @@ pub fn build_content_shield_script_with_exceptions(
         )
 }
 
+pub fn effective_shield_exceptions(
+    state: &crate::state::browser_state::BrowserState,
+) -> Vec<String> {
+    let mut exceptions = state
+        .policies()
+        .shield_settings()
+        .lock()
+        .map(|settings| settings.exceptions.clone())
+        .unwrap_or_default();
+    if let Ok(protections) = state.policies().site_protections().lock() {
+        for host in protections.disabled_adblock_hosts() {
+            if !exceptions.iter().any(|existing| existing == &host) {
+                exceptions.push(host);
+            }
+        }
+    }
+    exceptions
+}
+
 pub fn site_is_protected(state: &crate::state::browser_state::BrowserState, raw: &str) -> bool {
     let url = Url::parse(raw).ok();
-    state
+    let global_ok = state
         .policies()
         .shield_settings()
         .lock()
         .map(|settings| url_is_protected(&settings, url.as_ref()))
-        .unwrap_or(true)
+        .unwrap_or(true);
+    if !global_ok {
+        return false;
+    }
+    if let Some(parsed) = url.as_ref() {
+        if let Ok(protections) = state.policies().site_protections().lock() {
+            let rule = protections.get_for_url(parsed);
+            if !rule.shields_up || !rule.block_trackers {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// [`site_is_protected`] for an address that is already parsed (`None` when it could not be), with

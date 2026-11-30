@@ -22,36 +22,49 @@
   };
 
   const originalFetch = window.fetch;
-  if (originalFetch) {
-    window.fetch = function(input) {
-      if (blocked(input)) return Promise.reject(new TypeError("Blocked by Spark Shield"));
-      return originalFetch.apply(this, arguments);
-    };
-  }
-
   const requestURLs = new WeakMap();
   const originalOpen = XMLHttpRequest.prototype.open;
   const originalSend = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function(method, url) {
-    const result = originalOpen.apply(this, arguments);
-    requestURLs.set(this, url);
-    return result;
-  };
-  XMLHttpRequest.prototype.send = function() {
-    if (blocked(requestURLs.get(this))) {
-      this.abort();
-      throw new DOMException("Blocked by Spark Shield", "NetworkError");
-    }
-    return originalSend.apply(this, arguments);
-  };
-
   const originalBeacon = navigator.sendBeacon;
-  if (originalBeacon) {
-    navigator.sendBeacon = function(url) {
-      if (blocked(url)) return false;
-      return originalBeacon.apply(this, arguments);
-    };
-  }
+  let networkHooksInstalled = false;
+
+  const syncNetworkHooks = () => {
+    const active = enabled && !siteExcluded();
+    if (active && !networkHooksInstalled) {
+      networkHooksInstalled = true;
+      if (originalFetch) {
+        window.fetch = function(input) {
+          if (blocked(input)) return Promise.reject(new TypeError("Blocked by Spark Shield"));
+          return originalFetch.apply(this, arguments);
+        };
+      }
+      XMLHttpRequest.prototype.open = function(method, url) {
+        const result = originalOpen.apply(this, arguments);
+        requestURLs.set(this, url);
+        return result;
+      };
+      XMLHttpRequest.prototype.send = function() {
+        if (blocked(requestURLs.get(this))) {
+          this.abort();
+          throw new DOMException("Blocked by Spark Shield", "NetworkError");
+        }
+        return originalSend.apply(this, arguments);
+      };
+      if (originalBeacon) {
+        navigator.sendBeacon = function(url) {
+          if (blocked(url)) return false;
+          return originalBeacon.apply(this, arguments);
+        };
+      }
+    } else if (!active && networkHooksInstalled) {
+      networkHooksInstalled = false;
+      if (originalFetch) window.fetch = originalFetch;
+      XMLHttpRequest.prototype.open = originalOpen;
+      XMLHttpRequest.prototype.send = originalSend;
+      if (originalBeacon) navigator.sendBeacon = originalBeacon;
+    }
+  };
+  syncNetworkHooks();
 
   const injectStyle = () => {
     if (!enabled || siteExcluded()) { document.getElementById("spark-adblock-style")?.remove(); return; }
@@ -65,6 +78,7 @@
     value: (secret, value) => {
       if (secret !== token) return;
       enabled = Boolean(value);
+      syncNetworkHooks();
       refreshYoutube?.();
       if (document.readyState !== "loading") injectStyle();
     }

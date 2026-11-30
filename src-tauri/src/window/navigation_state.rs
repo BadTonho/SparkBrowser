@@ -355,7 +355,12 @@ pub(super) fn with_page_events(
         let Some(state) = app_for_page_load.try_state::<BrowserState>() else {
             return;
         };
-        crate::privacy::auto_skip::loaded(&webview, &state, &keyboard_token_for_load);
+        crate::privacy::auto_skip::loaded(
+            &webview,
+            &state,
+            &keyboard_token_for_load,
+            payload.url().as_str(),
+        );
         crate::privacy::forced_dark::loaded(&webview, &state, &keyboard_token_for_load);
         crate::privacy::cosmetic::loaded(&webview, &state, payload.url().as_str());
         let (title, is_ephemeral) = state

@@ -24,30 +24,49 @@ const youtubeAds = (isOn) => {
     return value;
   };
 
-  // The first player data comes inline in the page as `var ytInitialPlayerResponse = {...}`.
-  try {
-    let initial;
-    Object.defineProperty(window, 'ytInitialPlayerResponse', {
-      configurable: true,
-      enumerable: true,
-      get: () => initial,
-      set: (value) => { initial = prune(value); },
-    });
-  } catch { /* the page already defined it */ }
+  let hooksInstalled = false;
+  let origJsonParse = null;
+  let origResponseJson = null;
 
-  // Later player data arrives by `fetch(...).then(r => r.json())` and by `JSON.parse`.
-  try {
-    JSON.parse = new Proxy(JSON.parse, {
-      apply: (target, thisArg, args) => prune(Reflect.apply(target, thisArg, args)),
-    });
-  } catch { /* leave JSON alone */ }
-  try {
-    if (typeof Response === 'function') {
-      Response.prototype.json = new Proxy(Response.prototype.json, {
-        apply: (target, thisArg, args) => Reflect.apply(target, thisArg, args).then(prune),
+  const installHooks = () => {
+    if (hooksInstalled) return;
+    hooksInstalled = true;
+    // The first player data comes inline in the page as `var ytInitialPlayerResponse = {...}`.
+    try {
+      if (!('ytInitialPlayerResponse' in window)) {
+        let initial;
+        Object.defineProperty(window, 'ytInitialPlayerResponse', {
+          configurable: true,
+          enumerable: true,
+          get: () => initial,
+          set: (value) => { initial = prune(value); },
+        });
+      }
+    } catch { /* the page already defined it */ }
+
+    // Later player data arrives by `fetch(...).then(r => r.json())` and by `JSON.parse`.
+    try {
+      origJsonParse = JSON.parse;
+      JSON.parse = new Proxy(origJsonParse, {
+        apply: (target, thisArg, args) => prune(Reflect.apply(target, thisArg, args)),
       });
-    }
-  } catch { /* leave Response alone */ }
+    } catch { /* leave JSON alone */ }
+    try {
+      if (typeof Response === 'function') {
+        origResponseJson = Response.prototype.json;
+        Response.prototype.json = new Proxy(origResponseJson, {
+          apply: (target, thisArg, args) => Reflect.apply(target, thisArg, args).then(prune),
+        });
+      }
+    } catch { /* leave Response alone */ }
+  };
+
+  const restoreHooks = () => {
+    if (!hooksInstalled) return;
+    hooksInstalled = false;
+    try { if (origJsonParse) JSON.parse = origJsonParse; } catch {}
+    try { if (origResponseJson && typeof Response === 'function') Response.prototype.json = origResponseJson; } catch {}
+  };
 
   // Ad boxes that are part of the page layout rather than of the player.
   const css = [
@@ -59,6 +78,11 @@ const youtubeAds = (isOn) => {
   ].join(',') + '{display:none!important}';
   let sheet = null;
   const apply = () => {
+    if (isOn()) {
+      installHooks();
+    } else {
+      restoreHooks();
+    }
     if (sheet) { sheet.disabled = !isOn(); return; }
     if (!isOn()) return;
     try {

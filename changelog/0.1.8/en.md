@@ -1,0 +1,6 @@
+# Spark 0.1.8
+
+## Fixes
+
+- Fixed `Command plugin:dialog|message not allowed by ACL` errors when showing alert or confirmation dialogs (`window.alert` / `window.confirm`) in the UI, and reduced media polling frequency on tabs without active audio or video.
+- Fixed YouTube still detecting adblocking after disabling shields (globally or per-site in the **Protection** popover): content shield scripts, cosmetic hiding, and auto-skip ads now respect per-site shield switches and no longer install `JSON.parse`/`Response.prototype.json`/`fetch`/`XMLHttpRequest` wrappers when adblocking is off.
