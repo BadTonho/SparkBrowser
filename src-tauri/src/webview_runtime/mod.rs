@@ -1,6 +1,9 @@
 mod engine_restart;
+pub mod interface_watch;
 pub mod process_failure;
 pub mod restart;
+#[cfg(windows)]
+mod stuck_renderer;
 mod testing;
 #[cfg(windows)]
 mod windows;

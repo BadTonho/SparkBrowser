@@ -254,6 +254,17 @@ pub fn trail(what: &str) {
     }
 }
 
+/// The trail of the latest commands and panel actions, for reports written outside this module.
+pub fn context() -> String {
+    recent_trail()
+}
+
+/// False while the interface thread is not taking work, a freeze the watchdog here reports itself.
+pub fn main_thread_answering() -> bool {
+    let beat = HEARTBEAT.load(Ordering::Relaxed);
+    beat == 0 || unix_seconds().saturating_sub(beat) < 3
+}
+
 fn recent_trail() -> String {
     TRAIL
         .lock()

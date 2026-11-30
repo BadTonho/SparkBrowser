@@ -2,6 +2,18 @@
 
 Um problema em uma parte do Spark deve ficar nessa parte. Falhas graves ainda podem fechar o aplicativo; o objetivo é que uma falha comum não faça isso, e que todas fiquem no [log de erros](./error-log.md).
 
+## Interface travada
+
+Uma interface pode parar de responder com todos os processos vivos, por exemplo num script que nunca termina. A cada 5 segundos, o lado nativo faz uma pergunta à interface de cada janela ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); ele não depende dos temporizadores da interface, que o motor desacelera em janelas minimizadas.
+
+| Silêncio | O que acontece |
+| --- | --- |
+| 15 s | Um aviso com o histórico dos comandos recentes. |
+| 45 s | A interface é carregada de novo. No Windows, o processo travado é encerrado antes ([`stuck_renderer.rs`](../../../src-tauri/src/webview_runtime/stuck_renderer.rs)): ele não atende a um pedido para recarregar nem para interromper o script. No Linux, apenas o recarregamento é solicitado. |
+| 90 s | O Spark reinicia, respeitando o limite de reinícios abaixo. |
+
+O tempo só conta enquanto a thread nativa da interface responde (os travamentos dela são relatados à parte) e é contado em ciclos, então a suspensão do computador não conta. Versões de desenvolvimento (`tauri dev`) apenas registram, porque uma pausa no depurador parece um travamento. Os sites não são vigiados: um site travado afeta apenas a própria aba.
+
 ## Processos do motor que caem
 
 As páginas e a interface são desenhadas por processos separados do motor web. Toda WebView é vigiada ([`process_failure.rs`](../../../src-tauri/src/webview_runtime/process_failure.rs)), e só o que se perdeu é reconstruído:

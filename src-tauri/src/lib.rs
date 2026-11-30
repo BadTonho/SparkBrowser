@@ -466,6 +466,7 @@ pub fn run() {
             }
             let state = app.state::<BrowserState>();
             error_log::watch(app.handle());
+            webview_runtime::interface_watch::start(app.handle());
             if app.state::<profile::ProfileRole>().is_picker() {
                 // The profile picker is only a window with a list: no database, tabs or page content.
                 return Ok(());

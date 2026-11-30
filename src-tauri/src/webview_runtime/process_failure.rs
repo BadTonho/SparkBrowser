@@ -20,8 +20,12 @@ pub enum Failure {
     Engine,
     /// The process that draws the document ended. The WebView survives and can load again.
     Renderer,
-    /// The renderer stopped answering but is still there.
+    /// The engine says the renderer is slow to answer. `interface_watch` decides what to do.
     Unresponsive,
+    /// The interface has been silent for too long, with its processes alive.
+    Hung,
+    /// Interrupting and reloading it did not bring it back.
+    StillHung,
     /// A helper (frame, graphics, utility). The engine replaces it by itself.
     Helper,
 }
@@ -56,9 +60,13 @@ pub fn decide(failure: Failure, view: View, recent: usize) -> Recovery {
     match (failure, view) {
         (Failure::Unresponsive | Failure::Helper, _) => Recovery::None,
         (Failure::Renderer, View::Page) => Recovery::LeaveErrorPage,
-        (Failure::Engine, View::Interface) => Recovery::RestartApplication,
-        (Failure::Renderer, View::Interface) if looping => Recovery::RestartApplication,
-        (Failure::Renderer, View::Interface) => Recovery::ReloadInterface,
+        (Failure::Engine | Failure::StillHung, View::Interface) => Recovery::RestartApplication,
+        (Failure::Renderer | Failure::Hung, View::Interface) if looping => {
+            Recovery::RestartApplication
+        }
+        (Failure::Renderer | Failure::Hung, View::Interface) => Recovery::ReloadInterface,
+        // Only interfaces are watched for silence: a slow site affects its own tab only.
+        (Failure::Hung | Failure::StillHung, _) => Recovery::None,
         (_, View::Panel) => Recovery::DiscardPanel,
         (Failure::Engine, View::Page) if looping => Recovery::GiveUp,
         (Failure::Engine, View::Page) => Recovery::RecreatePage,
@@ -117,6 +125,7 @@ async fn recover(app: &AppHandle, label: &str, failure: Failure, details: &str) 
         Recovery::None | Recovery::LeaveErrorPage | Recovery::GiveUp => Ok(()),
         Recovery::DiscardPanel => discard_panel(app, label),
         Recovery::RecreatePage => recreate_page(app, label).await,
+        Recovery::ReloadInterface if failure == Failure::Hung => unfreeze(app, label).await,
         Recovery::ReloadInterface => reload_interface(app, label),
         Recovery::RestartApplication => {
             service.restarting.store(true, Ordering::Release);
@@ -145,6 +154,8 @@ fn report(label: &str, failure: Failure, recovery: Recovery, details: &str) {
         Failure::Renderer => "The process drawing a web view ended",
         Failure::Unresponsive => "The process drawing a web view stopped answering",
         Failure::Helper => "A helper process of the web engine ended",
+        Failure::Hung => "A web view stopped answering",
+        Failure::StillHung => "A web view still does not answer after being reloaded",
     };
     let then = match recovery {
         Recovery::None => "nothing needs rebuilding",
@@ -161,6 +172,24 @@ fn report(label: &str, failure: Failure, recovery: Recovery, details: &str) {
         &format!("{what} ({label}): {then}"),
         details,
     );
+}
+
+/// A frozen interface is not reached by a reload. Its process is ended instead, and the engine's
+/// report of that loss loads it again. Where the process cannot be told apart, it is only reloaded.
+async fn unfreeze(app: &AppHandle, label: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let view = app
+            .get_webview(label)
+            .ok_or("the interface WebView no longer exists")?;
+        match super::stuck_renderer::end(&view).await {
+            Ok(()) => return Ok(()),
+            Err(error) => crate::error_log::warn(&format!(
+                "Could not end the frozen process of {label}, reloading it instead: {error}"
+            )),
+        }
+    }
+    reload_interface(app, label)
 }
 
 fn discard_panel(app: &AppHandle, label: &str) -> Result<(), String> {
@@ -274,6 +303,8 @@ mod tests {
     #[test]
     fn losing_a_tab_or_a_panel_never_restarts_spark() {
         for failure in [
+            Failure::Hung,
+            Failure::StillHung,
             Failure::Engine,
             Failure::Renderer,
             Failure::Unresponsive,
@@ -308,6 +339,11 @@ mod tests {
         );
         assert_eq!(decide(Helper, View::Interface, 9), Recovery::None);
         assert_eq!(decide(Unresponsive, View::Interface, 9), Recovery::None);
+        assert_eq!(decide(Hung, View::Interface, 1), Recovery::ReloadInterface);
+        assert_eq!(
+            decide(StillHung, View::Interface, 1),
+            Recovery::RestartApplication
+        );
     }
 
     #[test]

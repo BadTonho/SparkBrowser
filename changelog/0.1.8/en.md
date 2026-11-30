@@ -16,6 +16,7 @@
 
 ## Fixes
 
+- An interface that freezes is now detected: Spark reloads it after about 45 seconds, and restarts only if that does not bring it back.
 - A failure in the web engine no longer leaves Spark unusable: a crashed tab, panel or window interface is recovered on its own, and Spark restarts, bringing back your tabs, only when the engine behind the interface is gone. Every such failure is written to the error log.
 - Fixed the main window not returning to its saved position and size when Spark reopens.
 - Fixed the page not getting the keyboard focus back after the workspace switcher closes.

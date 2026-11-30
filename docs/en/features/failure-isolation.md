@@ -2,6 +2,18 @@
 
 A problem in one part of Spark should stay in that part. Serious failures can still close the application; the goal is that an ordinary one does not, and that every one is in the [error log](./error-log.md).
 
+## Frozen interface
+
+An interface can stop answering with all its processes alive, for instance on a script that never ends. Every 5 seconds the native side asks each window's interface a question ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); it does not rely on interface timers, which the engine slows down in minimized windows.
+
+| Silence | What happens |
+| --- | --- |
+| 15 s | A warning with the trail of recent commands. |
+| 45 s | The interface is loaded again. On Windows, the stuck process is ended first ([`stuck_renderer.rs`](../../../src-tauri/src/webview_runtime/stuck_renderer.rs)): it does not answer a request to reload or to stop its script. On Linux, only a reload is asked for. |
+| 90 s | Spark restarts, within the restart limit below. |
+
+Time counts only while the native interface thread answers (its freezes are reported separately) and is counted in rounds, so sleeping the computer does not count. Development builds (`tauri dev`) only report, because a debugger pause looks like a freeze. Websites are not watched: a frozen site affects only its tab.
+
 ## Lost web engine processes
 
 Pages and the interface are drawn by separate processes of the web engine. Every WebView is watched ([`process_failure.rs`](../../../src-tauri/src/webview_runtime/process_failure.rs)), and only what was lost is rebuilt:
