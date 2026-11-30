@@ -17,6 +17,7 @@
 
 ## Melhorias
 
+- No **Vidro líquido**, os botões de **Personalizar nova guia** ficaram bem mais fáceis de ver sobre qualquer plano de fundo: superfície própria mais escura (ou mais clara), bordas e ícones mais fortes e a opção marcada preenchida.
 - As opções do **Relógio** ficaram mais fáceis de usar: prévia ao vivo, cartões grandes de estilo, opções agrupadas em blocos que mostram só o que vale para o estilo escolhido e a opção marcada bem visível sobre qualquer plano de fundo.
 - **Configurações rápidas** não tem mais o título, sobrando mais espaço para as opções.
 - Os links do painel do WhatsApp que abririam uma nova janela, e antes não faziam nada, agora abrem em uma nova aba (o mesmo vale para os painéis do Discord e do ChatGPT).

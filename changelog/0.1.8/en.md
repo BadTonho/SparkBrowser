@@ -17,6 +17,7 @@
 
 ## Improvements
 
+- With **Liquid glass**, the buttons of **Customize new tab** are much easier to see over any wallpaper: their own darker (or lighter) surface, stronger edges and icons, and a filled chosen option.
 - The **Clock** options are easier to use: a live preview, large style cards, options grouped in blocks that show only what applies to the chosen style, and a selected choice that is clearly visible over any wallpaper.
 - **Quick settings** no longer has a title, leaving more room for its options.
 - Links in the WhatsApp panel that would open a new window, which did nothing before, now open in a new tab (the same in the Discord and ChatGPT panels).
