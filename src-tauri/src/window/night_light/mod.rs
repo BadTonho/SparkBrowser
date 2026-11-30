@@ -2,6 +2,7 @@
 //! web views that cover the interface, so the veil is native too: it sits above everything the window
 //! shows and never touches the pages. The interface decides colour and strength (it owns the
 //! schedule); this module only keeps the last value and draws it.
+use crate::isolate::MainThread as _;
 #[cfg(windows)]
 mod windows;
 
@@ -61,7 +62,7 @@ pub fn sync(window: &Window) {
     }
     let target = window.clone();
     // Native windows and widgets belong to the interface thread; on it, this runs right away.
-    crate::error_log::ignored(window.run_on_main_thread(move || {
+    crate::error_log::ignored(window.run_on_main_thread_isolated(move || {
         let Some(service) = target.try_state::<NightLight>() else {
             return;
         };

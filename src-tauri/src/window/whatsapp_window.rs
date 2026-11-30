@@ -2,6 +2,7 @@
 //! The child has no IPC grants and shares the default WebView2 profile, so the login
 //! survives restarts. It is hidden rather than destroyed, so the connection stays alive.
 use crate::commands::whatsapp::{Anchor, DisplayMode};
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::ViewportBounds;
 use crate::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -140,7 +141,7 @@ fn create(
     let view = main
         .add_child(
             crate::window::create_webview_builder(LABEL, WebviewUrl::External(url))
-                .on_new_window(|_, _| NewWindowResponse::Deny),
+                .on_new_window(crate::isolate::new_window(|_, _| NewWindowResponse::Deny)),
             LogicalPosition::new(x, y),
             LogicalSize::new(width, height),
         )
@@ -228,7 +229,7 @@ fn apply_popover_corners(
     let phys_w = (width * scale).round().max(1.0) as i32;
     let phys_h = (height * scale).round().max(1.0) as i32;
     let diameter = ((POPOVER_CORNER_RADIUS * scale).round().max(1.0) as i32) * 2;
-    crate::error_log::ignored(view.with_webview(move |platform| unsafe {
+    crate::error_log::ignored(view.with_webview_isolated(move |platform| unsafe {
         #[link(name = "gdi32")]
         unsafe extern "system" {
             fn CreateRoundRectRgn(

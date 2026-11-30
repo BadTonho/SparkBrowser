@@ -76,6 +76,7 @@ pub mod feeds;
 pub mod graphics;
 pub mod hang_stack;
 pub mod instance_link;
+pub mod isolate;
 pub mod legacy;
 pub mod media;
 mod native_tests;
@@ -349,105 +350,112 @@ pub fn run() {
         .manage(downloads::manager::DownloadManager::default())
         .manage(downloads::location::DownloadLocation::default())
         .on_window_event(|window, event| {
-            window::night_light::on_window_event(window, event);
-            if matches!(
-                event,
-                WindowEvent::Moved(_)
-                    | WindowEvent::Resized(_)
-                    | WindowEvent::ScaleFactorChanged { .. }
-            ) {
-                window::browser_windows::capture_geometry(window);
-            }
-            if state::tab_model::is_window_label(window.label())
-                && matches!(event, WindowEvent::Resized(_))
-                && window::fullscreen::any_active(window.app_handle())
-            {
-                let app = window.app_handle();
-                if let Some(state) = app.try_state::<BrowserState>() {
-                    crate::error_log::ignored(window::viewport::sync_content_geometry(app, &state));
+            crate::isolate::run(|| {
+                window::night_light::on_window_event(window, event);
+                if matches!(
+                    event,
+                    WindowEvent::Moved(_)
+                        | WindowEvent::Resized(_)
+                        | WindowEvent::ScaleFactorChanged { .. }
+                ) {
+                    window::browser_windows::capture_geometry(window);
                 }
-            }
-            if window.label() != "main" && crate::state::tab_model::is_window_label(window.label())
-            {
-                // Another browser window: its tabs move to the recently closed list.
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let (app, id) = (window.app_handle().clone(), window.label().to_string());
-                    tauri::async_runtime::spawn(async move {
-                        if let Err(error) = window::browser_windows::closed(&app, &id).await {
-                            crate::error_log::ignored(crate::security::emit_shell(
-                                &app,
-                                "browser-error",
-                                error,
-                            ));
-                        }
-                    });
-                    return;
+                if state::tab_model::is_window_label(window.label())
+                    && matches!(event, WindowEvent::Resized(_))
+                    && window::fullscreen::any_active(window.app_handle())
+                {
+                    let app = window.app_handle();
+                    if let Some(state) = app.try_state::<BrowserState>() {
+                        crate::error_log::ignored(window::viewport::sync_content_geometry(
+                            app, &state,
+                        ));
+                    }
                 }
-            }
-            if window.label() == "main" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    // A locked profile has nothing to save either, and the interface that would ask the
-                    // usual questions is not there: closing ends the process.
-                    if app_lock::is_locked(window.app_handle()) {
+                if window.label() != "main"
+                    && crate::state::tab_model::is_window_label(window.label())
+                {
+                    // Another browser window: its tabs move to the recently closed list.
+                    if let WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
-                        app_lock::exit_locked(window.app_handle());
+                        let (app, id) = (window.app_handle().clone(), window.label().to_string());
+                        tauri::async_runtime::spawn(async move {
+                            if let Err(error) = window::browser_windows::closed(&app, &id).await {
+                                crate::error_log::ignored(crate::security::emit_shell(
+                                    &app,
+                                    "browser-error",
+                                    error,
+                                ));
+                            }
+                        });
                         return;
                     }
-                    // The profile picker has nothing to save: closing it just ends the process.
-                    if window
-                        .try_state::<profile::ProfileRole>()
-                        .is_some_and(|role| role.is_picker())
-                    {
+                }
+                if window.label() == "main" {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        // A locked profile has nothing to save either, and the interface that would ask the
+                        // usual questions is not there: closing ends the process.
+                        if app_lock::is_locked(window.app_handle()) {
+                            api.prevent_close();
+                            app_lock::exit_locked(window.app_handle());
+                            return;
+                        }
+                        // The profile picker has nothing to save: closing it just ends the process.
+                        if window
+                            .try_state::<profile::ProfileRole>()
+                            .is_some_and(|role| role.is_picker())
+                        {
+                            return;
+                        }
+                        api.prevent_close();
+                        if let Some(service) = window.try_state::<shutdown::ShutdownService>() {
+                            crate::error_log::ignored(service.request(window.app_handle(), None));
+                        }
                         return;
                     }
-                    api.prevent_close();
-                    if let Some(service) = window.try_state::<shutdown::ShutdownService>() {
-                        crate::error_log::ignored(service.request(window.app_handle(), None));
-                    }
-                    return;
                 }
-            }
-            if state::tab_model::is_window_label(window.label())
-                && matches!(event, WindowEvent::Focused(false))
-            {
-                window::zoom_popover::focus_lost(window.app_handle());
-                window::tools_popover::focus_lost(window.app_handle());
-                window::downloads_popover::focus_lost(window.app_handle());
-                window::suggestions_popover::focus_lost(window.app_handle());
-                window::commands_popover::focus_lost(window.app_handle());
-                window::resources_popover::focus_lost(window.app_handle());
-                window::video_download_popover::focus_lost(window.app_handle());
-                window::quick_settings_popover::focus_lost(window.app_handle());
-                if let Some(state) = window.try_state::<BrowserState>() {
-                    state
-                        .surfaces()
-                        .workspace_alt_pressed()
-                        .store(false, std::sync::atomic::Ordering::SeqCst);
-                    if let Ok(mut token) = state.surfaces().bookmark_context_menu_token().lock() {
-                        *token = None;
+                if state::tab_model::is_window_label(window.label())
+                    && matches!(event, WindowEvent::Focused(false))
+                {
+                    window::zoom_popover::focus_lost(window.app_handle());
+                    window::tools_popover::focus_lost(window.app_handle());
+                    window::downloads_popover::focus_lost(window.app_handle());
+                    window::suggestions_popover::focus_lost(window.app_handle());
+                    window::commands_popover::focus_lost(window.app_handle());
+                    window::resources_popover::focus_lost(window.app_handle());
+                    window::video_download_popover::focus_lost(window.app_handle());
+                    window::quick_settings_popover::focus_lost(window.app_handle());
+                    if let Some(state) = window.try_state::<BrowserState>() {
+                        state
+                            .surfaces()
+                            .workspace_alt_pressed()
+                            .store(false, std::sync::atomic::Ordering::SeqCst);
+                        if let Ok(mut token) = state.surfaces().bookmark_context_menu_token().lock()
+                        {
+                            *token = None;
+                        }
+                        if let Ok(mut actions) =
+                            state.surfaces().bookmark_context_menu_actions().lock()
+                        {
+                            actions.clear();
+                        }
+                        if let Ok(mut open) = state.surfaces().bookmark_context_menu_open().lock() {
+                            *open = false;
+                        }
+                        if let Some(webview) = window
+                            .app_handle()
+                            .get_webview(BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL)
+                        {
+                            crate::error_log::ignored(webview.hide());
+                        }
                     }
-                    if let Ok(mut actions) = state.surfaces().bookmark_context_menu_actions().lock()
-                    {
-                        actions.clear();
-                    }
-                    if let Ok(mut open) = state.surfaces().bookmark_context_menu_open().lock() {
-                        *open = false;
-                    }
-                    if let Some(webview) = window
-                        .app_handle()
-                        .get_webview(BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL)
-                    {
-                        crate::error_log::ignored(webview.hide());
-                    }
+                    crate::error_log::ignored(crate::security::emit_shell_to(
+                        window.app_handle(),
+                        window.label(),
+                        "workspace-shortcut-cancel",
+                        (),
+                    ));
                 }
-                crate::error_log::ignored(crate::security::emit_shell_to(
-                    window.app_handle(),
-                    window.label(),
-                    "workspace-shortcut-cancel",
-                    (),
-                ));
-            }
+            });
         })
         .setup(|app| {
             network::start();

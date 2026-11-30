@@ -6,6 +6,7 @@
 //! again, no request leaves the browser outside the page's network stack, and an image the page
 //! never loaded is simply left out. Reader extraction exists on Windows only.
 #![cfg_attr(not(windows), allow(dead_code))]
+use crate::isolate::PlatformAccess as _;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 /// Most images one article carries into the reader.
@@ -77,16 +78,17 @@ async fn devtools(
         }
     };
     let callback = sender.clone();
-    view.with_webview(move |platform| {
-        let handler =
-            CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |status, raw| {
+    view.with_webview_isolated(move |platform| {
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, raw| {
                 let value = status.map_err(|e| e.to_string()).and_then(|()| {
                     serde_json::from_str::<serde_json::Value>(&raw.to_string())
                         .map_err(|e| e.to_string())
                 });
                 send(&callback, value);
                 Ok(())
-            }));
+            })),
+        );
         let method_wide: Vec<u16> = method.encode_utf16().chain(Some(0)).collect();
         let params_wide: Vec<u16> = params.to_string().encode_utf16().chain(Some(0)).collect();
         let result = unsafe { platform.controller().CoreWebView2() }.and_then(|core| unsafe {

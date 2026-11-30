@@ -1,4 +1,5 @@
 //! Clears cookies and site storage for a specific host when its last tab closes ("Forget me on close").
+use crate::isolate::PlatformAccess as _;
 use tauri::AppHandle;
 #[cfg(windows)]
 use tauri::Manager;
@@ -25,7 +26,7 @@ pub fn clear_site_data(app: &AppHandle, host: &str) {
         return;
     };
     let log_host = canonical.clone();
-    let result = view.with_webview(move |platform| unsafe {
+    let result = view.with_webview_isolated(move |platform| unsafe {
         let op = (|| -> windows_core::Result<()> {
             let core = platform.controller().CoreWebView2()?;
             let core2: ICoreWebView2_2 = core.cast()?;

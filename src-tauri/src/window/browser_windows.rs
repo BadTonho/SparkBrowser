@@ -1,5 +1,7 @@
 //! Browser windows beyond the first one. Each has its own shell, tabs and page area; the profile,
 //! workspaces and settings are shared.
+#[allow(unused_imports)] // Used by the code of one platform only.
+use crate::isolate::MainThread as _;
 use crate::state::{
     browser_state::BrowserState,
     session_ops::windows::{close_window, next_window_id, open_window},
@@ -32,7 +34,7 @@ fn build(app: &AppHandle, id: &str) -> Result<WebviewWindow, String> {
     #[cfg(target_os = "linux")]
     {
         let shell = window.clone();
-        app.run_on_main_thread(move || {
+        app.run_on_main_thread_isolated(move || {
             crate::error_log::ignored(super::linux_layout::setup(&shell));
         })
         .map_err(|e| e.to_string())?;

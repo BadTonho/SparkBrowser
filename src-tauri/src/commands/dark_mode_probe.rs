@@ -1,4 +1,5 @@
 //! Isolated native color-scheme probe. This command is unavailable to the production app.
+use crate::isolate::PlatformAccess as _;
 use std::sync::mpsc;
 use tauri::AppHandle;
 
@@ -15,7 +16,7 @@ pub async fn set_dark_mode_probe_scheme(app: AppHandle, mode: String) -> Result<
     let (send, receive) = mpsc::channel();
 
     #[cfg(windows)]
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use webview2_com::Microsoft::Web::WebView2::Win32::{
             ICoreWebView2_13, COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
             COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK, COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
@@ -52,7 +53,7 @@ pub async fn set_dark_mode_probe_scheme(app: AppHandle, mode: String) -> Result<
     .map_err(|error| error.to_string())?;
 
     #[cfg(target_os = "linux")]
-    view.with_webview(move |_| {
+    view.with_webview_isolated(move |_| {
         use gtk::prelude::GtkSettingsExt;
         let result = (|| {
             let settings =

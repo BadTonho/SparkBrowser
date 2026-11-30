@@ -1,6 +1,7 @@
 //! Progress and cancellation for downloads started by WebKitGTK. The engine cannot pause or resume
 //! a transfer, so those stay unavailable; the downloads list shows what is received and can stop it.
 use super::manager::DownloadManager;
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::{
     cell::RefCell,
@@ -34,7 +35,7 @@ pub fn take_cancelled(id: &str) -> bool {
 
 pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
     let app = app.clone();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let Some(context) = platform.inner().context() else {
             return;
         };

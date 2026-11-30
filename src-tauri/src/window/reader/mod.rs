@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tauri::{AppHandle, Manager};
@@ -167,12 +168,12 @@ pub async fn extract_article(
         let script_wide: Vec<u16> = script.encode_utf16().chain(Some(0)).collect();
 
         let sender_for_eval = sender.clone();
-        view.with_webview(move |platform| {
+        view.with_webview_isolated(move |platform| {
             let res = (|| -> windows_core::Result<()> {
                 let core = unsafe { platform.controller().CoreWebView2()? };
                 let cb = sender_for_eval.clone();
-                let handler =
-                    ExecuteScriptCompletedHandler::create(Box::new(move |hr, json_str| {
+                let handler = ExecuteScriptCompletedHandler::create(
+                    crate::isolate::com::completed(Box::new(move |hr, json_str| {
                         let result_str = (|| -> windows_core::Result<String> {
                             hr?;
                             Ok(json_str)
@@ -185,7 +186,8 @@ pub async fn extract_article(
                             }
                         }
                         Ok(())
-                    }));
+                    })),
+                );
                 unsafe {
                     core.ExecuteScript(PCWSTR(script_wide.as_ptr()), &handler)?;
                 }

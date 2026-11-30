@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use tauri::{AppHandle, Manager, Webview};
 use webview2_com::{
     CoTaskMemPWSTR, Microsoft::Web::WebView2::Win32::ICoreWebView2Settings8,
@@ -8,7 +9,7 @@ use windows_core::Interface;
 pub(super) fn install(app: &AppHandle, view: &Webview, internal: bool) -> Result<(), String> {
     let app = app.clone();
     let shell = crate::state::tab_model::is_window_label(view.label());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = (|| -> windows_core::Result<()> {
             let core = unsafe { platform.controller().CoreWebView2()? };
             unsafe {
@@ -35,36 +36,40 @@ pub(super) fn install(app: &AppHandle, view: &Webview, internal: bool) -> Result
             }
             let mut registration = 0;
             if internal {
-                let deny = NewWindowRequestedEventHandler::create(Box::new(|_, args| {
-                    if let Some(args) = args {
-                        unsafe {
-                            args.SetHandled(true)?;
+                let deny = NewWindowRequestedEventHandler::create(crate::isolate::com::event(
+                    Box::new(|_, args| {
+                        if let Some(args) = args {
+                            unsafe {
+                                args.SetHandled(true)?;
+                            }
                         }
-                    }
-                    Ok(())
-                }));
+                        Ok(())
+                    }),
+                ));
                 unsafe {
                     core.add_NewWindowRequested(&deny, &mut registration)?;
                 }
             }
             if shell {
                 let policy_app = app.clone();
-                let guard = NavigationStartingEventHandler::create(Box::new(move |_, args| {
-                    if let Some(args) = args {
-                        let mut uri = Default::default();
-                        unsafe {
-                            args.Uri(&mut uri)?;
-                        }
-                        let allowed = tauri::Url::parse(&CoTaskMemPWSTR::from(uri).to_string())
-                            .is_ok_and(|url| super::documents::is_shell(&policy_app, &url));
-                        if !allowed {
+                let guard = NavigationStartingEventHandler::create(crate::isolate::com::event(
+                    Box::new(move |_, args| {
+                        if let Some(args) = args {
+                            let mut uri = Default::default();
                             unsafe {
-                                args.SetCancel(true)?;
+                                args.Uri(&mut uri)?;
+                            }
+                            let allowed = tauri::Url::parse(&CoTaskMemPWSTR::from(uri).to_string())
+                                .is_ok_and(|url| super::documents::is_shell(&policy_app, &url));
+                            if !allowed {
+                                unsafe {
+                                    args.SetCancel(true)?;
+                                }
                             }
                         }
-                    }
-                    Ok(())
-                }));
+                        Ok(())
+                    }),
+                ));
                 unsafe {
                     core.add_NavigationStarting(&guard, &mut registration)?;
                 }

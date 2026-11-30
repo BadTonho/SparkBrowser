@@ -1,6 +1,7 @@
 //! Small picture of the visible part of a page, as a `data:` URL, for the tab hover card.
 //! WebView2 uses the DevTools `Page.captureScreenshot` method at full size, scaled down here;
 //! WebKitGTK takes a snapshot of the visible region, scaled down with cairo.
+use crate::isolate::PlatformAccess as _;
 use std::time::Duration;
 
 /// Width in pixels of the picture: twice the card's picture area, so it stays sharp on HiDPI screens.
@@ -29,15 +30,16 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
     type Done = Box<dyn FnOnce(Result<String, String>) + 'static>;
 
     fn call(core: &ICoreWebView2, method: &str, params: serde_json::Value, done: Done) {
-        let handler =
-            CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |status, result| {
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, result| {
                 done(
                     status
                         .map(|()| result.to_string())
                         .map_err(|error| error.to_string()),
                 );
                 Ok(())
-            }));
+            })),
+        );
         let method: Vec<u16> = method.encode_utf16().chain(Some(0)).collect();
         let params: Vec<u16> = params.to_string().encode_utf16().chain(Some(0)).collect();
         // On failure the handler is never called; the caller's timeout reports it.
@@ -51,7 +53,7 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
     }
 
     let (send, receive) = std::sync::mpsc::channel::<Result<String, String>>();
-    view.with_webview(move |platform: PlatformWebview| {
+    view.with_webview_isolated(move |platform: PlatformWebview| {
         let core = match unsafe { platform.controller().CoreWebView2() } {
             Ok(core) => core,
             Err(error) => {
@@ -157,7 +159,7 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
     }
 
     let (send, receive) = std::sync::mpsc::channel::<Result<String, String>>();
-    view.with_webview(move |platform: PlatformWebview| {
+    view.with_webview_isolated(move |platform: PlatformWebview| {
         platform.inner().snapshot(
             SnapshotRegion::Visible,
             SnapshotOptions::NONE,

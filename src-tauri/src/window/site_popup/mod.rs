@@ -79,10 +79,14 @@ fn open(
     .window_features(features)
     .title(url.host_str().unwrap_or("Spark"))
     .on_page_load(|window, page| {
-        crate::error_log::ignored(window.set_title(page.url().host_str().unwrap_or("Spark")));
+        crate::isolate::run(|| {
+            crate::error_log::ignored(window.set_title(page.url().host_str().unwrap_or("Spark")));
+        });
     })
-    .on_navigation(move |target| allowed(&policy, target))
-    .on_new_window(|_, _| NewWindowResponse::Deny);
+    .on_navigation(crate::isolate::navigation(move |target| {
+        allowed(&policy, target)
+    }))
+    .on_new_window(crate::isolate::new_window(|_, _| NewWindowResponse::Deny));
     #[cfg(windows)]
     let builder = builder.browser_extensions_enabled(true);
     match builder.build() {

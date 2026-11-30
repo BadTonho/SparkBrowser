@@ -1,4 +1,5 @@
 //! Coordinates a page's native fullscreen request with the host window.
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use tauri::{AppHandle, Manager, Webview};
 
@@ -114,13 +115,13 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
     use webview2_com::ContainsFullScreenElementChangedEventHandler;
     let app = app.clone();
     let label = view.label().to_string();
-    view.with_webview(move |platform| unsafe {
+    view.with_webview_isolated(move |platform| unsafe {
         let result = (|| {
             let core = platform.controller().CoreWebView2()?;
             let mut registration = 0;
             core.add_ContainsFullScreenElementChanged(
-                &ContainsFullScreenElementChangedEventHandler::create(Box::new(
-                    move |sender, _| {
+                &ContainsFullScreenElementChangedEventHandler::create(crate::isolate::com::event(
+                    Box::new(move |sender, _| {
                         if let Some(core) = sender {
                             let mut fullscreen = Default::default();
                             core.ContainsFullScreenElement(&mut fullscreen)?;
@@ -131,7 +132,7 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                             }
                         }
                         Ok(())
-                    },
+                    }),
                 )),
                 &mut registration,
             )?;
@@ -149,7 +150,7 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
     use webkit2gtk::WebViewExt;
     let app = app.clone();
     let label = view.label().to_string();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let native = platform.inner();
         let a = app.clone();
         let l = label.clone();

@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 mod bridge;
 mod focus;
 
@@ -146,14 +147,14 @@ fn ensure_webview(app: &AppHandle, window_id: &str) -> Result<(), String> {
             )
             .transparent(true)
             .focused(false)
-            .on_navigation(move |url| {
+            .on_navigation(crate::isolate::navigation(move |url| {
                 if url.scheme() == "spark-internal" {
                     bridge::navigation(&callback_app, url);
                     return false;
                 }
                 // Keep the auxiliary WebView on its packaged document.
                 crate::security::documents::same_document(url, &document)
-            }),
+            })),
             LogicalPosition::new(0.0, 0.0),
             main.inner_size()
                 .map_err(|e| e.to_string())?
@@ -161,7 +162,7 @@ fn ensure_webview(app: &AppHandle, window_id: &str) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     #[cfg(windows)]
-    view.with_webview(|platform| unsafe {
+    view.with_webview_isolated(|platform| unsafe {
         if let Ok(core) = platform.controller().CoreWebView2() {
             if let Ok(settings) = core.Settings() {
                 crate::error_log::ignored(settings.SetIsZoomControlEnabled(false));

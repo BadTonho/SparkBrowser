@@ -299,13 +299,13 @@ fn ensure_hidden_gdrive_webview(app: &AppHandle) -> Result<(tauri::Webview, Stri
     )
     .focused(false)
     .initialization_script_for_all_frames(initializer_script(&token))
-    .on_navigation(move |nav_url| {
+    .on_navigation(crate::isolate::navigation(move |nav_url| {
         if nav_url.scheme() == "spark-internal" {
             handle_bridge_navigation(&app_for_nav, nav_url);
             return false;
         }
         is_allowed_gdrive_host(nav_url)
-    });
+    }));
 
     let builder = match data_dir {
         Some(dir) => builder.data_directory(dir),

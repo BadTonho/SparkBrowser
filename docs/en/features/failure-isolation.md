@@ -2,6 +2,18 @@
 
 A problem in one part of Spark should stay in that part. Serious failures can still close the application; the goal is that an ordinary one does not, and that every one is in the [error log](./error-log.md).
 
+## Internal errors (panics)
+
+A panic that unwinds out of anything the interface thread runs ends the whole application. Every such entry point goes through a barrier in [`isolate.rs`](../../../src-tauri/src/isolate.rs): commands on the interface thread, tasks sent to it, WebView access, web engine callbacks, window events, navigation, new-window and download decisions. The failed action does nothing or is refused, a command answers `internal.error`, and the log records both the panic (Critical) and where it was contained.
+
+New code must use the protected calls (`run_on_main_thread_isolated`, `with_webview_isolated`, `isolate::com::*`, `isolate::navigation` and the others); [`isolation.test.mjs`](../../../tests/isolation.test.mjs) fails otherwise.
+
+Limits:
+
+- A panic in an **asynchronous command** or background thread does not close Spark, but that task is gone: the interface gets no answer to that call, and a background thread that panics stays stopped until restart. Both are logged.
+- On Linux, GTK signal handlers are not behind a barrier yet.
+- Memory access violations and stack overflows are not panics: they still end the process.
+
 ## Frozen interface
 
 An interface can stop answering with all its processes alive, for instance on a script that never ends. Every 5 seconds the native side asks each window's interface a question ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); it does not rely on interface timers, which the engine slows down in minimized windows.

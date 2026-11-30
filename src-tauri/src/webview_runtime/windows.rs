@@ -1,4 +1,5 @@
 use super::RuntimeService;
+use crate::isolate::PlatformAccess as _;
 use std::cell::RefCell;
 use tauri::{AppHandle, Manager, Webview};
 use webview2_com::{
@@ -45,19 +46,20 @@ pub(super) fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
         return Ok(());
     }
     let app = app.clone();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = (|| -> windows_core::Result<()> {
             let environment =
                 unsafe { platform.controller().CoreWebView2()? }.cast::<ICoreWebView2_2>()?;
             let environment = unsafe { environment.Environment()? };
             let notify = app.clone();
-            let callback =
-                NewBrowserVersionAvailableEventHandler::create(Box::new(move |sender, _| {
+            let callback = NewBrowserVersionAvailableEventHandler::create(
+                crate::isolate::com::event(Box::new(move |sender, _| {
                     if let Some(sender) = sender {
                         report(&notify, &sender);
                     }
                     Ok(())
-                }));
+                })),
+            );
             let mut registration = 0;
             unsafe {
                 environment.add_NewBrowserVersionAvailable(&callback, &mut registration)?;

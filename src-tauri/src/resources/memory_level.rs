@@ -5,6 +5,7 @@
 //! is the engine's own "memory usage target level" (`Low` trims what a hidden page can give back; `Normal` is
 //! the default). The engine has no such control on Linux, so there it does nothing and hibernation is the only
 //! lever.
+use crate::isolate::PlatformAccess as _;
 use tauri::{AppHandle, Manager};
 
 /// Asks the engine to keep the tab's page at the low (`true`) or the normal (`false`) memory level.
@@ -17,7 +18,7 @@ pub fn set_tab_level(app: &AppHandle, tab_id: &str, low: bool) -> Result<(), Str
     #[cfg(windows)]
     {
         let tab_id = tab_id.to_string();
-        view.with_webview(move |platform| {
+        view.with_webview_isolated(move |platform| {
             use webview2_com::Microsoft::Web::WebView2::Win32::{
                 ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
                 COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,

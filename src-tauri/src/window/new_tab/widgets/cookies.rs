@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use tauri::AppHandle;
 
 use crate::sync::Mutex;
@@ -31,45 +32,49 @@ pub async fn get_cookies_for_url(app: &AppHandle, url: &str) -> Result<String, S
     let uri: Vec<u16> = url.encode_utf16().chain(Some(0)).collect();
 
     let sender_for_webview = sender.clone();
-    let result = view.with_webview(move |platform| {
+    let result = view.with_webview_isolated(move |platform| {
         let op = (|| -> windows_core::Result<()> {
             let core = unsafe { platform.controller().CoreWebView2()? };
             let core2 = core.cast::<ICoreWebView2_2>()?;
             let cm = unsafe { core2.CookieManager()? };
             let callback_sender = sender_for_webview.clone();
 
-            let handler = GetCookiesCompletedHandler::create(Box::new(move |hr, list| {
-                let parse_result = (|| -> windows_core::Result<String> {
-                    hr?;
-                    let mut parts = Vec::new();
-                    if let Some(list) = list {
-                        let mut count = 0;
-                        unsafe {
-                            list.Count(&mut count)?;
-                            for i in 0..count {
-                                let c = list.GetValueAtIndex(i)?;
-                                let mut name = Default::default();
-                                let mut value = Default::default();
-                                c.Name(&mut name)?;
-                                c.Value(&mut value)?;
-                                let n = CoTaskMemPWSTR::from(name).to_string();
-                                let v = CoTaskMemPWSTR::from(value).to_string();
-                                if !n.is_empty() {
-                                    parts.push(format!("{n}={v}"));
+            let handler = GetCookiesCompletedHandler::create(crate::isolate::com::completed(
+                Box::new(move |hr, list| {
+                    let parse_result = (|| -> windows_core::Result<String> {
+                        hr?;
+                        let mut parts = Vec::new();
+                        if let Some(list) = list {
+                            let mut count = 0;
+                            unsafe {
+                                list.Count(&mut count)?;
+                                for i in 0..count {
+                                    let c = list.GetValueAtIndex(i)?;
+                                    let mut name = Default::default();
+                                    let mut value = Default::default();
+                                    c.Name(&mut name)?;
+                                    c.Value(&mut value)?;
+                                    let n = CoTaskMemPWSTR::from(name).to_string();
+                                    let v = CoTaskMemPWSTR::from(value).to_string();
+                                    if !n.is_empty() {
+                                        parts.push(format!("{n}={v}"));
+                                    }
                                 }
                             }
                         }
-                    }
-                    Ok(parts.join("; "))
-                })();
+                        Ok(parts.join("; "))
+                    })();
 
-                if let Ok(mut lock) = callback_sender.lock() {
-                    if let Some(tx) = lock.take() {
-                        crate::error_log::ignored(tx.send(parse_result.map_err(|e| e.to_string())));
+                    if let Ok(mut lock) = callback_sender.lock() {
+                        if let Some(tx) = lock.take() {
+                            crate::error_log::ignored(
+                                tx.send(parse_result.map_err(|e| e.to_string())),
+                            );
+                        }
                     }
-                }
-                Ok(())
-            }));
+                    Ok(())
+                }),
+            ));
 
             unsafe {
                 cm.GetCookies(PCWSTR(uri.as_ptr()), &handler)?;
@@ -116,7 +121,7 @@ pub async fn get_cookies_for_url(app: &AppHandle, url: &str) -> Result<String, S
         .ok_or_else(|| "no_webview_available".to_string())?;
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let url = url.to_owned();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let manager = platform
             .inner()
             .context()

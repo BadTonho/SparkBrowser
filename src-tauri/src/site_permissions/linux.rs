@@ -3,6 +3,8 @@
 use super::{
     PermissionKind, PermissionRequest, PermissionRequests, PermissionSnapshot, PermissionState,
 };
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use crate::{database::site_permissions_repo as repo, state::browser_state::BrowserState};
 use gtk::glib::prelude::*;
 use std::{cell::RefCell, collections::HashMap, sync::atomic::Ordering, time::Duration};
@@ -48,7 +50,7 @@ async fn on_main<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     let (send, receive) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         crate::error_log::ignored(
             send.send(work())
                 .map_err(|_| "the permission request was dropped before its answer was ready"),
@@ -144,7 +146,7 @@ pub fn install(
         tab_id.to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let web_view = platform.inner();
         let (a, l) = (app.clone(), label.clone());
         web_view.connect_load_changed(move |_, event| {
@@ -258,11 +260,9 @@ async fn resolve(app: AppHandle, id: String) {
                     tauri::async_runtime::spawn(async move {
                         tokio::time::sleep(Duration::from_secs(60)).await;
                         let dispatch = app.clone();
-                        crate::error_log::ignored(
-                            dispatch.run_on_main_thread(move || {
-                                finish(&app, &id, PermissionState::Block)
-                            }),
-                        );
+                        crate::error_log::ignored(dispatch.run_on_main_thread_isolated(
+                            move || finish(&app, &id, PermissionState::Block),
+                        ));
                     });
                 }
                 Some(false) => finish(&app, &id, PermissionState::Block),

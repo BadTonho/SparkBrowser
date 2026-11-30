@@ -6,6 +6,7 @@
 //! later (so the next show starts from an empty frame, never from an old card) and it is destroyed
 //! once the tabs have not been hovered for a while, so it does not keep a web view alive.
 use super::{Anchor, Placement};
+use crate::isolate::MainThread as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{
@@ -88,7 +89,7 @@ fn visibility(window: &tauri::Window, revision: Option<u64>) -> Result<(), Strin
     let handle = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
     let app = window.app_handle().clone();
     window
-        .run_on_main_thread(move || {
+        .run_on_main_thread_isolated(move || {
             if revision.is_some_and(|revision| !super::paint_is_current(&app, revision)) {
                 return;
             }
@@ -113,7 +114,7 @@ fn visibility(window: &tauri::Window, revision: Option<u64>) -> Result<(), Strin
 fn visibility(window: &tauri::Window, revision: Option<u64>) -> Result<(), String> {
     let target = window.clone();
     window
-        .run_on_main_thread(move || {
+        .run_on_main_thread_isolated(move || {
             if revision
                 .is_some_and(|revision| !super::paint_is_current(target.app_handle(), revision))
             {
@@ -162,9 +163,9 @@ fn create(app: &AppHandle, main: &tauri::Window, window_id: &str) -> Result<taur
             crate::window::create_webview_builder(LABEL, WebviewUrl::App(DOCUMENT.into()))
                 .transparent(true)
                 .focused(false)
-                .on_navigation(move |url| {
+                .on_navigation(crate::isolate::navigation(move |url| {
                     crate::security::documents::same_document(url, &document)
-                }),
+                })),
             LogicalPosition::new(0.0, 0.0),
             size,
         )

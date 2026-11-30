@@ -109,9 +109,9 @@ fn round(app: &AppHandle, watched: &mut HashMap<String, Watched>) {
 fn ask(view: &tauri::Webview) -> Arc<AtomicBool> {
     let answer = Arc::new(AtomicBool::new(false));
     let received = answer.clone();
-    if let Err(error) =
-        view.eval_with_callback("1", move |_| received.store(true, Ordering::Release))
-    {
+    if let Err(error) = view.eval_with_callback("1", move |_| {
+        crate::isolate::run(|| received.store(true, Ordering::Release));
+    }) {
         crate::error_log::warn(&format!(
             "Could not ask {} whether it answers: {error}",
             view.label()

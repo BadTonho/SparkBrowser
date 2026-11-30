@@ -1,6 +1,7 @@
 //! Windows: a job object with a hard processor cap for the web engine's processes, and the developer protocol
 //! for the pages' network speed and measurement.
 use super::{Limits, RECEIVED};
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
@@ -204,12 +205,14 @@ fn listened() -> &'static Mutex<HashSet<usize>> {
 
 fn call(core: &ICoreWebView2, method: &str, parameters: &str) {
     let name = method.to_owned();
-    let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, _| {
-        if let Err(error) = result {
-            crate::error_log::warn(&format!("Developer protocol call {name} failed: {error}"));
-        }
-        Ok(())
-    }));
+    let handler = CallDevToolsProtocolMethodCompletedHandler::create(
+        crate::isolate::com::completed(Box::new(move |result, _| {
+            if let Err(error) = result {
+                crate::error_log::warn(&format!("Developer protocol call {name} failed: {error}"));
+            }
+            Ok(())
+        })),
+    );
     if let Err(error) = unsafe {
         core.CallDevToolsProtocolMethod(
             &HSTRING::from(method),
@@ -224,7 +227,7 @@ fn call(core: &ICoreWebView2, method: &str, parameters: &str) {
 /// Sets the network speed of one page and starts or stops counting what it receives.
 pub fn attach(view: &Webview, limits: Limits, monitoring: bool) {
     let needed = limits.network_kbps > 0 || monitoring;
-    crate::error_log::ignored(view.with_webview(move |platform| unsafe {
+    crate::error_log::ignored(view.with_webview_isolated(move |platform| unsafe {
         let Ok(core) = platform.controller().CoreWebView2() else {
             return;
         };
@@ -266,8 +269,8 @@ fn listen_for_data(core: &ICoreWebView2) {
         };
         let receiver: ICoreWebView2DevToolsProtocolEventReceiver = receiver;
         let mut token = 0;
-        let handler =
-            DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
+        let handler = DevToolsProtocolEventReceivedEventHandler::create(
+            crate::isolate::com::event(Box::new(move |_, args| {
                 if let Some(args) = args {
                     let mut text = windows::core::PWSTR::null();
                     if args.ParameterObjectAsJson(&mut text).is_ok() {
@@ -278,7 +281,8 @@ fn listen_for_data(core: &ICoreWebView2) {
                     }
                 }
                 Ok(())
-            }));
+            })),
+        );
         if let Err(error) = receiver.add_DevToolsProtocolEventReceived(&handler, &mut token) {
             crate::error_log::warn(&format!("Could not listen to the network: {error}"));
         }

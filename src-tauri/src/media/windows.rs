@@ -1,4 +1,5 @@
 use super::{current, MediaService};
+use crate::isolate::PlatformAccess as _;
 use tauri::{AppHandle, Manager};
 use webview2_com::{
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
@@ -19,7 +20,7 @@ pub async fn set_muted(app: &AppHandle, view: &tauri::Webview, muted: bool) -> R
         .ok_or("media.stale")?;
     let app = app.clone();
     let (send, receive) = tokio::sync::oneshot::channel();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = (|| unsafe {
             if !current(&app, &label, &token) {
                 return Err("media.stale".to_string());
@@ -52,7 +53,7 @@ pub fn install(
         view.label().to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| unsafe {
+    view.with_webview_isolated(move |platform| unsafe {
         let Ok(core) = platform
             .controller()
             .CoreWebView2()
@@ -71,37 +72,41 @@ pub fn install(
         });
         let (a, i, l, g) = (app.clone(), id.clone(), label.clone(), token.clone());
         crate::error_log::ignored(core.add_IsDocumentPlayingAudioChanged(
-            &IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |sender, _| {
-                if current(&a, &l, &g) {
-                    if let Some(c) = sender {
-                        let c = c.cast::<ICoreWebView2_8>()?;
-                        let mut audible = Default::default();
-                        c.IsDocumentPlayingAudio(&mut audible)?;
-                        a.state::<MediaService>()
-                            .update(&a, &i, |t| t.audible = audible.as_bool());
-                        super::signals::sync_activity(&a, &i);
+            &IsDocumentPlayingAudioChangedEventHandler::create(crate::isolate::com::event(
+                Box::new(move |sender, _| {
+                    if current(&a, &l, &g) {
+                        if let Some(c) = sender {
+                            let c = c.cast::<ICoreWebView2_8>()?;
+                            let mut audible = Default::default();
+                            c.IsDocumentPlayingAudio(&mut audible)?;
+                            a.state::<MediaService>()
+                                .update(&a, &i, |t| t.audible = audible.as_bool());
+                            super::signals::sync_activity(&a, &i);
+                        }
                     }
-                }
-                Ok(())
-            })),
+                    Ok(())
+                }),
+            )),
             &mut 0,
         ));
         crate::error_log::ignored(core.add_IsMutedChanged(
-            &IsMutedChangedEventHandler::create(Box::new(move |sender, _| {
-                if current(&app, &label, &token) {
-                    if let Some(c) = sender {
-                        let c = c.cast::<ICoreWebView2_8>()?;
-                        let mut muted = Default::default();
-                        c.IsMuted(&mut muted)?;
-                        app.state::<MediaService>().update(&app, &id, |t| {
-                            if t.volume != 0 {
-                                t.muted = muted.as_bool();
-                            }
-                        });
+            &IsMutedChangedEventHandler::create(crate::isolate::com::event(Box::new(
+                move |sender, _| {
+                    if current(&app, &label, &token) {
+                        if let Some(c) = sender {
+                            let c = c.cast::<ICoreWebView2_8>()?;
+                            let mut muted = Default::default();
+                            c.IsMuted(&mut muted)?;
+                            app.state::<MediaService>().update(&app, &id, |t| {
+                                if t.volume != 0 {
+                                    t.muted = muted.as_bool();
+                                }
+                            });
+                        }
                     }
-                }
-                Ok(())
-            })),
+                    Ok(())
+                },
+            ))),
             &mut 0,
         ));
     })

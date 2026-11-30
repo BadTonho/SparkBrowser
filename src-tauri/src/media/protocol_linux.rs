@@ -2,6 +2,7 @@
 //! Windows). Commands are evaluated in that frame and answered through an authenticated script
 //! message handler; the same handler carries the controller's state signals.
 use super::{current, signal_message, signals};
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use serde_json::{json, Value};
 use std::{collections::HashMap, sync::OnceLock, time::Duration};
@@ -111,7 +112,7 @@ fn receive(app: &AppHandle, label: &str, raw: &str) {
 
 pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<(), String> {
     let (app, label, token) = (app.clone(), view.label().to_owned(), token.to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use javascriptcore::ValueExt as _;
         use webkit2gtk::{LoadEvent, SettingsExt, UserContentManagerExt, WebViewExt};
         let webview = platform.inner();
@@ -198,7 +199,7 @@ pub async fn evaluate(
         "(async()=>{{let ok=true,value=null;try{{value=(await window.__sparkMedia?.({token_json},{operation}))??null}}catch(e){{ok=false}}\
          window.webkit.messageHandlers.{HANDLER}.postMessage(JSON.stringify({{reply:{request_json},token:{token_json},ok,value}}))}})()"
     );
-    let sent = view.with_webview(move |platform| {
+    let sent = view.with_webview_isolated(move |platform| {
         use webkit2gtk::WebViewExt;
         // `evaluate_javascript` needs WebKitGTK 2.40; `run_javascript` works from 2.22.
         #[allow(deprecated)]

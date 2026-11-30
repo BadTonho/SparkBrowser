@@ -1,5 +1,6 @@
 //! Native-only feasibility probe for full-document PNG capture.
 //! The command is restricted to the isolated native test application.
+use crate::isolate::PlatformAccess as _;
 #[cfg(windows)]
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
@@ -105,7 +106,7 @@ async fn capture_webview2(view: &tauri::Webview) -> Result<Vec<u8>, String> {
     use windows_core::PCWSTR;
 
     let (send, receive) = mpsc::channel();
-    view.with_webview(move |platform: PlatformWebview| {
+    view.with_webview_isolated(move |platform: PlatformWebview| {
         let result = unsafe { platform.controller().CoreWebView2() };
         let core = match result {
             Ok(core) => core,
@@ -115,7 +116,7 @@ async fn capture_webview2(view: &tauri::Webview) -> Result<Vec<u8>, String> {
             }
         };
         let callback_send = send.clone();
-        let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |status, result| {
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(crate::isolate::com::completed(Box::new(move |status, result| {
             let output = status.map_err(|error| error.to_string()).and_then(|()| {
                 let json: serde_json::Value = serde_json::from_str(&result.to_string()).map_err(|error| error.to_string())?;
                 let data = json["data"].as_str().ok_or("capture_probe.no_image_data")?;
@@ -123,7 +124,7 @@ async fn capture_webview2(view: &tauri::Webview) -> Result<Vec<u8>, String> {
             });
             crate::error_log::ignored(callback_send.send(output));
             Ok(())
-        }));
+        })));
         let method: Vec<u16> = "Page.captureScreenshot".encode_utf16().chain(Some(0)).collect();
         let params: Vec<u16> = serde_json::json!({ "format": "png", "captureBeyondViewport": true, "fromSurface": true })
             .to_string().encode_utf16().chain(Some(0)).collect();
@@ -149,7 +150,7 @@ async fn capture_webkitgtk(view: &tauri::Webview) -> Result<Vec<u8>, String> {
     use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
 
     let (send, receive) = mpsc::channel();
-    view.with_webview(move |platform: PlatformWebview| {
+    view.with_webview_isolated(move |platform: PlatformWebview| {
         platform.inner().snapshot(
             SnapshotRegion::FullDocument,
             SnapshotOptions::NONE,

@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 #[cfg(windows)]
 use crate::state::browser_state::BrowserState;
 #[cfg(windows)]
@@ -39,11 +40,11 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
                 &token,
                 &exceptions,
             );
-        view.with_webview(move |platform| {
+        view.with_webview_isolated(move |platform| {
             let result = (|| {
                 let core = unsafe { platform.controller().CoreWebView2()? };
                 let callback = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(
-                    Box::new(move |status, id| {
+                    crate::isolate::com::completed(Box::new(move |status, id| {
                         let result = status.map(|()| id).map_err(|e| e.to_string());
                         if let Ok(mut send) = send.lock() {
                             if let Some(send) = send.take() {
@@ -51,7 +52,7 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
                             }
                         }
                         Ok(())
-                    }),
+                    })),
                 );
                 let source = CoTaskMemPWSTR::from(initial_script.as_str());
                 unsafe {
@@ -80,7 +81,7 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
             .insert(label, id);
         if let Some(old) = old {
             let (send, receive) = tokio::sync::oneshot::channel();
-            view.with_webview(move |platform| {
+            view.with_webview_isolated(move |platform| {
                 let old = CoTaskMemPWSTR::from(old.as_str());
                 let result = unsafe {
                     platform.controller().CoreWebView2().and_then(|core| {

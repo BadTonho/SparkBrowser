@@ -1,6 +1,7 @@
 //! Per-site zoom on WebKitGTK: the saved factor of a site is applied when its page commits, and
 //! Ctrl + mouse wheel changes it, as in other browsers. WebKit itself never zooms on its own.
 use super::{SiteZoom, ZoomService};
+use crate::isolate::PlatformAccess as _;
 use crate::{database::site_zoom_repo as repo, state::browser_state::BrowserState};
 use gtk::{
     gdk,
@@ -42,7 +43,7 @@ fn step(factor: f64, up: bool) -> f64 {
 
 pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<(), String> {
     let (app, label, token) = (app.clone(), view.label().to_owned(), token.to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let web_view = platform.inner();
         let (a, l, t) = (app.clone(), label.clone(), token.clone());
         web_view.connect_load_changed(move |view, event| {

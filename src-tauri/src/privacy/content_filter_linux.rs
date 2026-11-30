@@ -1,5 +1,7 @@
 //! Network blocking for WebKitGTK pages. WebKit cannot cancel a request from an event handler, so
 //! the filter lists are compiled into a WebKit content rule list that every protected page uses.
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use gtk::glib::{self, translate::ToGlibPtr};
 use gtk::prelude::WidgetExt;
@@ -45,7 +47,9 @@ pub fn refresh(app: &AppHandle) {
                     return;
                 };
                 let main = app.clone();
-                crate::error_log::ignored(main.run_on_main_thread(move || save(&app, json)));
+                crate::error_log::ignored(
+                    main.run_on_main_thread_isolated(move || save(&app, json)),
+                );
             }),
     );
 }
@@ -176,7 +180,7 @@ fn apply(app: &AppHandle, label: &str, uri: Option<&str>) {
 
 pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
     let (app, label) = (app.clone(), view.label().to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let web_view = platform.inner();
         let Some(manager) = web_view.user_content_manager() else {
             return;

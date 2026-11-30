@@ -1,4 +1,5 @@
 //! Route the native WebView2 link menu to a background browser tab.
+use crate::isolate::PlatformAccess as _;
 #[cfg(windows)]
 pub fn install(
     app: &tauri::AppHandle,
@@ -14,74 +15,78 @@ pub fn install(
     let app = app.clone();
     let tab = tab.to_owned();
     let generation = generation.to_owned();
-    view.with_webview(move |platform| unsafe {
+    view.with_webview_isolated(move |platform| unsafe {
         let result = (|| {
             let core = platform.controller().CoreWebView2()?;
             let core11: ICoreWebView2_11 = core.cast()?;
             let environment: ICoreWebView2Environment9 = platform.environment().cast()?;
             let mut registration = 0;
             core11.add_ContextMenuRequested(
-                &ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
-                    let Some(args) = args else {
-                        return Ok(());
-                    };
-                    let target = args.ContextMenuTarget()?;
-                    let mut raw = PWSTR::null();
-                    target.LinkUri(&mut raw)?;
-                    if raw.is_null() {
-                        return Ok(());
-                    }
-                    let value = CoTaskMemPWSTR::from(raw).to_string();
-                    let Ok(url) = tauri::Url::parse(&value) else {
-                        return Ok(());
-                    };
-                    if !crate::commands::tabs::popup_target_allowed(true, &url) {
-                        return Ok(());
-                    }
-                    let items = args.MenuItems()?;
-                    let mut count = 0;
-                    items.Count(&mut count)?;
-                    let mut translated_label = String::from("Open link in new tab");
-                    for index in (0..count).rev() {
-                        let item = items.GetValueAtIndex(index)?;
-                        let mut name = PWSTR::null();
-                        item.Name(&mut name)?;
-                        if !name.is_null()
-                            && CoTaskMemPWSTR::from(name).to_string() == "openLinkInNewTab"
-                        {
-                            let mut label = PWSTR::null();
-                            item.Label(&mut label)?;
-                            if !label.is_null() {
-                                translated_label = CoTaskMemPWSTR::from(label).to_string();
-                            }
-                            items.RemoveValueAtIndex(index)?;
+                &ContextMenuRequestedEventHandler::create(crate::isolate::com::event(Box::new(
+                    move |_, args| {
+                        let Some(args) = args else {
+                            return Ok(());
+                        };
+                        let target = args.ContextMenuTarget()?;
+                        let mut raw = PWSTR::null();
+                        target.LinkUri(&mut raw)?;
+                        if raw.is_null() {
+                            return Ok(());
                         }
-                    }
-                    let label = CoTaskMemPWSTR::from(translated_label.as_str());
-                    let item = environment.CreateContextMenuItem(
-                        *label.as_ref().as_pcwstr(),
-                        None,
-                        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-                    )?;
-                    let app = app.clone();
-                    let tab = tab.clone();
-                    let generation = generation.clone();
-                    let mut token = 0;
-                    item.add_CustomItemSelected(
-                        &CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
-                            crate::commands::tabs::open_user_link(
-                                app.clone(),
-                                tab.clone(),
-                                generation.clone(),
-                                url.clone(),
-                            );
-                            Ok(())
-                        })),
-                        &mut token,
-                    )?;
-                    items.InsertValueAtIndex(0, &item)?;
-                    Ok(())
-                })),
+                        let value = CoTaskMemPWSTR::from(raw).to_string();
+                        let Ok(url) = tauri::Url::parse(&value) else {
+                            return Ok(());
+                        };
+                        if !crate::commands::tabs::popup_target_allowed(true, &url) {
+                            return Ok(());
+                        }
+                        let items = args.MenuItems()?;
+                        let mut count = 0;
+                        items.Count(&mut count)?;
+                        let mut translated_label = String::from("Open link in new tab");
+                        for index in (0..count).rev() {
+                            let item = items.GetValueAtIndex(index)?;
+                            let mut name = PWSTR::null();
+                            item.Name(&mut name)?;
+                            if !name.is_null()
+                                && CoTaskMemPWSTR::from(name).to_string() == "openLinkInNewTab"
+                            {
+                                let mut label = PWSTR::null();
+                                item.Label(&mut label)?;
+                                if !label.is_null() {
+                                    translated_label = CoTaskMemPWSTR::from(label).to_string();
+                                }
+                                items.RemoveValueAtIndex(index)?;
+                            }
+                        }
+                        let label = CoTaskMemPWSTR::from(translated_label.as_str());
+                        let item = environment.CreateContextMenuItem(
+                            *label.as_ref().as_pcwstr(),
+                            None,
+                            COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+                        )?;
+                        let app = app.clone();
+                        let tab = tab.clone();
+                        let generation = generation.clone();
+                        let mut token = 0;
+                        item.add_CustomItemSelected(
+                            &CustomItemSelectedEventHandler::create(crate::isolate::com::event(
+                                Box::new(move |_, _| {
+                                    crate::commands::tabs::open_user_link(
+                                        app.clone(),
+                                        tab.clone(),
+                                        generation.clone(),
+                                        url.clone(),
+                                    );
+                                    Ok(())
+                                }),
+                            )),
+                            &mut token,
+                        )?;
+                        items.InsertValueAtIndex(0, &item)?;
+                        Ok(())
+                    },
+                ))),
                 &mut registration,
             )?;
             Ok::<(), webview2_com::Error>(())
@@ -105,7 +110,7 @@ pub fn install(
     let app = app.clone();
     let tab = tab.to_owned();
     let generation = generation.to_owned();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         platform
             .inner()
             .connect_context_menu(move |_, menu, _, hit| {

@@ -37,6 +37,11 @@ unsafe extern "system" fn procedure(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    // Windows calls this: nothing may unwind into it.
+    crate::isolate::run(|| unsafe { paint(window, message, wparam, lparam) }).unwrap_or(LRESULT(0))
+}
+
+unsafe fn paint(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if message == WM_ERASEBKGND {
         // The colour travels in the window's user data, as a COLORREF.
         let color = COLORREF(GetWindowLongPtrW(window, GWLP_USERDATA) as u32);

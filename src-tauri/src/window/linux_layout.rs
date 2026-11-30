@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 #[cfg(target_os = "linux")]
 use std::cell::{Cell, RefCell};
 #[cfg(target_os = "linux")]
@@ -102,7 +103,7 @@ pub fn update_bounds(
     };
 
     webview
-        .with_webview(move |platform| {
+        .with_webview_isolated(move |platform| {
             use gtk::prelude::*;
             let widget = platform.inner().upcast::<gtk::Widget>();
             widget.set_widget_name(&label_str);
@@ -150,7 +151,7 @@ pub fn set_visible(app: &AppHandle, label: &str, visible: bool) -> Result<(), St
     };
 
     webview
-        .with_webview(move |platform| {
+        .with_webview_isolated(move |platform| {
             use gtk::prelude::*;
             let widget = platform.inner().upcast::<gtk::Widget>();
 

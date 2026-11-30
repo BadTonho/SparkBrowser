@@ -1,3 +1,4 @@
+use crate::isolate::MainThread as _;
 use crate::state::{browser_state::BrowserState, tab_model::webview_label_for_tab};
 use tauri::{AppHandle, Manager};
 
@@ -17,7 +18,7 @@ pub fn focus_active_content_webview(app: &AppHandle, window_id: &str) -> Result<
     let app = app.clone();
     let dispatcher = app.clone();
     dispatcher
-        .run_on_main_thread(move || {
+        .run_on_main_thread_isolated(move || {
             let state = app.state::<BrowserState>();
             if !state.session().window(&window_id).is_some_and(|window| {
                 window

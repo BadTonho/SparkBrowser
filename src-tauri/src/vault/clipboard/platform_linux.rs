@@ -1,4 +1,5 @@
 //! Linux clipboard through GTK (X11 and Wayland). GTK must be used from the main thread.
+use crate::isolate::MainThread as _;
 use sha2::{Digest, Sha256};
 use tauri::AppHandle;
 
@@ -22,7 +23,7 @@ pub async fn run<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         if sender.send(work()).is_err() {
             crate::error_log::report(
                 crate::error_log::Level::Warning,

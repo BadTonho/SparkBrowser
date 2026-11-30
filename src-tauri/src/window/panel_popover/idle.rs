@@ -1,4 +1,5 @@
 use super::{creation_guard, Panel, Popover};
+use crate::isolate::MainThread as _;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
@@ -46,7 +47,7 @@ fn release<P: Panel>(app: &AppHandle, generation: u64) {
     let (finished, wait) = std::sync::mpsc::channel();
     let main_app = app.clone();
     if app
-        .run_on_main_thread(move || {
+        .run_on_main_thread_isolated(move || {
             if let Some(view) = main_app.get_webview(P::LABEL) {
                 if let Err(error) = view.close() {
                     crate::error_log::warn(&format!("Could not release {}: {error}", P::LABEL));

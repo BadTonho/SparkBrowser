@@ -2,6 +2,18 @@
 
 Um problema em uma parte do Spark deve ficar nessa parte. Falhas graves ainda podem fechar o aplicativo; o objetivo é que uma falha comum não faça isso, e que todas fiquem no [log de erros](./error-log.md).
 
+## Erros internos (panic)
+
+Um panic que escapa de qualquer coisa executada pela thread da interface encerra o aplicativo inteiro. Todos esses pontos de entrada passam por uma barreira em [`isolate.rs`](../../../src-tauri/src/isolate.rs): comandos na thread da interface, tarefas enviadas a ela, acesso a WebViews, retornos do motor web, eventos de janela e decisões de navegação, nova janela e download. A ação que falhou não faz nada ou é recusada, um comando responde `internal.error`, e o log registra o panic (Crítico) e onde ele foi contido.
+
+Código novo precisa usar as chamadas protegidas (`run_on_main_thread_isolated`, `with_webview_isolated`, `isolate::com::*`, `isolate::navigation` e as demais); caso contrário, [`isolation.test.mjs`](../../../tests/isolation.test.mjs) falha.
+
+Limites:
+
+- Um panic em um **comando assíncrono** ou em uma thread de segundo plano não fecha o Spark, mas a tarefa se perde: a interface não recebe resposta daquela chamada, e uma thread de segundo plano que entra em panic fica parada até reiniciar. Os dois casos são registrados.
+- No Linux, os tratadores de sinais do GTK ainda não têm barreira.
+- Violações de acesso à memória e estouros de pilha não são panics: ainda encerram o processo.
+
 ## Interface travada
 
 Uma interface pode parar de responder com todos os processos vivos, por exemplo num script que nunca termina. A cada 5 segundos, o lado nativo faz uma pergunta à interface de cada janela ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); ele não depende dos temporizadores da interface, que o motor desacelera em janelas minimizadas.

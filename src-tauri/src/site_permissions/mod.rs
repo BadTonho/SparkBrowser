@@ -1,3 +1,4 @@
+use crate::isolate::MainThread as _;
 #[cfg(windows)]
 mod frames;
 use crate::sync::Mutex;
@@ -80,14 +81,16 @@ pub fn cancel_view(app: &tauri::AppHandle, label: &str) {
         let (app, label) = (app.clone(), label.to_owned());
         let dispatch = app.clone();
         crate::error_log::ignored(
-            dispatch.run_on_main_thread(move || requests::cancel(&app, &label)),
+            dispatch.run_on_main_thread_isolated(move || requests::cancel(&app, &label)),
         );
     }
     #[cfg(target_os = "linux")]
     {
         let (app, label) = (app.clone(), label.to_owned());
         let dispatch = app.clone();
-        crate::error_log::ignored(dispatch.run_on_main_thread(move || linux::cancel(&app, &label)));
+        crate::error_log::ignored(
+            dispatch.run_on_main_thread_isolated(move || linux::cancel(&app, &label)),
+        );
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     let _ = (app, label);

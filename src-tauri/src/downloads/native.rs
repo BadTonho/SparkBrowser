@@ -2,6 +2,8 @@
 pub use super::native_fallback::handler;
 #[cfg(windows)]
 pub use super::native_windows::{cancel_view, control, install, stop_for_exit};
+#[allow(unused_imports)] // Used by the code of one platform only.
+use crate::isolate::MainThread as _;
 #[cfg(not(windows))]
 pub async fn control(app: &tauri::AppHandle, id: &str, action: &str) -> Result<(), String> {
     use tauri::Manager;
@@ -10,7 +12,7 @@ pub async fn control(app: &tauri::AppHandle, id: &str, action: &str) -> Result<(
     if action == "cancel" {
         let (send, receive) = tokio::sync::oneshot::channel();
         let (handle, task) = (app.clone(), id.to_owned());
-        app.run_on_main_thread(move || {
+        app.run_on_main_thread_isolated(move || {
             crate::error_log::ignored(send.send(super::native_linux::cancel(&handle, &task)));
         })
         .map_err(|e| e.to_string())?;

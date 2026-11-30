@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager};
 
@@ -41,11 +42,11 @@ pub(super) fn install_workspace_shortcut_accelerator(
     let app_for_registration = app.clone();
     let label_for_registration = webview.label().to_string();
     webview
-        .with_webview(move |platform: PlatformWebview| {
+        .with_webview_isolated(move |platform: PlatformWebview| {
             let app_for_handler = app_for_registration.clone();
             let label_for_handler = label_for_registration.clone();
-            let handler =
-                AcceleratorKeyPressedEventHandler::create(Box::new(move |_sender, args| {
+            let handler = AcceleratorKeyPressedEventHandler::create(crate::isolate::com::event(
+                Box::new(move |_sender, args| {
                     let Some(args) = args else {
                         return Ok(());
                     };
@@ -294,7 +295,8 @@ pub(super) fn install_workspace_shortcut_accelerator(
                     }
 
                     Ok(())
-                }));
+                }),
+            ));
 
             let mut event_token = 0_i64;
             let result = unsafe {

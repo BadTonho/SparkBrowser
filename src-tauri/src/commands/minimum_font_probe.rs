@@ -1,4 +1,6 @@
 //! Isolated WebKitGTK minimum-font probe. This command is unavailable to the production app.
+#[allow(unused_imports)] // Used by the code of one platform only.
+use crate::isolate::PlatformAccess as _;
 use tauri::AppHandle;
 
 #[tauri::command]
@@ -15,7 +17,7 @@ pub async fn set_minimum_font_probe_size(app: AppHandle, size: u32) -> Result<u3
     #[cfg(target_os = "linux")]
     {
         let (send, receive) = std::sync::mpsc::channel();
-        view.with_webview(move |platform| {
+        view.with_webview_isolated(move |platform| {
             use webkit2gtk::{SettingsExt, WebViewExt};
             let Some(settings) = platform.inner().settings() else {
                 return;

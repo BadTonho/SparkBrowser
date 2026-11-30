@@ -7,6 +7,7 @@
 //!
 //! Local storage of the browser's own interface lives in the same store as the sites' when the data is
 //! shared, so the interface saves and restores its own settings around this call (see the panel).
+use crate::isolate::PlatformAccess as _;
 use tauri::{AppHandle, Manager};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,7 +144,7 @@ pub async fn clear(app: &AppHandle, wanted: Wanted) -> Result<Outcome, String> {
         let sender = sender.clone();
         let seen = Arc::clone(&seen);
         let failed = sender.clone();
-        let queued = view.with_webview(move |platform| unsafe {
+        let queued = view.with_webview_isolated(move |platform| unsafe {
             let started = (|| -> windows_core::Result<bool> {
                 let profile = platform
                     .controller()
@@ -161,10 +162,12 @@ pub async fn clear(app: &AppHandle, wanted: Wanted) -> Result<Outcome, String> {
                     return Ok(false);
                 }
                 let done = sender.clone();
-                let handler = ClearBrowsingDataCompletedHandler::create(Box::new(move |result| {
-                    crate::error_log::ignored(done.send(Event::Done(result.is_ok())));
-                    Ok(())
-                }));
+                let handler = ClearBrowsingDataCompletedHandler::create(
+                    crate::isolate::com::finished(Box::new(move |result| {
+                        crate::error_log::ignored(done.send(Event::Done(result.is_ok())));
+                        Ok(())
+                    })),
+                );
                 let profile = profile.cast::<ICoreWebView2Profile2>()?;
                 match older_than_days {
                     None => profile
@@ -244,7 +247,7 @@ pub async fn clear(app: &AppHandle, wanted: Wanted) -> Result<Outcome, String> {
         let sender = sender.clone();
         let seen = Arc::clone(&seen);
         let failed = sender.clone();
-        let queued = view.with_webview(move |platform| {
+        let queued = view.with_webview_isolated(move |platform| {
             let Some(manager) = platform.inner().website_data_manager() else {
                 crate::error_log::ignored(sender.send(Event::Started));
                 crate::error_log::ignored(sender.send(Event::Done(false)));

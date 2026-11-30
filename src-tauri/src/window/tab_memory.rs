@@ -1,5 +1,6 @@
 //! Per-tab renderer memory measurements for WebView2.
 
+use crate::isolate::PlatformAccess as _;
 #[cfg(windows)]
 use webview2_com::{
     CoTaskMemPWSTR, GetProcessExtendedInfosCompletedHandler, Microsoft::Web::WebView2::Win32::*,
@@ -95,7 +96,7 @@ fn complete_once(
 #[cfg(windows)]
 pub fn current_webview_source(view: &tauri::Webview) -> Option<String> {
     let (tx, rx) = std::sync::mpsc::channel();
-    let result = view.with_webview(move |platform| {
+    let result = view.with_webview_isolated(move |platform| {
         let source = unsafe {
             platform.controller().CoreWebView2().and_then(|core| {
                 let mut raw = Default::default();
@@ -118,7 +119,7 @@ pub fn current_webview_source(view: &tauri::Webview) -> Option<String> {
 pub fn current_webview_source(view: &tauri::Webview) -> Option<String> {
     use webkit2gtk::WebViewExt;
     let (tx, rx) = std::sync::mpsc::channel();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         // The caller stops waiting after 150 ms; a late answer finding no receiver is expected, not an error.
         let _ = tx.send(platform.inner().uri().map(|uri| uri.to_string()));
     })
@@ -146,7 +147,7 @@ pub async fn measure_webview_memory(
     let (tx, rx) = tokio::sync::oneshot::channel();
     let completion = std::sync::Arc::new(crate::sync::Mutex::new(Some(tx)));
     let callback_completion = completion.clone();
-    let result = view.with_webview(move |platform| unsafe {
+    let result = view.with_webview_isolated(move |platform| unsafe {
         let core = match platform.controller().CoreWebView2() {
             Ok(core) => core,
             Err(_) => {
@@ -167,8 +168,8 @@ pub async fn measure_webview_memory(
         };
         let callback_completion = callback_completion.clone();
         let launch_completion = callback_completion.clone();
-        let handler =
-            GetProcessExtendedInfosCompletedHandler::create(Box::new(move |status, processes| {
+        let handler = GetProcessExtendedInfosCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, processes| {
                 if status.is_err() {
                     complete_once(&callback_completion, None);
                     return Ok(());
@@ -246,7 +247,8 @@ pub async fn measure_webview_memory(
                 }
                 complete_once(&callback_completion, measurement);
                 Ok(())
-            }));
+            })),
+        );
         if environment.GetProcessExtendedInfos(&handler).is_err() {
             complete_once(&launch_completion, None);
         }

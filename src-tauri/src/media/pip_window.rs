@@ -1,5 +1,6 @@
 //! A single, document-bound floating player. Its external WebView has no IPC grants.
 use super::{current, MediaService, TabMediaState};
+use crate::isolate::MainThread as _;
 use crate::state::tab_model::webview_label_for_tab;
 use crate::sync::Mutex;
 use crate::window::webview_manager::create_internal_bridge_token;
@@ -109,14 +110,14 @@ pub fn new_window(
         .skip_taskbar(true)
         .visible(false)
         .resizable(true)
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .on_navigation(move |url| {
+        .on_new_window(crate::isolate::new_window(|_, _| NewWindowResponse::Deny))
+        .on_navigation(crate::isolate::navigation(move |url| {
             if url.scheme() == "spark-internal" {
                 navigation(&a, &id, url);
                 return false;
             }
             url.as_str() == format!("about:blank#spark-pip-{id}") || url.as_str() == "about:blank"
-        })
+        }))
         .build();
     match window {
         Ok(window) => {
@@ -135,19 +136,21 @@ pub fn new_window(
             let a = app.clone();
             let id = session.id;
             window.on_window_event(move |event| {
-                if let tauri::WindowEvent::Resized(size) = event {
-                    if let Some(window) = a.get_webview_window(&label(&id)) {
-                        remember_size(&window, &id, *size);
+                crate::isolate::run(|| {
+                    if let tauri::WindowEvent::Resized(size) = event {
+                        if let Some(window) = a.get_webview_window(&label(&id)) {
+                            remember_size(&window, &id, *size);
+                        }
                     }
-                }
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    if let Some(window) = a.get_webview_window(&label(&id)) {
-                        crate::error_log::ignored(
-                            window.eval("window.__sparkPipRequestClose?.();"),
-                        );
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        if let Some(window) = a.get_webview_window(&label(&id)) {
+                            crate::error_log::ignored(
+                                window.eval("window.__sparkPipRequestClose?.();"),
+                            );
+                        }
                     }
-                }
+                });
             });
             NewWindowResponse::Create { window }
         }
@@ -159,7 +162,7 @@ pub fn new_window(
 pub async fn set_shadow(app: &AppHandle, enabled: bool) -> Result<bool, String> {
     let (send, receive) = tokio::sync::oneshot::channel();
     let a = app.clone();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         crate::error_log::ignored(send.send(apply_shadow(&a, enabled)));
     })
     .map_err(|_| "media.error")?;

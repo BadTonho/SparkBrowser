@@ -1,4 +1,5 @@
 use super::*;
+use crate::isolate::PlatformAccess as _;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
     Arc,
@@ -12,7 +13,7 @@ use windows_core::Interface;
 
 pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<(), String> {
     let (app, label, token) = (app.clone(), view.label().to_owned(), token.to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let Ok(core) = (unsafe { platform.controller().CoreWebView2() }) else {
             return;
         };
@@ -25,22 +26,24 @@ pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<()
         let (a, e) = (app.clone(), document_epoch.clone());
         unsafe {
             crate::error_log::ignored(core.add_NavigationStarting(
-                &NavigationStartingEventHandler::create(Box::new(move |_, args| {
-                    let Some(args) = args else {
-                        return Ok(());
-                    };
-                    let mut uri = Default::default();
-                    let mut cancelled = Default::default();
-                    args.Uri(&mut uri)?;
-                    args.Cancel(&mut cancelled)?;
-                    let raw = CoTaskMemPWSTR::from(uri).to_string();
-                    if cancelled.as_bool() || site_icons_repo::site_key(&raw).is_none() {
-                        return Ok(());
-                    }
-                    n.fetch_add(1, Ordering::SeqCst);
-                    e.store(epoch(&a), Ordering::SeqCst);
-                    Ok(())
-                })),
+                &NavigationStartingEventHandler::create(crate::isolate::com::event(Box::new(
+                    move |_, args| {
+                        let Some(args) = args else {
+                            return Ok(());
+                        };
+                        let mut uri = Default::default();
+                        let mut cancelled = Default::default();
+                        args.Uri(&mut uri)?;
+                        args.Cancel(&mut cancelled)?;
+                        let raw = CoTaskMemPWSTR::from(uri).to_string();
+                        if cancelled.as_bool() || site_icons_repo::site_key(&raw).is_none() {
+                            return Ok(());
+                        }
+                        n.fetch_add(1, Ordering::SeqCst);
+                        e.store(epoch(&a), Ordering::SeqCst);
+                        Ok(())
+                    },
+                ))),
                 &mut 0,
             ));
         }
@@ -53,28 +56,32 @@ pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<()
         );
         unsafe {
             crate::error_log::ignored(icons.add_FaviconChanged(
-                &FaviconChangedEventHandler::create(Box::new(move |sender, _| {
-                    if let Some(sender) = sender {
-                        capture(&a, &l, &t, &sender, &n, e.load(Ordering::SeqCst));
-                    }
-                    Ok(())
-                })),
+                &FaviconChangedEventHandler::create(crate::isolate::com::event(Box::new(
+                    move |sender, _| {
+                        if let Some(sender) = sender {
+                            capture(&a, &l, &t, &sender, &n, e.load(Ordering::SeqCst));
+                        }
+                        Ok(())
+                    },
+                ))),
                 &mut 0,
             ));
             crate::error_log::ignored(core.add_NavigationCompleted(
-                &NavigationCompletedEventHandler::create(Box::new(move |sender, _| {
-                    if let Some(sender) = sender {
-                        capture(
-                            &app,
-                            &label,
-                            &token,
-                            &sender,
-                            &navigation,
-                            document_epoch.load(Ordering::SeqCst),
-                        );
-                    }
-                    Ok(())
-                })),
+                &NavigationCompletedEventHandler::create(crate::isolate::com::event(Box::new(
+                    move |sender, _| {
+                        if let Some(sender) = sender {
+                            capture(
+                                &app,
+                                &label,
+                                &token,
+                                &sender,
+                                &navigation,
+                                document_epoch.load(Ordering::SeqCst),
+                            );
+                        }
+                        Ok(())
+                    },
+                ))),
                 &mut 0,
             ));
         }
@@ -116,55 +123,57 @@ fn capture(
         token.to_owned(),
         navigation.clone(),
     );
-    let handler = GetFaviconCompletedHandler::create(Box::new(move |status, stream| {
-        if status.is_err()
-            || epoch != super::epoch(&app)
-            || generation != navigation.load(Ordering::SeqCst)
-            || !current(&app, &label, &token, &url)
-        {
-            return Ok(());
-        }
-        let Some(stream) = stream else {
-            return Ok(());
-        };
-        // One bounded read avoids trusting the native stream's declared allocation size.
-        let mut bytes = vec![0u8; site_icons_repo::MAX_BYTES + 1];
-        let mut read = 0;
-        if unsafe {
-            stream.Read(
-                bytes.as_mut_ptr().cast(),
-                bytes.len() as u32,
-                Some(&mut read),
-            )
-        }
-        .is_err()
-            || read as usize > site_icons_repo::MAX_BYTES
-        {
-            return Ok(());
-        }
-        bytes.truncate(read as usize);
-        tauri::async_runtime::spawn(async move {
-            let worker_app = app.clone();
-            let result = crate::database::executor::run(app.clone(), move |conn| {
-                if generation != navigation.load(Ordering::SeqCst)
-                    || !current(&worker_app, &label, &token, &url)
-                {
-                    return Ok(false);
-                }
-                save(&worker_app, conn, epoch, &key, &bytes)
-            })
-            .await;
-            if matches!(result, Ok(true)) {
-                super::super::new_tab::invalidate(&app);
-                crate::error_log::ignored(crate::security::emit_shell(
-                    &app,
-                    "site-icons-changed",
-                    (),
-                ));
+    let handler = GetFaviconCompletedHandler::create(crate::isolate::com::completed(Box::new(
+        move |status, stream| {
+            if status.is_err()
+                || epoch != super::epoch(&app)
+                || generation != navigation.load(Ordering::SeqCst)
+                || !current(&app, &label, &token, &url)
+            {
+                return Ok(());
             }
-        });
-        Ok(())
-    }));
+            let Some(stream) = stream else {
+                return Ok(());
+            };
+            // One bounded read avoids trusting the native stream's declared allocation size.
+            let mut bytes = vec![0u8; site_icons_repo::MAX_BYTES + 1];
+            let mut read = 0;
+            if unsafe {
+                stream.Read(
+                    bytes.as_mut_ptr().cast(),
+                    bytes.len() as u32,
+                    Some(&mut read),
+                )
+            }
+            .is_err()
+                || read as usize > site_icons_repo::MAX_BYTES
+            {
+                return Ok(());
+            }
+            bytes.truncate(read as usize);
+            tauri::async_runtime::spawn(async move {
+                let worker_app = app.clone();
+                let result = crate::database::executor::run(app.clone(), move |conn| {
+                    if generation != navigation.load(Ordering::SeqCst)
+                        || !current(&worker_app, &label, &token, &url)
+                    {
+                        return Ok(false);
+                    }
+                    save(&worker_app, conn, epoch, &key, &bytes)
+                })
+                .await;
+                if matches!(result, Ok(true)) {
+                    super::super::new_tab::invalidate(&app);
+                    crate::error_log::ignored(crate::security::emit_shell(
+                        &app,
+                        "site-icons-changed",
+                        (),
+                    ));
+                }
+            });
+            Ok(())
+        },
+    )));
     unsafe {
         crate::error_log::ignored(
             icons.GetFavicon(COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, &handler),

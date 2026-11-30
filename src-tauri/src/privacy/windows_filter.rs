@@ -1,4 +1,5 @@
 //! WebView2 network-request interception for content WebViews.
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Webview};
@@ -11,7 +12,7 @@ use windows_core::{Interface, HSTRING, PWSTR};
 pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
     let app = app.clone();
     let error_app = app.clone();
-    view.with_webview(move |platform| unsafe {
+    view.with_webview_isolated(move |platform| unsafe {
         let result = (|| -> windows_core::Result<()> {
             let core = platform.controller().CoreWebView2()?;
             for pattern in ["http://*", "https://*"] {
@@ -36,7 +37,7 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
             let nav_app = app.clone();
             let mut navigation_token = 0;
             core.add_NavigationStarting(
-                &NavigationStartingEventHandler::create(Box::new(move |sender, args| {
+                &NavigationStartingEventHandler::create(crate::isolate::com::event(Box::new(move |sender, args| {
                     if let Some(args) = args {
                         let mut value = PWSTR::null();
                         args.Uri(&mut value)?;
@@ -72,13 +73,13 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                         }
                     }
                     Ok(())
-                })),
+                }))),
                 &mut navigation_token,
             )?;
             let env = platform.environment();
             let mut token = 0;
             core.add_WebResourceRequested(
-                &WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
+                &WebResourceRequestedEventHandler::create(crate::isolate::com::event(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else {
                         return Ok(());
                     };
@@ -225,7 +226,7 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                         }
                     }
                     Ok(())
-                })),
+                }))),
                 &mut token,
             )?;
             Ok(())

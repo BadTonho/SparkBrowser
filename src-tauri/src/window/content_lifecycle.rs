@@ -2,6 +2,7 @@ use super::webview_manager::{
     ensure_active_content_webview, BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL, CONTENT_WEBVIEW_PREFIX,
     WORKSPACE_SWITCHER_WEBVIEW_LABEL,
 };
+use crate::isolate::MainThread as _;
 use crate::state::browser_state::BrowserState;
 use crate::state::tab_model::webview_label_for_tab;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect};
@@ -20,7 +21,7 @@ pub(super) fn close_and_clean(app: &AppHandle, label: &str) -> Result<(), String
     crate::site_permissions::cancel_view(app, label);
     crate::downloads::native::cancel_view(app, label);
     #[cfg(any(windows, target_os = "linux"))]
-    app.run_on_main_thread({
+    app.run_on_main_thread_isolated({
         let label = label.to_owned();
         {
             let app = app.clone();

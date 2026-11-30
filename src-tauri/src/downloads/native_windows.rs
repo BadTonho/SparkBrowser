@@ -2,6 +2,8 @@ use super::{
     files,
     manager::{DownloadManager, Registration},
 };
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use std::{
     cell::RefCell,
@@ -169,42 +171,45 @@ fn start_native_download(app: &AppHandle, start: NativeDownloadStart<'_>) -> Res
         );
     });
     let (a1, id1) = (app.clone(), task.id.clone());
-    let progress = BytesReceivedChangedEventHandler::create(Box::new(move |sender, _| {
-        if !valid(&a1, &id1) {
-            return Ok(());
-        }
-        let emit = OPERATIONS.with(|map| {
-            map.borrow_mut().get_mut(&id1).is_some_and(|v| {
-                if v.last.elapsed() < Duration::from_millis(100) {
-                    false
-                } else {
-                    v.last = Instant::now();
-                    true
-                }
-            })
-        });
-        if emit {
-            if let Some(core) = sender {
-                let (mut received, mut total) = (0, 0);
-                unsafe {
-                    core.BytesReceived(&mut received)?;
-                    core.TotalBytesToReceive(&mut total)?;
-                }
-                a1.state::<DownloadManager>().update(&a1, &id1, |t| {
-                    t.received = received.max(0) as u64;
-                    t.total = (total >= 0).then_some(total as u64);
-                });
+    let progress = BytesReceivedChangedEventHandler::create(crate::isolate::com::event(Box::new(
+        move |sender, _| {
+            if !valid(&a1, &id1) {
+                return Ok(());
             }
-        }
-        Ok(())
-    }));
+            let emit = OPERATIONS.with(|map| {
+                map.borrow_mut().get_mut(&id1).is_some_and(|v| {
+                    if v.last.elapsed() < Duration::from_millis(100) {
+                        false
+                    } else {
+                        v.last = Instant::now();
+                        true
+                    }
+                })
+            });
+            if emit {
+                if let Some(core) = sender {
+                    let (mut received, mut total) = (0, 0);
+                    unsafe {
+                        core.BytesReceived(&mut received)?;
+                        core.TotalBytesToReceive(&mut total)?;
+                    }
+                    a1.state::<DownloadManager>().update(&a1, &id1, |t| {
+                        t.received = received.max(0) as u64;
+                        t.total = (total >= 0).then_some(total as u64);
+                    });
+                }
+            }
+            Ok(())
+        },
+    )));
     let (a2, id2) = (app.clone(), task.id.clone());
-    let changed = StateChangedEventHandler::create(Box::new(move |sender, _| {
-        if let Some(core) = sender {
-            state_changed(&a2, &id2, &core)?;
-        }
-        Ok(())
-    }));
+    let changed =
+        StateChangedEventHandler::create(crate::isolate::com::event(Box::new(move |sender, _| {
+            if let Some(core) = sender {
+                state_changed(&a2, &id2, &core)?;
+            }
+            Ok(())
+        })));
     unsafe {
         operation
             .add_BytesReceivedChanged(&progress, &mut 0)
@@ -229,228 +234,238 @@ pub fn install(
         tab_id.to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = (|| -> webview2_com::Result<()> {
             let core: ICoreWebView2_4 = unsafe { platform.controller().CoreWebView2()? }.cast()?;
             let a = app.clone();
             let mut registration = 0;
-            let handler = DownloadStartingEventHandler::create(Box::new(move |_, args| {
-                let Some(args) = args else {
-                    return Ok(());
-                };
-                let mut registered = None;
-                let admit = (|| -> Result<(), String> {
-                    let operation = unsafe { args.DownloadOperation().map_err(|e| e.to_string())? };
-                    let mut uri = Default::default();
-                    unsafe {
-                        operation.Uri(&mut uri).map_err(|e| e.to_string())?;
-                    }
-                    let url = CoTaskMemPWSTR::from(uri).to_string();
-                    let parsed = tauri::Url::parse(&url).map_err(|_| "downloads.invalid_url")?;
-
-                    // If it is a Chrome Web Store extension or CRX package, intercept and install natively into Spark
-                    let is_crx = url.contains("clients2.google.com/service/update2/crx")
-                        || parsed.path().ends_with(".crx");
-                    if is_crx {
-                        if let Some(ext_id) = crate::extensions::crx::parse_webstore_id(&url) {
-                            let install_app = a.clone();
-                            tauri::async_runtime::spawn(async move {
-                                match crate::extensions::install_from_webstore(
-                                    &install_app,
-                                    &ext_id,
-                                )
-                                .await
-                                {
-                                    Ok(details) => {
-                                        crate::error_log::ignored(crate::security::emit_shell(
-                                            &install_app,
-                                            "extension-installed",
-                                            details,
-                                        ));
-                                    }
-                                    Err(err) => {
-                                        crate::error_log::warn(&format!(
-                                            "Failed to install extension {}: {}",
-                                            ext_id, err
-                                        ));
-                                        crate::error_log::ignored(crate::security::emit_shell(
-                                            &install_app,
-                                            "extension-install-failed",
-                                            serde_json::json!({ "id": ext_id, "error": err }),
-                                        ));
-                                    }
-                                }
-                            });
-                            unsafe {
-                                crate::error_log::ignored(args.SetCancel(true));
-                                crate::error_log::ignored(args.SetHandled(true));
-                            }
-                            return Ok(());
-                        }
-                    }
-                    if !matches!(parsed.scheme(), "http" | "https" | "blob")
-                        || !parsed.username().is_empty()
-                        || parsed.password().is_some()
-                        || crate::privacy::adblock_engine::should_block_url(
-                            &url,
-                            crate::privacy::adblock_engine::download_shield_enabled(
-                                &a.state::<BrowserState>(),
-                                Some(&tab_id),
-                                &url,
-                            ),
-                        )
-                    {
-                        return Err("downloads.blocked".into());
-                    }
-                    if a.state::<BrowserState>()
-                        .policies()
-                        .ask_download_destination()
-                    {
-                        let mut dialog = a
-                            .dialog()
-                            .file()
-                            .set_file_name(super::transfer::file_name(&parsed));
-                        if let Ok(start) = super::files::directory(&a) {
-                            dialog = dialog.set_directory(start);
-                        }
-                        let selected = dialog.blocking_save_file();
-                        let Some(path) = selected else {
-                            unsafe {
-                                crate::error_log::ignored(args.SetCancel(true));
-                            }
-                            return Ok(());
-                        };
-                        let target = path.into_path().map_err(|_| "downloads.invalid_target")?;
-                        start_native_download(
-                            &a,
-                            NativeDownloadStart {
-                                label: &label,
-                                tab_id: &tab_id,
-                                token: &token,
-                                args: &args,
-                                operation,
-                                url,
-                                parsed,
-                                target: Some(target),
-                            },
-                        )?;
+            let handler = DownloadStartingEventHandler::create(crate::isolate::com::event(
+                Box::new(move |_, args| {
+                    let Some(args) = args else {
                         return Ok(());
-                    }
-                    let manager = a.state::<DownloadManager>();
-                    let permit = manager
-                        .slots
-                        .clone()
-                        .try_acquire_owned()
-                        .map_err(|_| "downloads.slots_busy")?;
-                    let task = manager.register(
-                        &a,
-                        Registration {
-                            tab_id: tab_id.clone(),
-                            url,
-                            name: super::transfer::file_name(&parsed),
-                            native: true,
-                            selected_target: None,
-                            expected: None,
-                            referer: None,
-                            stream: false,
-                        },
-                    )?;
-                    registered = Some(task.id.clone());
-                    let path = files::owned_partial(&manager.record(&task.id)?)?;
-                    // Chromium requires a regular Win32 path here, not Rust's verbatim prefix.
-                    let raw = path.to_string_lossy();
-                    let native_path = if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
-                        format!(r"\\{unc}")
-                    } else {
-                        raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_string()
                     };
-                    unsafe {
-                        args.SetResultFilePath(&windows_core::HSTRING::from(native_path.as_str()))
-                            .map_err(|e| e.to_string())?;
-                        args.SetHandled(true).map_err(|e| e.to_string())?;
-                    }
-                    OPERATIONS.with(|map| {
-                        map.borrow_mut().insert(
-                            task.id.clone(),
-                            Operation {
-                                core: operation.clone(),
-                                label: label.clone(),
-                                token: token.clone(),
-                                permit: Some(permit),
-                                last: Instant::now() - Duration::from_secs(1),
-                            },
-                        );
-                    });
-                    let (a1, id1) = (a.clone(), task.id.clone());
-                    let progress =
-                        BytesReceivedChangedEventHandler::create(Box::new(move |sender, _| {
-                            if !valid(&a1, &id1) {
+                    let mut registered = None;
+                    let admit = (|| -> Result<(), String> {
+                        let operation =
+                            unsafe { args.DownloadOperation().map_err(|e| e.to_string())? };
+                        let mut uri = Default::default();
+                        unsafe {
+                            operation.Uri(&mut uri).map_err(|e| e.to_string())?;
+                        }
+                        let url = CoTaskMemPWSTR::from(uri).to_string();
+                        let parsed =
+                            tauri::Url::parse(&url).map_err(|_| "downloads.invalid_url")?;
+
+                        // If it is a Chrome Web Store extension or CRX package, intercept and install natively into Spark
+                        let is_crx = url.contains("clients2.google.com/service/update2/crx")
+                            || parsed.path().ends_with(".crx");
+                        if is_crx {
+                            if let Some(ext_id) = crate::extensions::crx::parse_webstore_id(&url) {
+                                let install_app = a.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    match crate::extensions::install_from_webstore(
+                                        &install_app,
+                                        &ext_id,
+                                    )
+                                    .await
+                                    {
+                                        Ok(details) => {
+                                            crate::error_log::ignored(crate::security::emit_shell(
+                                                &install_app,
+                                                "extension-installed",
+                                                details,
+                                            ));
+                                        }
+                                        Err(err) => {
+                                            crate::error_log::warn(&format!(
+                                                "Failed to install extension {}: {}",
+                                                ext_id, err
+                                            ));
+                                            crate::error_log::ignored(crate::security::emit_shell(
+                                                &install_app,
+                                                "extension-install-failed",
+                                                serde_json::json!({ "id": ext_id, "error": err }),
+                                            ));
+                                        }
+                                    }
+                                });
+                                unsafe {
+                                    crate::error_log::ignored(args.SetCancel(true));
+                                    crate::error_log::ignored(args.SetHandled(true));
+                                }
                                 return Ok(());
                             }
-                            let emit = OPERATIONS.with(|map| {
-                                map.borrow_mut().get_mut(&id1).is_some_and(|v| {
-                                    if v.last.elapsed() < Duration::from_millis(100) {
-                                        false
-                                    } else {
-                                        v.last = Instant::now();
-                                        true
-                                    }
-                                })
-                            });
-                            if emit {
-                                if let Some(core) = sender {
-                                    let (mut received, mut total) = (0, 0);
-                                    unsafe {
-                                        core.BytesReceived(&mut received)?;
-                                        core.TotalBytesToReceive(&mut total)?;
-                                    }
-                                    a1.state::<DownloadManager>().update(&a1, &id1, |t| {
-                                        t.received = received.max(0) as u64;
-                                        t.total = (total >= 0).then_some(total as u64);
-                                    });
-                                }
-                            }
-                            Ok(())
-                        }));
-                    let (a2, id2) = (a.clone(), task.id.clone());
-                    let changed = StateChangedEventHandler::create(Box::new(move |sender, _| {
-                        if let Some(core) = sender {
-                            state_changed(&a2, &id2, &core)?;
                         }
-                        Ok(())
-                    }));
-                    unsafe {
-                        operation
-                            .add_BytesReceivedChanged(&progress, &mut 0)
-                            .map_err(|e| e.to_string())?;
-                        operation
-                            .add_StateChanged(&changed, &mut 0)
-                            .map_err(|e| e.to_string())?;
-                    }
-                    manager.native_capability(&a, &task.id, true, false);
-                    manager.refresh_protection(&a, &tab_id);
-                    Ok(())
-                })();
-                if let Err(error) = admit {
-                    if let Some(id) = registered {
+                        if !matches!(parsed.scheme(), "http" | "https" | "blob")
+                            || !parsed.username().is_empty()
+                            || parsed.password().is_some()
+                            || crate::privacy::adblock_engine::should_block_url(
+                                &url,
+                                crate::privacy::adblock_engine::download_shield_enabled(
+                                    &a.state::<BrowserState>(),
+                                    Some(&tab_id),
+                                    &url,
+                                ),
+                            )
+                        {
+                            return Err("downloads.blocked".into());
+                        }
+                        if a.state::<BrowserState>()
+                            .policies()
+                            .ask_download_destination()
+                        {
+                            let mut dialog = a
+                                .dialog()
+                                .file()
+                                .set_file_name(super::transfer::file_name(&parsed));
+                            if let Ok(start) = super::files::directory(&a) {
+                                dialog = dialog.set_directory(start);
+                            }
+                            let selected = dialog.blocking_save_file();
+                            let Some(path) = selected else {
+                                unsafe {
+                                    crate::error_log::ignored(args.SetCancel(true));
+                                }
+                                return Ok(());
+                            };
+                            let target =
+                                path.into_path().map_err(|_| "downloads.invalid_target")?;
+                            start_native_download(
+                                &a,
+                                NativeDownloadStart {
+                                    label: &label,
+                                    tab_id: &tab_id,
+                                    token: &token,
+                                    args: &args,
+                                    operation,
+                                    url,
+                                    parsed,
+                                    target: Some(target),
+                                },
+                            )?;
+                            return Ok(());
+                        }
                         let manager = a.state::<DownloadManager>();
-                        manager.native_capability(&a, &id, false, false);
-                        crate::error_log::ignored(manager.update_saved(&a, &id, |t| {
-                            t.status = "Interrupted".into();
-                            t.error = Some(error.clone());
-                        }));
+                        let permit = manager
+                            .slots
+                            .clone()
+                            .try_acquire_owned()
+                            .map_err(|_| "downloads.slots_busy")?;
+                        let task = manager.register(
+                            &a,
+                            Registration {
+                                tab_id: tab_id.clone(),
+                                url,
+                                name: super::transfer::file_name(&parsed),
+                                native: true,
+                                selected_target: None,
+                                expected: None,
+                                referer: None,
+                                stream: false,
+                            },
+                        )?;
+                        registered = Some(task.id.clone());
+                        let path = files::owned_partial(&manager.record(&task.id)?)?;
+                        // Chromium requires a regular Win32 path here, not Rust's verbatim prefix.
+                        let raw = path.to_string_lossy();
+                        let native_path = if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
+                            format!(r"\\{unc}")
+                        } else {
+                            raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_string()
+                        };
+                        unsafe {
+                            args.SetResultFilePath(&windows_core::HSTRING::from(
+                                native_path.as_str(),
+                            ))
+                            .map_err(|e| e.to_string())?;
+                            args.SetHandled(true).map_err(|e| e.to_string())?;
+                        }
+                        OPERATIONS.with(|map| {
+                            map.borrow_mut().insert(
+                                task.id.clone(),
+                                Operation {
+                                    core: operation.clone(),
+                                    label: label.clone(),
+                                    token: token.clone(),
+                                    permit: Some(permit),
+                                    last: Instant::now() - Duration::from_secs(1),
+                                },
+                            );
+                        });
+                        let (a1, id1) = (a.clone(), task.id.clone());
+                        let progress = BytesReceivedChangedEventHandler::create(
+                            crate::isolate::com::event(Box::new(move |sender, _| {
+                                if !valid(&a1, &id1) {
+                                    return Ok(());
+                                }
+                                let emit = OPERATIONS.with(|map| {
+                                    map.borrow_mut().get_mut(&id1).is_some_and(|v| {
+                                        if v.last.elapsed() < Duration::from_millis(100) {
+                                            false
+                                        } else {
+                                            v.last = Instant::now();
+                                            true
+                                        }
+                                    })
+                                });
+                                if emit {
+                                    if let Some(core) = sender {
+                                        let (mut received, mut total) = (0, 0);
+                                        unsafe {
+                                            core.BytesReceived(&mut received)?;
+                                            core.TotalBytesToReceive(&mut total)?;
+                                        }
+                                        a1.state::<DownloadManager>().update(&a1, &id1, |t| {
+                                            t.received = received.max(0) as u64;
+                                            t.total = (total >= 0).then_some(total as u64);
+                                        });
+                                    }
+                                }
+                                Ok(())
+                            })),
+                        );
+                        let (a2, id2) = (a.clone(), task.id.clone());
+                        let changed = StateChangedEventHandler::create(crate::isolate::com::event(
+                            Box::new(move |sender, _| {
+                                if let Some(core) = sender {
+                                    state_changed(&a2, &id2, &core)?;
+                                }
+                                Ok(())
+                            }),
+                        ));
+                        unsafe {
+                            operation
+                                .add_BytesReceivedChanged(&progress, &mut 0)
+                                .map_err(|e| e.to_string())?;
+                            operation
+                                .add_StateChanged(&changed, &mut 0)
+                                .map_err(|e| e.to_string())?;
+                        }
+                        manager.native_capability(&a, &task.id, true, false);
+                        manager.refresh_protection(&a, &tab_id);
+                        Ok(())
+                    })();
+                    if let Err(error) = admit {
+                        if let Some(id) = registered {
+                            let manager = a.state::<DownloadManager>();
+                            manager.native_capability(&a, &id, false, false);
+                            crate::error_log::ignored(manager.update_saved(&a, &id, |t| {
+                                t.status = "Interrupted".into();
+                                t.error = Some(error.clone());
+                            }));
+                        }
+                        unsafe {
+                            crate::error_log::ignored(args.SetCancel(true));
+                        }
+                        crate::error_log::ignored(crate::security::emit_shell(
+                            &a,
+                            "browser-error",
+                            error,
+                        ));
                     }
-                    unsafe {
-                        crate::error_log::ignored(args.SetCancel(true));
-                    }
-                    crate::error_log::ignored(crate::security::emit_shell(
-                        &a,
-                        "browser-error",
-                        error,
-                    ));
-                }
-                Ok(())
-            }));
+                    Ok(())
+                }),
+            ));
             unsafe {
                 core.add_DownloadStarting(&handler, &mut registration)?;
             }
@@ -471,7 +486,7 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
     let a = app.clone();
     let id = id.to_owned();
     let action = action.to_owned();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         let result = (|| {
             if !valid(&a, &id) {
                 if action == "cancel" {
@@ -558,7 +573,7 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
 pub fn cancel_view(app: &AppHandle, label: &str) {
     let a = app.clone();
     let label = label.to_owned();
-    crate::error_log::ignored(app.run_on_main_thread(move || {
+    crate::error_log::ignored(app.run_on_main_thread_isolated(move || {
         let ids = OPERATIONS.with(|map| {
             map.borrow()
                 .iter()
@@ -586,7 +601,7 @@ pub fn cancel_view(app: &AppHandle, label: &str) {
 pub fn stop_for_exit(app: &AppHandle) -> Result<(), String> {
     let (send, receive) = std::sync::mpsc::channel();
     let a = app.clone();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         let entries = OPERATIONS.with(|m| m.borrow_mut().drain().collect::<Vec<_>>());
         let result = (|| {
             for (id, operation) in entries {

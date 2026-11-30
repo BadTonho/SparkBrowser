@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 pub mod bridge;
 pub mod documents;
 #[cfg(target_os = "linux")]
@@ -129,7 +130,7 @@ pub async fn set_smart_screen(app: &tauri::AppHandle, enabled: bool) -> Result<(
             continue;
         };
         let (send, receive) = tokio::sync::oneshot::channel();
-        view.with_webview(move |platform| {
+        view.with_webview_isolated(move |platform| {
             use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings8;
             let result = unsafe {
                 platform

@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager};
 
@@ -36,7 +37,7 @@ pub(super) fn apply_to_webview(app: &AppHandle, label: &str, enabled: bool) -> R
     };
 
     webview
-        .with_webview(move |platform| {
+        .with_webview_isolated(move |platform| {
             use webkit2gtk::{SettingsExt, WebViewExt};
             if let Some(settings) = platform.inner().settings() {
                 settings.set_enable_caret_browsing(enabled);

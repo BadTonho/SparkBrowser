@@ -104,7 +104,13 @@ pub fn shell_only(
                 invoke.resolver.reject("shutdown.busy");
                 return true;
             }
-            handler(invoke)
+            // A command that runs on the interface thread panics here: its caller gets an error. An
+            // asynchronous one panics in its own task, which cannot take the application down.
+            let resolver = invoke.resolver.clone();
+            crate::isolate::run(|| handler(invoke)).unwrap_or_else(|| {
+                resolver.reject("internal.error");
+                true
+            })
         }
     }
 }

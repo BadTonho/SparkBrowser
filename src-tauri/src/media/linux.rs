@@ -1,6 +1,7 @@
 //! WebKitGTK tab audio: native mute and audible state. Per-frame media control, volume and
 //! Picture-in-Picture depend on WebView2 execution contexts and are not available here.
 use super::{current, MediaService};
+use crate::isolate::PlatformAccess as _;
 use tauri::{AppHandle, Manager};
 
 pub async fn set_muted(app: &AppHandle, view: &tauri::Webview, muted: bool) -> Result<(), String> {
@@ -16,7 +17,7 @@ pub async fn set_muted(app: &AppHandle, view: &tauri::Webview, muted: bool) -> R
         .ok_or("media.stale")?;
     let app = app.clone();
     let (send, receive) = tokio::sync::oneshot::channel();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use webkit2gtk::WebViewExt;
         let result = if current(&app, &label, &token) {
             platform.inner().set_is_muted(muted);
@@ -45,7 +46,7 @@ pub fn install(
         view.label().to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use webkit2gtk::WebViewExt;
         let webview = platform.inner();
         let initial = app.state::<MediaService>().tab(&id);

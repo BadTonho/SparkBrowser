@@ -1,5 +1,7 @@
 //! Process-scoped WASAPI loopback. Never opens a microphone or a global output monitor.
 use super::spectrum::{self, BANDS, RATE, SIZE};
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::{collections::VecDeque, mem::ManuallyDrop, sync::mpsc, time::Duration};
 use windows::Win32::{
@@ -229,7 +231,7 @@ pub fn roots(app: &tauri::AppHandle) -> Vec<u32> {
     let (sender, receiver) = mpsc::channel();
     let app = app.clone();
     let handle = app.clone();
-    crate::error_log::ignored(app.run_on_main_thread(move || {
+    crate::error_log::ignored(app.run_on_main_thread_isolated(move || {
         let tabs = handle
             .state::<crate::state::browser_state::BrowserState>()
             .snapshot_tabs();
@@ -242,7 +244,7 @@ pub fn roots(app: &tauri::AppHandle) -> Vec<u32> {
                 handle.get_webview(&crate::state::tab_model::webview_label_for_tab(&tab.id))
             {
                 let sender = sender.clone();
-                crate::error_log::ignored(view.with_webview(move |platform| unsafe {
+                crate::error_log::ignored(view.with_webview_isolated(move |platform| unsafe {
                     let mut pid = 0;
                     if let Ok(core) = platform.controller().CoreWebView2() {
                         crate::error_log::ignored(core.BrowserProcessId(&mut pid));

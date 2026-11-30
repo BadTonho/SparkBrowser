@@ -5,6 +5,7 @@
 //! the engine dates its entries (a cache entry is one file; a database is one file that changes as it is used,
 //! so a recently used one counts as new). Cookies are a single small database and are only counted when
 //! nothing is filtered by age.
+use crate::isolate::PlatformAccess as _;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -129,7 +130,7 @@ fn reach_stores(app: &AppHandle) -> Result<Vec<Folders>, String> {
     for view in views {
         let sender = sender.clone();
         let failed = sender.clone();
-        let queued = view.with_webview(move |platform| unsafe {
+        let queued = view.with_webview_isolated(move |platform| unsafe {
             let path = (|| -> windows_core::Result<PathBuf> {
                 let profile = platform
                     .controller()
@@ -190,7 +191,7 @@ fn reach_stores(app: &AppHandle) -> Result<Vec<Folders>, String> {
     for view in views {
         let sender = sender.clone();
         let failed = sender.clone();
-        let queued = view.with_webview(move |platform| {
+        let queued = view.with_webview_isolated(move |platform| {
             let folders = platform.inner().website_data_manager().map(|manager| {
                 (
                     manager

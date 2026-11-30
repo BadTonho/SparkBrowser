@@ -1,5 +1,6 @@
 //! WebKitGTK counterpart of `security::windows`: the shell may only show shell documents,
 //! internal views never open windows of their own, and DevTools are development-only.
+use crate::isolate::PlatformAccess as _;
 use tauri::{plugin::TauriPlugin, AppHandle, Manager, Webview, Wry};
 
 /// The shell (`main`) may only navigate to shell documents. Enforced through Tauri's plugin
@@ -7,14 +8,18 @@ use tauri::{plugin::TauriPlugin, AppHandle, Manager, Webview, Wry};
 pub(crate) fn shell_navigation_guard() -> TauriPlugin<Wry> {
     tauri::plugin::Builder::<Wry>::new("spark-shell-navigation")
         .on_navigation(|webview, url| {
-            !crate::state::tab_model::is_window_label(webview.label())
-                || super::documents::is_shell(webview.app_handle(), url)
+            // A guard that fails refuses the address.
+            crate::isolate::run(|| {
+                !crate::state::tab_model::is_window_label(webview.label())
+                    || super::documents::is_shell(webview.app_handle(), url)
+            })
+            .unwrap_or(false)
         })
         .build()
 }
 
 pub(super) fn install(_app: &AppHandle, view: &Webview, internal: bool) -> Result<(), String> {
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use webkit2gtk::{PolicyDecisionExt, PolicyDecisionType, SettingsExt, WebViewExt};
         let webview = platform.inner();
         if let Some(settings) = webview.settings() {

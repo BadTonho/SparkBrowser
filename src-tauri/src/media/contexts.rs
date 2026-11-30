@@ -1,5 +1,7 @@
 //! Document contexts and out-of-process iframe sessions, retained only on the UI thread.
 use super::{current, protocol::call, signals};
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use serde_json::{json, Value};
 use std::{cell::RefCell, collections::HashMap};
 use tauri::AppHandle;
@@ -27,7 +29,7 @@ thread_local! {static VIEWS:RefCell<HashMap<String,ViewContexts>>=RefCell::new(H
 /// Counts only: no context identifiers or document metadata leave the UI thread.
 pub async fn resource_counts(app: &AppHandle) -> Result<(usize, usize), String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         let counts = VIEWS.with(|views| {
             let views = views.borrow();
             (views.len(), views.values().map(|v| v.contexts.len()).sum())
@@ -112,13 +114,13 @@ fn enable(core: &ICoreWebView2, session: &str, content_binding: Option<&str>) {
             session,
             method,
             &params,
-            &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(()))),
+            &CallDevToolsProtocolMethodCompletedHandler::create(crate::isolate::com::completed(Box::new(|_, _| Ok(())))),
         ));
     }
 }
 pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<(), String> {
     let (app, label, token) = (app.clone(), view.label().to_string(), token.to_string());
-    view.with_webview(move |p| unsafe {
+    view.with_webview_isolated(move |p| unsafe {
         let Ok(core) = p.controller().CoreWebView2() else {
             return;
         };
@@ -145,8 +147,8 @@ pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<()
             };
             let (a, l, t) = (app.clone(), label.clone(), token.clone());
             crate::error_log::ignored(receiver.add_DevToolsProtocolEventReceived(
-                &DevToolsProtocolEventReceivedEventHandler::create(Box::new(
-                    move |sender, args| {
+                &DevToolsProtocolEventReceivedEventHandler::create(crate::isolate::com::event(
+                    Box::new(move |sender, args| {
                         if !current(&a, &l, &t) {
                             return Ok(());
                         }
@@ -299,7 +301,7 @@ pub fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<()
                             _ => {}
                         }
                         Ok(())
-                    },
+                    }),
                 )),
                 &mut 0,
             ));

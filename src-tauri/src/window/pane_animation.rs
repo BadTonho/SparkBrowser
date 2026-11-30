@@ -5,6 +5,7 @@
 //! Only layout changes are animated. A window that is being resized, a divider that is being dragged
 //! and a page that appears for the first time keep moving at once, because delaying those would
 //! make the page lag behind the pointer or the window edge.
+use crate::isolate::MainThread as _;
 use crate::state::browser_state::ViewportBounds;
 use crate::sync::Mutex;
 use std::{
@@ -186,7 +187,7 @@ fn run(app: &AppHandle, label: &str, generation: u64, from: ViewportBounds, to: 
         let handle = app.clone();
         let target = label.to_owned();
         if app
-            .run_on_main_thread(move || apply(&handle, &target, bounds))
+            .run_on_main_thread_isolated(move || apply(&handle, &target, bounds))
             .is_err()
             || t >= 1.0
         {

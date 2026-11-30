@@ -1,6 +1,7 @@
 //! Ends the process drawing a frozen interface. A stuck renderer answers nothing, not even a request
 //! to reload or to stop its script, so the only way out is to end that one process. The engine then
 //! reports it as lost and the interface is loaded again (`process_failure`).
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,7 +75,7 @@ pub(super) async fn end(view: &tauri::Webview) -> Result<(), String> {
     let (sender, receiver) = channel();
     let reply: Reply = Arc::new(Mutex::new(Some(sender)));
     let platform_reply = reply.clone();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let asked = (|| unsafe {
             let core = platform.controller().CoreWebView2()?;
             let mut frame = 0;
@@ -85,14 +86,14 @@ pub(super) async fn end(view: &tauri::Webview) -> Result<(), String> {
                 .cast::<ICoreWebView2Environment13>()?;
             let done = platform_reply.clone();
             environment.GetProcessExtendedInfos(&GetProcessExtendedInfosCompletedHandler::create(
-                Box::new(move |status, processes| {
+                crate::isolate::com::completed(Box::new(move |status, processes| {
                     let result = status.map_err(|e| e.to_string()).and_then(|()| {
                         let processes = processes.ok_or("the engine listed no processes")?;
                         end_renderer_of(&processes, frame)
                     });
                     answer(&done, result);
                     Ok(())
-                }),
+                })),
             ))
         })();
         if let Err(error) = asked {

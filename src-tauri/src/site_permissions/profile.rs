@@ -1,6 +1,7 @@
 use super::{
     PermissionKind, PermissionRequests, PermissionSnapshot, PermissionState, SitePermission,
 };
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
@@ -57,7 +58,7 @@ async fn call<T: Send + 'static>(
         crate::window::webview_manager::active_content_webview(app).ok_or("No active page")?;
     let (send, receive) = tokio::sync::oneshot::channel();
     let send = Arc::new(Mutex::new(Some(send)));
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = unsafe { platform.controller().CoreWebView2() }
             .map_err(|e| e.to_string())
             .and_then(|core| profile(&core))
@@ -71,8 +72,8 @@ async fn call<T: Send + 'static>(
 }
 pub async fn snapshot(app: &AppHandle) -> PermissionSnapshot {
     let settings = call(app, |profile, send| {
-        let callback = GetNonDefaultPermissionSettingsCompletedHandler::create(Box::new(
-            move |status, collection| {
+        let callback = GetNonDefaultPermissionSettingsCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, collection| {
                 let result = (|| -> Result<Vec<SitePermission>, String> {
                     status.map_err(|e| e.to_string())?;
                     let collection = collection.ok_or("Permission settings unavailable")?;
@@ -117,8 +118,8 @@ pub async fn snapshot(app: &AppHandle) -> PermissionSnapshot {
                 })();
                 reply(&send, result);
                 Ok(())
-            },
-        ));
+            })),
+        );
         unsafe {
             profile
                 .GetNonDefaultPermissionSettings(&callback)
@@ -154,10 +155,12 @@ pub async fn set(
 ) -> Result<(), String> {
     let origin = super::origin(&origin)?;
     call(app, move |profile, send| {
-        let callback = SetPermissionStateCompletedHandler::create(Box::new(move |status| {
-            reply(&send, status.map_err(|e| e.to_string()));
-            Ok(())
-        }));
+        let callback = SetPermissionStateCompletedHandler::create(crate::isolate::com::finished(
+            Box::new(move |status| {
+                reply(&send, status.map_err(|e| e.to_string()));
+                Ok(())
+            }),
+        ));
         let origin = CoTaskMemPWSTR::from(origin.as_str());
         unsafe {
             profile

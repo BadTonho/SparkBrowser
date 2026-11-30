@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager};
 pub fn focus_pane(app: &AppHandle, tab_id: &str, label: &str, token: &str) {
@@ -69,11 +70,13 @@ pub fn install(
         view.label().to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| {
-        let handler = webview2_com::FocusChangedEventHandler::create(Box::new(move |_, _| {
-            focus_pane(&app, &id, &label, &token);
-            Ok(())
-        }));
+    view.with_webview_isolated(move |platform| {
+        let handler = webview2_com::FocusChangedEventHandler::create(crate::isolate::com::event(
+            Box::new(move |_, _| {
+                focus_pane(&app, &id, &label, &token);
+                Ok(())
+            }),
+        ));
         let mut registration = 0;
         unsafe {
             crate::error_log::ignored(
@@ -100,7 +103,7 @@ pub fn install(
         view.label().to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use gtk::prelude::WidgetExt;
         platform.inner().connect_focus_in_event(move |_, _| {
             focus_pane(&app, &id, &label, &token);

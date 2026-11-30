@@ -1,6 +1,7 @@
 use super::internal_overlays::{
     spawn_bookmark_context_menu_webview, spawn_workspace_switcher_webview,
 };
+use crate::isolate::PlatformAccess as _;
 use crate::privacy::adblock_engine::should_block_url;
 use crate::state::browser_state::{BrowserState, ViewportBounds};
 use crate::state::tab_model::webview_label_for_tab;
@@ -175,7 +176,7 @@ fn navigate_content_history(app: &AppHandle, window_id: &str, go_back: bool) -> 
     {
         use tauri::webview::PlatformWebview;
 
-        let operation = webview.with_webview(move |platform: PlatformWebview| {
+        let operation = webview.with_webview_isolated(move |platform: PlatformWebview| {
             let result = unsafe {
                 platform.controller().CoreWebView2().and_then(|core| {
                     if go_back {

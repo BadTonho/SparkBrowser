@@ -307,13 +307,13 @@ pub(super) fn spawn_workspace_switcher_webview(
     )
     .transparent(true)
     .focused(false)
-    .on_navigation(move |nav_url| {
+    .on_navigation(crate::isolate::navigation(move |nav_url| {
         if nav_url.scheme() == "spark-internal" {
             handle_workspace_switcher_navigation(&app_for_navigation, nav_url);
             return false;
         }
         crate::security::documents::same_document(nav_url, &document)
-    });
+    }));
 
     main_window
         .add_child(
@@ -363,7 +363,7 @@ pub(super) fn spawn_bookmark_context_menu_webview(
     )
     .transparent(true)
     .focused(false)
-    .on_navigation(move |nav_url| {
+    .on_navigation(crate::isolate::navigation(move |nav_url| {
         if nav_url.scheme() == "spark-internal"
             && nav_url.host_str() == Some("bookmark-context-menu")
         {
@@ -371,7 +371,7 @@ pub(super) fn spawn_bookmark_context_menu_webview(
             return false;
         }
         crate::security::documents::same_document(nav_url, &document)
-    });
+    }));
 
     main_window
         .add_child(

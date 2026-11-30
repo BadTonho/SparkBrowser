@@ -2,6 +2,8 @@ use super::{
     profile::{self, reply, Reply},
     PermissionRequest, PermissionRequests, PermissionState,
 };
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use crate::sync::Mutex;
 use std::{
@@ -117,7 +119,7 @@ pub async fn respond(app: &AppHandle, id: String, decision: String) -> Result<()
     let app = app.clone();
     let dispatch = app.clone();
     dispatch
-        .run_on_main_thread(move || {
+        .run_on_main_thread_isolated(move || {
             let pending: Result<_, String> = PENDING.with(|items| {
                 let mut items = items.borrow_mut();
                 let pending = items.get_mut(&id).ok_or("Permission request expired")?;
@@ -144,20 +146,22 @@ pub async fn respond(app: &AppHandle, id: String, decision: String) -> Result<()
             }
             let (callback_app, callback_id, callback_send) =
                 (app.clone(), id.clone(), send.clone());
-            let callback = SetPermissionStateCompletedHandler::create(Box::new(move |status| {
-                let result = status.map_err(|e| e.to_string());
-                if result.is_ok() {
-                    finish(&callback_app, &callback_id, state, true);
-                } else {
-                    PENDING.with(|items| {
-                        if let Some(item) = items.borrow_mut().get_mut(&callback_id) {
-                            item.busy = false;
-                        }
-                    });
-                }
-                reply(&callback_send, result);
-                Ok(())
-            }));
+            let callback = SetPermissionStateCompletedHandler::create(
+                crate::isolate::com::finished(Box::new(move |status| {
+                    let result = status.map_err(|e| e.to_string());
+                    if result.is_ok() {
+                        finish(&callback_app, &callback_id, state, true);
+                    } else {
+                        PENDING.with(|items| {
+                            if let Some(item) = items.borrow_mut().get_mut(&callback_id) {
+                                item.busy = false;
+                            }
+                        });
+                    }
+                    reply(&callback_send, result);
+                    Ok(())
+                })),
+            );
             let origin = CoTaskMemPWSTR::from(request.origin.as_str());
             let result = unsafe {
                 profile
@@ -274,8 +278,8 @@ pub(super) fn enqueue(
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(60)).await;
         let dispatch = app.clone();
-        let _ =
-            dispatch.run_on_main_thread(move || finish(&app, &id, PermissionState::Block, false));
+        let _ = dispatch
+            .run_on_main_thread_isolated(move || finish(&app, &id, PermissionState::Block, false));
     });
     Ok(())
 }
@@ -292,7 +296,7 @@ pub fn install_and_navigate(
         tab_id.to_owned(),
         token.to_owned(),
     );
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = (|| -> Result<(), String> {
             let core = unsafe {
                 platform
@@ -302,53 +306,57 @@ pub fn install_and_navigate(
             };
             let mut registration = 0;
             let (a, l, t, secret) = (app.clone(), label.clone(), tab_id.clone(), token.clone());
-            let handler = PermissionRequestedEventHandler::create(Box::new(move |sender, args| {
-                if let (Some(core), Some(args)) = (sender, args) {
-                    let mut kind = Default::default();
-                    unsafe {
-                        args.PermissionKind(&mut kind)?;
-                    }
-                    if profile::kind(kind).is_none() {
-                        return Ok(());
-                    }
-                    let source = (|| -> Result<RequestSource<'_>, String> {
-                        let profile = profile::profile(&core)?;
-                        let mut top = Default::default();
+            let handler = PermissionRequestedEventHandler::create(crate::isolate::com::event(
+                Box::new(move |sender, args| {
+                    if let (Some(core), Some(args)) = (sender, args) {
+                        let mut kind = Default::default();
                         unsafe {
-                            core.Source(&mut top).map_err(|e| e.to_string())?;
+                            args.PermissionKind(&mut kind)?;
                         }
-                        let top_origin = super::origin(&CoTaskMemPWSTR::from(top).to_string())?;
-                        Ok(RequestSource {
-                            profile,
-                            top_origin,
-                            label: &l,
-                            tab_id: &t,
-                            token: &secret,
-                            frame_id: None,
-                            frame_origin: None,
-                        })
-                    })();
-                    if source
-                        .and_then(|source| enqueue(&a, args.clone(), source))
-                        .is_err()
-                    {
-                        unsafe {
-                            crate::error_log::ignored(
-                                args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY),
-                            );
+                        if profile::kind(kind).is_none() {
+                            return Ok(());
+                        }
+                        let source = (|| -> Result<RequestSource<'_>, String> {
+                            let profile = profile::profile(&core)?;
+                            let mut top = Default::default();
+                            unsafe {
+                                core.Source(&mut top).map_err(|e| e.to_string())?;
+                            }
+                            let top_origin = super::origin(&CoTaskMemPWSTR::from(top).to_string())?;
+                            Ok(RequestSource {
+                                profile,
+                                top_origin,
+                                label: &l,
+                                tab_id: &t,
+                                token: &secret,
+                                frame_id: None,
+                                frame_origin: None,
+                            })
+                        })();
+                        if source
+                            .and_then(|source| enqueue(&a, args.clone(), source))
+                            .is_err()
+                        {
+                            unsafe {
+                                crate::error_log::ignored(
+                                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY),
+                                );
+                            }
                         }
                     }
-                }
-                Ok(())
-            }));
+                    Ok(())
+                }),
+            ));
             let (a, l) = (app.clone(), label.clone());
-            let navigation = NavigationStartingEventHandler::create(Box::new(move |_, args| {
-                let navigating = args.is_some_and(navigating);
-                if navigating {
-                    cancel(&a, &l);
-                }
-                Ok(())
-            }));
+            let navigation = NavigationStartingEventHandler::create(crate::isolate::com::event(
+                Box::new(move |_, args| {
+                    let navigating = args.is_some_and(navigating);
+                    if navigating {
+                        cancel(&a, &l);
+                    }
+                    Ok(())
+                }),
+            ));
             // Older runtimes still navigate; unsupported managed requests are denied below.
             crate::error_log::ignored(super::frames::install(&app, &core, &label, &tab_id, &token));
             unsafe {

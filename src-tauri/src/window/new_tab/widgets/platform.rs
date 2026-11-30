@@ -1,3 +1,4 @@
+use crate::isolate::MainThread as _;
 use tauri::{AppHandle, Manager};
 
 pub fn credential_key(app: &AppHandle) -> String {
@@ -140,7 +141,7 @@ pub fn delete(_key: &str) -> Result<(), String> {
 pub async fn locate(app: &AppHandle) -> Result<(f64, f64), String> {
     use windows::Devices::Geolocation::{GeolocationAccessStatus, Geolocator};
     let (send, receive) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
+    app.run_on_main_thread_isolated(move || {
         crate::error_log::ignored(send.send(Geolocator::RequestAccessAsync()));
     })
     .map_err(|_| "location_error")?;

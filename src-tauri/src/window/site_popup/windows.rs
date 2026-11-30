@@ -1,3 +1,5 @@
+use crate::isolate::MainThread as _;
+use crate::isolate::PlatformAccess as _;
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -31,20 +33,28 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 fn attach(id: u64, request: Request, window: tauri::WebviewWindow) {
     ATTACH.with_borrow_mut(|pending| pending.insert(id, request));
     let host = window.clone();
-    if let Err(error) = window.with_webview(move |platform| {
-        let request = ATTACH.with_borrow_mut(|pending| pending.remove(&id)).expect("pending popup");
-        let result = unsafe { (|| -> windows_core::Result<()> {
-            let target = platform.controller().CoreWebView2()?;
-            if host.label().starts_with("site-popup-") {
-                let close = host.clone();
-                target.add_WindowCloseRequested(
-                    &WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
-                        crate::error_log::ignored(close.destroy());
-                        Ok(())
-                    })), &mut 0)?;
-            }
-            request.args.SetNewWindow(&target)
-        })() };
+    if let Err(error) = window.with_webview_isolated(move |platform| {
+        let request = ATTACH
+            .with_borrow_mut(|pending| pending.remove(&id))
+            .expect("pending popup");
+        let result = unsafe {
+            (|| -> windows_core::Result<()> {
+                let target = platform.controller().CoreWebView2()?;
+                if host.label().starts_with("site-popup-") {
+                    let close = host.clone();
+                    target.add_WindowCloseRequested(
+                        &WindowCloseRequestedEventHandler::create(crate::isolate::com::event(
+                            Box::new(move |_, _| {
+                                crate::error_log::ignored(close.destroy());
+                                Ok(())
+                            }),
+                        )),
+                        &mut 0,
+                    )?;
+                }
+                request.args.SetNewWindow(&target)
+            })()
+        };
         if let Err(error) = result {
             crate::error_log::warn(&format!("Could not attach WebView2 popup: {error}"));
             crate::error_log::ignored(host.destroy());
@@ -57,14 +67,19 @@ fn attach(id: u64, request: Request, window: tauri::WebviewWindow) {
 }
 
 unsafe fn handle(
-    app: &AppHandle, tab: &str, token: &str, opener: NewWindowOpener,
+    app: &AppHandle,
+    tab: &str,
+    token: &str,
+    opener: NewWindowOpener,
     args: ICoreWebView2NewWindowRequestedEventArgs,
 ) -> windows_core::Result<()> {
     args.SetHandled(true)?;
     let mut raw = PWSTR::null();
     args.Uri(&mut raw)?;
     let uri = CoTaskMemPWSTR::from(raw).to_string();
-    let Ok(url) = Url::parse(if uri.is_empty() { "about:blank" } else { &uri }) else { return Ok(()) };
+    let Ok(url) = Url::parse(if uri.is_empty() { "about:blank" } else { &uri }) else {
+        return Ok(());
+    };
 
     let mut gesture = BOOL::default();
     args.IsUserInitiated(&mut gesture)?;
@@ -77,17 +92,27 @@ unsafe fn handle(
         geometry.Width(&mut width)?;
         geometry.Height(&mut height)?;
         Some(LogicalSize::new(width as f64, height as f64))
-    } else { None };
+    } else {
+        None
+    };
     let mut name = PWSTR::null();
-    args.cast::<ICoreWebView2NewWindowRequestedEventArgs2>()?.Name(&mut name)?;
+    args.cast::<ICoreWebView2NewWindowRequestedEventArgs2>()?
+        .Name(&mut name)?;
     let name = CoTaskMemPWSTR::from(name).to_string();
-    let link = size.is_none() && !positioned.as_bool() && (name.is_empty() || name.eq_ignore_ascii_case("_blank"));
+    let link = size.is_none()
+        && !positioned.as_bool()
+        && (name.is_empty() || name.eq_ignore_ascii_case("_blank"));
     let features = NewWindowFeatures::new(size, None, opener);
-    let request = Request { deferral: args.GetDeferral()?, args };
+    let request = Request {
+        deferral: args.GetDeferral()?,
+        args,
+    };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let (owner, tab, token) = (app.clone(), tab.to_owned(), token.to_owned());
     let open = move || {
-        if let Some(window) = super::open(&owner, &tab, &token, url, features, gesture.as_bool(), link) {
+        if let Some(window) =
+            super::open(&owner, &tab, &token, url, features, gesture.as_bool(), link)
+        {
             attach(id, request, window);
         }
     };
@@ -95,31 +120,51 @@ unsafe fn handle(
     // Creating a controller inside NewWindowRequested would re-enter WebView2.
     let dispatch = app.clone();
     tauri::async_runtime::spawn(async move {
-        crate::error_log::ignored(dispatch.run_on_main_thread(move || {
+        crate::error_log::ignored(dispatch.run_on_main_thread_isolated(move || {
             let open = OPEN.with_borrow_mut(|pending| pending.remove(&id));
-            if let Some(open) = open { open(); }
+            if let Some(open) = open {
+                open();
+            }
         }));
     });
     Ok(())
 }
 
-pub(in crate::window) fn install(app: &AppHandle, view: &Webview, tab: &str, token: &str) -> Result<(), String> {
+pub(in crate::window) fn install(
+    app: &AppHandle,
+    view: &Webview,
+    tab: &str,
+    token: &str,
+) -> Result<(), String> {
     let (app, tab, token) = (app.clone(), tab.to_owned(), token.to_owned());
-    view.with_webview(move |platform| unsafe {
+    view.with_webview_isolated(move |platform| unsafe {
         let result = platform.controller().CoreWebView2().and_then(|core| {
             let environment = platform.environment();
-            core.add_NewWindowRequested(&NewWindowRequestedEventHandler::create(Box::new(move |source, args| {
-                if let (Some(webview), Some(args)) = (source, args) {
-                    let opener = NewWindowOpener { webview, environment: environment.clone() };
-                    if let Err(error) = handle(&app, &tab, &token, opener, args) {
-                        crate::error_log::warn(&format!("WebView2 popup request failed: {error}"));
-                    }
-                }
-                Ok(())
-            })), &mut 0)
+            core.add_NewWindowRequested(
+                &NewWindowRequestedEventHandler::create(crate::isolate::com::event(Box::new(
+                    move |source, args| {
+                        if let (Some(webview), Some(args)) = (source, args) {
+                            let opener = NewWindowOpener {
+                                webview,
+                                environment: environment.clone(),
+                            };
+                            if let Err(error) = handle(&app, &tab, &token, opener, args) {
+                                crate::error_log::warn(&format!(
+                                    "WebView2 popup request failed: {error}"
+                                ));
+                            }
+                        }
+                        Ok(())
+                    },
+                ))),
+                &mut 0,
+            )
         });
         if let Err(error) = result {
-            crate::error_log::warn(&format!("Could not install WebView2 popup handler: {error}"));
+            crate::error_log::warn(&format!(
+                "Could not install WebView2 popup handler: {error}"
+            ));
         }
-    }).map_err(|e| e.to_string())
+    })
+    .map_err(|e| e.to_string())
 }

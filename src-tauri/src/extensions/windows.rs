@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Webview};
@@ -39,7 +40,7 @@ async fn with_profile7<T: Send + 'static>(
     let (send, receive) = tokio::sync::oneshot::channel();
     let send = Arc::new(Mutex::new(Some(send)));
 
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let result = unsafe { platform.controller().CoreWebView2() }
             .map_err(|e| e.to_string())
             .and_then(|core| get_profile7(&core))
@@ -69,8 +70,8 @@ pub async fn add_browser_extension(
         let pcwstr = PCWSTR(wide_path.as_ptr());
         let send_clone = send.clone();
 
-        let handler = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(
-            move |status, extension_opt| {
+        let handler = ProfileAddBrowserExtensionCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, extension_opt| {
                 if let Err(e) = status {
                     reply(
                         &send_clone,
@@ -103,8 +104,8 @@ pub async fn add_browser_extension(
                 let ext_id = CoTaskMemPWSTR::from(raw_id).to_string();
                 reply(&send_clone, Ok(ext_id));
                 Ok(())
-            },
-        ));
+            })),
+        );
 
         unsafe {
             profile
@@ -126,8 +127,8 @@ pub async fn set_browser_extension_enabled(
         let send_clone = send.clone();
         let target_id = extension_id.clone();
 
-        let get_handler = ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(
-            move |status, list_opt| {
+        let get_handler = ProfileGetBrowserExtensionsCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, list_opt| {
                 if let Err(e) = status {
                     reply(
                         &send_clone,
@@ -183,15 +184,16 @@ pub async fn set_browser_extension_enabled(
                 };
 
                 let send_inner = send_clone.clone();
-                let enable_handler =
-                    BrowserExtensionEnableCompletedHandler::create(Box::new(move |status| {
+                let enable_handler = BrowserExtensionEnableCompletedHandler::create(
+                    crate::isolate::com::finished(Box::new(move |status| {
                         if let Err(e) = status {
                             reply(&send_inner, Err(format!("Enable/disable failed: {}", e)));
                         } else {
                             reply(&send_inner, Ok(()));
                         }
                         Ok(())
-                    }));
+                    })),
+                );
 
                 unsafe {
                     if let Err(e) = ext.Enable(enabled, &enable_handler) {
@@ -199,8 +201,8 @@ pub async fn set_browser_extension_enabled(
                     }
                 }
                 Ok(())
-            },
-        ));
+            })),
+        );
 
         unsafe {
             profile
@@ -218,8 +220,8 @@ pub async fn remove_browser_extension(app: &AppHandle, extension_id: String) -> 
         let send_clone = send.clone();
         let target_id = extension_id.clone();
 
-        let get_handler = ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(
-            move |status, list_opt| {
+        let get_handler = ProfileGetBrowserExtensionsCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, list_opt| {
                 if let Err(e) = status {
                     reply(
                         &send_clone,
@@ -272,15 +274,16 @@ pub async fn remove_browser_extension(app: &AppHandle, extension_id: String) -> 
                 };
 
                 let send_inner = send_clone.clone();
-                let remove_handler =
-                    BrowserExtensionRemoveCompletedHandler::create(Box::new(move |status| {
+                let remove_handler = BrowserExtensionRemoveCompletedHandler::create(
+                    crate::isolate::com::finished(Box::new(move |status| {
                         if let Err(e) = status {
                             reply(&send_inner, Err(format!("Remove extension failed: {}", e)));
                         } else {
                             reply(&send_inner, Ok(()));
                         }
                         Ok(())
-                    }));
+                    })),
+                );
 
                 unsafe {
                     if let Err(e) = ext.Remove(&remove_handler) {
@@ -288,8 +291,8 @@ pub async fn remove_browser_extension(app: &AppHandle, extension_id: String) -> 
                     }
                 }
                 Ok(())
-            },
-        ));
+            })),
+        );
 
         unsafe {
             profile
@@ -332,7 +335,7 @@ pub fn sync_new_webview(app: &AppHandle, view: &Webview) -> Result<(), String> {
         return Ok(());
     }
 
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let profile7 = match unsafe { platform.controller().CoreWebView2() }
             .map_err(|e| e.to_string())
             .and_then(|core| get_profile7(&core))
@@ -347,8 +350,8 @@ pub fn sync_new_webview(app: &AppHandle, view: &Webview) -> Result<(), String> {
         for path in enabled_paths {
             let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
             let completed_path = path.clone();
-            let handler =
-                ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |status, _| {
+            let handler = ProfileAddBrowserExtensionCompletedHandler::create(
+                crate::isolate::com::completed(Box::new(move |status, _| {
                     if let Err(error) = status {
                         report_sync_failure(
                             &format!("{completed_path} could not be loaded"),
@@ -356,7 +359,8 @@ pub fn sync_new_webview(app: &AppHandle, view: &Webview) -> Result<(), String> {
                         );
                     }
                     Ok(())
-                }));
+                })),
+            );
             if let Err(error) =
                 unsafe { profile7.AddBrowserExtension(PCWSTR(wide.as_ptr()), &handler) }
             {

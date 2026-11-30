@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 pub mod browser_windows;
 #[cfg(target_os = "linux")]
 mod caret_browsing;
@@ -80,7 +81,7 @@ pub fn create_webview_builder(
 
 #[cfg(windows)]
 pub fn bring_webview_to_front(view: &tauri::Webview) {
-    crate::error_log::ignored(view.with_webview(move |platform| {
+    crate::error_log::ignored(view.with_webview_isolated(move |platform| {
         #[link(name = "user32")]
         unsafe extern "system" {
             fn SetWindowPos(
@@ -118,7 +119,7 @@ pub fn bring_webview_to_front(_view: &tauri::Webview) {}
 
 #[cfg(windows)]
 pub fn send_webview_to_back(view: &tauri::Webview) {
-    crate::error_log::ignored(view.with_webview(move |platform| {
+    crate::error_log::ignored(view.with_webview_isolated(move |platform| {
         #[link(name = "user32")]
         unsafe extern "system" {
             fn SetWindowPos(

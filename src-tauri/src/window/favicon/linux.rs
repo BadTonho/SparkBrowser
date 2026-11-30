@@ -1,6 +1,7 @@
 //! Site icons on Linux: WebKitGTK reports the page icon as a cairo surface, which is stored as a
 //! small PNG exactly like the Windows capture does.
 use super::*;
+use crate::isolate::PlatformAccess as _;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
     Arc,
@@ -20,7 +21,7 @@ pub fn install(
         .or_else(|| app.path().app_cache_dir().ok())
         .map(|dir| dir.join("favicons"));
     let (app, label, token) = (app.clone(), view.label().to_owned(), token.to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let web_view = platform.inner();
         // WebKit only reports icons while its favicon database is enabled for the context.
         if let (Some(context), Some(directory)) = (web_view.context(), directory) {

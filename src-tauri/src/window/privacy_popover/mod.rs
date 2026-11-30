@@ -166,14 +166,14 @@ fn ensure_webview(app: &AppHandle, window_id: &str) -> Result<(), String> {
             )
             .transparent(true)
             .focused(false)
-            .on_navigation(move |url| {
+            .on_navigation(crate::isolate::navigation(move |url| {
                 if url.scheme() == "spark-internal" {
                     bridge::navigation(&callback_app, url);
                     return false;
                 }
                 // Keep the auxiliary WebView on its packaged document.
                 crate::security::documents::same_document(url, &document)
-            }),
+            })),
             LogicalPosition::new(0.0, 0.0),
             main.inner_size()
                 .map_err(|e| e.to_string())?

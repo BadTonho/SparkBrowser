@@ -1,3 +1,4 @@
+use crate::isolate::PlatformAccess as _;
 use gtk::glib::{prelude::*, SendWeakRef};
 use tauri::{AppHandle, Url, Webview};
 use tauri_runtime::webview::{NewWindowFeatures, NewWindowOpener};
@@ -10,7 +11,7 @@ pub(in crate::window) fn install(
     token: &str,
 ) -> Result<(), String> {
     let (app, tab, token) = (app.clone(), tab.to_owned(), token.to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         platform.inner().connect_create(move |opener, action| {
             let raw = action.request()?.uri().unwrap_or_default();
             let url = Url::parse(if raw.is_empty() {
@@ -37,7 +38,7 @@ pub(in crate::window) fn install(
             )?;
             let host = window.clone();
             let (send, receive) = std::sync::mpsc::channel();
-            let result = window.with_webview(move |p| {
+            let result = window.with_webview_isolated(move |p| {
                 let view = p.inner();
                 if host.label().starts_with("site-popup-") {
                     view.connect_close(move |_| crate::error_log::ignored(host.destroy()));

@@ -2,6 +2,7 @@
 //! reports here (see `security::harden`), the failure is logged, and what was lost is rebuilt: a
 //! page, a panel, the interface of one window, or, only when the engine behind the interface is
 //! gone, the whole application.
+use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -239,30 +240,32 @@ pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
     let app = app.clone();
     let label = view.label().to_string();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         let watched = label.clone();
         let result = (|| -> windows_core::Result<()> {
             let core = unsafe { platform.controller().CoreWebView2()? };
-            let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
-                let Some(args) = args else { return Ok(()) };
-                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
-                unsafe { args.ProcessFailedKind(&mut kind)? };
-                let failure = match kind {
-                    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Failure::Engine,
-                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Failure::Renderer,
-                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => {
-                        Failure::Unresponsive
-                    }
-                    _ => Failure::Helper,
-                };
-                handle(
-                    &app,
-                    &watched,
-                    failure,
-                    format!("engine failure kind {}", kind.0),
-                );
-                Ok(())
-            }));
+            let handler = ProcessFailedEventHandler::create(crate::isolate::com::event(Box::new(
+                move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                    unsafe { args.ProcessFailedKind(&mut kind)? };
+                    let failure = match kind {
+                        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Failure::Engine,
+                        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Failure::Renderer,
+                        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => {
+                            Failure::Unresponsive
+                        }
+                        _ => Failure::Helper,
+                    };
+                    handle(
+                        &app,
+                        &watched,
+                        failure,
+                        format!("engine failure kind {}", kind.0),
+                    );
+                    Ok(())
+                },
+            )));
             let mut registration = 0;
             unsafe { core.add_ProcessFailed(&handler, &mut registration) }
         })();
@@ -280,7 +283,7 @@ pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
     use webkit2gtk::WebViewExt;
     let app = app.clone();
     let label = view.label().to_string();
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         platform
             .inner()
             .connect_web_process_terminated(move |_, reason| {

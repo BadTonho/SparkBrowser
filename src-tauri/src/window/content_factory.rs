@@ -186,9 +186,8 @@ pub(super) fn create_tab_webview(
     };
 
     #[cfg(not(windows))]
-    let webview_builder = webview_builder.on_download(crate::downloads::native::handler(
-        app.clone(),
-        tab_id.to_string(),
+    let webview_builder = webview_builder.on_download(crate::isolate::refusal(
+        crate::downloads::native::handler(app.clone(), tab_id.to_string()),
     ));
 
     #[cfg(not(any(windows, target_os = "linux")))]
@@ -196,7 +195,7 @@ pub(super) fn create_tab_webview(
         let app = app.clone();
         let id = tab_id.to_string();
         let token = keyboard_bridge_token.clone();
-        webview_builder.on_new_window(move |url, features| {
+        webview_builder.on_new_window(crate::isolate::new_window(move |url, features| {
             let is_popup_window = features.size().is_some() || features.position().is_some();
             crate::commands::tabs::open_popup_url(
                 app.clone(),
@@ -206,7 +205,7 @@ pub(super) fn create_tab_webview(
                 is_popup_window,
             );
             tauri::webview::NewWindowResponse::Deny
-        })
+        }))
     };
 
     let webview_builder = webview_builder.initialization_script(build_workspace_shortcut_script(
@@ -228,130 +227,131 @@ pub(super) fn create_tab_webview(
     let navigation_registration_token = keyboard_bridge_token.clone();
     let tab_for_nav = tab_id.to_string();
     let label_for_nav = label.clone();
-    let webview_builder = webview_builder.on_navigation(move |nav_url| {
-        if nav_url.scheme() == "spark-internal" {
-            return super::content_bridge::handle(
-                &app_handle_for_nav,
-                &tab_for_nav,
-                &label_for_nav,
-                &keyboard_bridge_token,
-                nav_url,
-            );
-        }
+    let webview_builder =
+        webview_builder.on_navigation(crate::isolate::navigation(move |nav_url| {
+            if nav_url.scheme() == "spark-internal" {
+                return super::content_bridge::handle(
+                    &app_handle_for_nav,
+                    &tab_for_nav,
+                    &label_for_nav,
+                    &keyboard_bridge_token,
+                    nav_url,
+                );
+            }
 
-        let workspace_picker_is_open = app_handle_for_nav
-            .try_state::<BrowserState>()
-            .and_then(|state| {
-                state
-                    .surfaces()
-                    .workspace_switcher_open()
-                    .lock()
-                    .ok()
-                    .map(|open| *open)
-            })
-            .unwrap_or(false);
+            let workspace_picker_is_open = app_handle_for_nav
+                .try_state::<BrowserState>()
+                .and_then(|state| {
+                    state
+                        .surfaces()
+                        .workspace_switcher_open()
+                        .lock()
+                        .ok()
+                        .map(|open| *open)
+                })
+                .unwrap_or(false);
 
-        let is_active = app_handle_for_nav
-            .try_state::<BrowserState>()
-            .map(|state| state.is_active_tab(&tab_for_nav))
-            .unwrap_or(false);
-        // Background pages must not cancel a picker held over the active tab.
-        if is_active && !workspace_picker_is_open {
-            if let Some(state) = app_handle_for_nav.try_state::<BrowserState>() {
-                state
-                    .surfaces()
-                    .workspace_alt_pressed()
-                    .store(false, std::sync::atomic::Ordering::SeqCst);
-                if let Ok(mut token) = state.surfaces().workspace_switcher_token().lock() {
-                    *token = None;
+            let is_active = app_handle_for_nav
+                .try_state::<BrowserState>()
+                .map(|state| state.is_active_tab(&tab_for_nav))
+                .unwrap_or(false);
+            // Background pages must not cancel a picker held over the active tab.
+            if is_active && !workspace_picker_is_open {
+                if let Some(state) = app_handle_for_nav.try_state::<BrowserState>() {
+                    state
+                        .surfaces()
+                        .workspace_alt_pressed()
+                        .store(false, std::sync::atomic::Ordering::SeqCst);
+                    if let Ok(mut token) = state.surfaces().workspace_switcher_token().lock() {
+                        *token = None;
+                    }
+                    if let Ok(mut open) = state.surfaces().workspace_switcher_open().lock() {
+                        *open = false;
+                    }
                 }
-                if let Ok(mut open) = state.surfaces().workspace_switcher_open().lock() {
-                    *open = false;
+                crate::error_log::ignored(crate::security::emit_shell_for_tab(
+                    &app_handle_for_nav,
+                    &tab_for_nav,
+                    "workspace-shortcut-cancel",
+                    (),
+                ));
+                crate::error_log::ignored(crate::security::emit_shell_for_tab(
+                    &app_handle_for_nav,
+                    &tab_for_nav,
+                    "workspace-switcher-dismissed",
+                    (),
+                ));
+            }
+
+            if super::new_tab::is_document(&app_handle_for_nav, nav_url)
+                || super::settings_tab::is_document(&app_handle_for_nav, nav_url)
+                || super::wallpaper_tab::is_document(&app_handle_for_nav, nav_url)
+                || super::history_overlay::tab::is_document(&app_handle_for_nav, nav_url)
+            {
+                return true;
+            }
+            if !matches!(nav_url.scheme(), "http" | "https")
+                || nav_url.host_str() == Some("tauri.localhost")
+                || nav_url.origin()
+                    == crate::security::documents::asset_base(&app_handle_for_nav).origin()
+            {
+                return false;
+            }
+            let new_url_str = nav_url.to_string();
+
+            // HTTPS-only mode: the HTTP address is cancelled and its HTTPS form is opened instead.
+            if let Some(state) = app_handle_for_nav.try_state::<BrowserState>() {
+                use crate::privacy::https_only::Decision;
+                match state.policies().https_only().decide(&tab_for_nav, nav_url) {
+                    Decision::Allow => {}
+                    Decision::Block => return false,
+                    Decision::Upgrade(target) => {
+                        let (app, tab) = (app_handle_for_nav.clone(), tab_for_nav.clone());
+                        // The navigation is started after this callback returns, not from inside it.
+                        tauri::async_runtime::spawn(async move {
+                            crate::error_log::ignored(
+                                super::content_lifecycle::navigate_tab_document(&app, &tab, target),
+                            );
+                        });
+                        return false;
+                    }
                 }
             }
-            crate::error_log::ignored(crate::security::emit_shell_for_tab(
-                &app_handle_for_nav,
-                &tab_for_nav,
-                "workspace-shortcut-cancel",
-                (),
-            ));
-            crate::error_log::ignored(crate::security::emit_shell_for_tab(
-                &app_handle_for_nav,
-                &tab_for_nav,
-                "workspace-switcher-dismissed",
-                (),
-            ));
-        }
 
-        if super::new_tab::is_document(&app_handle_for_nav, nav_url)
-            || super::settings_tab::is_document(&app_handle_for_nav, nav_url)
-            || super::wallpaper_tab::is_document(&app_handle_for_nav, nav_url)
-            || super::history_overlay::tab::is_document(&app_handle_for_nav, nav_url)
-        {
-            return true;
-        }
-        if !matches!(nav_url.scheme(), "http" | "https")
-            || nav_url.host_str() == Some("tauri.localhost")
-            || nav_url.origin()
-                == crate::security::documents::asset_base(&app_handle_for_nav).origin()
-        {
-            return false;
-        }
-        let new_url_str = nav_url.to_string();
+            if let Some(state) = app_handle_for_nav.try_state::<BrowserState>() {
+                let shield_on = state
+                    .policies()
+                    .shield_enabled()
+                    .lock()
+                    .map(|v| *v)
+                    .unwrap_or(true);
 
-        // HTTPS-only mode: the HTTP address is cancelled and its HTTPS form is opened instead.
-        if let Some(state) = app_handle_for_nav.try_state::<BrowserState>() {
-            use crate::privacy::https_only::Decision;
-            match state.policies().https_only().decide(&tab_for_nav, nav_url) {
-                Decision::Allow => {}
-                Decision::Block => return false,
-                Decision::Upgrade(target) => {
-                    let (app, tab) = (app_handle_for_nav.clone(), tab_for_nav.clone());
-                    // The navigation is started after this callback returns, not from inside it.
-                    tauri::async_runtime::spawn(async move {
-                        crate::error_log::ignored(super::content_lifecycle::navigate_tab_document(
-                            &app, &tab, target,
-                        ));
-                    });
+                #[cfg(target_os = "linux")]
+                if shield_on
+                    && crate::privacy::adblock_engine::site_is_protected(&state, &new_url_str)
+                    && app_handle_for_nav
+                        .state::<std::sync::Arc<crate::privacy::filter_lists::FilterLists>>()
+                        .blocks(&new_url_str, &new_url_str, "document", "")
+                {
+                    state.policies().record_blocked_request();
+                    return false;
+                }
+
+                if crate::privacy::adblock_engine::site_is_protected(&state, &new_url_str)
+                    && should_block_url(&new_url_str, shield_on)
+                {
+                    state.policies().record_blocked_request();
+                    let stats = state.snapshot_privacy_stats();
+                    crate::error_log::ignored(crate::security::emit_shell(
+                        &app_handle_for_nav,
+                        "privacy-stats-updated",
+                        &stats,
+                    ));
                     return false;
                 }
             }
-        }
-
-        if let Some(state) = app_handle_for_nav.try_state::<BrowserState>() {
-            let shield_on = state
-                .policies()
-                .shield_enabled()
-                .lock()
-                .map(|v| *v)
-                .unwrap_or(true);
-
-            #[cfg(target_os = "linux")]
-            if shield_on
-                && crate::privacy::adblock_engine::site_is_protected(&state, &new_url_str)
-                && app_handle_for_nav
-                    .state::<std::sync::Arc<crate::privacy::filter_lists::FilterLists>>()
-                    .blocks(&new_url_str, &new_url_str, "document", "")
-            {
-                state.policies().record_blocked_request();
-                return false;
-            }
-
-            if crate::privacy::adblock_engine::site_is_protected(&state, &new_url_str)
-                && should_block_url(&new_url_str, shield_on)
-            {
-                state.policies().record_blocked_request();
-                let stats = state.snapshot_privacy_stats();
-                crate::error_log::ignored(crate::security::emit_shell(
-                    &app_handle_for_nav,
-                    "privacy-stats-updated",
-                    &stats,
-                ));
-                return false;
-            }
-        }
-        true
-    });
+            true
+        }));
 
     #[cfg(windows)]
     app.state::<BrowserState>()

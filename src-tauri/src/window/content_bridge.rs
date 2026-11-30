@@ -1,5 +1,7 @@
 //! Authenticated content messages share validation with the legacy navigation transport.
 use super::navigation_state::update_navigation;
+#[allow(unused_imports)] // Used by the code of one platform only.
+use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager, Url};
 
@@ -188,7 +190,7 @@ const LINUX_HANDLER: &str = "sparkContent";
 #[cfg(target_os = "linux")]
 pub(super) fn install(app: &AppHandle, view: &tauri::Webview, token: &str) -> Result<(), String> {
     let (app, label, token) = (app.clone(), view.label().to_owned(), token.to_owned());
-    view.with_webview(move |platform| {
+    view.with_webview_isolated(move |platform| {
         use javascriptcore::ValueExt as _;
         use webkit2gtk::{UserContentManagerExt, WebViewExt};
         let webview = platform.inner();
