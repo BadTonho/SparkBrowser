@@ -26,6 +26,8 @@ pub struct Anchor {
     pub height: f64,
     #[serde(default, rename = "rightRail")]
     pub right_rail: bool,
+    #[serde(default, rename = "leftBar")]
+    pub left_bar: bool,
 }
 
 /// Shows or hides the panel of a web app. Available on Windows only.

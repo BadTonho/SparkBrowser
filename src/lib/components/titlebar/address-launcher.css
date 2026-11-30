@@ -1,0 +1,39 @@
+/* The centered address bar (AddressLauncher.svelte). Plain CSS because the same markup is drawn in the page
+   layout and in the native layer above the page, which only receives class names and theme variables. */
+.commands-surface:has(> * .address-launcher),
+.commands-surface:has(> .address-launcher) { width: min(640px, calc(100vw - 32px)); margin-top: 7vh; }
+.address-launcher-backdrop { padding-top: 7vh; }
+.command-modal.address-launcher { width: min(640px, calc(100vw - 32px)); max-height: calc(86vh - 8px); border-radius: 18px; }
+/* The blur of the glass styles only sees its own layer, never the page below, whose text would show through sharp.
+   So, like the address suggestions, it takes their nearly opaque surface there. */
+.command-modal.address-launcher { background: var(--suggestions-surface-bg, var(--modal-surface-bg, var(--bg-glass-elevated))); }
+.address-launcher .suggestion-kind { color: var(--text-primary); }
+.address-launcher .suggestion-secondary { color: var(--text-secondary); }
+.address-launcher .command-input-bar { height: 58px; flex: none; }
+.address-launcher .command-input-bar:last-child { border-bottom: 0; }
+.address-launcher .command-input { font-size: 15px; }
+.address-launcher-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 6px; overflow-y: auto; }
+.address-launcher-list .suggestion { flex: none; }
+
+/* It comes out of the field in the sidebar at the left (about 138 px from the edge), grows and settles at the center. */
+@keyframes address-launcher-in {
+  from { opacity: 0.25; transform: translate(calc(138px - 50vw), 28px) scale(0.42, 0.9); }
+  to { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+/* Leaving: back towards the sidebar while the dimmed page clears. */
+@keyframes address-launcher-out {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(calc(138px - 50vw), 28px) scale(0.42, 0.9); }
+}
+@keyframes address-launcher-clear { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .commands-surface .command-modal.address-launcher,
+  .address-launcher-backdrop .command-modal.address-launcher { animation: address-launcher-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .commands-surface .command-modal.address-launcher.closing,
+  .address-launcher-backdrop .command-modal.address-launcher.closing { animation: address-launcher-out 190ms cubic-bezier(0.4, 0, 0.8, 0.4) forwards; pointer-events: none; }
+  .commands-dismiss:has(.address-launcher.closing),
+  .address-launcher-backdrop:has(.address-launcher.closing) { animation: address-launcher-clear 190ms ease-in forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .commands-surface .command-modal.address-launcher { animation: none; }
+}

@@ -48,6 +48,10 @@
   import QrCodePanel from "./lib/components/titlebar/QrCodePanel.svelte";
   import { isVideoDownloadOpen } from "./lib/stores/videoDownloadStore";
   import Sidebar from "./lib/components/sidebar/Sidebar.svelte";
+  import SidebarDock from "./lib/components/sidebar/SidebarDock.svelte";
+  import { toolbarInSidebar } from "./lib/stores/toolbarLocationStore";
+  import AddressLauncher from "./lib/components/titlebar/AddressLauncher.svelte";
+  import { toggleAddressLauncher } from "./lib/stores/addressLauncherStore";
   import TitlebarActions from "./lib/components/titlebar/TitlebarActions.svelte";
   import { actionBarPosition } from "./lib/stores/actionBarPositionStore";
   import ViewportFrame from "./lib/components/viewport/ViewportFrame.svelte";
@@ -445,7 +449,11 @@
       case "command-bar": toggleCommandBar(); break;
       case "edit-url":
       case "focus-address":
-        void focusAddressBar().then(() => document.querySelector<HTMLInputElement>(".omnibox-input")?.focus());
+        void focusAddressBar().then(() => {
+          // With the address bar in the sidebar, the centered one opens, even with the sidebar collapsed.
+          if (get(toolbarInSidebar)) return toggleAddressLauncher();
+          document.querySelector<HTMLInputElement>(".omnibox-input")?.focus();
+        }).catch(logIgnored);
         break;
       case "sidebar": if (get(tabLayout) === "vertical") toggleSidebar(); break;
       case "split-view": void toggleSplitView(); break;
@@ -465,7 +473,7 @@
   }
 </script>
 
-<div class="browser-root" class:window-outline={windowOutline} style:--browser-left-bar-width={$tabLayout === "vertical" ? `${Math.max(0, $sidebarWidth)}px` : "0px"}>
+<div class="browser-root" class:toolbar-in-sidebar={$toolbarInSidebar} class:window-outline={windowOutline} style:--browser-left-bar-width={$tabLayout === "vertical" ? `${Math.max(0, $sidebarWidth)}px` : "0px"}>
   <BrowserErrorBanner />
   <HttpsOnlyNotice />
   <ToastNotification />
@@ -480,7 +488,7 @@
         <HorizontalTabBar />
       </div>
     {/if}
-    <Titlebar />
+    {#if !$toolbarInSidebar}<Titlebar />{/if}
     <AddressSuggestions />
     <UpdateNotice />
   <RuntimeNotice />
@@ -497,11 +505,13 @@
     {/if}
   </div>
   <div class="browser-body">
-    {#if $tabLayout === "vertical"}
+    {#if $toolbarInSidebar}
+      <SidebarDock />
+    {:else if $tabLayout === "vertical"}
       <Sidebar />
     {/if}
     <ViewportFrame />
-    {#if $actionBarPosition === "right" && !$isZenMode}
+    {#if $actionBarPosition === "right" && !$isZenMode && !$toolbarInSidebar}
       <TitlebarActions vertical />
     {/if}
   </div>
@@ -509,6 +519,7 @@
   <TitlebarMenu />
   <QrCodePanel />
   <CommandBar />
+  <AddressLauncher />
   <TabSelectionActions />
   {#if Lazy.HistoryDrawer}<Lazy.HistoryDrawer />{/if}
   {#if Lazy.DownloadsDrawer}<Lazy.DownloadsDrawer />{/if}
@@ -545,6 +556,10 @@
     width: 100%;
     overflow: hidden;
   }
+
+  /* Without the top bar these notices would float over the page, which is drawn above the interface:
+     they take a row of their own instead. */
+  .browser-root.toolbar-in-sidebar > :global([data-shell-notice]) { position:static; transform:none; align-self:center; flex:0 0 auto; margin:4px 8px; }
 
   .browser-chrome { display:flex; flex-direction:column; flex:0 0 auto; min-width:0; }
   .horizontal-tabs-host { order:-1; flex:0 0 38px; }

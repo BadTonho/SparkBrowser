@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toolbarLocation, toolbarInSidebar, setToolbarLocation, type ToolbarLocation } from "../../stores/toolbarLocationStore";
   import { tick } from "svelte";
   import { actionBarPosition, setActionBarPosition, type ActionBarPosition } from "../../stores/actionBarPositionStore";
   import { logIgnored } from "../../services/ignored-error";
@@ -64,6 +65,16 @@
     void openSettingsModal();
   }
 
+  // Like the action bar: the menu's own button moves, so it closes first and the focus follows the button.
+  async function changeToolbarLocation(place: ToolbarLocation) {
+    if (place === $toolbarLocation || !$isSettingsQuickOpen) return;
+    const closing = closeSettingsQuickMenu(true);
+    setToolbarLocation(place);
+    await closing.catch(error => logIgnored(new Error(`Failed to close Quick Settings after moving the toolbar: ${String(error)}`)));
+    await tick();
+    if (!$isSettingsQuickOpen && $toolbarLocation === place) quickSettingsTrigger()?.focus({ preventScroll: true });
+  }
+
   async function changeActionBarPosition(position: ActionBarPosition) {
     if (position === $actionBarPosition || !$isSettingsQuickOpen) return;
     const closing = closeSettingsQuickMenu(true);
@@ -120,11 +131,21 @@
           </div>
         </div>
 
+        {#if $tabLayout === "vertical"}
+          <div class="settings-quick-section" aria-labelledby="settings-quick-toolbar-location-label">
+            <h3 id="settings-quick-toolbar-location-label">{$t("settings.toolbar_location")}</h3>
+            <div class="settings-quick-options" role="group" aria-labelledby="settings-quick-toolbar-location-label">
+              <button class:active={$toolbarLocation === "top"} aria-pressed={$toolbarLocation === "top"} data-testid="settings-quick-toolbar-location-top" onclick={() => changeToolbarLocation("top")}>{$t("settings.toolbar_location_top")}</button>
+              <button class:active={$toolbarLocation === "sidebar"} aria-pressed={$toolbarLocation === "sidebar"} data-testid="settings-quick-toolbar-location-sidebar" onclick={() => changeToolbarLocation("sidebar")}>{$t("settings.toolbar_location_sidebar")}</button>
+            </div>
+          </div>
+        {/if}
+
         <div class="settings-quick-section" aria-labelledby="settings-quick-action-bar-label">
           <h3 id="settings-quick-action-bar-label">{$t("settings.action_bar_position")}</h3>
           <div class="settings-quick-options" role="group" aria-labelledby="settings-quick-action-bar-label">
-            <button aria-pressed={$actionBarPosition === "top"} data-testid="settings-quick-action-bar-top" onclick={() => changeActionBarPosition("top")}>{$t("settings.action_bar_top")}</button>
-            <button aria-pressed={$actionBarPosition === "right"} data-testid="settings-quick-action-bar-right" onclick={() => changeActionBarPosition("right")}>{$t("settings.action_bar_right")}</button>
+            <button aria-pressed={$actionBarPosition === "top"} data-testid="settings-quick-action-bar-top" disabled={$toolbarInSidebar} onclick={() => changeActionBarPosition("top")}>{$t("settings.action_bar_top")}</button>
+            <button aria-pressed={$actionBarPosition === "right"} data-testid="settings-quick-action-bar-right" disabled={$toolbarInSidebar} onclick={() => changeActionBarPosition("right")}>{$t("settings.action_bar_right")}</button>
           </div>
         </div>
 

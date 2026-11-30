@@ -24,15 +24,18 @@ export interface PanelAnchor {
   width: number;
   height: number;
   rightRail?: boolean;
+  /** The button is in the vertical sidebar at the left. Only present when true. */
+  leftBar?: boolean;
 }
 
 export function readPanelAnchor(element: HTMLElement): PanelAnchor {
   const { left, top, width, height } = element.getBoundingClientRect();
-  return { left, top, width, height, rightRail: Boolean(element.closest('[data-action-bar="right"]')) };
+  return { left, top, width, height, rightRail: Boolean(element.closest('[data-action-bar="right"]')),
+    ...(element.closest('[data-action-bar="sidebar"]') ? { leftBar: true } : {}) };
 }
 
 export function samePanelAnchor(a: PanelAnchor, b: PanelAnchor): boolean {
-  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height && a.rightRail === b.rightRail;
+  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height && a.rightRail === b.rightRail && a.leftBar === b.leftBar;
 }
 
 export interface PanelPresentation {

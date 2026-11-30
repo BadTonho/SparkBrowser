@@ -20,6 +20,7 @@
   import "../settings/settings-quick.css";
   import "../titlebar/suggestions.css";
   import "../commandbar/commandbar.css";
+  import "../titlebar/address-launcher.css";
   import "../resources/resources.css";
   import "../video-download/video-download.css";
   import "./popover-motion.css";
@@ -43,7 +44,8 @@
   const position = $derived(presentation ? (commands
     ? { left: 0, top: 0, width: viewport.width, maxHeight: viewport.height }
     : suggestions
-    ? { left: presentation.anchor.left, top: 4, width: presentation.anchor.width, maxHeight: Math.max(0, viewport.height - 8) }
+    // An address bar in the sidebar is too narrow for the list, which may reach over the page.
+    ? { left: presentation.anchor.left, top: 4, width: Math.max(presentation.anchor.width, Math.min(480, viewport.width - presentation.anchor.left - 8)), maxHeight: Math.max(0, viewport.height - 8) }
     : panelPosition(presentation.anchor, viewport.width, viewport.height, downloads ? { width: 480, maxHeight: 560 } : quickSettings ? { width: 300, maxHeight: 560 } : resources ? { width: 340, maxHeight: 560 } : video ? { width: 360, maxHeight: 560 } : undefined)) : null);
   function downloadFocus(node: HTMLElement) { return downloads || quickSettings || resources || video ? focusDialog(node, { onEscape: () => send({ kind: "dismiss", reason: "escape" }) }) : undefined; }
   function pump() {
@@ -139,6 +141,8 @@
       const target = event.target as HTMLElement;
       // The shortcut that opens the bar also closes it.
       if (commands && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); send({ kind: "dismiss", reason: "escape" }); }
+      // So do the address bar shortcuts, for the centered address bar drawn in the same layer.
+      if (commands && (event.ctrlKey || event.metaKey) && ["l", "e"].includes(event.key.toLowerCase()) && root?.querySelector(".address-launcher")) { event.preventDefault(); send({ kind: "dismiss", reason: "escape" }); }
       // The bar's own key handling (moving the highlight, running the chosen row) lives in the shell.
       if (commands && target.matches?.(".command-input") && ["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) {
         event.preventDefault();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toolbarLocation, setToolbarLocation } from "../../stores/toolbarLocationStore";
   import AppIcon from "../icons/AppIcon.svelte";
   import LanguageSettings from "./LanguageSettings.svelte";
   import PipAppearanceSettings from "./PipAppearanceSettings.svelte";
@@ -351,6 +352,24 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
         >
           {$t("settings.vertical_b6d6")}
         </button>
+      </div>
+    </div>
+    <div class="setting-row" id="setting-toolbar-location" tabindex="-1">
+      <div class="row-text">
+        <span class="row-label">{$t("settings.toolbar_location")}</span>
+        <span class="row-desc">{$t("settings.toolbar_location_description")}</span>
+      </div>
+      <div class="timer-pills">
+        {#each ["top", "sidebar"] as const as place (place)}
+          <button
+            class="mini-pill"
+            class:selected={$toolbarLocation === place}
+            aria-pressed={$toolbarLocation === place}
+            data-testid={`setting-toolbar-location-${place}`}
+            disabled={$tabLayout !== "vertical"}
+            onclick={() => setToolbarLocation(place)}
+          >{$t(`settings.toolbar_location_${place}`)}</button>
+        {/each}
       </div>
     </div>
     <div class="setting-row" id="setting-workspace-switcher-display" tabindex="-1">

@@ -11,10 +11,12 @@
     currentUrl,
   } from "../../stores/browserStore";
   import { isCommandBarOpen } from "../../stores/commandBarStore";
+  import { isAddressLauncherOpen } from "../../stores/addressLauncherStore";
   import { isHistoryDrawerOpen } from "../../stores/persistenceStore";
   import { isDownloadsDrawerOpen } from "../../stores/downloadsStore";
   import { isSettingsModalOpen, isZenMode, roundedContentFrame } from "../../stores/settingsStore";
   import { isWorkspaceSwitcherOverlayOpen } from "../../stores/workspaceSwitcherStore";
+  import { toolbarInSidebar } from "../../stores/toolbarLocationStore";
   import { titlebarMenu } from "../../stores/titlebarMenuStore";
   import { syncViewportBounds, isTauriRuntime } from "../../services/tauri-bridge";
   import { createViewportSync } from "../../services/viewport-sync.js";
@@ -47,7 +49,7 @@
   }
 
   let anyOverlayOpen = $derived(
-    $isSitePermissionsOpen || $permissionRequests.length > 0 || $isCommandBarOpen ||
+    $isSitePermissionsOpen || $permissionRequests.length > 0 || $isCommandBarOpen || $isAddressLauncherOpen ||
       $isHistoryDrawerOpen ||
       $isDownloadsDrawerOpen ||
       $isSettingsModalOpen ||
@@ -84,6 +86,8 @@
     void $splitDragRatio;
     void $sidebarWidth;
     void $isZenMode;
+    // Moving the toolbar moves the page without necessarily changing its size.
+    void $toolbarInSidebar;
     void sidePanelOpen;
     void $webAppPanelWidth;
     measureAndSync();

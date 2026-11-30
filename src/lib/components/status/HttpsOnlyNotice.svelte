@@ -37,7 +37,7 @@
 </script>
 
 {#if visible}
-  <div class="notice" role="alertdialog" aria-labelledby="https-only-title" aria-describedby="https-only-body" data-testid="https-only-notice">
+  <div data-shell-notice class="notice" role="alertdialog" aria-labelledby="https-only-title" aria-describedby="https-only-body" data-testid="https-only-notice">
     <div class="text">
       <strong id="https-only-title">{$t("status.https_only_title")}</strong>
       <span id="https-only-body">{$t("status.https_only_body", { host })}</span>

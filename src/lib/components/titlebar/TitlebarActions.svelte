@@ -24,7 +24,7 @@
   import { isResourcesOpen, openResourcesPanel } from "../../stores/resourcesPopoverStore";
   import { readPanelAnchor } from "../../services/panel-presentation";
 
-  let { vertical = false }: { vertical?: boolean } = $props();
+  let { vertical = false, wrap = false }: { vertical?: boolean; wrap?: boolean } = $props();
 
   let root = $state<HTMLDivElement>(null!);
   let scrollArea = $state<HTMLDivElement>();
@@ -38,7 +38,7 @@
     const list = scrollArea ?? host;
     let pointerTarget: HTMLButtonElement | null = null;
     drag = createActionDrag({
-      axis: vertical ? "y" : "x",
+      axis: vertical ? "y" : wrap ? "grid" : "x",
       items: () => [...list.querySelectorAll<HTMLButtonElement>("[data-action]")].map(button => ({
         id: button.dataset.action as TitlebarAction, ...rect(button.getBoundingClientRect()),
       })),
@@ -98,6 +98,7 @@
   }
   function dragTranslation(id: TitlebarAction) {
     if (preview?.id !== id) return undefined;
+    if (wrap) return `${preview.offset}px ${preview.offsetY ?? 0}px`;
     return vertical ? `0 ${preview.offset}px` : `${preview.offset}px 0`;
   }
 </script>
@@ -307,7 +308,7 @@
     {/if}
 {/snippet}
 
-<div class="titlebar-actions" class:vertical class:browser-bar-surface={vertical} class:reordering={Boolean(preview)} data-action-bar={vertical ? "right" : "top"} bind:this={root} role="group" aria-label={$t("titlebar.quick_actions")}>
+<div class="titlebar-actions" class:vertical class:wrap class:browser-bar-surface={vertical} class:reordering={Boolean(preview)} data-action-bar={vertical ? "right" : wrap ? "sidebar" : "top"} bind:this={root} role="group" aria-label={$t("titlebar.quick_actions")}>
   <span id="titlebar-reorder-hint" class="sr-only">{$t("titlebar.reorder_hint")}</span>
   <span id="titlebar-download-progress" class="sr-only">{$downloadProgressText}</span>
   {#if vertical}
@@ -325,7 +326,9 @@
       {@render actionButton(id)}
     {/each}
     {#if preview?.marker != null}
-      <span class="insertion-marker" aria-hidden="true" style:left="{preview.marker - root.getBoundingClientRect().left - 2}px"></span>
+      <span class="insertion-marker" aria-hidden="true" style:left="{preview.marker - root.getBoundingClientRect().left - 2}px"
+        style:top={preview.markerTop === undefined ? undefined : `${preview.markerTop - root.getBoundingClientRect().top}px`}
+        style:height={preview.markerHeight === undefined ? undefined : `${preview.markerHeight}px`} style:bottom={wrap ? "auto" : undefined}></span>
     {/if}
   {/if}
   <span class="sr-only" role="status">{preview ? $t("titlebar.reordering") : ""}</span>
@@ -347,6 +350,7 @@
     --titlebar-control-width: 30px;
     --titlebar-control-height: 30px;
   }
+  .titlebar-actions.wrap { flex-wrap: wrap; align-content: flex-start; height: auto; width: 100%; }
   .action-list {
     position: relative;
     display: flex;

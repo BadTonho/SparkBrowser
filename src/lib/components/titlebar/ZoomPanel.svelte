@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { get } from "svelte/store";
+  import { toolbarInSidebar } from "../../stores/toolbarLocationStore";
   import { locale, t } from "../../i18n";
   import { errorText } from "../../i18n/errors";
   import { tabs } from "../../stores/browserStore";
@@ -21,6 +23,13 @@
   $effect(() => {
     const session = $zoomPopover;
     if (session && (active?.id !== session.tabId || active.url !== session.url || $activeWorkspaceId !== session.workspaceId || $tabLayout !== session.layout || $isZenMode)) void closeZoom();
+  });
+  // The button moves with the toolbar.
+  let toolbarWas = $toolbarInSidebar;
+  $effect(() => {
+    if ($toolbarInSidebar === toolbarWas) return;
+    toolbarWas = $toolbarInSidebar;
+    untrack(() => { if (get(zoomPopover)) void closeZoom(); });
   });
   $effect(() => {
     const session = $zoomPopover;

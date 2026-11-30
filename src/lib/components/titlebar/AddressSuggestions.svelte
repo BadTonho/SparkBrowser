@@ -9,13 +9,15 @@
   import type { Suggestion } from "../../services/address-suggestions.js";
   import SuggestionIcon from "./SuggestionIcon.svelte";
   import "./suggestions.css";
+  import { isAddressLauncherOpen } from "../../stores/addressLauncherStore";
 
   const ROW_HEIGHT = 46;
   const native = isTauriRuntime();
   let left = $state(0);
   let width = $state(0);
   const engine = $derived(getSearchEngineLabel($defaultSearchEngine));
-  const visible = $derived($suggestionState.open && $suggestionState.items.length > 0);
+  // The centered address bar lists the same suggestions itself.
+  const visible = $derived($suggestionState.open && $suggestionState.items.length > 0 && !$isAddressLauncherOpen);
   let inlineSnapshot = $state.raw<SuggestionState | null>(null);
   const inlineExiting = $derived(!native && !visible && inlineSnapshot !== null);
   const renderedState = $derived(visible ? $suggestionState : inlineSnapshot ?? $suggestionState);
@@ -28,7 +30,7 @@
     if (!box) return;
     const rect = box.getBoundingClientRect();
     left = Math.round(rect.left);
-    width = Math.round(rect.width);
+    width = Math.round(Math.max(rect.width, Math.min(480, window.innerWidth - rect.left - 8)));
   }
   $effect(() => {
     if (!native) {

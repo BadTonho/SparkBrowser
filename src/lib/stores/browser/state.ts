@@ -32,4 +32,4 @@ export const isLoading = derived(activeNavigation, navigation => navigation?.loa
 export const replaceTabs = (items: TabItem[]) => mutableTabs.set(items);
 export const updateTabs = (change: (items: TabItem[]) => TabItem[]) => mutableTabs.update(change);
 export { currentUrl, addressInput, isAddressEditing, setConfirmedUrl } from "./address";
-export { isSidebarOpen, sidebarWidth, setSidebarOpen, SIDEBAR_EXPANDED_WIDTH, SIDEBAR_COLLAPSED_WIDTH } from "./presentation";
+export { isSidebarOpen, sidebarWidth, setSidebarOpen, setSidebarPeek, SIDEBAR_EXPANDED_WIDTH, SIDEBAR_COLLAPSED_WIDTH } from "./presentation";

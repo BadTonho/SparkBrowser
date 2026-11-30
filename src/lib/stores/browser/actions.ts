@@ -38,7 +38,7 @@ import { confirmWorkspaceSelection } from "../workspaceSelectionStore";
 import { reanchorPreviewDividers } from "../tabDividersStore";
 export { tabs, currentUrl, addressInput, isAddressEditing, activeNavigation, isLoading,
   isSidebarOpen, sidebarWidth, SIDEBAR_EXPANDED_WIDTH, SIDEBAR_COLLAPSED_WIDTH,
-  setSidebarOpen } from "./state";
+  setSidebarOpen, setSidebarPeek } from "./state";
 
 export const quickLinks: QuickLink[] = [
   {

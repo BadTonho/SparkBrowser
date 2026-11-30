@@ -20,3 +20,10 @@ export function setSidebarOpen(open: boolean): void {
   mutableSidebar.set(open);
   animatedWidth.set(open ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH);
 }
+
+/** Shows a collapsed sidebar for a while without pinning it open: `isSidebarOpen` keeps saying it is collapsed. */
+export function setSidebarPeek(peeking: boolean): void {
+  let open = false;
+  mutableSidebar.subscribe(value => { open = value; })();
+  animatedWidth.set(open || peeking ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH);
+}

@@ -59,6 +59,12 @@
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { preparePanel } from "../../services/bridge/panels";
   import { focusShellOnDrag } from "../../actions/focusShellOnDrag";
+  import { openAddressLauncher } from "../../stores/addressLauncherStore";
+
+  // In the sidebar the same bar is stacked in rows (sidebar/sidebar-toolbar.css) and stays in Zen mode,
+  // because the sidebar itself is what hides there.
+  let { placement = "top" }: { placement?: "top" | "sidebar" } = $props();
+  const inSidebar = $derived(placement === "sidebar");
 
   let narrow = $state(typeof window !== "undefined" && window.matchMedia("(max-width: 1000px)").matches);
   const splitHorizontal = $derived($tabLayout === "horizontal" && Boolean($splitLayout));
@@ -90,7 +96,8 @@
       lastActiveTabId = activeId;
     });
   });
-  onDestroy(() => { void closeTitlebarMenu(); });
+  // Moving the bar between the top and the sidebar removes the field, which may not report losing the focus.
+  onDestroy(() => { isAddressEditing.set(false); closeSuggestions(); void closeTitlebarMenu(); });
   $effect(() => {
     const enabled = responsiveCompact && !$isZenMode;
     const workspaceId = $activeWorkspaceId;
@@ -106,6 +113,18 @@
   let isCurrentUrlBookmarked = $derived(
     $bookmarks.some((b) => b.url === $currentUrl)
   );
+
+  // In the sidebar the field is too narrow to type in: it only opens the centered address bar.
+  function openLauncher(typed?: string) {
+    void openAddressLauncher(typed).catch(logIgnored);
+  }
+
+  function handleSidebarKeydown(event: KeyboardEvent) {
+    const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!typed && event.key !== "Enter") return;
+    event.preventDefault();
+    openLauncher(typed ? event.key : undefined);
+  }
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -129,6 +148,7 @@
   }
 
   function handleFocus(event: FocusEvent) {
+    if (inSidebar) return;
     isAddressEditing.set(true);
     const target = event.currentTarget as HTMLInputElement;
     target.value = get(addressInput);
@@ -141,6 +161,8 @@
   // In the app the list is another web view: clicking it moves the focus there, which must not close it
   // before the click lands. Focus moving to anything else in the interface still closes it.
   function handleBlur() {
+    // The centered bar keeps its own state: leaving the sidebar's field must not close its list.
+    if (inSidebar) return;
     isAddressEditing.set(false);
     if (!isTauriRuntime()) { closeSuggestions(); return; }
     setTimeout(() => { if (document.hasFocus()) closeSuggestions(); }, 0);
@@ -153,8 +175,8 @@
   }
 </script>
 
-{#if !$isZenMode}
-  <header class="titlebar browser-bar-surface" class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={$tabLayout === "vertical" || splitHorizontal ? "" : undefined} use:focusShellOnDrag>
+{#if inSidebar || !$isZenMode}
+  <header class="titlebar" class:in-sidebar={inSidebar} class:browser-bar-surface={!inSidebar} class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={$tabLayout === "vertical" || splitHorizontal ? "" : undefined} use:focusShellOnDrag>
     <div class="titlebar-left">
       {#if $tabLayout === "horizontal"}
         <!-- Horizontal tabs have no split buttons in their list, so the toggle sits in the corner. -->
@@ -191,7 +213,12 @@
           <span class="brand-dot"></span>
           <span class="brand-name" data-tauri-drag-region>Spark</span>
           {#if activeWs}
-            <span class="ws-badge"><AppIcon name={activeWs.icon} /> {activeWs.name}</span>
+            <!-- The sidebar has no room for the name, which would be cut: the icon alone, named on hover. -->
+            {#if inSidebar}
+              <span class="ws-badge" role="img" aria-label={activeWs.name} title={activeWs.name}><AppIcon name={activeWs.icon} /></span>
+            {:else}
+              <span class="ws-badge"><AppIcon name={activeWs.icon} /> {activeWs.name}</span>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -250,17 +277,20 @@
           type="text"
           value={displayedAddress}
           oninput={(event) => { const value = (event.currentTarget as HTMLInputElement).value; addressInput.set(value); requestSuggestions(value); }}
-          onkeydown={(event) => { if (event.key === "Escape") { closeSuggestions(); addressInput.set(internalPage ? "" : $currentUrl); isAddressEditing.set(false); (event.currentTarget as HTMLInputElement).blur(); } else handleKeydown(event); }}
+          readonly={inSidebar}
+          onpointerdown={(event) => { if (inSidebar && event.button === 0) { event.preventDefault(); openLauncher(); } }}
+          onkeydown={(event) => { if (inSidebar) handleSidebarKeydown(event); else if (event.key === "Escape") { closeSuggestions(); addressInput.set(internalPage ? "" : $currentUrl); isAddressEditing.set(false); (event.currentTarget as HTMLInputElement).blur(); } else handleKeydown(event); }}
           onfocus={handleFocus}
           onclick={(event) => { if (!get(suggestionState).open) handleFocus(event as unknown as FocusEvent); }}
           onblur={handleBlur}
-          onpointerenter={() => preparePanel("suggestions")}
+          onpointerenter={() => preparePanel(inSidebar ? "commands" : "suggestions")}
           role="combobox"
           aria-expanded={$suggestionState.open && $suggestionState.items.length > 0}
           aria-controls="address-suggestions-list"
           aria-autocomplete="list"
           aria-activedescendant={$suggestionState.selected >= 0 ? `address-suggestion-${$suggestionState.selected}` : undefined}
-          placeholder="{$t("titlebar.search_49c2")} {$defaultSearchEngine} {$t("titlebar.or_enter_url_5dc7")}"
+          placeholder={inSidebar ? $t("titlebar.search_short") : `${$t("titlebar.search_49c2")} ${$defaultSearchEngine} ${$t("titlebar.or_enter_url_5dc7")}`}
+          aria-label={inSidebar ? `${$t("titlebar.search_49c2")} ${$defaultSearchEngine} ${$t("titlebar.or_enter_url_5dc7")}` : undefined}
           spellcheck="false"
         />
         <MediaButton />
@@ -300,12 +330,12 @@
           aria-haspopup="dialog" aria-expanded={$isSettingsQuickOpen}>
           <TitlebarActionIcon action="settings" />
         </button>
-      {:else if $actionBarPosition === "top"}
-        <TitlebarActions />
+      {:else if inSidebar || $actionBarPosition === "top"}
+        <TitlebarActions wrap={inSidebar} />
       {/if}
       {#if $tabLayout === "vertical" || splitHorizontal}
         {#if $actionBarPosition === "top"}<div class="divider"></div>{/if}
-        <WindowControls />
+        <WindowControls snapOnHover={!inSidebar} />
       {/if}
     </div>
   </header>

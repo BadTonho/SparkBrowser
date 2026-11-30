@@ -174,6 +174,7 @@ pub fn resize(app: &AppHandle, viewport: ViewportBounds) -> Result<(), String> {
                 width: 0.0,
                 height: 0.0,
                 right_rail: false,
+                left_bar: false,
             });
         popover_rect(anchor, window.width, window.height)
     };
@@ -379,8 +380,24 @@ fn apply_popover_corners(
 }
 
 /// Computes popover bounds anchored cleanly below the top toolbar (right-aligned to the window)
-/// or to the left of the right action rail, never overlapping the toolbar or clipping off-screen.
+/// to the left of the right action rail, or to the right of a button in the vertical sidebar,
+/// never overlapping the toolbar or clipping off-screen.
 fn popover_rect(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, f64, f64, f64) {
+    if anchor.left_bar {
+        let start = anchor.left + anchor.width + GAP;
+        let available_w = (window_width - start - POPOVER_MARGIN).max(MIN_POPOVER_SIZE);
+        let width = WIDTH.min(available_w);
+        let available_h = (window_height - 2.0 * POPOVER_MARGIN).max(MIN_POPOVER_SIZE);
+        let height = HEIGHT.min(available_h);
+        let max_x = (window_width - width - POPOVER_MARGIN).max(POPOVER_MARGIN);
+        let max_y = (window_height - height - POPOVER_MARGIN).max(POPOVER_MARGIN);
+        return (
+            start.clamp(POPOVER_MARGIN, max_x),
+            anchor.top.clamp(POPOVER_MARGIN, max_y),
+            width,
+            height,
+        );
+    }
     if anchor.right_rail {
         let available_w = (anchor.left - GAP - POPOVER_MARGIN).max(MIN_POPOVER_SIZE);
         let width = WIDTH.min(available_w);
@@ -448,6 +465,7 @@ mod tests {
             width: 32.0,
             height: 30.0,
             right_rail: false,
+            left_bar: false,
         };
         assert_eq!(
             popover_rect(top_anchor, 1280.0, 900.0),
@@ -462,6 +480,25 @@ mod tests {
             popover_rect(top_anchor, 400.0, 500.0),
             (12.0, 82.0, 376.0, 406.0)
         );
+    }
+
+    #[test]
+    fn a_button_in_the_left_sidebar_opens_its_panel_beside_it() {
+        let anchor = Anchor {
+            left: 50.0,
+            top: 150.0,
+            width: 30.0,
+            height: 30.0,
+            right_rail: false,
+            left_bar: true,
+        };
+        let (x, y, width, height) = popover_rect(anchor, 1920.0, 1000.0);
+        assert_eq!((x, width), (80.0 + GAP, WIDTH));
+        assert!(y >= POPOVER_MARGIN && y + height <= 1000.0 - POPOVER_MARGIN);
+        // The smallest window: the panel shrinks and stays inside it.
+        let (x, y, width, height) = popover_rect(anchor, 680.0, 480.0);
+        assert!(x >= POPOVER_MARGIN && x + width <= 680.0 - POPOVER_MARGIN);
+        assert!(y >= POPOVER_MARGIN && y + height <= 480.0 - POPOVER_MARGIN);
     }
 
     #[test]

@@ -35,7 +35,7 @@
 </script>
 
 {#if message}
-  <aside role="alert">
+  <aside data-shell-notice role="alert">
     <ErrorMessage error={message} />
     <button onclick={() => { message = ""; }} aria-label={$t("status.dismiss_error_2db0")}>×</button>
   </aside>

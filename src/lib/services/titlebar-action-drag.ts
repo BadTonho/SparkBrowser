@@ -8,9 +8,14 @@ export interface ActionDragPreview {
   offset: number;
   before: TitlebarAction | null;
   marker: number | null;
+  /** Only on a wrapping grid, where the button and the marker move on both axes. */
+  offsetY?: number;
+  markerTop?: number;
+  markerHeight?: number;
 }
 interface Options {
-  axis?: "x" | "y";
+  /** `grid` is a row that wraps: the buttons are read left to right, then top to bottom. */
+  axis?: "x" | "y" | "grid";
   items: () => ActionRect[];
   bounds: () => Bounds;
   capture: (pointerId: number) => void;
@@ -25,6 +30,7 @@ export function createActionDrag(options: Options) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let suppressClick = false;
   const vertical = options.axis === "y";
+  const grid = options.axis === "grid";
   const coordinate = (p: Point) => vertical ? p.clientY : p.clientX;
   const startEdge = (rect: Bounds) => vertical ? rect.top : rect.left;
   const endEdge = (rect: Bounds) => vertical ? rect.bottom : rect.right;
@@ -32,8 +38,12 @@ export function createActionDrag(options: Options) {
     const b = options.bounds();
     return p.clientX >= b.left && p.clientX <= b.right && p.clientY >= b.top && p.clientY <= b.bottom;
   };
+  // Whether a drop at this point goes before that button.
+  const precedes = (p: Point, item: ActionRect) => grid
+    ? p.clientY < item.top || (p.clientY <= item.bottom && p.clientX < (item.left + item.right) / 2)
+    : coordinate(p) < (startEdge(item) + endEdge(item)) / 2;
   const target = (p: Point) => session!.items.filter(item => item.id !== session!.id)
-    .find(item => coordinate(p) < (startEdge(item) + endEdge(item)) / 2) ?? null;
+    .find(item => precedes(p, item)) ?? null;
   function cancel() {
     clearTimeout(timer);
     const previous = session;
@@ -70,8 +80,10 @@ export function createActionDrag(options: Options) {
       }
       const before = target(event);
       const last = session.items.filter(item => item.id !== session!.id).at(-1);
+      const place = before ?? last ?? null;
       options.preview({ id: session.id, offset: coordinate(event) - coordinate(session.start),
-        before: before?.id ?? null, marker: inside(event) ? (before ? startEdge(before) : last ? endEdge(last) : null) : null });
+        before: before?.id ?? null, marker: inside(event) ? (before ? startEdge(before) : last ? endEdge(last) : null) : null,
+        ...(grid ? { offsetY: event.clientY - session.start.clientY, markerTop: place?.top, markerHeight: place ? place.bottom - place.top : undefined } : {}) });
     },
     up(event: Point) {
       if (!session || event.pointerId !== session.start.pointerId) return;
@@ -79,7 +91,8 @@ export function createActionDrag(options: Options) {
       clearTimeout(timer);
       if (previous.active && inside(event)) {
         // A stationary long press consumes the click without changing the order.
-        if (Math.abs(coordinate(event) - coordinate(previous.start)) > 6)
+        if ((grid ? Math.hypot(event.clientX - previous.start.clientX, event.clientY - previous.start.clientY)
+          : Math.abs(coordinate(event) - coordinate(previous.start))) > 6)
           options.commit(previous.id, target(event)?.id ?? null, previous.items.map(item => item.id));
       }
       session = null;

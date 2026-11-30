@@ -3,6 +3,9 @@
   import { t } from "../../i18n";
   import WorkspaceSwitcher from "../workspaces/WorkspaceSwitcher.svelte";
   import TabList from "../tabs/TabList.svelte";
+  import Titlebar from "../titlebar/Titlebar.svelte";
+  import { toolbarInSidebar } from "../../stores/toolbarLocationStore";
+  import "./sidebar-toolbar.css";
   import NowPlaying from "./NowPlaying.svelte";
   import DiscordCard from "./DiscordCard.svelte";
   import {
@@ -31,6 +34,9 @@
   style="width: {Math.max(0, $sidebarWidth)}px; opacity: {Math.min(1, $sidebarWidth / 180)};"
 >
   <div class="sidebar-inner">
+    <!-- Address bar, navigation, action buttons and window controls, when they are not at the top. -->
+    {#if $toolbarInSidebar}<Titlebar placement="sidebar" />{/if}
+
     <!-- Workspaces & Dynamic Themes Switcher -->
     {#if $workspaceSwitcherDisplay === "toolbar"}
       <WorkspaceSwitcher />

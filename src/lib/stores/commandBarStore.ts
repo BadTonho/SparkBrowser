@@ -13,9 +13,11 @@ export const commandQuery = writable<string>("");
  */
 export const commandBarSession = writable<PanelSession | null>(null);
 let sessionCounter = 0;
+/** One numbering for everything drawn in this native layer: it ignores a session older than the last closed one. */
+export const nextCommandsSessionId = (): number => ++sessionCounter;
 export function beginCommandBarSession(anchor: HTMLElement): void {
   if (get(commandBarSession)) return;
-  commandBarSession.set({ id: ++sessionCounter, anchor });
+  commandBarSession.set({ id: nextCommandsSessionId(), anchor });
 }
 function endCommandBarSession(restoreFocus: boolean): Promise<void> {
   const session = get(commandBarSession);

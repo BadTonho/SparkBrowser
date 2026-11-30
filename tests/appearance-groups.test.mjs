@@ -12,7 +12,7 @@ test('the appearance section is split into titled categories, each with its own 
     'settings.appearance_group_language': ['settings-display', 'whatsapp-display-mode', 'discord-display-mode', 'chatgpt-display-mode'],
     'settings.appearance_group_theme': ['theme-mode', 'color-palette'],
     'settings.appearance_group_surface': ['window-surface-style', 'glass-variant', 'window-surface-opacity', 'window-surface-blur', 'themed-browser-bars', 'background-blur'],
-    'settings.appearance_group_layout': ['browser-layout', 'workspace-switcher-display', 'bookmarks-bar', 'zen-mode'],
+    'settings.appearance_group_layout': ['browser-layout', 'toolbar-location', 'workspace-switcher-display', 'bookmarks-bar', 'zen-mode'],
     'settings.toolbar_appearance': ['wide-address-bar', 'full-urls', 'forced-dark-pages', 'compact-toolbar', 'rounded-content-frame'],
   };
   assert.deepEqual(Object.keys(byTitle), Object.keys(expected));

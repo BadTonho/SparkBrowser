@@ -14,6 +14,7 @@
 - Choose what the cards below the new tab search show, in **Customize new tab > Shortcuts**: your **History** (as before), your **Favorites** (up to ten), or **Off** to hide them.
 - **Arrange the new tab page**: in **Customize new tab > Arrange screen > Move items**, drag the search, the shortcuts, the clock and the widgets anywhere. Hold **Shift** to snap to the center of the screen or line up with other items. **Restore default** brings the original layout back.
 - **Background by time of day**: in **Customize new tab > Clock**, the new tab background can change at dawn, day, sunset and night. For each one choose an animated background, a preset of yours or your own photo or video, and set when it starts. Your usual background comes back when you turn it off.
+- With vertical tabs, you can move the **address bar, back, forward, reload and the action buttons into the sidebar**, in **Settings > Appearance & Layout** or the quick settings. The top bar goes away and the page gets the full height. With the sidebar collapsed or in Zen mode, point at the left edge to show it. Clicking the search, or pressing **Ctrl+L**, opens a large search bar that slides to the top center of the screen, with the usual suggestions.
 
 ## Improvements
 

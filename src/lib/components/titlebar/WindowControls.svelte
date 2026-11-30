@@ -4,10 +4,14 @@
   import { minimizeWindow, toggleMaximizeWindow, closeWindow } from "../../services/tauri-bridge";
   import { openSnapLayouts } from "../../services/bridge/windows";
 
+  // Windows opens the snap layouts at the top right corner of the window, so only a button there offers them.
+  let { snapOnHover = true }: { snapOnHover?: boolean } = $props();
+
   let snapTimer: ReturnType<typeof setTimeout> | undefined;
 
   function scheduleSnapLayouts() {
     clearTimeout(snapTimer);
+    if (!snapOnHover) return;
     snapTimer = setTimeout(() => {
       snapTimer = undefined;
       openSnapLayouts();

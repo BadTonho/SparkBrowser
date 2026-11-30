@@ -14,6 +14,7 @@
 - Escolha o que os cartões abaixo da busca da nova guia mostram, em **Personalizar nova guia > Atalhos**: o **Histórico** (como antes), os **Favoritos** (até dez) ou **Desligado** para escondê-los.
 - **Organize a nova guia**: em **Personalizar nova guia > Organizar tela > Mover itens**, arraste a busca, os atalhos, o relógio e os widgets para onde quiser. Segure **Shift** para encaixar no centro da tela ou alinhar com outros itens. **Restaurar padrão** traz a disposição original de volta.
 - **Plano de fundo por horário**: em **Personalizar nova guia > Relógio**, o fundo da nova guia pode mudar no amanhecer, no dia, no entardecer e na noite. Para cada um, escolha um fundo animado, um preset seu ou sua própria foto ou vídeo, e defina quando começa. O seu fundo de sempre volta ao desligar.
+- Com abas verticais, você pode levar a **barra de endereço, voltar, avançar, recarregar e os botões de ações para a barra lateral**, em **Configurações > Aparência e disposição** ou nas configurações rápidas. A barra do topo some e a página ganha toda a altura. Com a lateral recolhida ou no modo Zen, aponte para a borda esquerda para mostrá-la. Clicar na busca, ou apertar **Ctrl+L**, abre uma barra de busca grande que desliza até o topo central da tela, com as sugestões de sempre.
 
 ## Melhorias
 

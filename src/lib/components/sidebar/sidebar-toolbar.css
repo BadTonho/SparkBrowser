@@ -1,0 +1,40 @@
+/* The title bar when it lives in the vertical sidebar: the same component, stacked in rows.
+   Row 1: sidebar button, name and window controls. Then navigation, address bar and action buttons. */
+.sidebar .titlebar.in-sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "left window" "center center" "actions actions";
+  align-items: center;
+  gap: 8px 4px;
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  --titlebar-window-control-width: 30px;
+}
+.sidebar .titlebar.in-sidebar .titlebar-left { grid-area: left; min-width: 0; gap: 6px; overflow: hidden; }
+.sidebar .titlebar.in-sidebar .brand { min-width: 0; overflow: hidden; white-space: nowrap; }
+.sidebar .titlebar.in-sidebar .ws-badge { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
+.sidebar .titlebar.in-sidebar .titlebar-controls { display: contents; }
+.sidebar .titlebar.in-sidebar .window-controls { grid-area: window; gap: 0; }
+.sidebar .titlebar.in-sidebar .divider { display: none; }
+
+.sidebar .titlebar.in-sidebar .titlebar-center { grid-area: center; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; max-width: none; }
+.sidebar .titlebar.in-sidebar .nav-controls { gap: 4px; }
+.sidebar .titlebar.in-sidebar .nav-btn { flex: 1 1 0; width: auto; }
+
+/* The padlock, the field and the arrow stay on the first line; the page's own buttons wrap below it. */
+.sidebar .titlebar.in-sidebar .omnibox-wrapper { flex: none; flex-wrap: wrap; height: auto; min-height: var(--omnibox-height); padding: 0 8px; border-radius: 12px; row-gap: 0; }
+.sidebar .titlebar.in-sidebar .omnibox-wrapper:focus-within { transform: none; }
+.sidebar .titlebar.in-sidebar .omnibox-wrapper > * { order: 2; margin-bottom: 4px; }
+.sidebar .titlebar.in-sidebar .omnibox-wrapper > :is(.suspicious-address, .omnibox-icon, .omnibox-input, .go-btn) { order: 0; margin-bottom: 0; }
+.sidebar .titlebar.in-sidebar .omnibox-wrapper::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+.sidebar .titlebar.in-sidebar .omnibox-input { flex: 1 1 0; width: 0; min-width: 80px; height: var(--omnibox-height); }
+
+.sidebar .titlebar.in-sidebar .titlebar-actions { grid-area: actions; }
+
+:root[data-private="true"] .sidebar .titlebar.in-sidebar { background-image: none; border-bottom: 2px solid rgba(167, 139, 250, 0.55); padding-bottom: 6px; }

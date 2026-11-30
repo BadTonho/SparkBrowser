@@ -15,6 +15,7 @@ export type OverlayId =
   | "permission-prompt"
   | "tools"
   | "command-bar"
+  | "address-launcher"
   | "history"
   | "settings-quick"
   | "resources"
@@ -28,7 +29,7 @@ export type OverlayId =
   | "qr-code";
 
 const activeOverlayIds = new Set<OverlayId>();
-const nonBlockingOverlayIds = new Set<OverlayId>(["site-permissions", "permission-prompt", "history", "settings-quick", "settings", "command-bar", "resources", "video-download"]);
+const nonBlockingOverlayIds = new Set<OverlayId>(["site-permissions", "permission-prompt", "history", "settings-quick", "settings", "command-bar", "address-launcher", "resources", "video-download"]);
 let overlaySyncQueue: Promise<void> = Promise.resolve();
 
 const openingListeners = new Set<(id?: OverlayId) => void>();
