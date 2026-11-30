@@ -11,6 +11,7 @@
 
 ## Correções
 
+- Corrigido um possível travamento ao abrir o vídeo flutuante enquanto a aba informa mudanças na reprodução.
 - Corrigido o erro `Command plugin:dialog|message not allowed by ACL` ao exibir diálogos de alerta ou confirmação (`window.alert` / `window.confirm`) na interface, e reduzida a frequência de consulta de mídia em guias sem áudio/vídeo ativos.
 - Corrigida a detecção de adblock no YouTube quando o bloqueio é desativado (globalmente ou por site no painel **Proteção**): os scripts de conteúdo, regras cosméticas e o pulo automático de anúncios agora respeitam o interruptor por site e não instalam proxies em `JSON.parse`/`Response.prototype.json`/`fetch`/`XMLHttpRequest` quando o bloqueio está desligado.
 - Corrigido o loop prematuro após poucos segundos em vídeos grandes de plano de fundo da Nova guia, armazenando vídeos no Origin Private File System (OPFS) em vez de reproduzir blobs grandes diretamente do IndexedDB e descarregando o preview de vídeo enquanto o painel de personalização está fechado.

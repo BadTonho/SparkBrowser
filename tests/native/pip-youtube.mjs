@@ -21,19 +21,16 @@ export async function checkYoutubePip(context) {
     previousPlaybackTime = playbackTime;
     return advancing;
   }, 'YouTube main video is playing', 60000);
-  await until(async()=>{
-    const state=(await invoke('refresh_tab_media',{tabId:id})).tabs.find(t=>t.tab_id===id);
-    const candidates=state.frames.flatMap(frame=>frame.videos.filter(v=>v.eligible).map(video=>({frame,video}))).sort((a,b)=>b.video.width*b.video.height-a.video.width*a.video.height);
-    if(!candidates.length)return false;
-    const {frame,video}=candidates[0];
-    try {
-      const opened = await invoke('enter_video_pip', {tabId:id,context:frame.context,document:frame.document,video:video.id});
-      const active = opened.tabs.find(tab => tab.tab_id === id)?.frames.find(frame => frame.picture_in_picture);
-      assert.equal(active?.pip_mode, 'custom', 'the playing YouTube video uses Spark Picture-in-Picture');
-      return true;
+  await withWebview('/watch', async () => {
+    const theater = 'ytd-watch-flexy[theater]';
+    if (!await script('return !!document.querySelector(arguments[0])', theater)) {
+      await context.click('#movie_player .ytp-size-button');
     }
-    catch(error){if(/media.stale|media.pip_unavailable/.test(String(error)))return false;throw error;}
-  },'YouTube eligible source',60000);
+    await until(() => script('return !!document.querySelector(arguments[0])', theater), 'YouTube theater mode active');
+  });
+  const toggle = '[data-testid=toggle-pip]';
+  await until(() => script('return document.querySelector(arguments[0])?.disabled === false', toggle), 'YouTube PiP button enabled');
+  await context.click(toggle);
   await until(async () => {
     try {
       return await withFloatingPlayer(context, () => true);
@@ -67,6 +64,9 @@ export async function checkYoutubePip(context) {
     await script('const s=document.querySelector("[data-testid=pip-volume]");s.value="65";s.dispatchEvent(new Event("input",{bubbles:true}));s.dispatchEvent(new Event("change",{bubbles:true}));');
   });
   await until(async()=> (await invoke('get_tab_media')).tabs.find(t=>t.tab_id===id)?.applied_volume===65,'YouTube source volume');
-  await invoke('exit_video_pip');
-  await context.withWebview('/watch',()=>until(()=>script('return getComputedStyle(document.querySelector("video")).visibility!=="hidden"&&!document.querySelector("video").paused;'),'YouTube image/playback restored'));
+  await context.click(toggle);
+  await withWebview('/watch', () => until(() => script(`
+    const video = document.querySelector('ytd-watch-flexy[theater] #movie_player video');
+    return video && getComputedStyle(video).visibility !== 'hidden' && !video.paused;
+  `), 'YouTube image and playback restored in theater mode'));
 }

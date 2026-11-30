@@ -185,12 +185,14 @@ impl MediaService {
             }
             #[cfg(any(windows, target_os = "linux"))]
             let changed = inner.tabs.iter().find(|t| t.tab_id == id).unwrap().clone();
+            // Dispatch can need the UI thread, which also reads media state in PiP callbacks.
+            let snapshot = inner.clone();
+            drop(inner);
             crate::error_log::ignored(crate::security::emit_shell(
                 app,
                 "tab-media-state",
-                inner.clone(),
+                snapshot,
             ));
-            drop(inner);
             #[cfg(any(windows, target_os = "linux"))]
             pip_window::sync(app, &changed);
         }

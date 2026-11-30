@@ -126,9 +126,10 @@ pub fn new_window(
                     return NewWindowResponse::Deny;
                 }
             }
+            let normal_size = window.inner_size().ok();
             if let Ok(mut state) = SESSION.lock() {
                 if let Some(s) = state.as_mut().filter(|s| s.id == session.id) {
-                    s.normal_size = window.inner_size().ok();
+                    s.normal_size = normal_size;
                 }
             }
             let a = app.clone();
