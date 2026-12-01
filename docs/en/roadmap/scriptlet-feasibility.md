@@ -91,4 +91,4 @@ For the YouTube rules of `quick-fixes`, option C means **10 scriptlet names in 2
 
 ## Next step
 
-Decide the licence (A, B or C), and run the two injection checks on Linux. Only then plan the real feature: it must follow the shield switch and the site exceptions, filter `!#if` blocks, work together with the YouTube removal Spark already has and work on both platforms before release.
+Decide the licence (A, B or C) and plan the real feature: it must follow the shield switch and the site exceptions, filter `!#if` blocks and work together with the YouTube removal Spark already has. The two injection checks are [pending on Linux](../testing/ad-blocking.md#scriptlet-injection-prototype), which does not block the work ([Rule 6](../contributing/rules-and-standards.md#rule-6-dual-platform-support-windows--linux)).

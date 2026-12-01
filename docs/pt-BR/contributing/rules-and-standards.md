@@ -29,7 +29,9 @@ Para manter um projeto open-source seguro, escalável e impecável, todos os con
 ## Regra 6: Suporte Multiplataforma (Windows e Linux)
 - O aplicativo deve funcionar perfeitamente tanto no **Windows** quanto no **Linux**.
 - Implementações de funcionalidades e decisões de arquitetura devem preservar a compatibilidade multiplataforma em ambos os sistemas operacionais (usando compilação condicional `#[cfg(...)]` ou abstrações de plataforma quando necessário).
+- **A plataforma nunca impede o desenvolvimento:** uma funcionalidade ou correção pode ser planejada, desenvolvida, ter commit e ser mesclada sem ter sido compilada ou testada no outro sistema operacional, e pode funcionar primeiro em um deles. O que é específico de uma plataforma não pode impedir a outra de compilar ou executar.
 - **Flexibilidade nos Testes:** Não é obrigatório executar os testes automatizados/nativos em ambos os sistemas operacionais simultaneamente em cada ciclo de desenvolvimento ou ambiente.
+- **Registrar o que está pendente:** o que não foi verificado ou ainda falta em uma plataforma vai para o registro de testes por plataforma ([Regra 10](#regra-10-registro-de-testes-por-plataforma)). Nunca apresentar isso como testado.
 
 ## Regra 7: Changelog em Toda Versão
 - A versão **0.1.0** é o lançamento inicial e **não tem changelog**. Toda versão posterior deve ter um.
@@ -44,3 +46,9 @@ Para manter um projeto open-source seguro, escalável e impecável, todos os con
 - **Nunca mantenha um bloqueio enquanto espera a thread da interface** (consultas a janelas e WebViews, e a criação delas). A espera por trabalho enviado a essa thread sempre tem limite de tempo.
 - `tests/isolation.test.mjs` e `tests/freeze-prevention.test.mjs` garantem essas regras e não devem ser enfraquecidos; uma nova exceção exige um motivo escrito.
 - Os detalhes estão em [isolamento de falhas](../features/failure-isolation.md).
+
+## Regra 10: Registro de Testes por Plataforma
+- Toda **funcionalidade nova, melhoria ou correção** registra, na mesma mudança e nos dois idiomas, onde foi testada: **Windows** e **Linux**, lado a lado, em [`docs/pt-BR/testing/`](../testing/README.md). O registro é permanente e organizado por funcionalidade, não por versão: uma linha por funcionalidade, atualizada ao longo do tempo. Mudanças que não afetam o comportamento não precisam de linha.
+- Marcas: ✅ testado, 🟡 parcial (dizer o que falta), ❌ falhou, ⬜ não testado, ➖ não se aplica (nunca para algo que apenas falta fazer). Ao lado da marca vai a versão do último teste, e cada teste registrado informa data, versão, commit, ambiente e como foi feito.
+- **Nunca marcar como testado sem um resultado observado.** Compilar não é testar, e um teste simulado ou parcial vale no máximo 🟡.
+- Quando o código muda, a marca de um sistema afetado em que a mudança não foi testada volta para ⬜ ou 🟡. Um teste feito depois atualiza a marca, mesmo sem mudança no código.

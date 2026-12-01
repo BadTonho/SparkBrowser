@@ -103,3 +103,4 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Sync with S3-compatible storage (planned)](roadmap/s3-sync.md)
 - [Ad blocking updates independent from app releases (planned)](roadmap/independent-adblock-updates.md)
 - [Study: filter list scriptlets](roadmap/scriptlet-feasibility.md)
+- [Platform test record (Windows and Linux)](testing/README.md)

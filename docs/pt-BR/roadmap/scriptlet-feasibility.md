@@ -91,4 +91,4 @@ Para as regras do YouTube da `quick-fixes`, a opção C envolve **10 nomes de sc
 
 ## Próximo passo
 
-Decidir a licença (A, B ou C) e rodar as duas verificações de injeção no Linux. Só então planejar o recurso real: ele precisa seguir o interruptor do escudo e as exceções por site, filtrar os blocos `!#if`, funcionar junto com a remoção do YouTube que o Spark já tem e funcionar nas duas plataformas antes do lançamento.
+Decidir a licença (A, B ou C) e planejar o recurso real: ele precisa seguir o interruptor do escudo e as exceções por site, filtrar os blocos `!#if` e funcionar junto com a remoção do YouTube que o Spark já tem. As duas verificações de injeção estão [pendentes no Linux](../testing/ad-blocking.md#protótipo-de-injeção-de-scriptlets), o que não impede o trabalho ([Regra 6](../contributing/rules-and-standards.md#regra-6-suporte-multiplataforma-windows-e-linux)).

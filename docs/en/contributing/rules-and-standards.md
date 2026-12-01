@@ -29,7 +29,9 @@ To maintain a high-quality, secure, and scalable open-source project, all contri
 ## Rule 6: Dual Platform Support (Windows & Linux)
 - The application must support and run seamlessly on both **Windows** and **Linux**.
 - Architecture choices and implementations must preserve cross-platform compatibility across both operating systems (using conditional compilation `#[cfg(...)]` or platform abstractions where appropriate).
+- **Platforms never block development:** a feature or fix may be designed, developed, committed and merged without having been built or tested on the other operating system, and may work on one of them first. What is platform-specific must not stop the other one from building or running.
 - **Testing Flexibility:** Executing automated/native tests on both operating systems simultaneously is **not mandatory** for each development run or environment.
+- **Record what is pending:** whatever has not been verified or is still missing on a platform is recorded in the platform test record ([Rule 10](#rule-10-platform-test-record)). Never present it as tested.
 
 ## Rule 7: Changelog for Every Release
 - Version **0.1.0** is the initial release and has **no changelog**. Every later version must have one.
@@ -44,3 +46,9 @@ To maintain a high-quality, secure, and scalable open-source project, all contri
 - **Never hold a lock while waiting for the interface thread** (getters of windows and web views, and creating them). Waiting for work sent to that thread always has a time limit.
 - `tests/isolation.test.mjs` and `tests/freeze-prevention.test.mjs` enforce these and must not be weakened; a new exception needs a written reason.
 - Details are in [failure isolation](../features/failure-isolation.md).
+
+## Rule 10: Platform Test Record
+- Every **new feature, improvement and fix** records in the same change, in both languages, where it has been tested: **Windows** and **Linux**, side by side, in [`docs/en/testing/`](../testing/README.md). The record is permanent and organised by feature, not by version: one row per feature, updated over time. Changes that do not affect behaviour need no row.
+- Marks: ✅ tested, 🟡 partial (say what is missing), ❌ failed, ⬜ not tested, ➖ not applicable (never for something only still to be done). Next to a mark goes the version of the last test, and each recorded test states the date, version, commit, environment and how it was done.
+- **Never mark as tested without an observed result.** Building is not testing, and a simulated or partial test is 🟡 at most.
+- When code changes, the mark of an affected system where the change was not tested goes back to ⬜ or 🟡. A test made later updates the mark, even without a code change.
