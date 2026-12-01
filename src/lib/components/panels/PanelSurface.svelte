@@ -44,8 +44,7 @@
   const position = $derived(presentation ? (commands
     ? { left: 0, top: 0, width: viewport.width, maxHeight: viewport.height }
     : suggestions
-    // An address bar in the sidebar is too narrow for the list, which may reach over the page.
-    ? { left: presentation.anchor.left, top: 4, width: Math.max(presentation.anchor.width, Math.min(480, viewport.width - presentation.anchor.left - 8)), maxHeight: Math.max(0, viewport.height - 8) }
+    ? { left: presentation.anchor.left, top: 4, width: presentation.anchor.width, maxHeight: Math.max(0, viewport.height - 8) }
     : panelPosition(presentation.anchor, viewport.width, viewport.height, downloads ? { width: 480, maxHeight: 560 } : quickSettings ? { width: 300, maxHeight: 560 } : resources ? { width: 340, maxHeight: 560 } : video ? { width: 360, maxHeight: 560 } : undefined)) : null);
   function downloadFocus(node: HTMLElement) { return downloads || quickSettings || resources || video ? focusDialog(node, { onEscape: () => send({ kind: "dismiss", reason: "escape" }) }) : undefined; }
   function pump() {

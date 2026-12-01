@@ -30,7 +30,7 @@
     if (!box) return;
     const rect = box.getBoundingClientRect();
     left = Math.round(rect.left);
-    width = Math.round(Math.max(rect.width, Math.min(480, window.innerWidth - rect.left - 8)));
+    width = Math.round(rect.width);
   }
   $effect(() => {
     if (!native) {
