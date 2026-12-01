@@ -4,6 +4,7 @@ pub mod bookmark_export;
 pub mod crypto;
 pub mod device;
 pub mod encryption;
+pub mod extensions_restore;
 pub mod files;
 pub mod gdrive_webview;
 pub mod github;

@@ -43,6 +43,7 @@ fn clear(data: &mut BackupData, groups: &[RestoreGroup]) {
             RestoreGroup::SiteSearch => data.site_search.clear(),
             RestoreGroup::Privacy => data.site_protections.clear(),
             RestoreGroup::History => data.history.clear(),
+            RestoreGroup::Extensions => data.extensions.clear(),
             _ => {}
         }
     }
@@ -59,6 +60,7 @@ pub fn counts(d: &BackupData) -> BTreeMap<String, usize> {
         ("split_layouts", d.split_layouts.len()),
         ("site_protections", d.site_protections.len()),
         ("history", d.history.len()),
+        ("extensions", d.extensions.len()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -395,6 +397,14 @@ fn merge_into(
     merged
         .history
         .sort_by(|a, b| b.visited_at.cmp(&a.visited_at).then_with(|| a.url.cmp(&b.url)));
+    let mut ext_ids: HashSet<String> = merged.extensions.iter().map(|e| e.id.clone()).collect();
+    for ext in &incoming.extensions {
+        if !ext_ids.insert(ext.id.clone()) {
+            skip(&mut skipped, "extensions", &ext.name, "existing");
+            continue;
+        }
+        merged.extensions.push(ext.clone());
+    }
     let added = counts(&merged)
         .into_iter()
         .map(|(k, v)| {

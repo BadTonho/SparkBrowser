@@ -267,6 +267,13 @@ pub async fn import(
         &pending.plan.data.split_layouts,
         pending.plan.next_tab_counter,
     )?;
+    let desired_extensions = pending.plan.data.extensions.clone();
+    let existing_extensions: std::collections::HashMap<String, bool> = current
+        .extensions
+        .iter()
+        .map(|ext| (ext.id.clone(), ext.enabled))
+        .collect();
+    let restore_extensions = pending.options.has(RestoreGroup::Extensions);
     state.refresh_visible_tabs()?;
     let snapshot = state.snapshot_packet();
     let result = BackupImportResult {
@@ -281,7 +288,15 @@ pub async fn import(
     };
     *preview_guard = None;
     drop(preview_guard);
+    drop(db);
     *service.source.lock().map_err(|e| e.to_string())? = None;
+    if restore_extensions {
+        super::extensions_restore::spawn_restore(
+            app.clone(),
+            desired_extensions,
+            existing_extensions,
+        );
+    }
     crate::error_log::ignored(crate::security::emit_shell(
         app,
         "tabs-updated",

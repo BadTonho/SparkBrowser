@@ -295,5 +295,25 @@ pub fn document(doc: &BackupDocument) -> Result<(), String> {
             return Err("backup.invalid_document".into());
         }
     }
+    if d.extensions.len() > 200 {
+        return Err("backup.too_many_items".into());
+    }
+    let mut ext_ids = HashSet::new();
+    for ext in &d.extensions {
+        if ext.id.is_empty()
+            || ext.id.len() > 128
+            || ext.name.trim().is_empty()
+            || ext.name.len() > 256
+            || ext.version.len() > 64
+            || !ext_ids.insert(ext.id.as_str())
+        {
+            return Err("backup.invalid_document".into());
+        }
+        if let ExtensionBackupSource::Store { store_id } = &ext.source {
+            if !super::extensions_restore::is_store_id(store_id) {
+                return Err("backup.invalid_document".into());
+            }
+        }
+    }
     Ok(())
 }

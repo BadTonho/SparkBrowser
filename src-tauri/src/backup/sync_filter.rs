@@ -32,6 +32,9 @@ pub fn filter(doc: &mut BackupDocument, groups: &[RestoreGroup]) {
     if !groups.contains(&RestoreGroup::History) {
         data.history.clear();
     }
+    if !groups.contains(&RestoreGroup::Extensions) {
+        data.extensions.clear();
+    }
 }
 
 /// The fingerprint of what this computer syncs in `doc`: its groups' data, its settings and its

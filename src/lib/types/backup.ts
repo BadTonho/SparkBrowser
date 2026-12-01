@@ -40,10 +40,10 @@ export interface BackupDocument {
   data: { bookmarks: BookmarkData; workspaces: WorkspaceItem[]; sessions: SavedSession[]; notes: PageNote[]; site_search: SiteSearchShortcut[]; tabs: BackupTab[]; split_layouts: SplitLayout[]; site_protections?: Record<string, unknown>; history?: { title: string; url: string; visited_at: number }[] };
   preferences: BackupPreferences;
 }
-export type BackupKind = "workspaces" | "folders" | "bookmarks" | "sessions" | "notes" | "site_search" | "tabs" | "split_layouts" | "site_protections" | "history";
+export type BackupKind = "workspaces" | "folders" | "bookmarks" | "sessions" | "notes" | "site_search" | "tabs" | "split_layouts" | "site_protections" | "history" | "extensions";
 export interface BackupConflict { kind: BackupKind; key: string; reason: "existing" | "identical"; }
 /** What a restore touches. Workspaces own their tabs/splits and bookmarks own their folders. */
-export type RestoreGroup = "workspaces" | "bookmarks" | "sessions" | "notes" | "site_search" | "privacy" | "history" | "settings" | "shortcuts";
+export type RestoreGroup = "workspaces" | "bookmarks" | "sessions" | "notes" | "site_search" | "privacy" | "history" | "extensions" | "settings" | "shortcuts";
 export type RestoreMode = "merge" | "replace";
 export interface RestoreOptions { groups: RestoreGroup[]; mode: RestoreMode; }
 export interface BackupPreview {

@@ -48,6 +48,23 @@ pub struct BackupHistoryEntry {
     pub visited_at: i64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ExtensionBackupSource {
+    Store { store_id: String },
+    Unpacked,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupExtension {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub enabled: bool,
+    pub source: ExtensionBackupSource,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BackupPreferences {
@@ -148,6 +165,8 @@ pub struct BackupData {
     pub site_protections: BTreeMap<String, crate::privacy::site_protections::SiteProtection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<BackupHistoryEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extensions: Vec<BackupExtension>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -179,11 +198,12 @@ pub enum RestoreGroup {
     SiteSearch,
     Privacy,
     History,
+    Extensions,
     Settings,
     Shortcuts,
 }
 impl RestoreGroup {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Workspaces,
         Self::Bookmarks,
         Self::Sessions,
@@ -191,10 +211,11 @@ impl RestoreGroup {
         Self::SiteSearch,
         Self::Privacy,
         Self::History,
+        Self::Extensions,
         Self::Settings,
         Self::Shortcuts,
     ];
-    pub const DATA: [Self; 7] = [
+    pub const DATA: [Self; 8] = [
         Self::Workspaces,
         Self::Bookmarks,
         Self::Sessions,
@@ -202,15 +223,17 @@ impl RestoreGroup {
         Self::SiteSearch,
         Self::Privacy,
         Self::History,
+        Self::Extensions,
     ];
     /// Workspaces stay merge-only: replacing them would tear down live tabs and webviews.
-    pub const REPLACEABLE: [Self; 6] = [
+    pub const REPLACEABLE: [Self; 7] = [
         Self::Bookmarks,
         Self::Sessions,
         Self::Notes,
         Self::SiteSearch,
         Self::Privacy,
         Self::History,
+        Self::Extensions,
     ];
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -19,3 +19,4 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Workspaces: switcher and persistence | 🟡 0.1.9 | ⬜ | `workspace-switcher`, `persistence-workspaces` | `6ff76d5` |
 | Identities in backup | 🟡 0.1.9 | ⬜ | `backup-identities` | `6ff76d5` |
 | Backup v8: appearance, wallpaper presets, site privacy rules and recent history | ⬜ | ⬜ | — | — |
+| Backup v8: extensions metadata and Chrome Web Store reinstall on restore | ⬜ | ⬜ | — | — |

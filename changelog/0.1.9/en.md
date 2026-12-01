@@ -4,7 +4,7 @@
 
 - Added buttons on the right side of download items to open the downloaded file, open its file location and copy the download link.
 - Added the Microwave animated wallpaper option, showing food (bowl, pizza or popcorn) rotating on the turntable inside a warm-lit microwave with rising steam and door mesh controls.
-- Expanded backups (format v8) to include full appearance settings, custom wallpaper presets, per-site privacy rules and recent browsing history (last 90 days, up to 5,000 entries).
+- Expanded backups (format v8) to include full appearance settings, custom wallpaper presets, per-site privacy rules, recent browsing history (last 90 days, up to 5,000 entries) and installed extensions (automatically reinstalling Chrome Web Store extensions on restore).
 
 ## Improvements
 

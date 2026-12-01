@@ -63,6 +63,26 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
             .collect(),
         Err(_) => Vec::new(),
     };
+    let extensions = super::extensions_repo::get_all(conn)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|rec| {
+            let source = if crate::backup::extensions_restore::is_store_id(&rec.id) {
+                ExtensionBackupSource::Store {
+                    store_id: rec.id.clone(),
+                }
+            } else {
+                ExtensionBackupSource::Unpacked
+            };
+            BackupExtension {
+                id: rec.id,
+                name: rec.name,
+                version: rec.version,
+                enabled: rec.enabled,
+                source,
+            }
+        })
+        .collect();
     Ok(BackupData {
         bookmarks: super::bookmarks_repo::get_bookmark_data(conn)?,
         workspaces: super::workspace_repo::list_workspaces(conn)?,
@@ -73,6 +93,7 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         split_layouts,
         site_protections,
         history,
+        extensions,
     })
 }
 pub fn pending(conn: &Connection) -> Result<Option<PreferenceTask>, String> {
