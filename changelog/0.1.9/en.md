@@ -8,7 +8,7 @@
 
 - Ad blocking filter lists that fail to update are now retried within minutes instead of a day later, and one unavailable list no longer holds back the others.
 - When the toolbar is in the vertical sidebar, page function buttons (media, picture-in-picture, reader mode, zoom and bookmark) now sit in a separate row just below the search bar instead of inside it.
-- Improved readability and contrast of the Downloads window in Glass and Liquid Glass modes, including real background blur behind the panel that follows the window blur and opacity settings.
+- Improved readability and contrast in Liquid Glass mode over bright and dark pages, and added real background blur behind the Downloads window following the window blur and opacity settings.
 
 ## Fixes
 

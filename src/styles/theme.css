@@ -237,8 +237,8 @@ html[data-theme="light"][data-window-style="frosted"],
 /* Liquid glass: a clearer surface, a strong blur with boosted color, and bright edges and inner highlights
    that catch the light. It only changes the Glass style; the opacity and blur sliders still apply. */
 :root[data-window-style="glass"][data-glass-variant="liquid"] {
-  --modal-surface-bg: rgb(20 20 30 / calc(0.08 + var(--modal-surface-opacity) * 0.30));
-  --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(190%) brightness(1.08);
+  --modal-surface-bg: rgb(14 16 24 / calc(0.28 + var(--modal-surface-opacity) * 0.34));
+  --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(185%) brightness(0.56);
   --window-surface-edge: rgb(255 255 255 / 0.30);
   --liquid-glass-top-glow: rgb(255 255 255 / 0.55);
   --liquid-glass-bottom-glow: rgb(255 255 255 / 0.14);
@@ -256,8 +256,8 @@ html[data-theme="light"][data-window-style="frosted"],
 }
 
 :root[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] {
-  --modal-surface-bg: rgb(255 255 255 / calc(0.14 + var(--modal-surface-opacity) * 0.30));
-  --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(180%) brightness(1.06);
+  --modal-surface-bg: rgb(255 255 255 / calc(0.42 + var(--modal-surface-opacity) * 0.34));
+  --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(175%) contrast(0.75) brightness(1.18);
   --window-surface-edge: rgb(255 255 255 / 0.70);
   --liquid-glass-top-glow: rgb(255 255 255 / 0.95);
   --liquid-glass-bottom-glow: rgb(0 0 0 / 0.08);

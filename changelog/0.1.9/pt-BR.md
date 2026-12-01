@@ -8,7 +8,7 @@
 
 - Listas de bloqueio de anúncios que falham ao atualizar agora são tentadas de novo em minutos, em vez de um dia depois, e uma lista fora do ar não segura mais as outras.
 - Quando a barra de ferramentas está na barra lateral vertical, os botões de função da página (mídia, picture-in-picture, modo leitura, zoom e favorito) agora ficam em uma linha própria logo abaixo da barra de pesquisa, separados dela.
-- Melhorada a visibilidade e o contraste da janela de downloads nos modos Vidro e Vidro Líquido, agora com desfoque real do fundo atrás do painel respeitando os ajustes de desfoque e opacidade das janelas.
+- Melhorada a legibilidade e o contraste do modo Vidro Líquido sobre páginas claras e escuras, e adicionado desfoque real do fundo na janela de downloads respeitando os ajustes de desfoque e opacidade das janelas.
 
 ## Correções
 
