@@ -5,6 +5,7 @@ export interface HoverCard {
   tabId: string; title: string; memory: string; noPreview: string; locale: string;
   placement: HoverCardPlacement;
   anchor: { x: number; y: number; width: number; height: number };
+  theme?: Record<string, string>;
 }
 
 let revision = Date.now(), queue: Promise<void> = Promise.resolve();

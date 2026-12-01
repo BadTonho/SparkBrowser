@@ -50,6 +50,8 @@ pub struct Card {
     locale: String,
     placement: Placement,
     anchor: Anchor,
+    #[serde(default)]
+    theme: HashMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -228,16 +230,39 @@ fn paint(app: &AppHandle, revision: u64) -> Result<(), String> {
         return Ok(());
     };
     let picture = picture_of(app, &card.tab_id);
-    surface::paint(
-        app,
-        &window_id,
-        &serde_json::json!({
-            "revision": revision, "locale": card.locale, "title": card.title,
-            "memory": card.memory, "noPreview": card.no_preview, "picture": picture,
-        }),
-        card.placement,
-        card.anchor,
-    )
+    let theme: HashMap<&str, &str> = card
+        .theme
+        .iter()
+        .filter(|(k, v)| k.starts_with("--") && k.len() <= 64 && v.len() <= 512)
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let blur_active = theme
+        .get("--modal-surface-filter")
+        .is_some_and(|v| v.starts_with("blur("))
+        && theme
+            .get("--modal-surface-blur")
+            .and_then(|v| v.strip_suffix("px"))
+            .and_then(|v| v.parse::<f64>().ok())
+            .is_some_and(|v| v >= 1.0);
+    let backdrop_tiles: Vec<serde_json::Value> = if blur_active {
+        let state = app.state::<BrowserState>();
+        crate::window::viewport::visible_bounds_in(&state, &window_id)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(tab_id, bounds)| {
+                let image = picture_of(app, &tab_id)?;
+                Some(serde_json::json!({ "image": image, "bounds": bounds }))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut payload = serde_json::json!({
+        "revision": revision, "locale": card.locale, "title": card.title,
+        "memory": card.memory, "noPreview": card.no_preview, "picture": picture,
+        "theme": theme, "backdropTiles": backdrop_tiles, "blurActive": blur_active,
+    });
+    surface::paint(app, &window_id, &mut payload, card.placement, card.anchor)
 }
 
 /// Shows (`card` set) or hides (`None`) the hover card of a tab of the calling window. Requests
@@ -280,12 +305,10 @@ pub async fn set_tab_hover_card(
         hide_surface(&app);
         return Err(format!("Hover card tab {} not found", card.tab_id));
     }
-    let tab_id = card.tab_id.clone();
     service(&app).0.lock().map_err(|e| e.to_string())?.card = Some((window_id.clone(), card));
     paint(&app, revision).inspect_err(|_| hide_surface(&app))?;
-    // The card is already up with the last known picture; refresh it if the page is on screen.
-    if capture_visible(&app, &window_id).await.contains(&tab_id) && paint_is_current(&app, revision)
-    {
+    // The card is already up with the last known picture; refresh it (and its blurred backdrop) if on screen.
+    if !capture_visible(&app, &window_id).await.is_empty() && paint_is_current(&app, revision) {
         paint(&app, revision).inspect_err(|_| hide_surface(&app))?;
     }
     Ok(())

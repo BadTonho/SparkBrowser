@@ -19,6 +19,31 @@ const QUICK_SWITCH = 350;
 /** Pages on screen are pictured at most this often while the pointer is over the tabs. */
 const REFRESH_INTERVAL = 3000;
 const MAX_TITLE = 60;
+const THEME_KEYS = [
+  "--modal-surface-bg",
+  "--modal-surface-filter",
+  "--modal-surface-blur",
+  "--modal-surface-border",
+  "--modal-surface-shadow",
+  "--modal-text-shadow",
+  "--window-surface-edge",
+  "--settings-quick-backdrop-base",
+  "--text-primary",
+  "--text-secondary",
+  "--text-muted",
+  "--bg-glass-hover",
+] as const;
+
+function readHoverTheme(): Record<string, string> {
+  const style = getComputedStyle(document.documentElement);
+  const theme: Record<string, string> = {};
+  for (const key of THEME_KEYS) {
+    const value = style.getPropertyValue(key).trim();
+    if (value) theme[key] = value;
+  }
+  theme["--hover-color-scheme"] = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  return theme;
+}
 
 let owner: symbol | null = null;
 let lastHidden = 0;
@@ -61,6 +86,7 @@ export function tabHoverCard(node: HTMLElement, initial: TabHoverCardOptions) {
       locale: get(locale),
       placement: options.placement,
       anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+      theme: readHoverTheme(),
     }).catch(report);
   };
   const show = () => {

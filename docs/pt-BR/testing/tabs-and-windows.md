@@ -21,3 +21,4 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Backup v8: aparência, presets de papel de parede, privacidade por site e histórico recente | ⬜ | ⬜ | — | — |
 | Backup v8: metadados de extensões e reinstalação da Chrome Web Store ao restaurar | ⬜ | ⬜ | — | — |
 | Backup v8: cofre de senhas criptografado (exportação opcional, mesclagem e substituição) | ⬜ | ⬜ | — | — |
+| Prévia da guia seguindo o tema ativo e o modo Vidro Líquido | ⬜ | ⬜ | — | — |

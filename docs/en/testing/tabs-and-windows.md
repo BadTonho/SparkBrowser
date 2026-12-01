@@ -21,3 +21,4 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Backup v8: appearance, wallpaper presets, site privacy rules and recent history | ⬜ | ⬜ | — | — |
 | Backup v8: extensions metadata and Chrome Web Store reinstall on restore | ⬜ | ⬜ | — | — |
 | Backup v8: encrypted password vault (opt-in export, merge and replace) | ⬜ | ⬜ | — | — |
+| Tab hover preview card following active theme and Liquid Glass style | ⬜ | ⬜ | — | — |

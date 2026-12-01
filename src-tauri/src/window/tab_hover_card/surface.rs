@@ -189,7 +189,7 @@ fn create(app: &AppHandle, main: &tauri::Window, window_id: &str) -> Result<taur
 pub fn paint(
     app: &AppHandle,
     window_id: &str,
-    payload: &serde_json::Value,
+    payload: &mut serde_json::Value,
     placement: Placement,
     anchor: Anchor,
 ) -> Result<(), String> {
@@ -229,6 +229,10 @@ pub fn paint(
         .map_err(|e| e.to_string())?
         .to_logical::<f64>(scale);
     let (left, top) = place(anchor, placement, view.width, view.height);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("cardLeft".into(), serde_json::json!(left));
+        obj.insert("cardTop".into(), serde_json::json!(top));
+    }
     let target = PhysicalPosition::new(
         origin.x + ((left - MARGIN) * scale).round() as i32,
         origin.y + ((top - MARGIN) * scale).round() as i32,
