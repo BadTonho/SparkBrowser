@@ -72,7 +72,7 @@ export async function checkTabDividers(context) {
   if (process.platform === 'win32') {
     await context.focusWindow();
     await click('.omnibox-input');
-    const key = createNativeKeySender(context.directory);
+    const key = createNativeKeySender();
     await key(0x11);
     try { await key.press(0x57); } finally { await key(0x11, true); }
     await until(async () => !(await invoke('get_tabs')).tabs.some(tab => tab.id === anchor), 'Ctrl+W closes anchor');

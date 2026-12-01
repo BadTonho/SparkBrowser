@@ -179,6 +179,11 @@ pub(super) fn create_tab_webview(
                 .map_err(|e| e.to_string())?,
         ));
 
+    #[cfg(windows)]
+    let webview_builder = webview_builder.initialization_script_for_all_frames(
+        super::caret_browsing::initializer(&keyboard_bridge_token),
+    );
+
     // Opt-in workspace isolation gives every tab's WebView its own data folder.
     let webview_builder = match profile {
         Some(directory) => webview_builder.data_directory(directory),

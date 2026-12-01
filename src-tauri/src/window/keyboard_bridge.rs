@@ -141,6 +141,23 @@ pub(super) fn install_workspace_shortcut_accelerator(
                         }
                     }
 
+                    // WebView2 does nothing with F7 by itself, so Spark switches its own caret
+                    // browsing here: the key reaches this handler from any frame, and a page cannot
+                    // fake it. A shortcut the person gave to F7 was already taken above.
+                    if is_key_down && virtual_key == 0x76 && no_modifier_is_down() {
+                        unsafe {
+                            args.SetHandled(true)?;
+                        }
+                        if !is_repeat {
+                            if let Err(error) = super::caret_browsing::toggle(&app_for_handler) {
+                                crate::error_log::warn(&format!(
+                                    "Unable to toggle caret browsing: {error}"
+                                ));
+                            }
+                        }
+                        return Ok(());
+                    }
+
                     if is_key_down && virtual_key == 0x1B {
                         let owners = super::fullscreen::all(&app_for_handler);
                         if !owners.is_empty() {
@@ -325,6 +342,14 @@ fn is_windows_key_down(virtual_key: i32) -> bool {
     // The newly focused WebView may not have received the modifier's key-down.
     // Read its current pressed bit, independently of a WebView thread's message queue.
     unsafe { GetAsyncKeyState(virtual_key) < 0 }
+}
+
+#[cfg(windows)]
+fn no_modifier_is_down() -> bool {
+    // Ctrl, Alt, Shift and both Windows keys.
+    ![0x11, 0x12, 0x10, 0x5B, 0x5C]
+        .into_iter()
+        .any(is_windows_key_down)
 }
 
 #[cfg(windows)]

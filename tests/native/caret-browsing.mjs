@@ -7,8 +7,7 @@ export async function checkCaretBrowsing(context) {
   const keys = async actions => request('POST', `/session/${sessionId()}/actions`, {
     actions: [{ type: 'key', id: 'caret-browsing-keys', actions }],
   });
-  const nativeKey = process.platform === 'win32' ? createNativeKeySender(context.directory) : null;
-  let enabling = true;
+  const nativeKey = process.platform === 'win32' ? createNativeKeySender() : null;
   const nativePointer = process.platform === 'win32' ? createNativePointerSender(context.directory) : null;
   if (nativePointer) context.ownCleanup(() => nativePointer([{ type: 'pointerUp', button: 0 }]));
   let contentOrigin;
@@ -20,14 +19,8 @@ export async function checkCaretBrowsing(context) {
   };
   const key = async value => {
     if (nativeKey && value === '\uE037') {
-      // F7 belongs to the host's WebView2 accelerator, outside DOM key dispatch.
+      // Spark takes F7 from the host's WebView2 accelerator, outside DOM key dispatch.
       await nativeKey.press(0x76);
-      if (enabling) {
-        // WebView2's first-use caret confirmation accepts Enter. This is a
-        // host prompt, outside the page DOM and its synthetic keyboard events.
-        await nativeKey.press(0x0D, true);
-      }
-      enabling = !enabling;
     } else await keys([{ type: 'keyDown', value }, { type: 'keyUp', value }]);
   };
   const selectNextCharacter = () => keys([
@@ -35,6 +28,9 @@ export async function checkCaretBrowsing(context) {
     { type: 'keyUp', value: '\uE014' }, { type: 'keyUp', value: '\uE008' },
   ]);
   const selectedText = () => script('return window.getSelection()?.toString() ?? ""');
+  const arrowRight = () => keys([{ type: 'keyDown', value: '\uE014' }, { type: 'keyUp', value: '\uE014' }]);
+  // Only Windows draws its own caret; on Linux the engine's caret is not part of the page.
+  const drawnCaret = () => script('return !!document.querySelector("spark-caret")');
 
   const firstUrl = fixture.origin + '/caret-browsing?tab=first';
   await context.focusWindow();
@@ -51,7 +47,15 @@ export async function checkCaretBrowsing(context) {
     await wait(150);
     await pageClick('#text');
     await selectNextCharacter();
-    await until(async () => (await selectedText()).length > 0, 'native caret selects page text after F7');
+    await until(async () => (await selectedText()).length > 0, 'caret selects page text after F7');
+    // A click on text that is already selected must leave a caret behind.
+    await pageClick('#text');
+    await until(() => script('return window.getSelection().type === "Caret"'), 'a click leaves a caret');
+    // The middle of the block is past its last word: start the arrow check inside the text.
+    await script('window.getSelection().collapse(document.querySelector("#text").firstChild, 4)');
+    await arrowRight();
+    assert.equal(await script('return window.getSelection().focusOffset'), 5, 'an arrow key moves the caret through the text');
+    if (nativeKey) await until(drawnCaret, 'the caret is visible');
 
     await click('#link');
     await selectNextCharacter();
@@ -63,6 +67,7 @@ export async function checkCaretBrowsing(context) {
       await click('#frame-text');
       await selectNextCharacter();
       assert.ok((await selectedText()).length > 0, 'keyboard selection works inside an embedded frame');
+      if (nativeKey) await until(drawnCaret, 'the caret is visible inside the frame');
     } finally { await request('POST', `/session/${sessionId()}/frame`, { id: null }); }
   });
 
@@ -82,6 +87,7 @@ export async function checkCaretBrowsing(context) {
     await pageClick('#text');
     await selectNextCharacter();
     assert.equal(await selectedText(), '', 'F7 disables caret selection in the current tab');
+    assert.equal(await drawnCaret(), false, 'F7 removes the caret');
     await click('#field');
     await selectNextCharacter();
     assert.equal(await script('return document.querySelector("#field").value'), 'Editable input remains usable', 'F7 does not alter editable field content');

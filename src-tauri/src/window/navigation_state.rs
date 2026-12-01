@@ -373,6 +373,8 @@ pub(super) fn with_page_events(
                 payload.url().as_str(),
             );
             crate::privacy::forced_dark::loaded(&webview, &state, &keyboard_token_for_load);
+            #[cfg(windows)]
+            super::caret_browsing::loaded(&webview, &state, &keyboard_token_for_load);
             crate::privacy::cosmetic::loaded(&webview, &state, payload.url().as_str());
             let (title, is_ephemeral) = state
                 .session()

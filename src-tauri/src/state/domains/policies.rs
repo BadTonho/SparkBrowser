@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicBool;
 /// Domain-owned state. Storage cannot be accessed through BrowserState fields.
 pub(crate) struct Policies {
     ask_download_destination: AtomicBool,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(windows, target_os = "linux"))]
     caret_browsing_enabled: AtomicBool,
     workspace_picker_hold_key: Mutex<String>,
     keyboard_shortcuts: Mutex<serde_json::Value>,
@@ -35,12 +35,12 @@ impl Policies {
         self.ask_download_destination
             .store(value, std::sync::atomic::Ordering::Release);
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(windows, target_os = "linux"))]
     pub(crate) fn caret_browsing_enabled(&self) -> bool {
         self.caret_browsing_enabled
             .load(std::sync::atomic::Ordering::Acquire)
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(windows, target_os = "linux"))]
     pub(crate) fn set_caret_browsing_enabled(&self, value: bool) {
         self.caret_browsing_enabled
             .store(value, std::sync::atomic::Ordering::Release);
@@ -213,7 +213,7 @@ impl Default for Policies {
     fn default() -> Self {
         Self {
             ask_download_destination: AtomicBool::new(true),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(windows, target_os = "linux"))]
             caret_browsing_enabled: AtomicBool::new(false),
             workspace_picker_hold_key: Mutex::new("Alt".to_string()),
             keyboard_shortcuts: Mutex::new(serde_json::Value::Object(Default::default())),
