@@ -6,7 +6,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 
 test('"What syncs" offers every group and keeps at least one on', () => {
   const page = read('src/lib/components/settings/BackupSettings.svelte');
-  assert.match(page, /const SYNC_GROUPS: RestoreGroup\[\] = \["workspaces", "bookmarks", "sessions", "notes", "site_search", "settings", "shortcuts"\];/);
+  assert.match(page, /const SYNC_GROUPS: RestoreGroup\[\] = \["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "settings", "shortcuts"\];/);
   assert.match(page, /disabled=\{\$backupBusy \|\| \(on && \$backupSyncState\.options\.groups\.length === 1\)\}/, 'the last group cannot be turned off');
   assert.match(page, /if \(next\.length\) void saveSyncOptions\(\{ groups: next \}\);/);
   for (const language of ['en', 'pt-BR']) {

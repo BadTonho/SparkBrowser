@@ -29,6 +29,40 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         layout.normalize(&tabs);
     }
     split_layouts.sort_by(|a, b| a.workspace_id.cmp(&b.workspace_id));
+    let site_protections = super::preferences_repo::load(
+        conn,
+        super::preferences_repo::SITE_PROTECTIONS_KEY,
+    )
+    .ok()
+    .flatten()
+    .and_then(|raw| {
+        serde_json::from_str::<crate::privacy::site_protections::SiteProtections>(&raw).ok()
+    })
+    .map(|p| p.sites)
+    .unwrap_or_default();
+    let cutoff = super::history_repo::current_unix_timestamp().saturating_sub(90 * 86_400);
+    let history = match conn.prepare(
+        "SELECT title, url, visited_at FROM history
+         WHERE visited_at >= ?1
+         ORDER BY visited_at DESC, id DESC
+         LIMIT 5000",
+    ) {
+        Ok(mut stmt) => stmt
+            .query_map([cutoff], |r| {
+                Ok(BackupHistoryEntry {
+                    title: r.get(0)?,
+                    url: r.get(1)?,
+                    visited_at: r.get(2)?,
+                })
+            })
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter(|entry| crate::backup::validation::page_url(&entry.url).is_ok())
+            .collect(),
+        Err(_) => Vec::new(),
+    };
     Ok(BackupData {
         bookmarks: super::bookmarks_repo::get_bookmark_data(conn)?,
         workspaces: super::workspace_repo::list_workspaces(conn)?,
@@ -37,6 +71,8 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         site_search: super::site_search_repo::list(conn)?,
         tabs: tabs.iter().map(BackupTab::from).collect(),
         split_layouts,
+        site_protections,
+        history,
     })
 }
 pub fn pending(conn: &Connection) -> Result<Option<PreferenceTask>, String> {
@@ -105,6 +141,9 @@ pub fn commit_with(
     }
     if !kept(RestoreGroup::Sessions) {
         wipe("DELETE FROM saved_session_pages; DELETE FROM saved_sessions;")?;
+    }
+    if !kept(RestoreGroup::History) {
+        wipe("DELETE FROM history;")?;
     }
     let workspace_ids: std::collections::HashSet<_> =
         current.workspaces.iter().map(|v| v.id.as_str()).collect();
@@ -227,6 +266,32 @@ pub fn commit_with(
             .map(|l| (l.workspace_id.clone(), l))
             .collect(),
     )?;
+    if !kept(RestoreGroup::Privacy) || merged.site_protections != current.site_protections {
+        let encoded = serde_json::to_string(&crate::privacy::site_protections::SiteProtections {
+            sites: merged.site_protections.clone(),
+        })
+        .map_err(|e| e.to_string())?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS app_preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+        )
+        .map_err(|e| e.to_string())?;
+        super::preferences_repo::store(&tx, super::preferences_repo::SITE_PROTECTIONS_KEY, &encoded)?;
+    }
+    let existing_history: std::collections::HashSet<(String, i64)> = current
+        .history
+        .iter()
+        .filter(|_| kept(RestoreGroup::History))
+        .map(|entry| (entry.url.clone(), entry.visited_at))
+        .collect();
+    for entry in &merged.history {
+        if !existing_history.contains(&(entry.url.clone(), entry.visited_at)) {
+            tx.execute(
+                "INSERT INTO history(title, url, visited_at) VALUES(?1, ?2, ?3)",
+                params![entry.title, entry.url, entry.visited_at],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
     if let Some(task) = task {
         tx.execute(
             "INSERT INTO backup_preference_tasks(id,preferences) VALUES(?1,?2)",

@@ -26,6 +26,12 @@ pub fn filter(doc: &mut BackupDocument, groups: &[RestoreGroup]) {
     if !groups.contains(&RestoreGroup::SiteSearch) {
         data.site_search.clear();
     }
+    if !groups.contains(&RestoreGroup::Privacy) {
+        data.site_protections.clear();
+    }
+    if !groups.contains(&RestoreGroup::History) {
+        data.history.clear();
+    }
 }
 
 /// The fingerprint of what this computer syncs in `doc`: its groups' data, its settings and its

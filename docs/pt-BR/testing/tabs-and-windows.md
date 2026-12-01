@@ -18,3 +18,4 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Diagnóstico de abas | 🟡 0.1.9 | ⬜ | `tab-diagnostics` | `6ff76d5` |
 | Workspaces: seletor e persistência | 🟡 0.1.9 | ⬜ | `workspace-switcher`, `persistence-workspaces` | `6ff76d5` |
 | Identidades no backup | 🟡 0.1.9 | ⬜ | `backup-identities` | `6ff76d5` |
+| Backup v8: aparência, presets de papel de parede, privacidade por site e histórico recente | ⬜ | ⬜ | — | — |

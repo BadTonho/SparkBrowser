@@ -53,6 +53,9 @@ fn preferences() -> BackupPreferences {
         keyboard_shortcuts: shortcuts,
         site_zoom: vec![],
         update_channel: UpdateChannel::Stable,
+        appearance: None,
+        wallpaper_presets: vec![],
+        active_wallpaper: None,
     }
 }
 fn tab(id: &str, url: &str, workspace: &str, active: bool) -> BackupTab {

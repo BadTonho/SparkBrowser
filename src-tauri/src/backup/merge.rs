@@ -41,6 +41,8 @@ fn clear(data: &mut BackupData, groups: &[RestoreGroup]) {
             RestoreGroup::Sessions => data.sessions.clear(),
             RestoreGroup::Notes => data.notes.clear(),
             RestoreGroup::SiteSearch => data.site_search.clear(),
+            RestoreGroup::Privacy => data.site_protections.clear(),
+            RestoreGroup::History => data.history.clear(),
             _ => {}
         }
     }
@@ -55,6 +57,8 @@ pub fn counts(d: &BackupData) -> BTreeMap<String, usize> {
         ("site_search", d.site_search.len()),
         ("tabs", d.tabs.len()),
         ("split_layouts", d.split_layouts.len()),
+        ("site_protections", d.site_protections.len()),
+        ("history", d.history.len()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -362,6 +366,35 @@ fn merge_into(
             .clone();
         merged.split_layouts.push(item);
     }
+    for (host, protection) in &incoming.site_protections {
+        if merged.site_protections.contains_key(host) {
+            skip(&mut skipped, "site_protections", host, "existing");
+        } else {
+            merged.site_protections.insert(host.clone(), protection.clone());
+        }
+    }
+    let mut history_keys: HashSet<(String, i64)> = merged
+        .history
+        .iter()
+        .map(|entry| (entry.url.clone(), entry.visited_at))
+        .collect();
+    for entry in &incoming.history {
+        let Ok(url) = page_url(&entry.url) else {
+            continue;
+        };
+        if !history_keys.insert((url.clone(), entry.visited_at)) {
+            skip(&mut skipped, "history", &url, "existing");
+            continue;
+        }
+        merged.history.push(BackupHistoryEntry {
+            title: entry.title.clone(),
+            url,
+            visited_at: entry.visited_at,
+        });
+    }
+    merged
+        .history
+        .sort_by(|a, b| b.visited_at.cmp(&a.visited_at).then_with(|| a.url.cmp(&b.url)));
     let added = counts(&merged)
         .into_iter()
         .map(|(k, v)| {

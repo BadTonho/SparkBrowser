@@ -256,6 +256,11 @@ pub async fn import(
         task.as_ref(),
         &pending.plan.replaced,
     )?;
+    state
+        .policies()
+        .set_site_protections(crate::privacy::site_protections::SiteProtections {
+            sites: pending.plan.data.site_protections.clone(),
+        })?;
     state.install_imported_session(
         tabs,
         pending.plan.data.workspaces.clone(),

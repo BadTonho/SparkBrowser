@@ -120,6 +120,47 @@ pub fn preferences(p: &BackupPreferences) -> Result<(), String> {
             return Err("backup.invalid_shortcuts".into());
         }
     }
+    if let Some(app) = &p.appearance {
+        if !["dark", "light", "system"].contains(&app.theme.as_str())
+            || app.palette.is_empty()
+            || app.palette.len() > 32
+            || !["solid", "glass", "frosted"].contains(&app.window_style.as_str())
+            || !["classic", "liquid"].contains(&app.glass_variant.as_str())
+            || !app.modal_opacity.is_finite()
+            || !(0.0..=1.0).contains(&app.modal_opacity)
+            || app.modal_blur > 40
+            || !["top", "sidebar"].contains(&app.toolbar_location.as_str())
+            || app.titlebar_action_order.len() > 32
+            || app.shown_titlebar_actions.len() > 32
+        {
+            return Err("backup.invalid_preferences".into());
+        }
+        if let Some(hex) = &app.custom_accent {
+            if hex.len() != 7
+                || !hex.starts_with('#')
+                || !hex[1..].bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err("backup.invalid_preferences".into());
+            }
+        }
+    }
+    if p.wallpaper_presets.len() > 100 {
+        return Err("backup.too_many_items".into());
+    }
+    for preset in &p.wallpaper_presets {
+        if !preset.is_object()
+            || serde_json::to_vec(preset)
+                .map(|b| b.len() > 32 * 1024)
+                .unwrap_or(true)
+        {
+            return Err("backup.invalid_preferences".into());
+        }
+    }
+    if let Some(active) = &p.active_wallpaper {
+        if active.len() > 128 {
+            return Err("backup.invalid_preferences".into());
+        }
+    }
     Ok(())
 }
 fn name(value: &str) -> Result<(), String> {
@@ -233,6 +274,25 @@ pub fn document(doc: &BackupDocument) -> Result<(), String> {
             || !splits.insert(&layout.workspace_id)
         {
             return Err("backup.invalid_split".into());
+        }
+    }
+    if d.site_protections.len() > 500 {
+        return Err("backup.too_many_items".into());
+    }
+    for host in d.site_protections.keys() {
+        let normalized = crate::privacy::site_protections::normalize_site_host(host)
+            .ok_or("backup.invalid_document")?;
+        if normalized != *host {
+            return Err("backup.invalid_document".into());
+        }
+    }
+    if d.history.len() > 5_000 {
+        return Err("backup.too_many_items".into());
+    }
+    for entry in &d.history {
+        page_url(&entry.url)?;
+        if entry.title.len() > 8192 || entry.visited_at < 0 {
+            return Err("backup.invalid_document".into());
         }
     }
     Ok(())

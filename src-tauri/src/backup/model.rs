@@ -15,8 +15,38 @@ pub const LEGACY_FORMAT: &str = "veloce-backup";
 pub fn is_backup_format(tag: &str) -> bool {
     tag == FORMAT || tag == LEGACY_FORMAT
 }
-/// Format 7 adds the name of the computer that wrote the file; versions 1–6 stay readable.
-pub const CURRENT_VERSION: u32 = 7;
+/// Format 8 adds appearance/wallpaper preferences, per-site privacy protections, and recent history;
+/// versions 1–7 stay readable.
+pub const CURRENT_VERSION: u32 = 8;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupAppearance {
+    pub theme: String,
+    pub palette: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_accent: Option<String>,
+    pub window_style: String,
+    pub glass_variant: String,
+    pub modal_opacity: f64,
+    pub modal_blur: u8,
+    pub themed_browser_bars: bool,
+    pub toolbar_location: String,
+    pub compact_toolbar: bool,
+    pub wide_address_bar: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub titlebar_action_order: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown_titlebar_actions: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupHistoryEntry {
+    pub title: String,
+    pub url: String,
+    pub visited_at: i64,
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +75,12 @@ pub struct BackupPreferences {
     #[serde(default)]
     pub site_zoom: Vec<crate::database::site_zoom_repo::SiteZoom>,
     pub update_channel: crate::updates::model::UpdateChannel,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<BackupAppearance>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wallpaper_presets: Vec<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_wallpaper: Option<String>,
 }
 fn default_ask_download_destination() -> bool {
     true
@@ -108,6 +144,10 @@ pub struct BackupData {
     pub site_search: Vec<SiteSearchShortcut>,
     pub tabs: Vec<BackupTab>,
     pub split_layouts: Vec<SplitLayout>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub site_protections: BTreeMap<String, crate::privacy::site_protections::SiteProtection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<BackupHistoryEntry>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -137,32 +177,40 @@ pub enum RestoreGroup {
     Sessions,
     Notes,
     SiteSearch,
+    Privacy,
+    History,
     Settings,
     Shortcuts,
 }
 impl RestoreGroup {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Workspaces,
         Self::Bookmarks,
         Self::Sessions,
         Self::Notes,
         Self::SiteSearch,
+        Self::Privacy,
+        Self::History,
         Self::Settings,
         Self::Shortcuts,
     ];
-    pub const DATA: [Self; 5] = [
+    pub const DATA: [Self; 7] = [
         Self::Workspaces,
         Self::Bookmarks,
         Self::Sessions,
         Self::Notes,
         Self::SiteSearch,
+        Self::Privacy,
+        Self::History,
     ];
     /// Workspaces stay merge-only: replacing them would tear down live tabs and webviews.
-    pub const REPLACEABLE: [Self; 4] = [
+    pub const REPLACEABLE: [Self; 6] = [
         Self::Bookmarks,
         Self::Sessions,
         Self::Notes,
         Self::SiteSearch,
+        Self::Privacy,
+        Self::History,
     ];
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

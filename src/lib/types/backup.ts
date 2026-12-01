@@ -4,6 +4,21 @@ import type { ShortcutMap } from "../stores/shortcutsStore";
 import type { AutoHibernateMode, TabLayout, WorkspaceSwitcherDisplay, SettingsDisplayMode } from "../stores/settingsStore";
 import type { UpdateChannel } from "./updates";
 import type { SearchEngine } from "../stores/searchEngineStore";
+export interface BackupAppearance {
+  theme: string;
+  palette: string;
+  custom_accent?: string | null;
+  window_style: string;
+  glass_variant: string;
+  modal_opacity: number;
+  modal_blur: number;
+  themed_browser_bars: boolean;
+  toolbar_location: string;
+  compact_toolbar: boolean;
+  wide_address_bar: boolean;
+  titlebar_action_order?: string[];
+  shown_titlebar_actions?: string[];
+}
 export interface BackupPreferences {
   auto_skip_ads_enabled: boolean;
   pip_window_shadow?: boolean;
@@ -15,17 +30,20 @@ export interface BackupPreferences {
   hibernation_exemptions?: string[]; ask_download_destination?: boolean;
   site_zoom?: import("./zoom").SiteZoom[];
   keyboard_shortcuts: ShortcutMap; update_channel: UpdateChannel;
+  appearance?: BackupAppearance;
+  wallpaper_presets?: unknown[];
+  active_wallpaper?: string | null;
 }
 export interface BackupTab { id: string; title: string; url: string; workspace_id: string; is_pinned: boolean; is_active: boolean; }
 export interface BackupDocument {
-  format: "spark-backup" | "veloce-backup"; version: 1 | 2 | 3 | 4 | 5 | 6; created_at: number;
-  data: { bookmarks: BookmarkData; workspaces: WorkspaceItem[]; sessions: SavedSession[]; notes: PageNote[]; site_search: SiteSearchShortcut[]; tabs: BackupTab[]; split_layouts: SplitLayout[] };
+  format: "spark-backup" | "veloce-backup"; version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8; created_at: number;
+  data: { bookmarks: BookmarkData; workspaces: WorkspaceItem[]; sessions: SavedSession[]; notes: PageNote[]; site_search: SiteSearchShortcut[]; tabs: BackupTab[]; split_layouts: SplitLayout[]; site_protections?: Record<string, unknown>; history?: { title: string; url: string; visited_at: number }[] };
   preferences: BackupPreferences;
 }
-export type BackupKind = "workspaces" | "folders" | "bookmarks" | "sessions" | "notes" | "site_search" | "tabs" | "split_layouts";
+export type BackupKind = "workspaces" | "folders" | "bookmarks" | "sessions" | "notes" | "site_search" | "tabs" | "split_layouts" | "site_protections" | "history";
 export interface BackupConflict { kind: BackupKind; key: string; reason: "existing" | "identical"; }
 /** What a restore touches. Workspaces own their tabs/splits and bookmarks own their folders. */
-export type RestoreGroup = "workspaces" | "bookmarks" | "sessions" | "notes" | "site_search" | "settings" | "shortcuts";
+export type RestoreGroup = "workspaces" | "bookmarks" | "sessions" | "notes" | "site_search" | "privacy" | "history" | "settings" | "shortcuts";
 export type RestoreMode = "merge" | "replace";
 export interface RestoreOptions { groups: RestoreGroup[]; mode: RestoreMode; }
 export interface BackupPreview {

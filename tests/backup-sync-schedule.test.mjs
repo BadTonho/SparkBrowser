@@ -113,6 +113,6 @@ test('the backend registers the options command and writes the device name (form
   assert.match(read('src-tauri/capabilities/default.json'), /"allow-set-backup-sync-options"/);
   assert.match(read('src-tauri/src/lib.rs'), /set_backup_sync_options,\n/);
   assert.match(read('src/lib/services/bridge/backup.ts'), /"set_backup_sync_options"/);
-  assert.match(read('src-tauri/src/backup/model.rs'), /pub const CURRENT_VERSION: u32 = 7;/);
+  assert.match(read('src-tauri/src/backup/model.rs'), /pub const CURRENT_VERSION: u32 = 8;/);
   assert.match(read('src-tauri/src/backup/service.rs'), /device: Some\(super::device::name\(\)\)/);
 });
