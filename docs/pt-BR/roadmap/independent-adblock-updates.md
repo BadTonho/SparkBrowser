@@ -47,12 +47,12 @@ Em vez de baixar scripts próprios do Spark, o app pode embutir uma **biblioteca
 
 ## Repositórios públicos do Brave
 
-Consultados em 1º de dezembro de 2026. O GitHub mostra os três como MPL-2.0 (os arquivos de licença em si não foram abertos).
+Consultados em 1º de dezembro de 2026. O GitHub mostra os três como MPL-2.0 (dos arquivos de licença, só o do `adblock-lists` foi aberto, e é MPL 2.0).
 
 | Repositório | Conteúdo | Para o Spark |
 |---|---|---|
 | [adblock-rust](https://github.com/brave/adblock-rust) | O motor de bloqueio | **Já é usado** (`adblock = "0.13.5"`) |
-| [adblock-lists](https://github.com/brave/adblock-lists) | Listas do próprio Brave, como `brave-unbreak` (corrige sites quebrados), `brave-specific` e `brave-firstparty` | Podem ser baixadas e atualizadas sem lançar versão |
+| [adblock-lists](https://github.com/brave/adblock-lists) | Listas do próprio Brave, como `brave-unbreak` (principalmente correções de sites quebrados), `brave-specific` e `brave-firstparty` | Podem ser baixadas e atualizadas sem lançar versão |
 | [adblock-resources](https://github.com/brave/adblock-resources) | Scriptlets, recursos para o motor e o [catálogo de listas](https://github.com/brave/adblock-resources/blob/master/filter_lists/list_catalog.json) | A peça que falta para usar scriptlets |
 
 O Brave não depende só das listas dele: o catálogo reúne fontes como EasyList, uBlock Origin e AdGuard, e as listas do Brave as complementam.
@@ -60,25 +60,51 @@ O Brave não depende só das listas dele: o catálogo reúne fontes como EasyLis
 ### O que dá para aproveitar
 
 - **A arquitetura:** um catálogo diz quais listas baixar, de onde, quais vêm ativadas e que permissão cada uma tem para usar scriptlets (`permission_mask`). É um bom modelo para o manifesto acima.
-- **As listas:** o ganho mais simples.
+- **As listas:** as mais simples de baixar, com os limites descritos na [análise](#análise-dos-arquivos-das-listas).
 - **Os scriptlets:** segundo o README, o `pnpm build` gera um `resources.json` no formato que o `adblock-rust` lê. Não foi confirmado um arquivo pronto publicado.
 
 ### Cuidados
 
-- **Não basta adicionar um endereço:** o Spark aceita exatamente três listas e exige cabeçalho `[Adblock` e uma quantidade mínima de regras (1.000 nas duas primeiras, 20 na terceira). Listas pequenas de correção podem ser rejeitadas; os arquivos do Brave não foram conferidos quanto a isso.
+- **Não basta adicionar um endereço:** o Spark aceita exatamente três listas e exige cabeçalho `[Adblock` e uma quantidade mínima de regras (1.000 nas duas primeiras, 20 na terceira). Veja a [análise](#análise-dos-arquivos-das-listas).
 - **Scriptlets exigem mais que listas:** o app precisa carregar os recursos no motor e injetar o resultado nas páginas antes dos scripts delas, no Windows e no Linux. Ainda falta testar a compatibilidade com a versão do motor em uso.
 - **Licenças:** a MPL-2.0 desses repositórios não vale automaticamente para as listas de terceiros do catálogo. O motor também aceita recursos no formato do uBlock Origin, que é GPL-3.0. A pasta de recursos não foi aberta para ver o que vem de lá; conferir antes de distribuir.
 - **Servidores:** o Brave empacota as listas como componentes para o navegador dele. As páginas consultadas não trazem termos que permitam ou proíbam outros apps de usar os servidores de atualização. Não depender deles.
 - **Controle:** baixar direto do GitHub do Brave faz uma mudança ou um erro de lá chegar aos usuários do Spark. Scriptlets são código, então cada versão deve ser revisada e distribuída no pacote assinado do Spark.
 - **YouTube:** as entradas do Brave sobre YouTube que foram confirmadas tratam principalmente de Shorts, recomendações e distrações. Adicioná-las não garante que os anúncios sejam bloqueados.
 
+## Análise dos arquivos das listas
+
+Arquivos baixados e lidos em 1º de dezembro de 2026. As contagens são aproximadas, feitas pelo texto das regras. As listas **não** foram carregadas no motor do Spark nem testadas em sites, e mudam com frequência.
+
+| Lista | Regras | Rede | Scriptlets | O que é |
+|---|---|---|---|---|
+| [`brave-unbreak.txt`](https://github.com/brave/adblock-lists/blob/master/brave-unbreak.txt) (raiz) | 899 | 443 (213 exceções, 230 bloqueios) | **306 (34%)** | A principal. Apesar do nome, também bloqueia |
+| `brave-lists/brave-specific.txt` | 82 | 65 | 16 | Ajustes específicos |
+| `brave-lists/brave-firstparty.txt` | cerca de 4.260 | cerca de 580 | 25 | Principalmente esconde elementos |
+| [`quick-fixes.txt`](https://github.com/uBlockOrigin/uAssets/blob/master/filters/quick-fixes.txt) do uBlock Origin | cerca de 372 | cerca de 106 | **173 (47%)** | Correções urgentes; declara validade de 8 horas |
+
+- A `brave-unbreak.txt` com as regras é a da **raiz**. O arquivo de mesmo nome em `brave-lists/` tem um único comentário.
+- O catálogo do Brave também baixa as listas do uBlock Origin, entre elas a `quick-fixes`. As listas do Brave foram feitas para esse conjunto todo, então parte das correções pode se referir a bloqueios que o Spark não tem.
+- **O Spark as recusaria:** entre os arquivos do Brave analisados, só o da raiz começa com `[Adblock`. As 443 regras de rede dele passariam no mínimo de 20, não no de 1.000.
+- **Poderiam quebrar sites:** algumas regras trocam um recurso bloqueado por um substituto (`$redirect`). O Spark só pergunta ao motor se deve bloquear e não entrega substituto, então o site provavelmente ficaria sem o recurso. Não testado.
+- **YouTube:** as 6 regras sobre YouTube da `brave-specific` são todas scriptlets, e os nomes indicam modo cinema, navegação, velocidade e reprodução em segundo plano. As regras sobre YouTube vistas por amostra na `brave-firstparty` escondem principalmente avisos e pesquisas. Na `quick-fixes`, 39 regras são sobre YouTube e **26 delas são scriptlets**, algumas `trusted-*`, que exigem permissão especial.
+
+**Conclusão:** adicionar as listas do Brave traria um ganho limitado hoje, e nada do que foi encontrado mostra que ajudariam a bloquear anúncios do YouTube. Sem executar scriptlets, o Spark não aproveita boa parte das correções do YouTube da `quick-fixes`.
+
 ## Ordem sugerida
 
+Revista em 1º de dezembro de 2026, depois da análise acima: o estudo dos scriptlets agora vem antes das listas do Brave.
+
 1. **Melhorar a atualização atual (feito):** uma tentativa com falha é repetida após 5 minutos, 15 minutos, 1 hora e depois a cada 4 horas, e cada lista é atualizada separadamente, então uma fonte fora do ar não segura mais as outras. Veja [proteções contra rastreamento](../features/tracking-protection.md).
-2. **Adicionar as listas de correção do Brave,** como a `brave-unbreak`, depois de testá-las no Spark, usando o catálogo do Brave como modelo.
-3. **Criar o pacote assinado só com dados:** configuração das listas, domínios e regras de correção do Spark. Baixo risco.
-4. **Tirar do binário os detalhes do YouTube:** manter a lógica no app e baixar só a configuração, como os campos a remover (`adPlacements`, `adSlots`) e os seletores. Se o YouTube mudar a técnica, o script ainda precisa ser atualizado.
-5. **Avaliar scriptlets ou JavaScript remoto** só se os passos acima não bastarem.
+2. **Estudar se scriptlets são viáveis (próxima),** antes de escrever o recurso. O estudo precisa responder:
+   - de onde vem o código de cada scriptlet e qual é a licença, principalmente porque o uBlock Origin é GPL;
+   - se a versão do `adblock-rust` em uso entende essas regras, inclusive as `trusted-*`;
+   - se dá para injetar os scripts antes dos da página, no Windows e no Linux. O caso difícil é preparar o script certo para cada site a cada navegação;
+   - como limitar quais listas podem executar código, já que isso aumenta o risco se uma fonte for comprometida.
+3. **Conforme o estudo:** se for viável, adicionar o suporte a scriptlets e depois avaliar as listas do Brave e do uBlock Origin, testando antes em sites. Isso inclui aceitar mais de três listas, com validação própria, cópias embutidas com os devidos avisos e o tratamento de `$redirect`. Se não for viável, as correções vêm do pacote assinado do Spark.
+4. **Criar o pacote assinado só com dados:** configuração das listas, domínios e regras de correção do Spark. Baixo risco.
+5. **Tirar do binário os detalhes do YouTube:** manter a lógica no app e baixar só a configuração, como os campos a remover (`adPlacements`, `adSlots`) e os seletores. Se o YouTube mudar a técnica, o script ainda precisa ser atualizado.
+6. **Avaliar JavaScript remoto** só se os passos acima não bastarem.
 
 ## A decidir
 
