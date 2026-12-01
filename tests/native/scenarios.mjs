@@ -69,12 +69,14 @@ import { checkSitePopup } from './site-popup.mjs';
 import { checkScriptletInjection } from './scriptlet-injection.mjs';
 import { checkFingerprintFrames } from './fingerprint-frames.mjs';
 import { checkSiteProtectionOpenTab } from './site-protection-open-tab.mjs';
+import { checkSiteProtectionOtherTabs } from './site-protection-other-tabs.mjs';
 
 export const scenarios = {
   'site-popup': checkSitePopup,
   'scriptlet-injection': checkScriptletInjection,
   'fingerprint-frames': checkFingerprintFrames,
   'site-protection-open-tab': checkSiteProtectionOpenTab,
+  'site-protection-other-tabs': checkSiteProtectionOtherTabs,
   'navigation-corrections': checkNavigationCorrections,
   'address-suggestions-motion': checkAddressSuggestionsMotion,
   'fullscreen-corrections': checkFullscreenCorrection,

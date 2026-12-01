@@ -67,9 +67,11 @@ pub async fn set_site_protection(
     // These choices live in scripts that a page gets when it is loaded.
     let page_scripts_change =
         previous.is_none_or(|previous| previous.changes_page_scripts(&protection));
-    // Rebuilding the pages is how other platforms replace those scripts.
+    // Rebuilding the pages is how other platforms replace those scripts. Windows replaces them
+    // in place, and must not cost the other tabs their pages.
+    let rebuilt = !cfg!(windows) && page_scripts_change;
     #[cfg(not(windows))]
-    if page_scripts_change
+    if rebuilt
         && state
             .session()
             .tabs()
@@ -93,14 +95,20 @@ pub async fn set_site_protection(
         .shield_enabled()
         .lock()
         .map_err(|e| e.to_string())?;
-    state.commit_content_policy(preferences_repo::SITE_PROTECTIONS_KEY, &encoded, shield)?;
+    if rebuilt {
+        // Also marks the tabs off screen as hibernated: they come back as new pages.
+        state.commit_content_policy(preferences_repo::SITE_PROTECTIONS_KEY, &encoded, shield)?;
+    } else {
+        executor::run(app.clone(), move |conn| {
+            preferences_repo::store(conn, preferences_repo::SITE_PROTECTIONS_KEY, &encoded)
+        })
+        .await?;
+    }
     state.policies().set_site_protections(updated)?;
     #[cfg(windows)]
     crate::error_log::ignored(
         crate::window::shield_policy::apply_content_policy(&app, shield).await,
     );
-    // Windows replaced the scripts above, so reloading the page is enough there.
-    let rebuilt = !cfg!(windows) && page_scripts_change;
     #[cfg(not(windows))]
     if rebuilt {
         if let Err(error) =

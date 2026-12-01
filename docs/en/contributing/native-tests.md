@@ -4,6 +4,8 @@ The `new-tab` widget checks use loopback weather, city-search and Gmail/OAuth fi
 
 Validation runs locally using the commands in [validation](validation.md). In CI the native suites run only manually (`native.yml`); run them locally before a release. See the [regression workflow](regression-workflow.md). The isolated application is exercised through [Tauri WebDriver](https://v2.tauri.app/develop/tests/webdriver/).
 
+The `site-protection-other-tabs` scenario checks that a change for one site keeps the pages of the other tabs, including text typed into a form.
+
 The `site-protection-open-tab` scenario checks that turning protections on and off reaches the tab that is already open, and that on Windows it keeps its history.
 
 The `fingerprint-frames` scenario checks the fingerprinting protection in every kind of frame, with and without a site exception.

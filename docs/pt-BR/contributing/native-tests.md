@@ -4,6 +4,8 @@ As verificações de widgets em `new-tab` usam fixtures de clima, busca de cidad
 
 A validação local usa os comandos em [validação](validation.md). No CI as suítes nativas executam apenas manualmente (`native.yml`); rode-as localmente antes de uma release. Consulte o [fluxo de regressões](regression-workflow.md). O aplicativo isolado é exercitado pelo [WebDriver do Tauri](https://v2.tauri.app/develop/tests/webdriver/).
 
+O cenário `site-protection-other-tabs` verifica se uma mudança em um site mantém as páginas das outras abas, inclusive o texto digitado em um formulário.
+
 O cenário `site-protection-open-tab` verifica se ligar e desligar proteções vale na aba já aberta e se, no Windows, ela mantém o histórico.
 
 O cenário `fingerprint-frames` verifica a proteção contra impressão digital em cada tipo de quadro, com e sem exceção do site.

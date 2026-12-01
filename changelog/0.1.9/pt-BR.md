@@ -8,3 +8,4 @@
 
 - Corrigida a proteção contra impressão digital que não valia dentro de quadros, o que permitia a uma página ler dados da placa de vídeo, do processador e da memória por meio deles.
 - No Windows, corrigido o problema em que ligar ou desligar o escudo, o bloqueio de rastreadores ou a proteção contra impressão digital de um site não valia por completo numa aba já aberta.
+- Corrigido o problema em que mudar a proteção de um site descartava o que estava em outras abas, como um texto digitado em um formulário, na próxima troca de aba.

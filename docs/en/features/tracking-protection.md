@@ -24,10 +24,10 @@ It applies to the page and to its frames, so a page cannot get the untouched fun
 
 The fingerprinting protection and the page part of the shield are scripts that a page receives when it is loaded, with the site exceptions written into them.
 
-- **Windows:** Spark registers one script with both for each tab and keeps its id. A new tab starts its first navigation only after the engine has registered it. Turning the shield or a site protection on or off replaces the script in every tab, so the next page loaded gets the current rules. Changing the protections of the site on screen reloads its tab, which keeps its history; what was typed into the page is lost, as in any reload. The shield switch changes the live page without reloading it; its fingerprinting part follows from the next load.
+- **Windows:** Spark registers one script with both for each tab and keeps its id. A new tab starts its first navigation only after the engine has registered it. Turning the shield or a site protection on or off replaces the script in every tab, so the next page loaded gets the current rules. Changing the protections of the site on screen reloads its tab, which keeps its history; what was typed into the page is lost, as in any reload. The shield switch changes the live page without reloading it; its fingerprinting part follows from the next load. A change for one site leaves the other tabs and what is in them as they are. Another open tab of that site keeps its old page scripts until it loads again, also when a protection was turned **on**; the native filters follow the new choice at once.
 - **Other platforms:** the scripts are added when a tab is created. Changing a site's shields, tracker blocking or fingerprinting protection rebuilds the pages, which resets their state and history, and is refused while a form is edited or media or a download is active. This path has not been run on Linux.
 
-The other site choices (scripts, cookies, forget on close) are read by native code and only reload the page. The `site-protection-open-tab` native scenario checks the open tab; it was run on Windows only.
+The other site choices (scripts, cookies, forget on close) are read by native code and only reload the page, on every platform. The native scenarios `site-protection-open-tab` and `site-protection-other-tabs` check the open tab and the others; they were run on Windows only.
 
 ## Link cleaning
 
