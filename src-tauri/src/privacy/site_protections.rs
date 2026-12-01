@@ -1,4 +1,5 @@
 //! Per-site protection settings (Shields up/down, trackers, scripts, fingerprinting, cookies, forget on close).
+use super::frame_host::FRAME_HOST;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -174,8 +175,10 @@ pub fn build_fingerprint_script(global_shield: bool, protections: &SiteProtectio
         .map(|(host, _)| host.as_str())
         .collect();
     let disabled_json = serde_json::to_string(&disabled).unwrap_or_else(|_| "[]".into());
+    // A document whose site cannot be known (sandboxed or `data:` frames) is protected: its code
+    // could otherwise read the real values and hand them to the page that made it.
     format!(
-        "(() => {{\n  const disabled = new Set({disabled_json});\n  const host = (location.hostname || '').toLowerCase().replace(/^www\\./, '');\n  if (!host || disabled.has(host)) return;\n  {}\n}})();",
+        "(() => {{\n  const disabled = new Set({disabled_json});\n  const host = ({FRAME_HOST}).toLowerCase().replace(/^www\\./, '');\n  if (disabled.has(host)) return;\n  {}\n}})();",
         include_str!("fingerprint_shield.js")
     )
 }
@@ -183,6 +186,27 @@ pub fn build_fingerprint_script(global_shield: bool, protections: &SiteProtectio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fingerprint_script_finds_the_site_of_a_frame_and_protects_one_without_a_site() {
+        let mut map = SiteProtections::default();
+        map.set_for_host(
+            "https://www.excepted.example/",
+            SiteProtection {
+                block_fingerprinting: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let script = build_fingerprint_script(true, &map);
+        assert!(script.contains("const disabled = new Set([\"excepted.example\"]);"));
+        // The inherited origin names the site when the address does not, and only a listed
+        // site is left unprotected: an unknown one must not be.
+        assert!(script.contains(&format!("const host = ({FRAME_HOST}).toLowerCase()")));
+        assert!(script.contains("if (disabled.has(host)) return;"));
+        assert!(!script.contains("!host"));
+        assert!(build_fingerprint_script(false, &map).is_empty());
+    }
 
     #[test]
     fn normalizes_hosts_and_rejects_internal_urls() {

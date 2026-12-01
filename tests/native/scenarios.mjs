@@ -67,10 +67,12 @@ import { checkFullscreenCorrection, checkNavigationCorrections } from './navigat
 import { checkAddressSuggestionsMotion } from './address-suggestions-motion.mjs';
 import { checkSitePopup } from './site-popup.mjs';
 import { checkScriptletInjection } from './scriptlet-injection.mjs';
+import { checkFingerprintFrames } from './fingerprint-frames.mjs';
 
 export const scenarios = {
   'site-popup': checkSitePopup,
   'scriptlet-injection': checkScriptletInjection,
+  'fingerprint-frames': checkFingerprintFrames,
   'navigation-corrections': checkNavigationCorrections,
   'address-suggestions-motion': checkAddressSuggestionsMotion,
   'fullscreen-corrections': checkFullscreenCorrection,

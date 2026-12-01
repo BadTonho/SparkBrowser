@@ -6,6 +6,7 @@ pub mod cosmetic;
 pub mod filter_lists;
 pub mod forced_dark;
 pub mod forget_site;
+pub mod frame_host;
 pub mod gpc;
 pub mod https_only;
 pub mod scriptlet_prototype;

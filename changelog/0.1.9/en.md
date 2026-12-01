@@ -3,3 +3,7 @@
 ## Improvements
 
 - Ad blocking filter lists that fail to update are now retried within minutes instead of a day later, and one unavailable list no longer holds back the others.
+
+## Fixes
+
+- Fixed fingerprinting protection not applying inside frames, which let a page read your graphics card, processor and memory details through them.

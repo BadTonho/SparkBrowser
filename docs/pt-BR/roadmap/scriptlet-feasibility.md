@@ -61,7 +61,7 @@ No YouTube, pela internet (`node tools/testing/scriptlet-youtube.mjs`): rodou co
 O que o protótipo ensinou:
 
 - **Verificar o site só por `location.hostname` deixa de fora os quadros da mesma origem.** O WebView2 rodou os scripts apenas no primeiro documento do quadro, em branco, que não tem nome de domínio; o documento real manteve a mesma janela e os scripts não rodaram de novo nele. A verificação agora recorre ao domínio da origem herdada (`self.origin`). Quadros com `sandbox`, de origem opaca, não foram testados.
-- **Provável falha no produto atual:** a [proteção contra impressão digital](../../../src-tauri/src/privacy/site_protections.rs) desiste quando não há nome de domínio, e a marca dela não estava no quadro da mesma origem no teste. O comportamento dela ali não foi testado diretamente, e ela não foi alterada.
+- **A mesma falha existia no produto:** a [proteção contra impressão digital](../features/tracking-protection.md#proteção-contra-impressão-digital) desistia quando não havia nome de domínio. Um teste posterior confirmou que os quadros ficavam sem proteção, e ela foi corrigida com a mesma verificação pela origem herdada, agora [compartilhada](../../../src-tauri/src/privacy/frame_host.rs).
 - **Proteções existentes já alteram o que os scriptlets alteram.** No YouTube, a [remoção de anúncios do próprio Spark](../../../src-tauri/src/privacy/youtube_ads.js) roda primeiro, define `ytInitialPlayerResponse` e envolve `JSON.parse`. Scriptlets reais que agem sobre as mesmas coisas precisam ser testados junto com ela, ou substituí-la.
 - Um clique no logo do YouTube antes de a aplicação dele estar rodando carregou um documento novo; o script rodou de novo nele, como esperado para um documento novo.
 

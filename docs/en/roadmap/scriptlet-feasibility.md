@@ -61,7 +61,7 @@ On YouTube, over the network (`node tools/testing/scriptlet-youtube.mjs`): it ra
 What the prototype taught:
 
 - **A site check on `location.hostname` misses same-origin frames.** WebView2 ran the scripts only on the frame's first, blank document, which has no host name; the real document kept the same window and the scripts did not run on it again. The check now falls back to the host of the inherited origin (`self.origin`). Sandboxed frames, whose origin is opaque, were not tested.
-- **Probable gap in the current product:** the [fingerprinting protection](../../../src-tauri/src/privacy/site_protections.rs) returns early when there is no host name, and its mark was missing from the same-origin frame in the test. Its behaviour there was not tested directly, and it was not changed.
+- **The same gap existed in the product:** the [fingerprinting protection](../features/tracking-protection.md#fingerprinting-protection) gave up when there was no host name. A later test confirmed that frames were left unprotected, and it was fixed with the same inherited-origin check, now [shared](../../../src-tauri/src/privacy/frame_host.rs).
 - **Existing protections already change what scriptlets change.** On YouTube, Spark's [own ad removal](../../../src-tauri/src/privacy/youtube_ads.js) runs first, defines `ytInitialPlayerResponse` and wraps `JSON.parse`. Real scriptlets acting on the same things have to be tested together with it, or replace it.
 - A click on YouTube's logo made before its app was running loaded a new document; the script ran again there, as expected for a new document.
 

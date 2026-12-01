@@ -3,6 +3,7 @@
 //! a script, which is registered when a tab is created and runs only on the rules' own sites. The
 //! rules and the scriptlet are written here; no downloaded code is involved. See
 //! `docs/en/roadmap/scriptlet-feasibility.md`.
+use super::frame_host::FRAME_HOST;
 use adblock::{
     lists::{FilterSet, ParseOptions},
     resources::{MimeType, Resource, ResourceType},
@@ -17,13 +18,6 @@ const RULES: &str = "\
 127.0.0.1##+js(spark-prototype-probe, __sparkPrototypeConstant, from-scriptlet)
 youtube.com##+js(spark-prototype-probe, __sparkPrototypeConstant, from-scriptlet)
 ";
-
-/// A JavaScript expression for the host name of the document a script runs in. WebView2 was seen
-/// running the scripts of a same-origin frame only on its first, blank document, whose window the
-/// real document then keeps. That blank document has no host name, only the origin it inherited
-/// from the page that made it.
-const FRAME_HOST: &str =
-    "location.hostname||(()=>{try{return new URL(self.origin).hostname}catch(e){return''}})()";
 
 fn engine() -> Engine {
     let mut set = FilterSet::new(false);

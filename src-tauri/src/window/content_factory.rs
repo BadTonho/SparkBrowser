@@ -169,7 +169,7 @@ pub(super) fn create_tab_webview(
                 .lock()
                 .map_err(|e| e.to_string())?,
         ))
-        .initialization_script(crate::privacy::site_protections::build_fingerprint_script(
+        .initialization_script_for_all_frames(crate::privacy::site_protections::build_fingerprint_script(
             shield_enabled,
             &*app
                 .state::<BrowserState>()

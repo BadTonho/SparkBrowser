@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import {iconFixture} from './new-tab-fixture.mjs';
 import { handleScriptletPage } from './scriptlet-fixture.mjs';
+import { handleFingerprintPage } from './fingerprint-fixture.mjs';
 
 /** Controlled loopback pages report only artificial test values; no user browsing data is read. */
 export async function createFixture() {
@@ -60,6 +61,7 @@ export async function createFixture() {
     const url = new URL(request.url, 'http://127.0.0.1');
     if(icons.handle(url,response))return;
     if (handleScriptletPage(url, response)) return;
+    if (handleFingerprintPage(url, response)) return;
     if (url.pathname === '/tone.wav') {
       const rate = 8000, count = rate * 2, wave = Buffer.alloc(44 + count * 2);
       wave.write('RIFF'); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8); wave.writeUInt32LE(16, 16);
