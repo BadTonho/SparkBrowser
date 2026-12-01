@@ -60,7 +60,16 @@ export async function checkWebviewRuntime(context) {
   const successful = await until(async () => { const s = await invoke('get_shutdown_state'); return s.phase === 'review' && s; }, 'successful restart review');
   await script(`window.__TAURI_INTERNALS__.invoke('confirm_shutdown',{attempt:arguments[0],revision:arguments[1]}).catch(()=>{});return null;`, successful.attempt, successful.review.revision);
   await until(() => existsSync(join(directory, 'config', 'runtime-restart-requested')), 'restart checkpoint handed off');
-  await until(async () => !(await request('GET', `/session/${sessionId()}/window/handles`)).length, 'runtime process exits');
+  await until(async () => {
+    try {
+      return !(await request('GET', `/session/${sessionId()}/window/handles`)).length;
+    } catch (error) {
+      // Newer drivers end the session with the process instead of listing no windows. Only here, where
+      // the exit is what is expected, does that answer count.
+      if (/invalid session id[\s\S]*browser has closed the connection/.test(error.message)) return true;
+      throw error;
+    }
+  }, 'runtime process exits');
   await restart({ crash: true, beforeStart: () => configure('202.0.0.0', 'fail', '202.0.0.0') });
   assert.ok((await invoke('get_tabs')).tabs.some(t => t.id === tab.id && t.url === tab.url), 'session restored after handoff');
   assert.equal((await invoke('get_page_note', { url: tab.url })).text, 'Saved before runtime restart');
