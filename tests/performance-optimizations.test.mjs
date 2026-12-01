@@ -4,10 +4,11 @@ import { test } from 'node:test';
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('cached filter lists are refreshed only once they are due, not on every launch', () => {
-  const filters = read('src-tauri/src/privacy/filter_lists.rs');
-  assert.match(filters, /const REFRESH_INTERVAL: Duration = Duration::from_secs\(24 \* 60 \* 60\);/);
-  assert.match(filters, /std::thread::sleep\(refresh_delay\(&service\.cache\)\);/);
-  assert.match(filters, /\.map_or\(Duration::ZERO, \|age\| REFRESH_INTERVAL\.saturating_sub\(age\)\)/);
+  const updates = read('src-tauri/src/privacy/filter_lists/updates.rs');
+  assert.match(updates, /const REFRESH_INTERVAL: Duration = Duration::from_secs\(24 \* 60 \* 60\);/);
+  assert.match(updates, /std::thread::sleep\(refresh_delay\(&service\.cache\)\);\s*let mut failed_in_a_row/);
+  assert.match(updates, /REFRESH_INTERVAL\.saturating_sub\(Duration::from_millis\(age\)\)/);
+  assert.match(updates, /if !time_left\(snapshots\.updated_at_ms\(index\), now_ms\)\.is_zero\(\) \{\s*continue;/);
 });
 
 test('panel host reads theme variables only after root style changes, not on every frame', () => {

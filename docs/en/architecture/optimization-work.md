@@ -77,7 +77,7 @@ Settings exposes bounded in-memory IPC timing samples, cumulative call/error cou
 
 ## Startup, polling and storage
 
-Cached filter lists are reused until they are 24 hours old. The background refresh waits for the remaining time instead of downloading and recompiling on every launch; a missing cache refreshes immediately. Engine compilation still runs synchronously during startup, so filter protection is active from the first request. Moving it off the main thread needs a serialized engine format and measurements first.
+Each cached filter list is reused until 24 hours after its download. The background refresh waits until the first one is due instead of downloading and recompiling on every launch; a missing cache refreshes immediately. Engine compilation still runs synchronously during startup, so filter protection is active from the first request. Moving it off the main thread needs a serialized engine format and measurements first.
 
 The panel host reads theme variables only after the root element's style, class or theme attributes change, instead of calling `getComputedStyle` on every frame. While a popover is open, anchor tracking still uses one frame callback, because CSS transforms can move the trigger without a resize.
 

@@ -101,3 +101,4 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Sincronizar com o Nextcloud](features/nextcloud-sync.md)
 - [Backup no GitHub (repositório privado)](features/github-sync.md)
 - [Sincronizar com armazenamento compatível com S3 (planejado)](roadmap/s3-sync.md)
+- [Atualizações do bloqueador independentes das versões do app (planejado)](roadmap/independent-adblock-updates.md)

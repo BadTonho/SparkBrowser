@@ -76,7 +76,7 @@ As configurações exibem amostras limitadas de tempo de IPC em memória, contag
 
 ## Inicialização, polling e armazenamento
 
-As listas de filtro em cache são reaproveitadas enquanto têm menos de 24 horas. A atualização em segundo plano espera o tempo restante, em vez de baixar e recompilar a cada abertura do app; um cache ausente é atualizado imediatamente. A compilação do motor continua síncrona na inicialização, então a proteção por filtros vale desde a primeira requisição. Movê-la para fora da thread principal exige antes um formato serializado do motor e medições.
+Cada lista de filtro em cache é reaproveitada até 24 horas após o seu download. A atualização em segundo plano espera a primeira vencer, em vez de baixar e recompilar a cada abertura do app; um cache ausente é atualizado imediatamente. A compilação do motor continua síncrona na inicialização, então a proteção por filtros vale desde a primeira requisição. Movê-la para fora da thread principal exige antes um formato serializado do motor e medições.
 
 O painel de popover lê as variáveis de tema só depois que o estilo, as classes ou os atributos de tema do elemento raiz mudam, em vez de chamar `getComputedStyle` a cada frame. Enquanto um popover está aberto, o acompanhamento da âncora ainda usa um callback por frame, porque transformações CSS podem mover o botão sem redimensioná-lo.
 
