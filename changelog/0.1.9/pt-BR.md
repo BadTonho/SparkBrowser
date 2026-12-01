@@ -1,5 +1,9 @@
 # Spark 0.1.9
 
+## Novas funcionalidades
+
+- Adicionados botões à direita dos itens nos downloads para abrir o arquivo baixado, abrir o local do arquivo e copiar o link de download.
+
 ## Melhorias
 
 - Listas de bloqueio de anúncios que falham ao atualizar agora são tentadas de novo em minutos, em vez de um dia depois, e uma lista fora do ar não segura mais as outras.

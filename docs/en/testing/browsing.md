@@ -13,3 +13,4 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Autofill | 🟡 0.1.9 | ⬜ | `autofill` | `6ff76d5` |
 | Page function buttons below the search bar in the vertical sidebar | ⬜ | ⬜ | — | — |
 | Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
+| Open file, open file location and copy link buttons in the Downloads list | ⬜ | ⬜ | — | — |

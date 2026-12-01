@@ -15,5 +15,6 @@ mod native_fallback;
 mod native_linux;
 #[cfg(windows)]
 mod native_windows;
+pub mod open;
 pub mod resumable;
 pub mod visual;

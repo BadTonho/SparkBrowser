@@ -13,6 +13,22 @@ pub async fn get_download_visual(
 }
 
 #[tauri::command]
+pub async fn open_download(
+    app: AppHandle,
+    source: crate::downloads::visual::VisualSource,
+) -> Result<(), String> {
+    crate::downloads::open::open(app, source).await
+}
+
+#[tauri::command]
+pub async fn reveal_download(
+    app: AppHandle,
+    source: crate::downloads::visual::VisualSource,
+) -> Result<(), String> {
+    crate::downloads::open::reveal(app, source).await
+}
+
+#[tauri::command]
 pub async fn get_downloads(state: State<'_, BrowserState>) -> Result<Vec<DownloadItem>, String> {
     let db = state
         .infrastructure()

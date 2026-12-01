@@ -7,6 +7,8 @@
   import { downloadTaskSize, downloadStatusIcon } from "../../services/download-visual";
   import { addTab } from "../../stores/browserStore";
   import DownloadFilePreview from "./DownloadFilePreview.svelte";
+  import DownloadFileActions from "./DownloadFileActions.svelte";
+  import DownloadCopyLinkButton from "./DownloadCopyLinkButton.svelte";
   import DownloadIcon from "./DownloadIcon.svelte";
   let { task }: { task: DownloadTask } = $props();
   let busy = $state(false), error = $state(false), restart = $state(false);
@@ -37,6 +39,8 @@
     {#if task.can_restart}<button class="download-icon-button" data-testid="download-restart" disabled={busy} onclick={() => restart = !restart} aria-label={$t("downloads.restart")} title={$t("downloads.restart")} aria-expanded={restart}><DownloadIcon name="restart" /></button>{/if}
     {#if task.cancellable}<button class="download-icon-button" data-testid="download-cancel" disabled={busy || ["Cancelling", "Pausing"].includes(task.status)} onclick={() => act("cancel")} aria-label={$t("downloads.cancel_1976")} title={$t("downloads.cancel_1976")}><DownloadIcon name="close" /></button>{/if}
     {#if task.source === "native" && task.status === "Interrupted" && task.source_page_url}<button class="download-icon-button" onclick={async () => { await closeDownloadsDrawer(); await addTab(task.source_page_url!); }} aria-label={$t("downloads.source_page")} title={$t("downloads.source_page")}><DownloadIcon name="source" /></button>{/if}
+    <DownloadFileActions source={{ kind: "task", id: task.id }} available={task.status === "Completed" && Boolean(task.save_path)} />
+    <DownloadCopyLinkButton url={task.url} />
   </div>
   {#if restart}<div class="download-restart-confirm"><p>{$t("downloads.restart_confirm")}</p><button disabled={busy} onclick={() => act("restart")}>{$t("downloads.restart")}</button><button onclick={() => restart = false}>{$t("downloads.cancel_1976")}</button></div>{/if}
   {#if error}<span class="download-sr-only" role="alert">{$t("downloads.action_failed")}</span>{/if}

@@ -19,6 +19,10 @@ export async function fetchDownloadTasks(): Promise<DownloadTask[]> {
 }
 export const fetchDownloadVisual = (source: DownloadVisualSource): Promise<DownloadVisual> => isTauriRuntime()
   ? invoke("get_download_visual", { source }) : Promise.resolve({ size_bytes: null, thumbnail_png: null });
+export const openDownloadFile = (source: DownloadVisualSource): Promise<void> => isTauriRuntime()
+  ? invoke("open_download", { source }) : Promise.resolve();
+export const revealDownloadFile = (source: DownloadVisualSource): Promise<void> => isTauriRuntime()
+  ? invoke("reveal_download", { source }) : Promise.resolve();
 export async function cancelDownload(taskId: string): Promise<void> {
   await invoke("cancel_download", { taskId });
 }

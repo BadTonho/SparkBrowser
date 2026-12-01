@@ -118,7 +118,7 @@ use commands::discord_widget::{control_discord_widget, get_discord_widget};
 use commands::downloads::{
     cancel_download, choose_download_location, clear_all_downloads, control_download,
     enqueue_download, get_download_location, get_download_tasks, get_download_visual,
-    get_downloads, reset_download_location, set_download_checksum,
+    get_downloads, open_download, reset_download_location, reveal_download, set_download_checksum,
 };
 use commands::experiments::{
     get_experimental_flags, reset_experimental_flags, set_experimental_flag,
@@ -1073,6 +1073,8 @@ pub fn run() {
             reset_download_location,
             get_download_tasks,
             get_download_visual,
+            open_download,
+            reveal_download,
             cancel_download,
             enqueue_download,
             scan_page_videos,

@@ -1053,6 +1053,12 @@
           "markdownDescription": "Enables the open_browser_window command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-download",
+          "markdownDescription": "Enables the open_download command without any pre-configured scope."
+        },
+        {
           "description": "Enables the open_private_window command without any pre-configured scope.",
           "type": "string",
           "const": "allow-open-private-window",
@@ -1255,6 +1261,12 @@
           "type": "string",
           "const": "allow-restore-named-session",
           "markdownDescription": "Enables the restore_named_session command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reveal_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reveal-download",
+          "markdownDescription": "Enables the reveal_download command without any pre-configured scope."
         },
         {
           "description": "Enables the review_backup_sync_version command without any pre-configured scope.",
@@ -2853,6 +2865,12 @@
           "markdownDescription": "Denies the open_browser_window command without any pre-configured scope."
         },
         {
+          "description": "Denies the open_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-download",
+          "markdownDescription": "Denies the open_download command without any pre-configured scope."
+        },
+        {
           "description": "Denies the open_private_window command without any pre-configured scope.",
           "type": "string",
           "const": "deny-open-private-window",
@@ -3055,6 +3073,12 @@
           "type": "string",
           "const": "deny-restore-named-session",
           "markdownDescription": "Denies the restore_named_session command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reveal_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reveal-download",
+          "markdownDescription": "Denies the reveal_download command without any pre-configured scope."
         },
         {
           "description": "Denies the review_backup_sync_version command without any pre-configured scope.",

@@ -13,3 +13,4 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Preenchimento automático | 🟡 0.1.9 | ⬜ | `autofill` | `6ff76d5` |
 | Botões de função da página abaixo da barra de pesquisa na barra lateral vertical | ⬜ | ⬜ | — | — |
 | Desfoque real do fundo e contraste da janela de downloads nos modos Vidro / Vidro Líquido | ⬜ | ⬜ | — | — |
+| Botões de abrir arquivo, abrir local do arquivo e copiar link na lista de downloads | ⬜ | ⬜ | — | — |

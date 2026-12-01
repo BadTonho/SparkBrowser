@@ -276,6 +276,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "reset_download_location",
     "get_download_tasks",
     "get_download_visual",
+    "open_download",
+    "reveal_download",
     "cancel_download",
     "enqueue_download",
     "scan_page_videos",

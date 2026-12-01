@@ -17,6 +17,7 @@
 .downloads-panel :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .downloads-panel .download-icon-button { width: 28px; min-height: 28px; padding: 0; flex-shrink: 0; border-color: transparent; background: transparent; color: var(--text-secondary); }
 .downloads-panel .download-icon-button:hover:not(:disabled) { color: var(--text-primary); }
+.downloads-panel .download-icon-button.copied { color: var(--download-status-completed, #22c55e); }
 .downloads-panel svg { flex-shrink: 0; pointer-events: none; }
 .quick-download { flex-shrink: 0; }
 .downloads-panel input { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 7px; background: color-mix(in srgb, currentColor 6%, transparent); color: inherit; font: inherit; }
