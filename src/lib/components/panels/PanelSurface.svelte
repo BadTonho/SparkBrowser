@@ -25,11 +25,12 @@
   import "../video-download/video-download.css";
   import "./popover-motion.css";
 
-  type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; animate?: boolean; quickBackdropRevision?: number };
+  type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; animate?: boolean; quickBackdropRevision?: number; backdropRevision?: number };
   type BackdropTile = { image: string; bounds: { x: number; y: number; width: number; height: number } };
   let presentation = $state<Payload | null>(null);
   let suggestionsExiting = $state(false);
   let quickBackdrop = $state<BackdropTile[]>([]);
+  const backdropRev = (value: Payload | null | undefined) => (quickSettings ? value?.quickBackdropRevision : downloads ? value?.backdropRevision : undefined);
   let root = $state<HTMLDivElement>(null!);
   const pending = new Map<number, number>();
   let sequence = 0;
@@ -93,7 +94,7 @@
       if (value.sessionId <= closedSession) return;
       const opening = presentation?.sessionId !== value.sessionId;
       if (!opening && presentation && value.revision < presentation.revision) return;
-      if (opening || presentation?.quickBackdropRevision !== value.quickBackdropRevision) quickBackdrop = [];
+      if (opening || backdropRev(presentation) !== backdropRev(value)) quickBackdrop = [];
       const generation = ++presentationGeneration;
       if (opening) { sequence = 0; pending.clear(); closing = false; suggestionsExiting = false; outbox.length = 0; inFlight = null; pendingOpeningFocus = true; }
       const hadForm = !!root?.querySelector('[data-testid="download-url"]');
@@ -117,12 +118,13 @@
     };
     (window as unknown as Record<string, typeof set>)[setter] = set;
     const setQuickBackdrop = (sessionId: number, revision: number, tiles: BackdropTile[]) => {
-      if (!closing && presentation?.sessionId === sessionId && presentation.quickBackdropRevision === revision) {
+      if (!closing && presentation?.sessionId === sessionId && backdropRev(presentation) === revision) {
         quickBackdrop = tiles;
       }
     };
-    const bridge = window as Window & { __sparkSetQuickSettingsBackdrop?: typeof setQuickBackdrop };
+    const bridge = window as Window & { __sparkSetQuickSettingsBackdrop?: typeof setQuickBackdrop; __sparkSetDownloadsBackdrop?: typeof setQuickBackdrop };
     if (quickSettings) bridge.__sparkSetQuickSettingsBackdrop = setQuickBackdrop;
+    else if (downloads) bridge.__sparkSetDownloadsBackdrop = setQuickBackdrop;
     const click = (event: MouseEvent) => {
       const element = event.target instanceof Element ? event.target.closest<HTMLElement>("button[data-panel-control],summary[data-panel-control]") : null;
       if (!element || element.matches(":disabled")) return;
@@ -162,6 +164,7 @@
     document.addEventListener("keydown", keys);
     return () => {
       if (quickSettings) delete bridge.__sparkSetQuickSettingsBackdrop;
+      else if (downloads) delete bridge.__sparkSetDownloadsBackdrop;
       document.removeEventListener("click", click, true); document.removeEventListener("input", edit);
       document.removeEventListener("change", edit); document.removeEventListener("submit", submit); document.removeEventListener("keydown", keys);
     };
@@ -176,9 +179,9 @@
   <div class={downloads ? "downloads-dismiss" : quickSettings ? "settings-quick-dismiss" : resources ? "resources-dismiss" : video ? "video-download-dismiss" : suggestions ? "suggestions-dismiss" : commands ? "commands-dismiss" : "tools-dismiss"} class:suggestions-exiting={suggestionsExiting} inert={suggestionsExiting} role="presentation" onclick={event => {
     if (event.target === event.currentTarget) send({ kind: "dismiss", reason: (downloads || quickSettings || resources || video) && presentation && isPanelTrigger(presentation.anchor, event.clientX, event.clientY) ? "trigger" : "outside" });
   }}>
-    <div class="{commands || suggestions ? "" : "popover-enter "}{downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands ? undefined : `${position.top}px`} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:height={resources ? `${position.maxHeight}px` : undefined}>
-      {#if quickSettings && presentation.quickBackdropRevision !== undefined}
-        <div class="settings-quick-backdrop" aria-hidden="true">
+    <div class="{commands || suggestions ? "" : "popover-enter "}{downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} class:downloads-with-backdrop={downloads && presentation.backdropRevision !== undefined} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands ? undefined : `${position.top}px`} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:height={resources ? `${position.maxHeight}px` : undefined}>
+      {#if (quickSettings || downloads) && backdropRev(presentation) !== undefined}
+        <div class={downloads ? "downloads-backdrop" : "settings-quick-backdrop"} aria-hidden="true">
           {#each quickBackdrop as tile}
             <img src={tile.image} alt="" draggable={false}
               style:left={`${tile.bounds.x - position.left}px`} style:top={`${tile.bounds.y - position.top}px`}

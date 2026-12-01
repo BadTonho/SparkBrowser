@@ -12,3 +12,4 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Forced dark mode | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |
 | Autofill | 🟡 0.1.9 | ⬜ | `autofill` | `6ff76d5` |
 | Page function buttons below the search bar in the vertical sidebar | ⬜ | ⬜ | — | — |
+| Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |

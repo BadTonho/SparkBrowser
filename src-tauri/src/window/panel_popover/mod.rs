@@ -108,6 +108,7 @@ impl Panel for Downloads {
     const HOST: &'static str = "downloads-popover";
     const SETTER: &'static str = "__sparkSetDownloadsPopover";
     const EVENT: &'static str = "downloads-popover-action";
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetDownloadsBackdrop");
 }
 impl Panel for QuickSettings {
     const LABEL: &'static str = "quick-settings-popover-webview";
