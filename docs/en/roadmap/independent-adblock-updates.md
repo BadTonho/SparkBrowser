@@ -96,7 +96,7 @@ Files downloaded and read on 1 December 2026. Counts are approximate, from a tex
 Revised on 1 December 2026, after the analysis above: the scriptlet study now comes before Brave's lists.
 
 1. **Improve the current update (done):** a failed attempt is retried after 5 minutes, 15 minutes, 1 hour and then every 4 hours, and each list is updated on its own, so one unavailable source no longer holds back the others. See [tracking protections](../features/tracking-protection.md).
-2. **Study whether scriptlets are feasible (done),** before writing the feature. See the [study and its results](scriptlet-feasibility.md): feasible with the engine as far as tested, with the licence decision and a prototype of the injection (next) still pending. The questions were:
+2. **Study whether scriptlets are feasible (done),** before writing the feature. See the [study and its results](scriptlet-feasibility.md): feasible with the engine as far as tested, and the injection prototype worked on Windows; the licence decision and Linux are still pending. The questions were:
    - where the code of each scriptlet comes from and under which licence, especially since uBlock Origin is GPL;
    - whether the `adblock-rust` version in use understands these rules, `trusted-*` included;
    - whether the scripts can be injected before the page's own, on Windows and Linux. The hard case is preparing the right script for each site on every navigation;

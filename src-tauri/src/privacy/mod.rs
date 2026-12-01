@@ -8,6 +8,7 @@ pub mod forced_dark;
 pub mod forget_site;
 pub mod gpc;
 pub mod https_only;
+pub mod scriptlet_prototype;
 pub mod site_protections;
 pub mod tracking_parameters;
 #[cfg(windows)]

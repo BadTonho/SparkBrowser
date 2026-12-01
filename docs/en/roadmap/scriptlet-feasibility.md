@@ -2,9 +2,9 @@
 
 [Português](../../pt-BR/roadmap/scriptlet-feasibility.md)
 
-Done on 1 December 2026, as step 2 of [ad blocking updates independent from app releases](independent-adblock-updates.md). Nothing here is implemented.
+Done on 1 December 2026, as step 2 of [ad blocking updates independent from app releases](independent-adblock-updates.md). Users get nothing of this yet: only a test prototype of the injection exists.
 
-**Result: technically feasible with the engine in use, as far as tested. The licence has to be decided before uBlock Origin's scriptlets are used, and injection into real pages is still unproven.**
+**Result: technically feasible with the engine in use, as far as tested. The licence has to be decided before uBlock Origin's scriptlets are used. Injection into real pages worked on Windows for a fixed set of sites.**
 
 ## 1. Where the code comes from, and its licence
 
@@ -39,12 +39,37 @@ Two problems found:
 
 ## 3. Can the scripts run before the page's own?
 
-Not tested on a real page.
+**Yes on Windows, in the injection prototype.** Linux is untested.
 
-- **Windows:** WebView2 [documents](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2#addscripttoexecuteondocumentcreated) that the script runs after the global object is created and before the page's own scripts, in top-level documents and child frames. The registration is asynchronous and must be waited for. What was read does not say whether a script added during a navigation applies to that navigation.
-- **Linux:** a WebKitGTK [user script](https://webkitgtk.org/reference/webkit2gtk/stable/ctor.UserScript.new.html) can be limited by address with an allow list. It takes the injection time and the frames as parameters; when it runs and how it behaves in frames still have to be confirmed in practice.
+The prototype ([`scriptlet_prototype.rs`](../../../src-tauri/src/privacy/scriptlet_prototype.rs)) takes the path a real feature would: rules and a test scriptlet **written by the project** go through `adblock-rust`, each result gets a check of the site, and the whole is registered when a tab is created, in all frames. It is active only in the isolated native-test application; the normal application injects nothing. It does not follow the shield switch or the site exceptions.
 
-**Suggested first version: YouTube only.** Prepare the scripts when the tab is created, with a check of the domain inside them. On Windows, tabs [start blank](../../../src-tauri/src/window/content_factory.rs) before opening the site, which helps. New lists would apply to new tabs. Covering **every site** is the hard part, because the scripts change with the address; no approach for it was tested.
+Run on 1 December 2026 against the real WebView2, on loopback pages (`npm run test:native -- --case scriptlet-injection`, passed in all four runs with the final site check):
+
+| Case | Result |
+|---|---|
+| First navigation of a new tab, later navigation, reload | Ran before the page's first script, once |
+| Back | In place before the page's first script |
+| Navigation inside the page (`history.pushState`) | Stayed in place, not run again |
+| Strict content security policy (nonce only) | Ran |
+| Frame of the same origin | Ran, after the fix below |
+| Frame of a site without rules | Did not run |
+| Frame of a site with rules inside a site without them | Ran only in that frame |
+| Blank frame read in the same task that creates it | Already covered |
+
+On YouTube, over the network (`node tools/testing/scriptlet-youtube.mjs`): it ran while the document was loading, with no page script in it yet and before the page set its player data. Its change was still in place after the page loaded and after a navigation inside the page, without running again. This does **not** show that ads are blocked.
+
+What the prototype taught:
+
+- **A site check on `location.hostname` misses same-origin frames.** WebView2 ran the scripts only on the frame's first, blank document, which has no host name; the real document kept the same window and the scripts did not run on it again. The check now falls back to the host of the inherited origin (`self.origin`). Sandboxed frames, whose origin is opaque, were not tested.
+- **Probable gap in the current product:** the [fingerprinting protection](../../../src-tauri/src/privacy/site_protections.rs) returns early when there is no host name, and its mark was missing from the same-origin frame in the test. Its behaviour there was not tested directly, and it was not changed.
+- **Existing protections already change what scriptlets change.** On YouTube, Spark's [own ad removal](../../../src-tauri/src/privacy/youtube_ads.js) runs first, defines `ytInitialPlayerResponse` and wraps `JSON.parse`. Real scriptlets acting on the same things have to be tested together with it, or replace it.
+- A click on YouTube's logo made before its app was running loaded a new document; the script ran again there, as expected for a new document.
+
+Still open:
+
+- **Linux:** the same code is compiled there, but nothing was run. WebKitGTK may treat frames differently, and a user script can be limited by address with an [allow list](https://webkitgtk.org/reference/webkit2gtk/stable/ctor.UserScript.new.html).
+- **Every site:** the prototype covers a fixed set of sites known when the tab is created. The scripts of all sites cannot be chosen that way, and no other approach was tested.
+- **Updates:** new rules would apply to new tabs. Replacing the script of open tabs was not tested.
 
 ## 4. How to limit the risk
 
@@ -66,4 +91,4 @@ For the YouTube rules of `quick-fixes`, option C means **10 scriptlet names in 2
 
 ## Next step
 
-Prototype the injection in the app with a test scriptlet written by the project, to check that it runs before the page, including while moving around YouTube and in child frames. This does not depend on the licence decision. It can start on Windows, but the feature must also work on Linux before release.
+Decide the licence (A, B or C), and run the two injection checks on Linux. Only then plan the real feature: it must follow the shield switch and the site exceptions, filter `!#if` blocks, work together with the YouTube removal Spark already has and work on both platforms before release.

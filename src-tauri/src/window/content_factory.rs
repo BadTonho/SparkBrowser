@@ -184,6 +184,13 @@ pub(super) fn create_tab_webview(
         super::caret_browsing::initializer(&keyboard_bridge_token),
     );
 
+    // Injection prototype: `None` outside the isolated native-test application.
+    let webview_builder =
+        match crate::privacy::scriptlet_prototype::initializer(&app.config().identifier) {
+            Some(script) => webview_builder.initialization_script_for_all_frames(script),
+            None => webview_builder,
+        };
+
     // Opt-in workspace isolation gives every tab's WebView its own data folder.
     let webview_builder = match profile {
         Some(directory) => webview_builder.data_directory(directory),

@@ -4,6 +4,8 @@ As verificações de widgets em `new-tab` usam fixtures de clima, busca de cidad
 
 A validação local usa os comandos em [validação](validation.md). No CI as suítes nativas executam apenas manualmente (`native.yml`); rode-as localmente antes de uma release. Consulte o [fluxo de regressões](regression-workflow.md). O aplicativo isolado é exercitado pelo [WebDriver do Tauri](https://v2.tauri.app/develop/tests/webdriver/).
 
+O cenário `scriptlet-injection` verifica o [protótipo de injeção de scriptlets](../roadmap/scriptlet-feasibility.md), que só o app isolado tem: o momento em relação ao primeiro script da página, as navegações, uma política de segurança de conteúdo rígida e os quadros. `node tools/testing/scriptlet-youtube.mjs` repete a verificação de momento no YouTube, pela internet.
+
 ## Execução isolada no Windows
 
 A limpeza do driver tem limite de dez segundos. Uma falha ao encerrar informa o PID do driver isolado e reprova o cenário, preservando a falha original e continuando a limpeza das fixtures. Se o SO negar o encerramento, resolva o erro informado e encerre o processo de teste restante antes de outra execução. Sandboxes restritos podem impedir a inicialização do aplicativo ou o `taskkill`; execute esses testes isolados com as permissões necessárias de desktop/processos. Falhas de permissão nunca contam como cenários aprovados.

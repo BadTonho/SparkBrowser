@@ -4,6 +4,8 @@ The `new-tab` widget checks use loopback weather, city-search and Gmail/OAuth fi
 
 Validation runs locally using the commands in [validation](validation.md). In CI the native suites run only manually (`native.yml`); run them locally before a release. See the [regression workflow](regression-workflow.md). The isolated application is exercised through [Tauri WebDriver](https://v2.tauri.app/develop/tests/webdriver/).
 
+The `scriptlet-injection` scenario checks the [scriptlet injection prototype](../roadmap/scriptlet-feasibility.md), which only the isolated application has: timing against the page's first script, navigations, a strict content security policy and frames. `node tools/testing/scriptlet-youtube.mjs` repeats the timing check on YouTube over the network.
+
 ## Isolated Windows run
 
 Driver cleanup is limited to ten seconds. Failed termination reports the isolated driver PID and fails the scenario while preserving the original failure and continuing fixture cleanup. If the OS denies termination, the report must be addressed and the surviving test process stopped before another run. Restricted sandboxes may prevent application startup or `taskkill`; run these isolated tests with the necessary desktop/process permissions. Permission failures are never treated as passing scenarios.

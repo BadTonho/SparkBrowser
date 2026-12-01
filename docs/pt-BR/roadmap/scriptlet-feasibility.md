@@ -2,9 +2,9 @@
 
 [English](../../en/roadmap/scriptlet-feasibility.md)
 
-Feito em 1º de dezembro de 2026, como etapa 2 das [atualizações do bloqueador independentes das versões do app](independent-adblock-updates.md). Nada disto está implementado.
+Feito em 1º de dezembro de 2026, como etapa 2 das [atualizações do bloqueador independentes das versões do app](independent-adblock-updates.md). Os usuários ainda não recebem nada disto: existe apenas um protótipo de teste da injeção.
 
-**Resultado: tecnicamente viável com o motor em uso, até onde foi testado. A licença precisa ser decidida antes de usar os scriptlets do uBlock Origin, e a injeção em páginas reais ainda não foi comprovada.**
+**Resultado: tecnicamente viável com o motor em uso, até onde foi testado. A licença precisa ser decidida antes de usar os scriptlets do uBlock Origin. A injeção em páginas reais funcionou no Windows para um conjunto fixo de sites.**
 
 ## 1. De onde vem o código, e sob qual licença
 
@@ -39,12 +39,37 @@ Dois problemas encontrados:
 
 ## 3. Os scripts conseguem rodar antes dos da página?
 
-Não testado em uma página real.
+**Sim no Windows, no protótipo da injeção.** O Linux não foi testado.
 
-- **Windows:** o WebView2 [documenta](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2#addscripttoexecuteondocumentcreated) que o script roda depois que o objeto global é criado e antes dos scripts da página, em documentos principais e quadros internos. O registro é assíncrono e precisa ser aguardado. O que foi lido não diz se um script adicionado durante uma navegação vale para ela.
-- **Linux:** um [user script](https://webkitgtk.org/reference/webkit2gtk/stable/ctor.UserScript.new.html) do WebKitGTK pode ser limitado por endereço com uma lista de permitidos. Ele recebe o momento da injeção e os quadros como parâmetros; quando ele roda e como se comporta nos quadros ainda precisa ser confirmado na prática.
+O protótipo ([`scriptlet_prototype.rs`](../../../src-tauri/src/privacy/scriptlet_prototype.rs)) faz o caminho que um recurso real faria: regras e um scriptlet de teste **escritos pelo projeto** passam pelo `adblock-rust`, cada resultado ganha uma verificação do site, e o conjunto é registrado na criação da aba, em todos os quadros. Ele só fica ativo no app isolado de testes nativos; o app normal não injeta nada. Ele não segue o interruptor do escudo nem as exceções por site.
 
-**Primeira versão sugerida: só o YouTube.** Preparar os scripts na criação da aba, com uma verificação do domínio dentro deles. No Windows, as abas [começam em branco](../../../src-tauri/src/window/content_factory.rs) antes de abrir o site, o que ajuda. Listas novas valeriam para abas novas. Atender **todos os sites** é a parte difícil, porque os scripts mudam conforme o endereço; nenhuma abordagem para isso foi testada.
+Executado em 1º de dezembro de 2026 no WebView2 real, em páginas locais (`npm run test:native -- --case scriptlet-injection`, passou nas quatro execuções com a verificação final do site):
+
+| Caso | Resultado |
+|---|---|
+| Primeira navegação de uma aba nova, navegação seguinte, recarregar | Rodou antes do primeiro script da página, uma vez |
+| Voltar | Já estava ativo antes do primeiro script da página |
+| Navegação dentro da página (`history.pushState`) | Continuou ativo, sem rodar de novo |
+| Política de segurança de conteúdo rígida (só nonce) | Rodou |
+| Quadro da mesma origem | Rodou, depois da correção abaixo |
+| Quadro de um site sem regras | Não rodou |
+| Quadro de um site com regras dentro de um site sem elas | Rodou só nesse quadro |
+| Quadro em branco lido na mesma tarefa que o cria | Já estava coberto |
+
+No YouTube, pela internet (`node tools/testing/scriptlet-youtube.mjs`): rodou com o documento carregando, ainda sem nenhum script da página e antes de a página definir os dados do player. A alteração continuou ativa depois do carregamento e após uma navegação dentro da página, sem rodar de novo. Isso **não** mostra que anúncios são bloqueados.
+
+O que o protótipo ensinou:
+
+- **Verificar o site só por `location.hostname` deixa de fora os quadros da mesma origem.** O WebView2 rodou os scripts apenas no primeiro documento do quadro, em branco, que não tem nome de domínio; o documento real manteve a mesma janela e os scripts não rodaram de novo nele. A verificação agora recorre ao domínio da origem herdada (`self.origin`). Quadros com `sandbox`, de origem opaca, não foram testados.
+- **Provável falha no produto atual:** a [proteção contra impressão digital](../../../src-tauri/src/privacy/site_protections.rs) desiste quando não há nome de domínio, e a marca dela não estava no quadro da mesma origem no teste. O comportamento dela ali não foi testado diretamente, e ela não foi alterada.
+- **Proteções existentes já alteram o que os scriptlets alteram.** No YouTube, a [remoção de anúncios do próprio Spark](../../../src-tauri/src/privacy/youtube_ads.js) roda primeiro, define `ytInitialPlayerResponse` e envolve `JSON.parse`. Scriptlets reais que agem sobre as mesmas coisas precisam ser testados junto com ela, ou substituí-la.
+- Um clique no logo do YouTube antes de a aplicação dele estar rodando carregou um documento novo; o script rodou de novo nele, como esperado para um documento novo.
+
+Em aberto:
+
+- **Linux:** o mesmo código é compilado lá, mas nada foi executado. O WebKitGTK pode tratar quadros de outro jeito, e um user script pode ser limitado por endereço com uma [lista de permitidos](https://webkitgtk.org/reference/webkit2gtk/stable/ctor.UserScript.new.html).
+- **Todos os sites:** o protótipo cobre um conjunto fixo de sites, conhecido na criação da aba. Os scripts de todos os sites não podem ser escolhidos assim, e nenhuma outra abordagem foi testada.
+- **Atualizações:** regras novas valeriam para abas novas. Trocar o script de abas abertas não foi testado.
 
 ## 4. Como limitar o risco
 
@@ -66,4 +91,4 @@ Para as regras do YouTube da `quick-fixes`, a opção C envolve **10 nomes de sc
 
 ## Próximo passo
 
-Fazer um protótipo da injeção no app com um scriptlet de teste escrito pelo projeto, para verificar se ele roda antes da página, inclusive ao navegar pelo YouTube e em quadros internos. Isso não depende da decisão sobre a licença. Pode começar pelo Windows, mas o recurso precisa funcionar também no Linux antes de ser lançado.
+Decidir a licença (A, B ou C) e rodar as duas verificações de injeção no Linux. Só então planejar o recurso real: ele precisa seguir o interruptor do escudo e as exceções por site, filtrar os blocos `!#if`, funcionar junto com a remoção do YouTube que o Spark já tem e funcionar nas duas plataformas antes do lançamento.

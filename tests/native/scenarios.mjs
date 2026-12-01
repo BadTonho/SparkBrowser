@@ -66,9 +66,11 @@ import { checkFeeds } from './feeds.mjs';
 import { checkFullscreenCorrection, checkNavigationCorrections } from './navigation-corrections.mjs';
 import { checkAddressSuggestionsMotion } from './address-suggestions-motion.mjs';
 import { checkSitePopup } from './site-popup.mjs';
+import { checkScriptletInjection } from './scriptlet-injection.mjs';
 
 export const scenarios = {
   'site-popup': checkSitePopup,
+  'scriptlet-injection': checkScriptletInjection,
   'navigation-corrections': checkNavigationCorrections,
   'address-suggestions-motion': checkAddressSuggestionsMotion,
   'fullscreen-corrections': checkFullscreenCorrection,
