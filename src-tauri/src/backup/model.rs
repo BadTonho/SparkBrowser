@@ -65,6 +65,34 @@ pub struct BackupExtension {
     pub source: ExtensionBackupSource,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupVaultEntry {
+    pub id: String,
+    pub blob: String,
+    pub updated_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupVaultRecord {
+    pub id: String,
+    pub kind: String,
+    pub blob: String,
+    pub updated_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupVault {
+    pub header: String,
+    pub auto_lock_minutes: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<BackupVaultEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub records: Vec<BackupVaultRecord>,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BackupPreferences {
@@ -167,6 +195,8 @@ pub struct BackupData {
     pub history: Vec<BackupHistoryEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extensions: Vec<BackupExtension>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vault: Option<BackupVault>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -199,11 +229,26 @@ pub enum RestoreGroup {
     Privacy,
     History,
     Extensions,
+    Vault,
     Settings,
     Shortcuts,
 }
 impl RestoreGroup {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
+        Self::Workspaces,
+        Self::Bookmarks,
+        Self::Sessions,
+        Self::Notes,
+        Self::SiteSearch,
+        Self::Privacy,
+        Self::History,
+        Self::Extensions,
+        Self::Vault,
+        Self::Settings,
+        Self::Shortcuts,
+    ];
+    /// Groups synced by default: the password vault stays opt-in.
+    pub const DEFAULT_SYNC: [Self; 10] = [
         Self::Workspaces,
         Self::Bookmarks,
         Self::Sessions,
@@ -215,7 +260,7 @@ impl RestoreGroup {
         Self::Settings,
         Self::Shortcuts,
     ];
-    pub const DATA: [Self; 8] = [
+    pub const DATA: [Self; 9] = [
         Self::Workspaces,
         Self::Bookmarks,
         Self::Sessions,
@@ -224,9 +269,10 @@ impl RestoreGroup {
         Self::Privacy,
         Self::History,
         Self::Extensions,
+        Self::Vault,
     ];
     /// Workspaces stay merge-only: replacing them would tear down live tabs and webviews.
-    pub const REPLACEABLE: [Self; 7] = [
+    pub const REPLACEABLE: [Self; 8] = [
         Self::Bookmarks,
         Self::Sessions,
         Self::Notes,
@@ -234,6 +280,7 @@ impl RestoreGroup {
         Self::Privacy,
         Self::History,
         Self::Extensions,
+        Self::Vault,
     ];
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

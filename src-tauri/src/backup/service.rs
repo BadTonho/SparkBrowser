@@ -274,6 +274,8 @@ pub async fn import(
         .map(|ext| (ext.id.clone(), ext.enabled))
         .collect();
     let restore_extensions = pending.options.has(RestoreGroup::Extensions);
+    let vault_changed =
+        pending.options.has(RestoreGroup::Vault) && pending.plan.data.vault != current.vault;
     state.refresh_visible_tabs()?;
     let snapshot = state.snapshot_packet();
     let result = BackupImportResult {
@@ -290,6 +292,11 @@ pub async fn import(
     drop(preview_guard);
     drop(db);
     *service.source.lock().map_err(|e| e.to_string())? = None;
+    if vault_changed {
+        if let Some(vault_service) = app.try_state::<crate::vault::service::VaultService>() {
+            vault_service.lock();
+        }
+    }
     if restore_extensions {
         super::extensions_restore::spawn_restore(
             app.clone(),

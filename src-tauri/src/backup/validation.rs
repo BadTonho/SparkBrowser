@@ -315,5 +315,45 @@ pub fn document(doc: &BackupDocument) -> Result<(), String> {
             }
         }
     }
+    if let Some(vault) = &d.vault {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        if vault.header.len() > 8192
+            || serde_json::from_str::<crate::vault::crypto::Header>(&vault.header).is_err()
+        {
+            return Err("backup.invalid_document".into());
+        }
+        if vault.entries.len() > 5_000 || vault.records.len() > 2_000 {
+            return Err("backup.too_many_items".into());
+        }
+        let mut entry_ids = HashSet::new();
+        for entry in &vault.entries {
+            if entry.id.is_empty()
+                || entry.id.len() > 128
+                || !entry_ids.insert(entry.id.as_str())
+                || entry.updated_at < 0
+                || STANDARD
+                    .decode(&entry.blob)
+                    .map(|b| b.is_empty() || b.len() > 64 * 1024)
+                    .unwrap_or(true)
+            {
+                return Err("backup.invalid_document".into());
+            }
+        }
+        let mut record_ids = HashSet::new();
+        for rec in &vault.records {
+            if rec.id.is_empty()
+                || rec.id.len() > 128
+                || !record_ids.insert(rec.id.as_str())
+                || !["card", "contact"].contains(&rec.kind.as_str())
+                || rec.updated_at < 0
+                || STANDARD
+                    .decode(&rec.blob)
+                    .map(|b| b.is_empty() || b.len() > 64 * 1024)
+                    .unwrap_or(true)
+            {
+                return Err("backup.invalid_document".into());
+            }
+        }
+    }
     Ok(())
 }

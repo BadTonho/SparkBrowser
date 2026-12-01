@@ -13,7 +13,7 @@
   import { SHORTCUT_DEFINITIONS, formatShortcut } from "../../stores/shortcutsStore";
   import type { BackupKind, RestoreGroup, RestoreMode } from "../../types/backup";
 
-  const DATA_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions"];
+  const DATA_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault"];
   const PREFERENCE_GROUPS: RestoreGroup[] = ["settings", "shortcuts"];
   /** Kinds shown under each group, so counts explain what a checkbox controls. */
   const GROUP_KINDS: Record<RestoreGroup, BackupKind[]> = {
@@ -25,11 +25,12 @@
     privacy: ["site_protections"],
     history: ["history"],
     extensions: ["extensions"],
+    vault: ["vault_entries", "vault_records"],
     settings: [],
     shortcuts: [],
   };
   /** Workspaces stay merge-only: replacing them would close live tabs. */
-  const REPLACEABLE: RestoreGroup[] = ["bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions"];
+  const REPLACEABLE: RestoreGroup[] = ["bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault"];
 
   let skippedLimit = $state(100);
   $effect(() => {

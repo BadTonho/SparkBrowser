@@ -36,7 +36,7 @@ impl Default for SyncOptions {
             interval: SyncInterval::default(),
             paused_until: None,
             pull_on_start: false,
-            groups: RestoreGroup::ALL.to_vec(),
+            groups: RestoreGroup::DEFAULT_SYNC.to_vec(),
         }
     }
 }

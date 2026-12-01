@@ -61,7 +61,7 @@
   import { cancelNextcloudSignIn, nextcloudLogin, signInToNextcloud } from "../../stores/nextcloudLoginStore";
 
   const INTERVALS: SyncInterval[] = ["auto", "five_minutes", "fifteen_minutes"];
-  const SYNC_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "settings", "shortcuts"];
+  const SYNC_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault", "settings", "shortcuts"];
 
   /** Turns a group on or off; the last group left stays on (there must be something to sync). */
   function toggleSyncGroup(group: RestoreGroup, on: boolean): void {

@@ -20,3 +20,4 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Identities in backup | 🟡 0.1.9 | ⬜ | `backup-identities` | `6ff76d5` |
 | Backup v8: appearance, wallpaper presets, site privacy rules and recent history | ⬜ | ⬜ | — | — |
 | Backup v8: extensions metadata and Chrome Web Store reinstall on restore | ⬜ | ⬜ | — | — |
+| Backup v8: encrypted password vault (opt-in export, merge and replace) | ⬜ | ⬜ | — | — |

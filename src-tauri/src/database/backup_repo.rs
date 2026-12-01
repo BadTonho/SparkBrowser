@@ -83,6 +83,47 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
             }
         })
         .collect();
+    let vault = {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        match conn
+            .query_row(
+                "SELECT header, auto_lock_minutes FROM vault_meta WHERE id=1",
+                [],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?)),
+            )
+            .optional()
+        {
+            Ok(Some((header, auto_lock_minutes))) => {
+                let entries = super::vault_repo::rows(conn)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|row| BackupVaultEntry {
+                        id: row.id,
+                        blob: STANDARD.encode(&row.blob),
+                        updated_at: row.updated_at,
+                    })
+                    .collect();
+                let mut records = Vec::new();
+                for kind in ["card", "contact"] {
+                    for row in super::vault_repo::records(conn, kind).unwrap_or_default() {
+                        records.push(BackupVaultRecord {
+                            id: row.id,
+                            kind: row.kind,
+                            blob: STANDARD.encode(&row.blob),
+                            updated_at: row.updated_at,
+                        });
+                    }
+                }
+                Some(BackupVault {
+                    header,
+                    auto_lock_minutes,
+                    entries,
+                    records,
+                })
+            }
+            _ => None,
+        }
+    };
     Ok(BackupData {
         bookmarks: super::bookmarks_repo::get_bookmark_data(conn)?,
         workspaces: super::workspace_repo::list_workspaces(conn)?,
@@ -94,6 +135,7 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         site_protections,
         history,
         extensions,
+        vault,
     })
 }
 pub fn pending(conn: &Connection) -> Result<Option<PreferenceTask>, String> {
@@ -165,6 +207,11 @@ pub fn commit_with(
     }
     if !kept(RestoreGroup::History) {
         wipe("DELETE FROM history;")?;
+    }
+    if !kept(RestoreGroup::Vault) && merged.vault.is_some() {
+        crate::error_log::ignored(tx.execute_batch(
+            "DELETE FROM vault_entries; DELETE FROM vault_records; DELETE FROM vault_meta;",
+        ));
     }
     let workspace_ids: std::collections::HashSet<_> =
         current.workspaces.iter().map(|v| v.id.as_str()).collect();
@@ -311,6 +358,30 @@ pub fn commit_with(
                 params![entry.title, entry.url, entry.visited_at],
             )
             .map_err(|e| e.to_string())?;
+        }
+    }
+    if (!kept(RestoreGroup::Vault) || merged.vault != current.vault) && merged.vault.is_some() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        super::vault_repo::migrate(&tx)?;
+        if let Some(vault) = &merged.vault {
+            tx.execute(
+                "INSERT INTO vault_meta(id, header, auto_lock_minutes) VALUES(1, ?1, ?2)
+                 ON CONFLICT(id) DO UPDATE SET header=excluded.header, auto_lock_minutes=excluded.auto_lock_minutes",
+                params![vault.header, vault.auto_lock_minutes],
+            )
+            .map_err(|e| e.to_string())?;
+            for entry in &vault.entries {
+                let blob = STANDARD
+                    .decode(&entry.blob)
+                    .map_err(|_| "backup.invalid_document".to_string())?;
+                super::vault_repo::put(&tx, &entry.id, &blob, entry.updated_at)?;
+            }
+            for rec in &vault.records {
+                let blob = STANDARD
+                    .decode(&rec.blob)
+                    .map_err(|_| "backup.invalid_document".to_string())?;
+                super::vault_repo::put_record(&tx, &rec.id, &rec.kind, &blob, rec.updated_at)?;
+            }
         }
     }
     if let Some(task) = task {

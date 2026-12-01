@@ -44,6 +44,7 @@ fn clear(data: &mut BackupData, groups: &[RestoreGroup]) {
             RestoreGroup::Privacy => data.site_protections.clear(),
             RestoreGroup::History => data.history.clear(),
             RestoreGroup::Extensions => data.extensions.clear(),
+            RestoreGroup::Vault => data.vault = None,
             _ => {}
         }
     }
@@ -61,6 +62,14 @@ pub fn counts(d: &BackupData) -> BTreeMap<String, usize> {
         ("site_protections", d.site_protections.len()),
         ("history", d.history.len()),
         ("extensions", d.extensions.len()),
+        (
+            "vault_entries",
+            d.vault.as_ref().map_or(0, |v| v.entries.len()),
+        ),
+        (
+            "vault_records",
+            d.vault.as_ref().map_or(0, |v| v.records.len()),
+        ),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -404,6 +413,52 @@ fn merge_into(
             continue;
         }
         merged.extensions.push(ext.clone());
+    }
+    if let Some(inc_vault) = &incoming.vault {
+        match &mut merged.vault {
+            None => merged.vault = Some(inc_vault.clone()),
+            Some(cur_vault) if cur_vault.header == inc_vault.header => {
+                let mut entry_pos: HashMap<String, usize> = cur_vault
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .map(|(i, e)| (e.id.clone(), i))
+                    .collect();
+                for entry in &inc_vault.entries {
+                    if let Some(&idx) = entry_pos.get(&entry.id) {
+                        if entry.updated_at > cur_vault.entries[idx].updated_at {
+                            cur_vault.entries[idx] = entry.clone();
+                        } else {
+                            skip(&mut skipped, "vault_entries", &entry.id, "existing");
+                        }
+                    } else {
+                        entry_pos.insert(entry.id.clone(), cur_vault.entries.len());
+                        cur_vault.entries.push(entry.clone());
+                    }
+                }
+                let mut record_pos: HashMap<String, usize> = cur_vault
+                    .records
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| (r.id.clone(), i))
+                    .collect();
+                for rec in &inc_vault.records {
+                    if let Some(&idx) = record_pos.get(&rec.id) {
+                        if rec.updated_at > cur_vault.records[idx].updated_at {
+                            cur_vault.records[idx] = rec.clone();
+                        } else {
+                            skip(&mut skipped, "vault_records", &rec.id, "existing");
+                        }
+                    } else {
+                        record_pos.insert(rec.id.clone(), cur_vault.records.len());
+                        cur_vault.records.push(rec.clone());
+                    }
+                }
+            }
+            Some(_) => {
+                skip(&mut skipped, "vault_entries", "vault", "different_vault");
+            }
+        }
     }
     let added = counts(&merged)
         .into_iter()
