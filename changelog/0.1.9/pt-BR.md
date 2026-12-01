@@ -3,6 +3,7 @@
 ## Melhorias
 
 - Listas de bloqueio de anúncios que falham ao atualizar agora são tentadas de novo em minutos, em vez de um dia depois, e uma lista fora do ar não segura mais as outras.
+- Quando a barra de ferramentas está na barra lateral vertical, os botões de função da página (mídia, picture-in-picture, modo leitura, zoom e favorito) agora ficam em uma linha própria logo abaixo da barra de pesquisa, separados dela.
 
 ## Correções
 

@@ -3,6 +3,7 @@
 ## Improvements
 
 - Ad blocking filter lists that fail to update are now retried within minutes instead of a day later, and one unavailable list no longer holds back the others.
+- When the toolbar is in the vertical sidebar, page function buttons (media, picture-in-picture, reader mode, zoom and bookmark) now sit in a separate row just below the search bar instead of inside it.
 
 ## Fixes
 

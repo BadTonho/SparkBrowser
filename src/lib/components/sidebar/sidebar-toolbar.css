@@ -27,13 +27,11 @@
 .sidebar .titlebar.in-sidebar .nav-controls { gap: 4px; }
 .sidebar .titlebar.in-sidebar .nav-btn { flex: 1 1 0; width: auto; }
 
-/* The padlock, the field and the arrow stay on the first line; the page's own buttons wrap below it. */
-.sidebar .titlebar.in-sidebar .omnibox-wrapper { flex: none; flex-wrap: wrap; height: auto; min-height: var(--omnibox-height); padding: 0 8px; border-radius: 12px; row-gap: 0; }
+/* The address field stays on a single line; the page's own buttons sit in a separate row just below it. */
+.sidebar .titlebar.in-sidebar .omnibox-wrapper { flex: none; height: var(--omnibox-height); padding: 0 8px; border-radius: 12px; }
 .sidebar .titlebar.in-sidebar .omnibox-wrapper:focus-within { transform: none; }
-.sidebar .titlebar.in-sidebar .omnibox-wrapper > * { order: 2; margin-bottom: 4px; }
-.sidebar .titlebar.in-sidebar .omnibox-wrapper > :is(.suspicious-address, .omnibox-icon, .omnibox-input, .go-btn) { order: 0; margin-bottom: 0; }
-.sidebar .titlebar.in-sidebar .omnibox-wrapper::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
 .sidebar .titlebar.in-sidebar .omnibox-input { flex: 1 1 0; width: 0; min-width: 80px; height: var(--omnibox-height); }
+.sidebar .titlebar.in-sidebar .omnibox-page-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 0 4px; margin-top: -2px; }
 
 .sidebar .titlebar.in-sidebar .titlebar-actions { grid-area: actions; }
 

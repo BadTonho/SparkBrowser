@@ -11,3 +11,4 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Pop-ups de sites | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Modo escuro forçado | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |
 | Preenchimento automático | 🟡 0.1.9 | ⬜ | `autofill` | `6ff76d5` |
+| Botões de função da página abaixo da barra de pesquisa na barra lateral vertical | ⬜ | ⬜ | — | — |

@@ -175,6 +175,24 @@
   }
 </script>
 
+{#snippet pageActions()}
+  <MediaButton />
+  <PipButton />
+  <WebStoreInstallButton />
+  <ReaderModeButton />
+  <ZoomControls />
+  <button
+    class="star-btn"
+    disabled={internalPage}
+    class:bookmarked={isCurrentUrlBookmarked}
+    onclick={handleBookmarkToggle}
+    title={isCurrentUrlBookmarked ? $t("titlebar.edit_bookmark_6e59") : $t("titlebar.bookmark_this_page_b12b")}
+    aria-label={isCurrentUrlBookmarked ? $t("titlebar.edit_bookmark_6e59") : $t("titlebar.bookmark_this_page_b12b")}
+  >
+    {isCurrentUrlBookmarked ? "★" : "☆"}
+  </button>
+{/snippet}
+
 {#if inSidebar || !$isZenMode}
   <header class="titlebar" class:in-sidebar={inSidebar} class:browser-bar-surface={!inSidebar} class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={$tabLayout === "vertical" || splitHorizontal ? "" : undefined} use:focusShellOnDrag>
     <div class="titlebar-left">
@@ -293,21 +311,7 @@
           aria-label={inSidebar ? `${$t("titlebar.search_49c2")} ${$defaultSearchEngine} ${$t("titlebar.or_enter_url_5dc7")}` : undefined}
           spellcheck="false"
         />
-        <MediaButton />
-        <PipButton />
-        <WebStoreInstallButton />
-        <ReaderModeButton />
-        <ZoomControls />
-        <button
-          class="star-btn"
-          disabled={internalPage}
-          class:bookmarked={isCurrentUrlBookmarked}
-          onclick={handleBookmarkToggle}
-          title={isCurrentUrlBookmarked ? $t("titlebar.edit_bookmark_6e59") : $t("titlebar.bookmark_this_page_b12b")}
-          aria-label={isCurrentUrlBookmarked ? $t("titlebar.edit_bookmark_6e59") : $t("titlebar.bookmark_this_page_b12b")}
-        >
-          {isCurrentUrlBookmarked ? "★" : "☆"}
-        </button>
+        {#if !inSidebar}{@render pageActions()}{/if}
         <button
           class="go-btn"
           onclick={() => submitNavigation($addressInput)}
@@ -317,6 +321,11 @@
           ↵
         </button>
       </div>
+      {#if inSidebar}
+        <div class="omnibox-page-actions">
+          {@render pageActions()}
+        </div>
+      {/if}
     </div>
 
     <!-- Top-Right Controls: Quick Tools, Settings & Window Controls -->

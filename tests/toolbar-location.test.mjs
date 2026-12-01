@@ -146,6 +146,9 @@ test('there is one address bar, in the top bar or in the sidebar', () => {
   assert.match(titlebar, /\{#if inSidebar \|\| !\$isZenMode\}/, 'in Zen the sidebar hides, not its contents');
   assert.match(titlebar, /<TitlebarActions wrap=\{inSidebar\} \/>/);
   assert.match(titlebar, /<WindowControls snapOnHover=\{!inSidebar\} \/>/);
+  assert.match(titlebar, /\{#if !inSidebar\}\{@render pageActions\(\)\}\{\/if\}/);
+  assert.match(titlebar, /\{#if inSidebar\}\s*<div class="omnibox-page-actions">\s*\{@render pageActions\(\)\}\s*<\/div>\s*\{\/if\}/);
+  assert.match(read('src/lib/components/sidebar/sidebar-toolbar.css'), /\.omnibox-page-actions\s*\{/);
   // Notices would be hidden behind the page without the top bar.
   assert.match(app, /toolbar-in-sidebar > :global\(\[data-shell-notice\]\) \{ position:static/);
   for (const file of ['status/BrowserErrorBanner', 'status/HttpsOnlyNotice', 'media/MediaNotice']) {
