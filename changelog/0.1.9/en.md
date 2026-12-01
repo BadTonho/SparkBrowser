@@ -7,3 +7,4 @@
 ## Fixes
 
 - Fixed fingerprinting protection not applying inside frames, which let a page read your graphics card, processor and memory details through them.
+- On Windows, fixed turning a site's shields, tracker blocking or fingerprinting protection on or off not fully taking effect in a tab that was already open.

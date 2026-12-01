@@ -16,9 +16,18 @@ Bloquear requisições sozinho não basta: um anúncio já bloqueado pode deixar
 
 Com o escudo ligado, um script que roda antes dos da página altera o que algumas fontes comuns de impressão digital informam: acrescenta um leve ruído às leituras de canvas e áudio, informa uma placa de vídeo genérica no WebGL e informa 4 núcleos de processador e 8 GB de memória. Uma exceção do site a desliga.
 
-Ela vale para a página e para os quadros dela, então uma página não consegue obter as funções originais de um quadro que ela mesma criou. O site de um quadro `about:blank`, `srcdoc` ou `blob:` é o da página que o criou. Um quadro cujo site não pode ser conhecido (com `sandbox` sem a mesma origem, ou `data:`) é sempre protegido, mesmo dentro de um site com exceção. Um quadro de outro site segue a configuração do próprio site. Mudanças na exceção de um site valem para as abas abertas depois.
+Ela vale para a página e para os quadros dela, então uma página não consegue obter as funções originais de um quadro que ela mesma criou. O site de um quadro `about:blank`, `srcdoc` ou `blob:` é o da página que o criou. Um quadro cujo site não pode ser conhecido (com `sandbox` sem a mesma origem, ou `data:`) é sempre protegido, mesmo dentro de um site com exceção. Um quadro de outro site segue a configuração do próprio site. Uma mudança vale para a aba aberta como descrito em [aplicação de uma mudança em páginas abertas](#aplicação-de-uma-mudança-em-páginas-abertas).
 
 **Limite:** workers não são cobertos, porque os scripts adicionados a documentos não rodam neles. Uma página ainda consegue ler a quantidade real de núcleos e a memória por um worker. Este é um conjunto pequeno de fontes, não uma proteção completa contra impressão digital. O cenário nativo `fingerprint-frames` verifica os quadros; ele foi executado somente no Windows.
+
+## Aplicação de uma mudança em páginas abertas
+
+A proteção contra impressão digital e a parte do escudo que age na página são scripts que a página recebe quando é carregada, com as exceções por site escritas neles.
+
+- **Windows:** o Spark registra um script com as duas para cada aba e guarda o identificador. Uma aba nova só começa a primeira navegação depois que o motor o registra. Ligar ou desligar o escudo ou a proteção de um site troca o script em todas as abas, então a próxima página carregada recebe as regras atuais. Mudar as proteções do site que está na tela recarrega a aba dele, que mantém o histórico; o que foi digitado na página se perde, como em qualquer recarga. O interruptor do escudo altera a página aberta sem recarregá-la; a parte de impressão digital vale a partir do próximo carregamento.
+- **Outras plataformas:** os scripts são adicionados na criação da aba. Mudar o escudo, o bloqueio de rastreadores ou a proteção contra impressão digital de um site recria as páginas, o que reinicia o estado e o histórico delas, e é recusado enquanto houver formulário editado, mídia ou download ativo. Esse caminho não foi executado no Linux.
+
+As outras opções do site (scripts, cookies, esquecer ao fechar) são lidas pelo código nativo e apenas recarregam a página. O cenário nativo `site-protection-open-tab` verifica a aba aberta; ele foi executado somente no Windows.
 
 ## Limpeza de links
 

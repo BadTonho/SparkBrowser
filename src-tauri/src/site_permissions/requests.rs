@@ -365,24 +365,40 @@ pub fn install_and_navigate(
                 core.add_NavigationStarting(&navigation, &mut registration)
                     .map_err(|e| e.to_string())?;
             }
-            app.state::<BrowserState>()
-                .surfaces()
-                .content_bootstrap()
-                .finish(&label, &token, |target| {
-                    let url = CoTaskMemPWSTR::from(target);
-                    unsafe { core.Navigate(*url.as_ref().as_pcwstr()) }.map_err(|e| e.to_string())
-                })?;
+            // The page protections come last: the first navigation waits until they are ready.
+            let (a, l, secret, view) = (app.clone(), label.clone(), token.clone(), core.clone());
+            crate::window::shield_policy::install_then(&app, &core, &label, &token, move || {
+                let started = a
+                    .state::<BrowserState>()
+                    .surfaces()
+                    .content_bootstrap()
+                    .finish(&l, &secret, |target| {
+                        let url = CoTaskMemPWSTR::from(target);
+                        unsafe { view.Navigate(*url.as_ref().as_pcwstr()) }
+                            .map_err(|e| e.to_string())
+                    });
+                if let Err(error) = started {
+                    report_initialization(&a, &error);
+                }
+            });
             Ok(())
         })();
-        if result.is_err() {
-            crate::error_log::ignored(crate::security::emit_shell(
-                &app,
-                "browser-error",
-                "Could not initialize native page permissions",
-            ));
+        if let Err(error) = result {
+            report_initialization(&app, &error);
         }
     })
     .map_err(|e| e.to_string())
+}
+
+fn report_initialization(app: &AppHandle, error: &str) {
+    crate::error_log::warn(&format!(
+        "Could not initialize native page permissions: {error}"
+    ));
+    crate::error_log::ignored(crate::security::emit_shell(
+        app,
+        "browser-error",
+        "Could not initialize native page permissions",
+    ));
 }
 
 pub(super) fn navigating(args: ICoreWebView2NavigationStartingEventArgs) -> bool {

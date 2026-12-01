@@ -35,6 +35,16 @@ pub struct SiteProtection {
     pub forget_on_close: bool,
 }
 
+impl SiteProtection {
+    /// Whether going to `next` changes the scripts that pages receive when they are loaded. The
+    /// other choices are read by the native filters at each request.
+    pub fn changes_page_scripts(&self, next: &Self) -> bool {
+        self.shields_up != next.shields_up
+            || self.block_trackers != next.block_trackers
+            || self.block_fingerprinting != next.block_fingerprinting
+    }
+}
+
 impl Default for SiteProtection {
     fn default() -> Self {
         Self {
@@ -206,6 +216,28 @@ mod tests {
         assert!(script.contains("if (disabled.has(host)) return;"));
         assert!(!script.contains("!host"));
         assert!(build_fingerprint_script(false, &map).is_empty());
+    }
+
+    #[test]
+    fn only_the_choices_carried_by_page_scripts_change_them() {
+        let base = SiteProtection::default();
+        for change in [
+            |p: &mut SiteProtection| p.shields_up = false,
+            |p: &mut SiteProtection| p.block_trackers = false,
+            |p: &mut SiteProtection| p.block_fingerprinting = false,
+        ] {
+            let mut next = base.clone();
+            change(&mut next);
+            assert!(base.changes_page_scripts(&next));
+            assert!(next.changes_page_scripts(&base));
+        }
+        let native_only = SiteProtection {
+            block_scripts: true,
+            cookie_policy: CookiePolicy::BlockAll,
+            forget_on_close: true,
+            ..base.clone()
+        };
+        assert!(!base.changes_page_scripts(&native_only));
     }
 
     #[test]

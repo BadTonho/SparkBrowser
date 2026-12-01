@@ -178,21 +178,6 @@ pub fn download_shield_enabled(
         .is_none_or(|url| site_is_protected(state, url))
 }
 
-/// Both possible document-created ordering sequences converge to the new policy.
-pub fn build_replacement_shield_script(enabled: bool, token: &str) -> String {
-    build_replacement_shield_script_with_exceptions(enabled, token, &[])
-}
-
-pub fn build_replacement_shield_script_with_exceptions(
-    enabled: bool,
-    token: &str,
-    exceptions: &[String],
-) -> String {
-    let encoded = serde_json::to_string(token).expect("token serializable");
-    let initialize = build_content_shield_script_with_exceptions(enabled, token, exceptions);
-    format!("if (typeof window.__sparkSetShieldPolicy === 'function') {{ window.__sparkSetShieldPolicy({encoded}, {enabled}); }} else {{ {initialize} }}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

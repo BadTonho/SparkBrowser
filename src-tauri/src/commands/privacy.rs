@@ -62,7 +62,31 @@ pub async fn set_site_protection(
         .lock()
         .map_err(|e| e.to_string())?
         .clone();
+    let previous = normalize_site_host(&url).map(|host| updated.get_for_host(&host));
     let host = updated.set_for_host(&url, protection.clone())?;
+    // These choices live in scripts that a page gets when it is loaded.
+    let page_scripts_change =
+        previous.is_none_or(|previous| previous.changes_page_scripts(&protection));
+    // Rebuilding the pages is how other platforms replace those scripts.
+    #[cfg(not(windows))]
+    if page_scripts_change
+        && state
+            .session()
+            .tabs()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .any(|tab| {
+                tab.activity.dirty_form
+                    || tab.activity.playing_media
+                    || tab.activity.picture_in_picture
+                    || tab.activity.downloading
+            })
+    {
+        return Err(
+            "Save edited forms and finish media/downloads before changing site protections".into(),
+        );
+    }
     let encoded = serde_json::to_string(&updated).map_err(|e| e.to_string())?;
     let shield = *state
         .policies()
@@ -75,13 +99,32 @@ pub async fn set_site_protection(
     crate::error_log::ignored(
         crate::window::shield_policy::apply_content_policy(&app, shield).await,
     );
-    // Reload the active tab if it matches this host so script/fingerprint/cookie/adblock policies apply right away.
+    // Windows replaced the scripts above, so reloading the page is enough there.
+    let rebuilt = !cfg!(windows) && page_scripts_change;
+    #[cfg(not(windows))]
+    if rebuilt {
+        if let Err(error) =
+            reset_content_webviews(&app, &state).and_then(|()| sync_all_webviews(&app, &state))
+        {
+            crate::error_log::warn(&format!(
+                "Site protections changed, but some pages could not be rebuilt: {error}"
+            ));
+            crate::error_log::ignored(crate::security::emit_shell(
+                &app,
+                "browser-error",
+                "Site protections were changed, but some pages could not be rebuilt",
+            ));
+        }
+        crate::state::publish::publish_tabs(&app, &state, crate::state::tab_model::MAIN_WINDOW_ID);
+    }
+    // Reload the active tab if it matches this host, so the new rules apply right away: the page
+    // gets the script registered above, and scripts, cookies and blocking follow the new choice.
     let active_tab_id = state.session().tabs().lock().ok().and_then(|tabs| {
         tabs.iter()
             .find(|t| t.is_active && normalize_site_host(&t.url).as_deref() == Some(host.as_str()))
             .map(|t| t.id.clone())
     });
-    if let Some(tab_id) = active_tab_id {
+    if let (false, Some(tab_id)) = (rebuilt, active_tab_id) {
         let label = crate::state::tab_model::webview_label_for_tab(&tab_id);
         if let Some(view) = app.get_webview(&label) {
             crate::error_log::ignored(view.reload());

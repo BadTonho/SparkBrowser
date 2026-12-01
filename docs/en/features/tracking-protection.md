@@ -16,9 +16,18 @@ Blocking requests is not enough on its own: an ad that is already blocked can le
 
 With the shield on, a script that runs before the page's own changes what a few common fingerprinting sources report: it adds slight noise to canvas and audio readings, names a generic graphics card in WebGL, and reports 4 processor cores and 8 GB of memory. A site exception turns it off.
 
-It applies to the page and to its frames, so a page cannot get the untouched functions from a frame it made. The site of an `about:blank`, `srcdoc` or `blob:` frame is the one of the page that made it. A frame whose site cannot be known (sandboxed without the same origin, or `data:`) is always protected, even inside an excepted site. A frame of another site follows its own site's setting. Changes to a site exception apply to tabs opened afterwards.
+It applies to the page and to its frames, so a page cannot get the untouched functions from a frame it made. The site of an `about:blank`, `srcdoc` or `blob:` frame is the one of the page that made it. A frame whose site cannot be known (sandboxed without the same origin, or `data:`) is always protected, even inside an excepted site. A frame of another site follows its own site's setting. A change applies to the open tab as described in [applying a change to open pages](#applying-a-change-to-open-pages).
 
 **Limit:** workers are not covered, because scripts added to documents do not run in them. A page can still read the real processor core count and memory from a worker. This is a small set of sources, not complete protection against fingerprinting. The `fingerprint-frames` native scenario checks the frames; it was run on Windows only.
+
+## Applying a change to open pages
+
+The fingerprinting protection and the page part of the shield are scripts that a page receives when it is loaded, with the site exceptions written into them.
+
+- **Windows:** Spark registers one script with both for each tab and keeps its id. A new tab starts its first navigation only after the engine has registered it. Turning the shield or a site protection on or off replaces the script in every tab, so the next page loaded gets the current rules. Changing the protections of the site on screen reloads its tab, which keeps its history; what was typed into the page is lost, as in any reload. The shield switch changes the live page without reloading it; its fingerprinting part follows from the next load.
+- **Other platforms:** the scripts are added when a tab is created. Changing a site's shields, tracker blocking or fingerprinting protection rebuilds the pages, which resets their state and history, and is refused while a form is edited or media or a download is active. This path has not been run on Linux.
+
+The other site choices (scripts, cookies, forget on close) are read by native code and only reload the page. The `site-protection-open-tab` native scenario checks the open tab; it was run on Windows only.
 
 ## Link cleaning
 

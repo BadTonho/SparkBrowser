@@ -4,9 +4,9 @@ use super::keyboard_bridge::install_workspace_shortcut_accelerator;
 use super::webview_manager::{
     create_internal_bridge_token, resolve_input_to_url_with_search_engine,
 };
-use crate::privacy::adblock_engine::{
-    build_content_shield_script_with_exceptions, should_block_url,
-};
+#[cfg(not(windows))]
+use crate::privacy::adblock_engine::build_content_shield_script_with_exceptions;
+use crate::privacy::adblock_engine::should_block_url;
 use crate::state::browser_state::{BrowserState, ViewportBounds};
 use crate::state::tab_model::webview_label_for_tab;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl};
@@ -145,13 +145,6 @@ pub(super) fn create_tab_webview(
             ),
             app.config().identifier == "org.spark.browser.native-tests",
         ))
-        .initialization_script(build_content_shield_script_with_exceptions(
-            shield_enabled,
-            &keyboard_bridge_token,
-            &crate::privacy::adblock_engine::effective_shield_exceptions(
-                &app.state::<BrowserState>(),
-            ),
-        ))
         .initialization_script(crate::privacy::tracking_parameters::click_script(
             &*app
                 .state::<BrowserState>()
@@ -168,16 +161,29 @@ pub(super) fn create_tab_webview(
                 .gpc_settings()
                 .lock()
                 .map_err(|e| e.to_string())?,
-        ))
-        .initialization_script_for_all_frames(crate::privacy::site_protections::build_fingerprint_script(
-            shield_enabled,
-            &*app
-                .state::<BrowserState>()
-                .policies()
-                .site_protections()
-                .lock()
-                .map_err(|e| e.to_string())?,
         ));
+
+    // On Windows these two are registered by `shield_policy`, which can replace them later.
+    #[cfg(not(windows))]
+    let webview_builder = webview_builder
+        .initialization_script(build_content_shield_script_with_exceptions(
+            shield_enabled,
+            &keyboard_bridge_token,
+            &crate::privacy::adblock_engine::effective_shield_exceptions(
+                &app.state::<BrowserState>(),
+            ),
+        ))
+        .initialization_script_for_all_frames(
+            crate::privacy::site_protections::build_fingerprint_script(
+                shield_enabled,
+                &*app
+                    .state::<BrowserState>()
+                    .policies()
+                    .site_protections()
+                    .lock()
+                    .map_err(|e| e.to_string())?,
+            ),
+        );
 
     #[cfg(windows)]
     let webview_builder = webview_builder.initialization_script_for_all_frames(
