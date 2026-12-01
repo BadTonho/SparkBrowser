@@ -3,6 +3,7 @@
 ## New features
 
 - Added buttons on the right side of download items to open the downloaded file, open its file location and copy the download link.
+- Added the Microwave animated wallpaper option, showing food (bowl, pizza or popcorn) rotating on the turntable inside a warm-lit microwave with rising steam and door mesh controls.
 
 ## Improvements
 

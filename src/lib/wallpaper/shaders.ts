@@ -481,6 +481,216 @@ float lookValue(vec2 uv) {
 }
 `;
 
+/** Microwave: view from inside a warm-lit microwave as food rotates on the glass turntable, with rising
+ *  steam and the perforated door screen. p0 food (0 bowl, 1 pizza, 2 popcorn), p1 plate size, p2 steam,
+ *  p3 interior light, p4 door mesh. Positive phase turns the turntable clockwise. */
+const MICROWAVE = `
+float mwBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+float mwCyl(vec3 p, float r, float h) {
+  vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+float mwTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
+float mwSmin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// Returns vec2(distance, materialId): 1 = cavity, 2 = glass turntable, 3 = ceramic/crust, 4 = food/topping.
+vec2 mwMap(vec3 p, float angle) {
+  // Microwave cavity interior (inverted box).
+  float cavity = -mwBox(p - vec3(0.0, 0.16, 0.1), vec3(1.32, 0.62, 1.25));
+  vec2 res = vec2(cavity, 1.0);
+
+  // Rotating local space on the turntable.
+  float s = max(u_p1, 0.5);
+  vec3 q = p - vec3(0.0, -0.37, -0.05);
+  q.xz = rotation(angle) * q.xz;
+  vec3 qs = q / s;
+
+  // Glass turntable plate with raised rim.
+  float plateBase = mwCyl(qs - vec3(0.0, 0.015, 0.0), 0.66, 0.018);
+  float plateRim = mwTorus(qs - vec3(0.0, 0.032, 0.0), vec2(0.64, 0.022));
+  float plate = mwSmin(plateBase, plateRim, 0.02) * s;
+  if (plate < res.x) res = vec2(plate, 2.0);
+
+  if (u_p0 < 0.5) {
+    // 0: Steaming ceramic bowl of soup/ramen with floating garnish.
+    float h = clamp((qs.y - 0.03) / 0.28, 0.0, 1.0);
+    float outerR = mix(0.24, 0.42, sqrt(h));
+    float bowlOuter = max(length(qs.xz) - outerR, max(0.03 - qs.y, qs.y - 0.31));
+    float bowlInner = length(qs.xz) - (outerR - 0.035);
+    float bowl = max(bowlOuter, -max(bowlInner, 0.09 - qs.y));
+    float rim = mwTorus(qs - vec3(0.0, 0.31, 0.0), vec2(0.405, 0.02));
+    bowl = mwSmin(bowl, rim, 0.015) * s;
+    if (bowl < res.x) res = vec2(bowl, 3.0);
+
+    // Soup surface + floating dumplings/chunks rotating inside.
+    float ripple = sin(length(qs.xz) * 26.0 - u_clock * 2.2) * 0.004;
+    float soup = max(length(qs.xz) - 0.365, abs(qs.y - (0.245 + ripple)) - 0.012);
+    float chunk1 = length(qs - vec3(0.14, 0.255, 0.08)) - 0.055;
+    float chunk2 = length(qs - vec3(-0.12, 0.25, -0.11)) - 0.05;
+    float chunk3 = length(qs - vec3(0.03, 0.255, -0.15)) - 0.042;
+    float chunk4 = length(qs - vec3(-0.16, 0.25, 0.12)) - 0.045;
+    float food = min(soup, min(min(chunk1, chunk2), min(chunk3, chunk4))) * s;
+    if (food < res.x) res = vec2(food, 4.0);
+  } else if (u_p0 < 1.5) {
+    // 1: Round pizza with puffy crust and pepperoni slices.
+    float crust = mwTorus(qs - vec3(0.0, 0.075, 0.0), vec2(0.46, 0.048)) * s;
+    float body = mwCyl(qs - vec3(0.0, 0.06, 0.0), 0.46, 0.026) * s;
+    float pizzaBase = mwSmin(crust, body, 0.025);
+    if (pizzaBase < res.x) res = vec2(pizzaBase, 3.0);
+
+    // Pepperoni discs arranged around the pizza.
+    float peps = 1e5;
+    for (int i = 0; i < 6; i++) {
+      float a = float(i) * 1.0472 + 0.3;
+      vec2 c = vec2(cos(a), sin(a)) * 0.25;
+      peps = min(peps, mwCyl(qs - vec3(c.x, 0.092, c.y), 0.072, 0.01));
+    }
+    peps = min(peps, mwCyl(qs - vec3(0.02, 0.093, -0.01), 0.075, 0.01)) * s;
+    if (peps < res.x) res = vec2(peps, 4.0);
+  } else {
+    // 2: Puffed popcorn bowl with bumpy kernels mounded on top.
+    float cup = mwCyl(qs - vec3(0.0, 0.14, 0.0), mix(0.22, 0.34, clamp(qs.y / 0.26, 0.0, 1.0)), 0.11) * s;
+    if (cup < res.x) res = vec2(cup, 3.0);
+
+    float mound = 1e5;
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i);
+      float a = fi * 2.39996;
+      float r = i == 0 ? 0.0 : 0.12 + 0.09 * fract(fi * 0.37);
+      float y = i == 0 ? 0.34 : 0.25 + 0.07 * fract(fi * 0.61);
+      float pop = 0.012 * pow(max(0.0, sin(u_clock * 3.5 + fi * 4.1)), 14.0);
+      vec3 c = vec3(cos(a) * r, y + pop, sin(a) * r);
+      float k = length(qs - c) - (0.088 + 0.018 * sin(qs.x * 22.0 + fi) * cos(qs.z * 22.0));
+      mound = mwSmin(mound, k, 0.03);
+    }
+    mound *= s;
+    if (mound < res.x) res = vec2(mound, 4.0);
+  }
+  return res;
+}
+
+vec3 mwNormal(vec3 p, float angle) {
+  vec2 e = vec2(0.0025, 0.0);
+  return normalize(vec3(
+    mwMap(p + e.xyy, angle).x - mwMap(p - e.xyy, angle).x,
+    mwMap(p + e.yxy, angle).x - mwMap(p - e.yxy, angle).x,
+    mwMap(p + e.yyx, angle).x - mwMap(p - e.yyx, angle).x
+  ));
+}
+
+float lookValue(vec2 uv) {
+  float angle = -u_phase * 1.15;
+  vec3 ro = vec3(0.0, 0.28, 1.32);
+  vec3 target = vec3(0.0, -0.14, -0.05);
+  vec3 fwd = normalize(target - ro);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd * 1.45 + right * uv.x + up * uv.y);
+
+  float t = 0.0;
+  float mat = 1.0;
+  for (int i = 0; i < 48; i++) {
+    vec2 h = mwMap(ro + rd * t, angle);
+    mat = h.y;
+    if (h.x < 0.002 || t > 3.6) break;
+    t += h.x * 0.88;
+  }
+
+  vec3 p = ro + rd * t;
+  vec3 n = mwNormal(p, angle);
+  vec3 lightPos = vec3(0.82, 0.62, 0.25);
+  vec3 toLight = lightPos - p;
+  float lightDist = length(toLight);
+  vec3 ldir = toLight / max(lightDist, 0.001);
+  float flicker = 1.0 + 0.012 * sin(u_clock * 31.0) + 0.008 * sin(u_clock * 13.7);
+  float atten = u_p3 * flicker / (0.65 + lightDist * lightDist * 0.55);
+
+  // Soft shadow toward the interior lamp.
+  float sh = 1.0;
+  float st = 0.03;
+  for (int i = 0; i < 14; i++) {
+    float d = mwMap(p + ldir * st, angle).x;
+    sh = min(sh, clamp(6.0 * d / st, 0.0, 1.0));
+    st += clamp(d, 0.03, 0.18);
+    if (sh < 0.05 || st > lightDist) break;
+  }
+
+  float diff = max(dot(n, ldir), 0.0) * (0.35 + 0.65 * sh);
+  vec3 hvec = normalize(ldir - rd);
+  float spec = pow(max(dot(n, hvec), 0.0), mat == 2.0 ? 48.0 : mat == 3.0 ? 28.0 : 14.0);
+  float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+
+  float value = 0.0;
+  if (mat < 1.5) {
+    // Cavity interior walls with soft brushed grain and side vent slots.
+    float wallShade = 0.10 + diff * 0.44 * atten + spec * 0.14 * atten;
+    // Contact shadow under the turntable on the cavity floor.
+    float floorShadow = 1.0 - 0.55 * smoothstep(-0.35, -0.46, p.y) * smoothstep(0.76 * u_p1, 0.25 * u_p1, length(p.xz - vec2(0.0, -0.05)));
+    wallShade *= floorShadow;
+    // Ventilation slots on the right wall.
+    if (p.x > 1.24 && abs(p.z + 0.2) < 0.34 && abs(p.y - 0.18) < 0.22) {
+      float slot = smoothstep(0.018, 0.008, abs(fract(p.y * 16.0) - 0.5));
+      wallShade *= mix(1.0, 0.35, slot);
+    }
+    // Glowing interior lamp housing on the upper right.
+    float lampGlow = exp(-length(p - lightPos) * 2.8) * 0.72 * u_p3 * flicker;
+    value = wallShade + lampGlow;
+  } else if (mat < 2.5) {
+    // Glass turntable with subtle radial ribs that visibly rotate.
+    vec2 rp = rotation(angle) * (p.xz - vec2(0.0, -0.05));
+    float ribs = 0.5 + 0.5 * sin(atan(rp.y, rp.x) * 18.0);
+    float ring = smoothstep(0.04, 0.0, abs(length(rp) - 0.52 * u_p1));
+    value = 0.22 + diff * 0.42 * atten + spec * 0.75 * atten + rim * 0.26 + ribs * 0.06 + ring * 0.12;
+  } else if (mat < 3.5) {
+    // Ceramic bowl / pizza crust / popcorn cup.
+    vec2 rp = rotation(angle) * (p.xz - vec2(0.0, -0.05));
+    float grain = fbm(rp * 8.0, 0.4) * 0.10;
+    float stripes = u_p0 >= 1.5 ? smoothstep(0.45, 0.55, sin(atan(rp.y, rp.x) * 10.0)) * 0.14 : 0.0;
+    value = 0.26 + diff * 0.54 * atten + spec * 0.48 * atten + rim * 0.18 + grain + stripes;
+  } else {
+    // Food surface / toppings with organic heat texture.
+    vec2 rp = rotation(angle) * (p.xz - vec2(0.0, -0.05));
+    float tex = fbm(rp * 11.0 + vec2(0.0, u_clock * 0.08), 0.7);
+    value = 0.22 + diff * 0.62 * atten + spec * 0.32 * atten + tex * 0.22 + rim * 0.14;
+  }
+
+  // Rising hot steam curling above the food.
+  if (u_p2 > 0.001) {
+    vec2 sp = vec2(uv.x * 3.4, uv.y * 2.4 - u_clock * 0.42);
+    float wisp = fbm(sp + vec2(fbm(sp * 1.3 + 2.1, 0.5) * 0.7, 0.0), 0.6);
+    float plume = smoothstep(0.48, 0.82, wisp);
+    float mask = exp(-uv.x * uv.x * 7.5) * smoothstep(-0.18, 0.08, uv.y) * smoothstep(0.55, 0.12, uv.y);
+    value += plume * mask * 0.34 * u_p2 * (0.45 + 0.55 * clamp(u_p3, 0.2, 1.5));
+  }
+
+  // Subtle curved glass reflection across the microwave door.
+  float glassSheen = smoothstep(0.16, 0.0, abs(uv.x - uv.y * 0.75 + 0.35)) * 0.06;
+  value += glassSheen;
+
+  // Classic perforated microwave door mesh overlay.
+  if (u_p4 > 0.001) {
+    float cells = 64.0;
+    vec2 g = uv * cells;
+    g.x += mod(floor(g.y), 2.0) * 0.5;
+    vec2 f = fract(g) - 0.5;
+    float hole = smoothstep(0.36, 0.22, length(f));
+    float meshMask = mix(0.48, 1.0, hole);
+    value *= mix(1.0, meshMask, clamp(u_p4 * 0.55, 0.0, 0.85));
+  }
+
+  return clamp(value, 0.0, 1.0);
+}
+`;
+
 const POST = `
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float bayer2(float x, float y) { return 2.0 * x + 3.0 * y - 4.0 * x * y; }
@@ -536,7 +746,7 @@ void main() {
 
 const BODIES: Record<string, string> = {
   nebula: NEBULA, space: SPACE, galaxy: GALAXY, ocean: OCEAN, sunset: SUNSET, blackhole: BLACKHOLE,
-  blizzard: BLIZZARD, rain: RAIN, ripples: RIPPLES,
+  blizzard: BLIZZARD, rain: RAIN, ripples: RIPPLES, microwave: MICROWAVE,
 };
 
 /** The whole fragment shader of a look (an unknown id gives Nebula). */

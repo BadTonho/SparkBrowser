@@ -19,7 +19,7 @@ function load(path) {
 const color = load('src/lib/wallpaper/color.ts');
 const params = load('src/lib/wallpaper/params.ts');
 const looks = load('src/lib/wallpaper/looks.ts');
-const LOOK_IDS = ['nebula', 'space', 'galaxy', 'ocean', 'sunset', 'blackhole', 'blizzard', 'rain', 'ripples'];
+const LOOK_IDS = ['nebula', 'space', 'galaxy', 'ocean', 'sunset', 'blackhole', 'blizzard', 'rain', 'ripples', 'microwave'];
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} is not close to ${b}`);
 const plain = value => JSON.parse(JSON.stringify(value));
 

@@ -3,6 +3,7 @@
 ## Novas funcionalidades
 
 - Adicionados botões à direita dos itens nos downloads para abrir o arquivo baixado, abrir o local do arquivo e copiar o link de download.
+- Adicionada a opção de papel de parede animado Micro-ondas, mostrando comida (tigela, pizza ou pipoca) girando no prato dentro de um micro-ondas iluminado, com controles de vapor, luz interna e grade da porta.
 
 ## Melhorias
 

@@ -138,7 +138,7 @@ test('the engine names every animated look and gives the colors each one starts 
   const window = {};
   runInNewContext(readFileSync(OUTPUT, 'utf8'), { window });
   const looks = window.__sparkNebula.looks();
-  assert.equal(looks.length, 9);
+  assert.equal(looks.length, 10);
   assert.ok(looks.every(look => look.id && look.name.en && look.name.pt));
   const ocean = window.__sparkNebula.lookParams('ocean'), galaxy = window.__sparkNebula.lookParams('galaxy');
   assert.notDeepEqual([...ocean.colors], [...galaxy.colors]);

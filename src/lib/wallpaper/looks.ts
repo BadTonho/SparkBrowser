@@ -160,6 +160,26 @@ export const LOOKS: LookDef[] = [
       slider("motion", "drift", "Reflection drift", "Deriva do reflexo", 0, 3, 0.01, 2, 1),
     ],
   },
+  {
+    id: "microwave", name: { en: "Microwave", pt: "Micro-ondas" }, speed: "speed", direction: "direction",
+    palette: palette(["#0a0603", "#24160a", "#6b3c10", "#c97b22", "#f5c56b", "#fff6dc", "#1a0e06", "#3d220a"], 0.08, 0.12),
+    controls: [
+      {
+        type: "choice", key: "food", group: "shape", label: { en: "Food", pt: "Comida" }, default: 0,
+        options: [
+          { value: 0, label: { en: "Bowl", pt: "Tigela" } },
+          { value: 1, label: { en: "Pizza", pt: "Pizza" } },
+          { value: 2, label: { en: "Popcorn", pt: "Pipoca" } },
+        ],
+      },
+      slider("shape", "size", "Plate size", "Tamanho do prato", 0.65, 1.45, 0.01, 2, 1),
+      slider("shape", "steam", "Steam", "Vapor", 0, 2, 0.01, 2, 1),
+      slider("shape", "lamp", "Interior light", "Luz interna", 0.3, 2, 0.01, 2, 1.1),
+      slider("shape", "mesh", "Door mesh", "Grade da porta", 0, 1.5, 0.01, 2, 0.7),
+      slider("motion", "speed", "Rotation speed", "Velocidade de rotação", 0, 2, 0.005, 3, 0.45),
+      direction({ en: "Clockwise", pt: "Horário" }, { en: "Counterclockwise", pt: "Anti-horário" }),
+    ],
+  },
 ];
 
 export const lookById = (id: unknown): LookDef => LOOKS.find(look => look.id === id) ?? LOOKS[0];
