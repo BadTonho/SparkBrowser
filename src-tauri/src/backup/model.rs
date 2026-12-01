@@ -247,19 +247,6 @@ impl RestoreGroup {
         Self::Settings,
         Self::Shortcuts,
     ];
-    /// Groups synced by default: the password vault stays opt-in.
-    pub const DEFAULT_SYNC: [Self; 10] = [
-        Self::Workspaces,
-        Self::Bookmarks,
-        Self::Sessions,
-        Self::Notes,
-        Self::SiteSearch,
-        Self::Privacy,
-        Self::History,
-        Self::Extensions,
-        Self::Settings,
-        Self::Shortcuts,
-    ];
     pub const DATA: [Self; 9] = [
         Self::Workspaces,
         Self::Bookmarks,

@@ -4,7 +4,7 @@
 
 - Adicionados botões à direita dos itens nos downloads para abrir o arquivo baixado, abrir o local do arquivo e copiar o link de download.
 - Adicionada a opção de papel de parede animado Micro-ondas, mostrando comida (tigela, pizza ou pipoca) girando no prato dentro de um micro-ondas iluminado, com controles de vapor, luz interna e grade da porta.
-- Backup expandido (formato v8) para incluir configurações completas de aparência, presets de papel de parede, regras de privacidade por site, histórico recente (últimos 90 dias, até 5.000 entradas), extensões instaladas (reinstalando automaticamente as da Chrome Web Store ao restaurar) e o cofre de senhas criptografado (opcional, mantendo todos os registros sempre cifrados com Argon2id + AES-256-GCM).
+- Backup expandido (formato v8) para incluir configurações completas de aparência, presets de papel de parede, regras de privacidade por site, histórico recente (últimos 90 dias, até 5.000 entradas), extensões instaladas (reinstalando automaticamente as da Chrome Web Store ao restaurar) e o cofre de senhas criptografado (ativado por padrão, mantendo todos os registros sempre cifrados com Argon2id + AES-256-GCM).
 
 ## Melhorias
 
@@ -18,3 +18,4 @@
 - No Windows, corrigido o problema em que ligar ou desligar o escudo, o bloqueio de rastreadores ou a proteção contra impressão digital de um site não valia por completo numa aba já aberta.
 - Corrigido o problema em que mudar a proteção de um site descartava o que estava em outras abas, como um texto digitado em um formulário, na próxima troca de aba.
 - Corrigido o problema que impedia arrastar a janela pelas áreas vazias da barra lateral vertical quando a barra de pesquisa está posicionada nela.
+- Corrigido o problema em que os painéis abertos de configuração de Sincronização e GitHub em Dados e backup deixavam vazar o texto dos cartões atrás deles nos modos Vidro e Vidro Líquido.

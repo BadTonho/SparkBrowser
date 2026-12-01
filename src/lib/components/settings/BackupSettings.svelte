@@ -855,7 +855,7 @@
   .sync-icon.github { color: var(--text-primary); }
   .sync-panel { position: absolute; top: 0; left: 0; width: 100%; display: block; box-sizing: border-box; height: var(--sync-closed-height); padding: 16px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-glass, rgba(255,255,255,.025)); interpolate-size: allow-keywords; transition: width 0.28s ease, height 0.28s ease, background-color 0.28s ease, box-shadow 0.28s ease; }
   /* Open: grows to the right and down from where the card is, within the width of the category. */
-  .sync-panel[open] { width: min(580px, 100cqw); z-index: 30; height: auto; max-height: min(640px, 80vh); overflow-y: auto; background: var(--bg-permission-popover, #1c1c1c); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55); }
+  .sync-panel[open] { width: min(580px, 100cqw); z-index: 30; height: auto; max-height: min(640px, 80vh); overflow-y: auto; background: var(--suggestions-surface-bg, var(--bg-permission-popover, #1c1c1c)); backdrop-filter: var(--modal-surface-filter, blur(20px)); -webkit-backdrop-filter: var(--modal-surface-filter, blur(20px)); border-color: var(--window-surface-edge, var(--border-subtle)); box-shadow: var(--modal-surface-shadow, 0 24px 64px rgba(0, 0, 0, 0.55)); }
   /* Keeps the content visible while the panel shrinks back (Chromium/WebView2; elsewhere it just snaps). */
   .sync-panel::details-content { transition: content-visibility 0.28s allow-discrete; }
   @media (prefers-reduced-motion: reduce) { .sync-panel, .sync-panel::details-content, .sync-icon { transition: none; } }

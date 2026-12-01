@@ -80,7 +80,7 @@ export const backupBusy = writable(false);
 export const backupError = writable("");
 export const backupPreview = writable<BackupPreview | null>(null);
 export const backupResult = writable<BackupImportResult | null>(null);
-export const DEFAULT_RESTORE_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions"];
+export const DEFAULT_RESTORE_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault"];
 export const restoreOptions = writable<RestoreOptions>({ groups: [...DEFAULT_RESTORE_GROUPS], mode: "merge" });
 export const backupExported = writable(false);
 export const bookmarkExportResult = writable<BookmarkExportResult | null>(null);
@@ -91,7 +91,7 @@ export const backupSyncState = writable<SyncStateSnapshot>({
   connected_account: null,
   last_synced_at: null,
   last_error: null,
-  options: { interval: "auto", paused_until: null, pull_on_start: false, groups: ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "settings", "shortcuts"] },
+  options: { interval: "auto", paused_until: null, pull_on_start: false, groups: ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault", "settings", "shortcuts"] },
   this_device: "",
   last_device: null,
 });
