@@ -194,8 +194,9 @@
 {/snippet}
 
 {#if inSidebar || !$isZenMode}
-  <header class="titlebar" class:in-sidebar={inSidebar} class:browser-bar-surface={!inSidebar} class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={$tabLayout === "vertical" || splitHorizontal ? "" : undefined} use:focusShellOnDrag>
-    <div class="titlebar-left">
+  {@const dragRegion = $tabLayout === "vertical" || splitHorizontal ? "" : undefined}
+  <header class="titlebar" class:in-sidebar={inSidebar} class:browser-bar-surface={!inSidebar} class:split-horizontal={splitHorizontal} class:responsive-compact={responsiveCompact} class:density-compact={$compactToolbar} class:wide-address-bar={$wideAddressBar} data-tauri-drag-region={dragRegion} use:focusShellOnDrag>
+    <div class="titlebar-left" data-tauri-drag-region={dragRegion}>
       {#if $tabLayout === "horizontal"}
         <!-- Horizontal tabs have no split buttons in their list, so the toggle sits in the corner. -->
         <button
@@ -228,14 +229,14 @@
 
       {#if $tabLayout === "vertical"}
         <div class="brand" data-tauri-drag-region>
-          <span class="brand-dot"></span>
+          <span class="brand-dot" data-tauri-drag-region></span>
           <span class="brand-name" data-tauri-drag-region>Spark</span>
           {#if activeWs}
             <!-- The sidebar has no room for the name, which would be cut: the icon alone, named on hover. -->
             {#if inSidebar}
-              <span class="ws-badge" role="img" aria-label={activeWs.name} title={activeWs.name}><AppIcon name={activeWs.icon} /></span>
+              <span class="ws-badge" role="img" aria-label={activeWs.name} title={activeWs.name} data-tauri-drag-region><AppIcon name={activeWs.icon} /></span>
             {:else}
-              <span class="ws-badge"><AppIcon name={activeWs.icon} /> {activeWs.name}</span>
+              <span class="ws-badge" data-tauri-drag-region><AppIcon name={activeWs.icon} /> {activeWs.name}</span>
             {/if}
           {/if}
         </div>
@@ -247,7 +248,7 @@
     </div>
 
     <!-- Centered Omnibox / Search & URL Bar with Navigation Controls to the left -->
-    <div class="titlebar-center">
+    <div class="titlebar-center" data-tauri-drag-region={dragRegion}>
       <div class="nav-controls">
         <button
           class="nav-btn"
@@ -322,7 +323,7 @@
         </button>
       </div>
       {#if inSidebar}
-        <div class="omnibox-page-actions">
+        <div class="omnibox-page-actions" data-tauri-drag-region={dragRegion}>
           {@render pageActions()}
         </div>
       {/if}

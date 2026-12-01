@@ -4,6 +4,7 @@
   import WorkspaceSwitcher from "../workspaces/WorkspaceSwitcher.svelte";
   import TabList from "../tabs/TabList.svelte";
   import Titlebar from "../titlebar/Titlebar.svelte";
+  import { focusShellOnDrag } from "../../actions/focusShellOnDrag";
   import { toolbarInSidebar } from "../../stores/toolbarLocationStore";
   import "./sidebar-toolbar.css";
   import NowPlaying from "./NowPlaying.svelte";
@@ -32,8 +33,10 @@
 <aside
   class="sidebar browser-bar-surface"
   style="width: {Math.max(0, $sidebarWidth)}px; opacity: {Math.min(1, $sidebarWidth / 180)};"
+  data-tauri-drag-region={$toolbarInSidebar ? "" : undefined}
+  use:focusShellOnDrag
 >
-  <div class="sidebar-inner">
+  <div class="sidebar-inner" data-tauri-drag-region={$toolbarInSidebar ? "" : undefined}>
     <!-- Address bar, navigation, action buttons and window controls, when they are not at the top. -->
     {#if $toolbarInSidebar}<Titlebar placement="sidebar" />{/if}
 

@@ -15,3 +15,4 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
 | Open file, open file location and copy link buttons in the Downloads list | ⬜ | ⬜ | — | — |
 | Microwave animated wallpaper | ⬜ | ⬜ | — | — |
+| Dragging the window from the vertical sidebar when the toolbar is inside it | ⬜ | ⬜ | — | — |

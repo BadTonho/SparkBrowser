@@ -147,7 +147,9 @@ test('there is one address bar, in the top bar or in the sidebar', () => {
   assert.match(titlebar, /<TitlebarActions wrap=\{inSidebar\} \/>/);
   assert.match(titlebar, /<WindowControls snapOnHover=\{!inSidebar\} \/>/);
   assert.match(titlebar, /\{#if !inSidebar\}\{@render pageActions\(\)\}\{\/if\}/);
-  assert.match(titlebar, /\{#if inSidebar\}\s*<div class="omnibox-page-actions">\s*\{@render pageActions\(\)\}\s*<\/div>\s*\{\/if\}/);
+  assert.match(titlebar, /\{#if inSidebar\}\s*<div class="omnibox-page-actions"[^>]*>\s*\{@render pageActions\(\)\}\s*<\/div>\s*\{\/if\}/);
+  assert.match(titlebar, /<div class="titlebar-left" data-tauri-drag-region=\{dragRegion\}>/);
+  assert.match(read('src/lib/components/sidebar/Sidebar.svelte'), /<div class="sidebar-inner" data-tauri-drag-region=\{\$toolbarInSidebar \? "" : undefined\}>/);
   assert.match(read('src/lib/components/sidebar/sidebar-toolbar.css'), /\.omnibox-page-actions\s*\{/);
   // Notices would be hidden behind the page without the top bar.
   assert.match(app, /toolbar-in-sidebar > :global\(\[data-shell-notice\]\) \{ position:static/);

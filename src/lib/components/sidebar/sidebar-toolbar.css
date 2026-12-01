@@ -19,6 +19,7 @@
 .sidebar .titlebar.in-sidebar .titlebar-left { grid-area: left; min-width: 0; gap: 6px; overflow: hidden; }
 .sidebar .titlebar.in-sidebar .brand { min-width: 0; overflow: hidden; white-space: nowrap; }
 .sidebar .titlebar.in-sidebar .ws-badge { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
+.sidebar .titlebar.in-sidebar .ws-badge svg { pointer-events: none; }
 .sidebar .titlebar.in-sidebar .titlebar-controls { display: contents; }
 .sidebar .titlebar.in-sidebar .window-controls { grid-area: window; gap: 0; }
 .sidebar .titlebar.in-sidebar .divider { display: none; }
