@@ -2,7 +2,7 @@
 
 [English](../../en/roadmap/independent-adblock-updates.md)
 
-Situação: ideia em estudo, registrada em 1º de dezembro de 2026. Só a etapa 1 da [ordem sugerida](#ordem-sugerida) está implementada.
+Situação: ideia em estudo, registrada em 1º de dezembro de 2026. Na [ordem sugerida](#ordem-sugerida), a etapa 1 está implementada e o estudo da etapa 2 está feito.
 
 Objetivo: corrigir o bloqueio de anúncios mais rápido do que o Spark é lançado. O motor vai junto com o app; as regras devem poder ser baixadas a qualquer momento.
 
@@ -96,7 +96,7 @@ Arquivos baixados e lidos em 1º de dezembro de 2026. As contagens são aproxima
 Revista em 1º de dezembro de 2026, depois da análise acima: o estudo dos scriptlets agora vem antes das listas do Brave.
 
 1. **Melhorar a atualização atual (feito):** uma tentativa com falha é repetida após 5 minutos, 15 minutos, 1 hora e depois a cada 4 horas, e cada lista é atualizada separadamente, então uma fonte fora do ar não segura mais as outras. Veja [proteções contra rastreamento](../features/tracking-protection.md).
-2. **Estudar se scriptlets são viáveis (próxima),** antes de escrever o recurso. O estudo precisa responder:
+2. **Estudar se scriptlets são viáveis (feito),** antes de escrever o recurso. Veja o [estudo e os resultados](scriptlet-feasibility.md): viável com o motor até onde foi testado, faltando a decisão sobre a licença e um protótipo da injeção (próximo). As perguntas foram:
    - de onde vem o código de cada scriptlet e qual é a licença, principalmente porque o uBlock Origin é GPL;
    - se a versão do `adblock-rust` em uso entende essas regras, inclusive as `trusted-*`;
    - se dá para injetar os scripts antes dos da página, no Windows e no Linux. O caso difícil é preparar o script certo para cada site a cada navegação;
