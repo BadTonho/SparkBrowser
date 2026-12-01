@@ -22,9 +22,14 @@ export async function checkPrivacy(context) {
   const expanded = value => until(() => script('return document.querySelector("[data-testid=open-privacy]").getAttribute("aria-expanded")===arguments[0]', String(value)), 'privacy expanded ' + value);
   const open = async () => { await click('[data-testid=open-privacy]'); await expanded(true); };
   const inside = action => withWebview('/privacy-popover.html', async () => {
-    await until(() => script('return !document.querySelector("#privacy-popover").hidden'), 'privacy native panel');
+    // The controls of the site arrive after the panel, so it is ready when their rows show.
+    await until(() => script('return !document.querySelector("#privacy-popover").hidden && !document.querySelector("#row-scripts").hidden'), 'privacy native panel with the controls of the site');
     return action();
   });
+  const siteUrl = fixture.origin + '/page/privacy';
+  const site = async () => (await invoke('get_site_protection', { url: siteUrl })).protection;
+  const globalShield = async () => (await invoke('get_privacy_stats')).shield_enabled;
+  assert.equal((await site()).blockTrackers, true, 'the site starts protected');
   await open();
   console.log('Privacy: popup opened');
   assert.equal((await invoke('get_privacy_stats')).shield_enabled, stats.shield_enabled, 'opening does not toggle');
@@ -32,7 +37,7 @@ export async function checkPrivacy(context) {
   await inside(async () => {
     await context.screenshot('privacy-popover');
     const r = await script('const r=document.querySelector("#privacy-popover").getBoundingClientRect();return {width:r.width,right:r.right,top:r.top}');
-    assert.equal(r.width, 300); assert.ok(Math.abs(r.right - anchor.right) < 2); assert.ok(Math.abs(r.top - anchor.bottom - 6) < 2);
+    assert.equal(r.width, 348); assert.ok(Math.abs(r.right - anchor.right) < 2); assert.ok(Math.abs(r.top - anchor.bottom - 6) < 2);
     const checkbox = await request('POST', `/session/${sessionId()}/element`, { using: 'css selector', value: '#auto-skip' });
     await request('POST', `/session/${sessionId()}/element/${checkbox['element-6066-11e4-a52e-4f735466cecf']}/value`, { text: ' ', value: [' '] });
   });
@@ -53,24 +58,37 @@ export async function checkPrivacy(context) {
   await inside(() => script('location.href="spark-internal://privacy-popover/auto-skip?token=invalid&sequence=999&value=false"'));
   await wait(100);
   assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true, 'unauthenticated popup action rejected');
+  // Using the panel and the global switches leaves the page and what was typed in it alone.
+  assert.equal(fixture.loads.get('privacy'), 1); assert.equal(fixture.reports.get('privacy').hiddenCount, hidden);
+  assert.equal(fixture.reports.get('privacy').value, 'artificial-test-draft');
+  // Changing the protection of the site reloads its page once, so the new rules apply to it.
   await inside(() => script('document.querySelector("#adblock").click()'));
-  await until(async () => (await invoke('get_privacy_stats')).shield_enabled !== stats.shield_enabled, 'shield toggled');
+  await until(async () => !(await site()).blockTrackers, 'tracker blocking turned off for the site');
+  await until(() => fixture.loads.get('privacy') === 2, 'the site reloads with its new protection');
+  assert.equal(await globalShield(), stats.shield_enabled, 'the switch of a site leaves the global shield alone');
   assert.equal((await invoke('get_privacy_stats')).auto_skip_ads_enabled, true);
   await inside(() => script('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))'));
   await expanded(false);
   await until(() => script('return document.activeElement?.matches("[data-testid=open-privacy]")'), 'privacy returns focus');
-  assert.equal(fixture.loads.get('privacy'), 1); assert.equal(fixture.reports.get('privacy').hiddenCount, hidden);
+  assert.equal(fixture.loads.get('privacy'), 2, 'one change, one reload');
   assert.equal((await invoke('get_tabs')).tabs.find(t => t.id === a.id).navigation.can_go_back, true);
-  assert.equal(fixture.reports.get('privacy').value, 'artificial-test-draft');
-  await invoke('toggle_adblock_shield');
+  await invoke('set_site_protection', { url: siteUrl, protection: { ...(await site()), blockTrackers: true } });
+  await until(() => fixture.loads.get('privacy') === 3, 'restoring the protection reloads the site too');
+  // From here on, panels, layouts and splits must not reload it again.
+  const loads = fixture.loads.get('privacy');
 
   for (const reason of ['outside', 'trigger']) {
     await open();
     await inside(() => script('const r=document.querySelector("#privacy-popover").getBoundingClientRect();document.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,clientX:arguments[0]?arguments[1]-10:2,clientY:arguments[0]?arguments[2]-10:300}));', reason === 'trigger', anchor.right, anchor.bottom));
     await expanded(false);
   }
+  // Tab leaves the panel only from its last control, the global settings button at the foot.
   await open();
-  await inside(() => script('document.querySelector("#auto-skip").focus();window.dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))'));
+  const tab = id => inside(() => script('document.querySelector(arguments[0]).focus();window.dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))', id));
+  await tab('#auto-skip');
+  await wait(200);
+  await expanded(true);
+  await tab('#open-global-settings');
   await expanded(false);
   await open(); await script('document.querySelector("[data-testid=open-media]").click()'); await expanded(false);
   await script('document.querySelector("[data-testid=open-media]").click()');
@@ -94,13 +112,13 @@ export async function checkPrivacy(context) {
       await until(()=>script('return Boolean(document.querySelector("[data-testid=titlebar-menu] [data-testid=open-privacy]"))'),'More privacy action');
       await click('[data-testid=titlebar-menu] [data-testid=open-privacy]');
     }
-    await inside(() => until(() => script('const r=document.querySelector("#privacy-popover").getBoundingClientRect();return r.width===300 && r.left>=8 && r.right<=innerWidth-8'), 'privacy bounds'));
+    await inside(() => until(() => script('const r=document.querySelector("#privacy-popover").getBoundingClientRect();return r.width===348 && r.left>=8 && r.right<=innerWidth-8'), 'privacy bounds'));
     await inside(() => script('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))'));
     await withWebview('/privacy-popover.html',()=>until(()=>script('return document.querySelector("#privacy-popover").hidden'),'privacy dismissed after resize'));
     await resizeWindow(1280, 820);
     await expanded(false);
   }
-  assert.equal(fixture.loads.get('privacy'), 1); assert.equal(fixture.loads.get('privacy-b'), 1);
+  assert.equal(fixture.loads.get('privacy'), loads); assert.equal(fixture.loads.get('privacy-b'), 1);
   await open(); await invoke('switch_workspace', { workspaceId: 'ws-work' }); await expanded(false);
   await invoke('switch_workspace', { workspaceId: 'ws-personal' });
 
@@ -152,7 +170,8 @@ export async function checkPrivacy(context) {
   await restart();
   await until(() => script('return localStorage.getItem("spark_auto_skip_ads") === null'), 'stale legacy preference cleared');
   const restored = await invoke('get_privacy_stats');
-  assert.equal(restored.shield_enabled, false);
+  assert.equal((await site()).blockTrackers, false, 'the choice for the site persists');
+  assert.equal(restored.shield_enabled, stats.shield_enabled, 'the global shield was never touched');
   assert.equal(restored.auto_skip_ads_enabled, false);
   await open();
   await bothDisabled();

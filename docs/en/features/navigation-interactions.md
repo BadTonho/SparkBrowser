@@ -4,7 +4,7 @@ Clicking a sign-in button can open a related window in the same browsing profile
 
 Zen mode defaults to Ctrl+Shift+Z. A saved Alt+Z default migrates when the new combination is free; other assignments are retained and a conflict prevents that migration.
 
-The native link context menu routes a selected HTTP(S) link to a background tab in the source workspace, with its container and ephemeral status. Middle-click and Ctrl-click use a trusted gesture on a link in the top-level document. Automatic pop-ups remain governed by the pop-up setting. Links inside frames and gestures intercepted by a page require separate native validation.
+The native link context menu routes a selected HTTP(S) link to a background tab in the source workspace, with its container and ephemeral status. Middle-click and Ctrl-click use a trusted gesture on a link in the top-level document. Automatic pop-ups remain governed by the pop-up setting. As in other browsers, the engine counts a script's `window.open` as the user's own action for a few seconds after a real click, so the setting does not block it then. Links inside frames and gestures intercepted by a page require separate native validation.
 
 WebView fullscreen requests expand the browser window and the requesting content surface. Leaving fullscreen restores the previous window mode; selecting or closing the requesting tab exits it. The browser does not grant background tabs control over the window.
 

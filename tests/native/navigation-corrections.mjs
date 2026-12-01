@@ -58,7 +58,13 @@ export async function checkNavigationCorrections(context) {
     ] }] });
   });
   await until(async () => (await invoke('get_tabs')).tabs.some(t => t.url.endsWith('/page/middle-background') && t.id !== source.id), 'middle-click background tab');
-  await withWebview('/page/corrections', () => script('window.open("/page/automatic-popup")'));
+  // The engine treats a script's window.open as the user's own for a few seconds after a real click, so the
+  // automatic pop-up is only tried once that has passed.
+  await wait(6000);
+  await withWebview('/page/corrections', async () => {
+    assert.equal(await script('return navigator.userActivation.isActive'), false, 'no click counts for the automatic popup');
+    assert.equal(await script('return window.open("/page/automatic-popup") === null'), true, 'the page gets no window');
+  });
   await wait(250);
   assert.ok(!(await invoke('get_tabs')).tabs.some(t => t.url.endsWith('/page/automatic-popup')), 'automatic popup remains blocked');
   await withWebview('/page/corrections', async () => {
