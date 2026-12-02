@@ -16,6 +16,7 @@
 - When the toolbar is in the vertical sidebar, page function buttons (media, picture-in-picture, reader mode, zoom and bookmark) now sit in a separate row just below the search bar instead of inside it.
 - Improved readability and contrast in Liquid Glass mode over bright and dark pages, and added real background blur behind the Downloads window following the window blur and opacity settings.
 - Tab hover preview cards now follow the active theme and window style (Solid, Glass, Liquid Glass and Frosted, in both dark and light themes).
+- Hidden the ChatGPT button from Quick Settings' toolbar buttons list while it is being prepared for a new location, and increased Quick Settings' max height so all options fit without scrolling.
 
 ## Fixes
 

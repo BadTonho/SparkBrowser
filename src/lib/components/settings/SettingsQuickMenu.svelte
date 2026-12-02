@@ -32,7 +32,7 @@
   const native = isTauriRuntime();
   let viewport = $state({ width: innerWidth, height: innerHeight });
   let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
-  const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 300, maxHeight: 560 }));
+  const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 300, maxHeight: 640 }));
 
   function host(node: HTMLElement) {
     const stop = mountSettingsQuickHost(node, native);
@@ -59,7 +59,7 @@
     video: "settings.toolbar_video",
   };
   const toolbarButtons = $derived(DEFAULT_TITLEBAR_ACTIONS.filter(id =>
-    !ALWAYS_SHOWN_ACTIONS.includes(id) && (!isWebAppId(id) || supportsWebApps) && (id !== "bookmarks" || $tabLayout === "horizontal")));
+    !ALWAYS_SHOWN_ACTIONS.includes(id) && id !== "chatgpt" && (!isWebAppId(id) || supportsWebApps) && (id !== "bookmarks" || $tabLayout === "horizontal")));
 
   function openAllSettings() {
     void openSettingsModal();

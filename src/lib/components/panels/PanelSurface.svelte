@@ -46,7 +46,7 @@
     ? { left: 0, top: 0, width: viewport.width, maxHeight: viewport.height }
     : suggestions
     ? { left: presentation.anchor.left, top: 4, width: presentation.anchor.width, maxHeight: Math.max(0, viewport.height - 8) }
-    : panelPosition(presentation.anchor, viewport.width, viewport.height, downloads ? { width: 480, maxHeight: 560 } : quickSettings ? { width: 300, maxHeight: 560 } : resources ? { width: 340, maxHeight: 560 } : video ? { width: 360, maxHeight: 560 } : undefined)) : null);
+    : panelPosition(presentation.anchor, viewport.width, viewport.height, downloads ? { width: 480, maxHeight: 560 } : quickSettings ? { width: 300, maxHeight: 640 } : resources ? { width: 340, maxHeight: 560 } : video ? { width: 360, maxHeight: 560 } : undefined)) : null);
   function downloadFocus(node: HTMLElement) { return downloads || quickSettings || resources || video ? focusDialog(node, { onEscape: () => send({ kind: "dismiss", reason: "escape" }) }) : undefined; }
   function pump() {
     if (!presentation || inFlight !== null) return;

@@ -1,5 +1,5 @@
 .settings-quick-dismiss { position: fixed; inset: 0; z-index: 700; background: transparent; }
-.settings-quick-surface { position: absolute; max-height: min(560px, calc(100vh - 16px)); }
+.settings-quick-surface { position: absolute; max-height: min(640px, calc(100vh - 16px)); }
 .settings-quick-backdrop {
   position: absolute;
   inset: 0;
@@ -14,8 +14,8 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-.settings-quick-controller { position: fixed; left: -10000px; top: 0; width: 300px; height: 560px; visibility: hidden; pointer-events: none; }
-.settings-quick-controller .settings-quick-surface { position: static; width: 300px !important; max-height: 560px !important; }
+.settings-quick-controller { position: fixed; left: -10000px; top: 0; width: 300px; height: 640px; visibility: hidden; pointer-events: none; }
+.settings-quick-controller .settings-quick-surface { position: static; width: 300px !important; max-height: 640px !important; }
 .settings-quick-panel {
   box-sizing: border-box;
   width: 100%;
