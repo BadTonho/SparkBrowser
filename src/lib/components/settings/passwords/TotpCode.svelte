@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from "../../../i18n";
   import { getVaultTotpCode } from "../../../services/bridge/vault";
+  import { logIgnored } from "../../../services/ignored-error";
   import { vaultError } from "../../../services/vault/errors.js";
-  import { copyVaultSecret, vaultBusy } from "../../../stores/vaultStore";
+  import { copyVaultSecret, syncVaultLock, vaultBusy, vaultFailure } from "../../../stores/vaultStore";
   import type { VaultTotpCode } from "../../../types/vault";
   import VaultIcon from "./VaultIcon.svelte";
 
@@ -18,14 +19,21 @@
   async function load(text: string): Promise<void> {
     try {
       const next = await getVaultTotpCode(text);
-      if (text !== secret) return;
+      if (text !== secret.trim()) return;
       current = next;
       left = next.seconds_left;
       invalid = false;
     } catch (error) {
-      if (text !== secret) return;
+      if (text !== secret.trim()) return;
       current = null;
-      invalid = vaultError(error).key === "passwords.error_invalid_totp" || preview;
+      const mapped = vaultError(error);
+      if (mapped.key === "passwords.error_locked") {
+        vaultFailure.set({ key: mapped.key as never, values: mapped.values });
+        void syncVaultLock();
+        return;
+      }
+      invalid = mapped.key === "passwords.error_invalid_totp" || preview;
+      if (!invalid) logIgnored(error);
     }
   }
 

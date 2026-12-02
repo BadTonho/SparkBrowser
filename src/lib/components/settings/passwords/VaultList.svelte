@@ -26,7 +26,7 @@
   // While a password is on screen (shown, or being edited) the window is watched: after five minutes
   // away it is closed and has to be confirmed again.
   $effect(() => {
-    if (!detail && !(editing && editing.id)) return;
+    if (!detail && !editing) return;
     return watchIdle(() => {
       detail = null;
       editing = null;

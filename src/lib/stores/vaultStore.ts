@@ -24,8 +24,19 @@ export const vaultNotice = writable<VaultNotice | null>(null);
 /** The outcome of an import or export, or of changing a setting: a message with its values. */
 export const vaultInfo = writable<{ key: MessageKey; values: Record<string, unknown> } | null>(null);
 
+const lockListeners = new Set<() => void>();
+let busyCount = 0;
+let statusGeneration = 0;
+
+/** Registers a cleanup callback invoked whenever the vault locks or clears unlocked state. */
+export function onVaultLock(listener: () => void): () => void {
+  lockListeners.add(listener);
+  return () => { lockListeners.delete(listener); };
+}
+
 function fail(error: unknown): undefined {
   const { key, values } = vaultError(error);
+  if (key === "passwords.error_failed") logIgnored(error);
   vaultFailure.set({ key: key as MessageKey, values });
   return undefined;
 }
@@ -35,6 +46,7 @@ function fail(error: unknown): undefined {
  * (`keepFailure`) must not, or the error of that action would vanish before it is seen.
  */
 async function run<T>(work: () => Promise<T>, keepFailure = false): Promise<T | undefined> {
+  busyCount += 1;
   vaultBusy.set(true);
   if (!keepFailure) vaultFailure.set(null);
   try {
@@ -42,28 +54,41 @@ async function run<T>(work: () => Promise<T>, keepFailure = false): Promise<T | 
   } catch (error) {
     return fail(error);
   } finally {
-    vaultBusy.set(false);
+    busyCount = Math.max(0, busyCount - 1);
+    vaultBusy.set(busyCount > 0);
   }
 }
 
-function forgetEntries(): void {
+function forgetEntries(clearRecovery = true): void {
   vaultEntries.set([]);
   vaultUnreadable.set(0);
+  if (clearRecovery) vaultRecoveryKey.set(null);
+  for (const listener of lockListeners) listener();
 }
 
 export async function refreshVaultStatus(): Promise<void> {
   if (!isTauriRuntime()) return;
+  const generation = ++statusGeneration;
   const status = await run(getVaultStatus, true);
-  if (!status) return;
+  if (!status || generation !== statusGeneration) return;
   vaultStatus.set(status);
-  if (status.unlocked) await loadVaultEntries();
-  else forgetEntries();
+  if (status.unlocked) await loadVaultEntries(generation);
+  else {
+    forgetEntries();
+    vaultNotice.set(null);
+    vaultInfo.set(null);
+  }
 }
 
-export async function loadVaultEntries(): Promise<void> {
+export async function loadVaultEntries(generation = statusGeneration): Promise<void> {
   const listing = await run(listVaultEntries, true);
+  if (generation !== statusGeneration) return;
   if (!listing) {
     await syncLockState();
+    return;
+  }
+  if (!get(vaultStatus)?.unlocked) {
+    forgetEntries();
     return;
   }
   vaultEntries.set(listing.entries);
@@ -74,7 +99,10 @@ export async function loadVaultEntries(): Promise<void> {
 async function syncLockState(): Promise<void> {
   const failure = get(vaultFailure);
   if (failure?.key !== "passwords.error_locked") return;
+  statusGeneration += 1;
   forgetEntries();
+  vaultNotice.set(null);
+  vaultInfo.set(null);
   vaultStatus.update(status => (status ? { ...status, unlocked: false } : status));
   vaultFailure.set(null);
 }
@@ -116,8 +144,10 @@ export async function unlockWithRecoveryKey(recoveryKey: string): Promise<boolea
 }
 
 export async function lockNow(): Promise<void> {
+  statusGeneration += 1;
   await run(lockVault);
-  vaultRecoveryKey.set(null);
+  forgetEntries();
+  dismissVaultMessages();
   await refreshVaultStatus();
 }
 
@@ -230,9 +260,18 @@ export async function chooseAutoLock(minutes: number): Promise<void> {
 }
 
 export async function eraseVault(): Promise<void> {
+  statusGeneration += 1;
   await run(resetVault);
-  vaultRecoveryKey.set(null);
+  forgetEntries();
+  dismissVaultMessages();
   await refreshVaultStatus();
+}
+
+export function clearVaultViewState(): void {
+  statusGeneration += 1;
+  forgetEntries();
+  vaultStatus.set(null);
+  dismissVaultMessages();
 }
 
 export function dismissVaultMessages(): void {
@@ -246,7 +285,13 @@ export function initializeVaultEvents(): () => void {
   if (!isTauriRuntime()) return () => {};
   let disposed = false;
   let stop: (() => void) | undefined;
-  listen("vault-locked", () => { forgetEntries(); void refreshVaultStatus(); })
+  listen("vault-locked", () => {
+    statusGeneration += 1;
+    forgetEntries();
+    vaultNotice.set(null);
+    vaultInfo.set(null);
+    void refreshVaultStatus();
+  })
     .then(unlisten => { if (disposed) unlisten(); else stop = unlisten; })
     .catch(logIgnored);
   return () => { disposed = true; stop?.(); };

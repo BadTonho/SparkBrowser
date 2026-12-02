@@ -26,7 +26,8 @@ function below(limit, fill) {
  */
 export function generatePassword(length = GENERATED_LENGTH, fill = array => crypto.getRandomValues(array)) {
   const groups = [LOWER, UPPER, DIGITS, SYMBOLS];
-  const size = Math.min(128, Math.max(groups.length, Math.floor(length)));
+  const raw = Number.isFinite(length) ? Math.floor(length) : GENERATED_LENGTH;
+  const size = Math.min(128, Math.max(groups.length, raw));
   const all = groups.join('');
   const picked = groups.map(group => group[below(group.length, fill)]);
   while (picked.length < size) picked.push(all[below(all.length, fill)]);

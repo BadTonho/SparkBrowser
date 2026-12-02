@@ -1,7 +1,7 @@
 import { writable } from "svelte/store";
 import { deleteAutofillRecord, getAutofillSettings, listAutofillRecords, revealAutofillRecord, saveAutofillRecord, setAutofillSettings } from "../services/bridge/autofill";
 import type { AutofillKind, AutofillRecord, AutofillRevealed, AutofillSettings, AutofillSummary } from "../types/autofill";
-import { runVaultCall, syncVaultLock } from "./vaultStore";
+import { onVaultLock, runVaultCall, syncVaultLock } from "./vaultStore";
 
 /** The saved cards and contact details, as list rows (a card shows only its last four digits). */
 export const autofillCards = writable<AutofillSummary[]>([]);
@@ -48,6 +48,8 @@ export function forgetAutofill(): void {
   autofillContacts.set([]);
   autofillUnreadable.set(0);
 }
+
+onVaultLock(forgetAutofill);
 
 /** The two switches (null until the backend answered). */
 export const autofillSettings = writable<AutofillSettings | null>(null);

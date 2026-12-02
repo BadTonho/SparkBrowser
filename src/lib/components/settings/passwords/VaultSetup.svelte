@@ -18,9 +18,9 @@
     if (mismatch || noMethod) return;
     const value = usePassword ? password : null;
     const hello = useHello && helloAvailable;
-    await createNewVault(value, hello);
     password = "";
     confirmation = "";
+    await createNewVault(value, hello);
   }
 </script>
 

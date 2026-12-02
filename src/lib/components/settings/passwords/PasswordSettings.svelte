@@ -4,7 +4,7 @@
   import { t } from "../../../i18n";
   import { isTauriRuntime } from "../../../services/bridge/runtime";
   import {
-    dismissVaultMessages, initializeVaultEvents, refreshVaultStatus, vaultFailure, vaultRecoveryKey, vaultStatus,
+    clearVaultViewState, dismissVaultMessages, initializeVaultEvents, refreshVaultStatus, vaultFailure, vaultRecoveryKey, vaultStatus,
   } from "../../../stores/vaultStore";
   import RecoveryKeyDialog from "./RecoveryKeyDialog.svelte";
   import VaultSetup from "./VaultSetup.svelte";
@@ -20,7 +20,7 @@
     const stop = initializeVaultEvents();
     return () => {
       stop();
-      dismissVaultMessages();
+      clearVaultViewState();
     };
   });
 </script>

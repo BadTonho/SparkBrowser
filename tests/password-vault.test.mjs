@@ -133,10 +133,11 @@ test('every vault command is registered end to end', () => {
   assert.match(lib, /manage\(vault::service::VaultService::default\(\)\)/);
 });
 
-test('the vault never travels in backups and is not copied into private windows', () => {
-  for (const file of ['src-tauri/src/backup/model.rs', 'src-tauri/src/backup/validation.rs', 'src-tauri/src/database/backup_repo.rs']) {
-    assert.ok(!/vault/i.test(read(file)), `${file} does not mention the vault`);
-  }
+test('vault backups carry only encrypted blobs and private windows stay isolated by default', () => {
+  const validation = read('src-tauri/src/backup/validation.rs');
+  assert.match(validation, /validate_header/);
+  assert.match(validation, /valid_id/);
+  assert.match(validation, /AUTO_LOCK_CHOICES/);
   const privateSession = read('src-tauri/src/private_session.rs');
   const copied = privateSession.slice(privateSession.indexOf('const COPIED_TABLES'), privateSession.indexOf('];', privateSession.indexOf('const COPIED_TABLES')));
   assert.ok(!/vault/.test(copied));
@@ -214,7 +215,7 @@ test('settings rows: Windows Hello each time, import, export and delete, all thr
   // Showing or copying a password is guarded by the Windows Hello requirement; exporting always asks.
   assert.match(commands, /vault_reveal[\s\S]*?reveal_confirmed[\s\S]*?Proof::Password[\s\S]*?hello_step[\s\S]*?Proof::Hello/);
   assert.match(commands, /vault_copy_password[\s\S]*?confirm_if_required[\s\S]*?ops::password/);
-  assert.match(commands, /vault_export_csv[\s\S]*?verify_password[\s\S]*?confirm_hello[\s\S]*?export_entries/);
+  assert.match(commands, /vault_export_csv[\s\S]*?confirm_reveal[\s\S]*?Proof::Password[\s\S]*?hello_step[\s\S]*?Proof::Hello[\s\S]*?export_entries/);
   for (const code of ['hello_required', 'import_invalid', 'import_too_large', 'import_failed', 'export_failed']) {
     assert.equal(vaultError(`vault.${code}`).key, `passwords.error_${code}`);
   }

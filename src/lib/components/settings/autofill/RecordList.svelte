@@ -35,7 +35,7 @@
 
   // A card on screen is closed after five minutes away, like a password, and has to be confirmed again.
   $effect(() => {
-    if (!(editing && editing.id && kind === "card")) return;
+    if (!(editing && kind === "card")) return;
     return watchIdle(() => { editing = null; expired = true; });
   });
 
