@@ -18,12 +18,30 @@ enum Algorithm {
 }
 
 /// A parsed 2FA secret with the settings that shape its codes.
-#[derive(Debug, PartialEq)]
+#[derive(PartialEq)]
 pub struct Totp {
     secret: Vec<u8>,
     algorithm: Algorithm,
     digits: u32,
     period: u64,
+}
+
+impl std::fmt::Debug for Totp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Totp")
+            .field("secret", &"[redacted]")
+            .field("algorithm", &self.algorithm)
+            .field("digits", &self.digits)
+            .field("period", &self.period)
+            .finish()
+    }
+}
+
+impl Drop for Totp {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.secret.zeroize();
+    }
 }
 
 /// What the interface gets: the code and how long it stays valid. Never the secret.
@@ -149,7 +167,8 @@ impl Totp {
 pub fn code_now(secret: &str) -> Result<TotpCode, String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs());
+        .map_err(|_| "vault.invalid_clock".to_string())?
+        .as_secs();
     Ok(Totp::parse(secret)?.code_at(now))
 }
 

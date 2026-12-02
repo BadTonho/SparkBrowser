@@ -318,17 +318,20 @@ pub fn document(doc: &BackupDocument) -> Result<(), String> {
     if let Some(vault) = &d.vault {
         use base64::{engine::general_purpose::STANDARD, Engine};
         if vault.header.len() > 8192
-            || serde_json::from_str::<crate::vault::crypto::Header>(&vault.header).is_err()
+            || !crate::vault::model::AUTO_LOCK_CHOICES.contains(&vault.auto_lock_minutes)
         {
             return Err("backup.invalid_document".into());
         }
+        let header = serde_json::from_str::<crate::vault::crypto::Header>(&vault.header)
+            .map_err(|_| "backup.invalid_document".to_string())?;
+        crate::vault::crypto::validate_header(&header)
+            .map_err(|_| "backup.invalid_document".to_string())?;
         if vault.entries.len() > 5_000 || vault.records.len() > 2_000 {
             return Err("backup.too_many_items".into());
         }
         let mut entry_ids = HashSet::new();
         for entry in &vault.entries {
-            if entry.id.is_empty()
-                || entry.id.len() > 128
+            if !crate::vault::model::valid_id(&entry.id)
                 || !entry_ids.insert(entry.id.as_str())
                 || entry.updated_at < 0
                 || STANDARD
@@ -341,8 +344,7 @@ pub fn document(doc: &BackupDocument) -> Result<(), String> {
         }
         let mut record_ids = HashSet::new();
         for rec in &vault.records {
-            if rec.id.is_empty()
-                || rec.id.len() > 128
+            if !crate::vault::model::valid_id(&rec.id)
                 || !record_ids.insert(rec.id.as_str())
                 || !["card", "contact"].contains(&rec.kind.as_str())
                 || rec.updated_at < 0

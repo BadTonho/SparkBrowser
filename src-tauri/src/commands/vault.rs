@@ -134,9 +134,18 @@ pub async fn vault_status(
 ) -> Result<Status, String> {
     allowed_read(&app)?;
     let service = service.inner().clone();
-    let available = tauri::async_runtime::spawn_blocking(hello::is_available)
-        .await
-        .unwrap_or(false);
+    let available = match tauri::async_runtime::spawn_blocking(hello::is_available).await {
+        Ok(value) => value,
+        Err(error) => {
+            error_log::report(
+                Level::Warning,
+                "vault",
+                "checking Windows Hello availability did not finish",
+                &error.to_string(),
+            );
+            false
+        }
+    };
     let mut status =
         executor::run(app, move |conn| ops::status(conn, &service, Instant::now())).await?;
     status.hello_available = available;
@@ -535,14 +544,18 @@ pub async fn vault_export_csv(
         Some(password) => {
             let (password, service) = (Zeroizing::new(password), service.clone());
             executor::run(app.clone(), move |conn| {
-                ops::verify_password(conn, &service, &password, Instant::now()).map(|_| ())
+                ops::confirm_reveal(conn, &service, ops::Proof::Password(&password), Instant::now())
             })
             .await?;
         }
         None => {
             let secret =
                 hello_step("confirming Windows Hello for the export", hello::secret).await?;
-            executor::run(app.clone(), move |conn| ops::confirm_hello(conn, &secret)).await?;
+            let service = service.clone();
+            executor::run(app.clone(), move |conn| {
+                ops::confirm_reveal(conn, &service, ops::Proof::Hello(&secret), Instant::now())
+            })
+            .await?;
         }
     }
     let (entries, unreadable) = executor::run(app.clone(), move |conn| {

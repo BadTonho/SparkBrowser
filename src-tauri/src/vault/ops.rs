@@ -58,8 +58,8 @@ fn brake(service: &VaultService, now: Instant) -> Result<(), String> {
 }
 
 pub fn status(conn: &Connection, service: &VaultService, now: Instant) -> Result<Status, String> {
-    let initialized = repo::load_header(conn)?.is_some();
     let header = repo::load_header(conn)?;
+    let initialized = header.is_some();
     Ok(Status {
         initialized,
         has_password: header.as_ref().is_some_and(|h| h.password.is_some()),
@@ -391,6 +391,7 @@ pub fn password(
     let mut revealed = reveal(conn, service, id, now)?;
     let password = Zeroizing::new(std::mem::take(&mut revealed.data.password));
     revealed.data.notes.zeroize();
+    revealed.data.totp.zeroize();
     Ok(password)
 }
 
@@ -585,11 +586,21 @@ pub fn import_entries(
     };
     let mut known: HashSet<(String, String, String)> = HashSet::new();
     for row in repo::rows(conn)? {
-        if let Some(data) = crypto::open_entry(&key, &row.id, &row.blob)
+        match crypto::open_entry(&key, &row.id, &row.blob)
             .ok()
             .and_then(|plain| serde_json::from_slice::<EntryData>(&plain).ok())
         {
-            known.insert(identity(&data));
+            Some(data) => {
+                known.insert(identity(&data));
+            }
+            None => {
+                error_log::report(
+                    Level::Error,
+                    "vault",
+                    "an existing vault entry could not be decrypted during CSV import",
+                    &row.id,
+                );
+            }
         }
     }
     let mut count = repo::count(conn)?;
@@ -1167,10 +1178,8 @@ mod tests {
             notes: String::new(),
             totp: String::new(),
         };
-        let invalid = EntryData {
-            title: " ".into(),
-            ..fresh.clone()
-        };
+        let mut invalid = fresh.clone();
+        invalid.title = " ".into();
         let result = import_entries(
             &conn,
             &service,

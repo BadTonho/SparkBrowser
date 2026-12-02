@@ -16,7 +16,7 @@ use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 pub const HEADER_VERSION: u32 = 1;
 const KEY_LEN: usize = 32;
@@ -240,11 +240,13 @@ fn unwrap(kind: &str, secret: &[u8], wrapped: &Wrapped, kdf: &Kdf) -> Result<Key
         open(kek.as_ref(), &wrap_aad(kind), &nonce, &ciphertext)
             .map_err(|_| CryptoError::WrongSecret)?,
     );
-    let bytes: [u8; KEY_LEN] = plain
+    let mut bytes: [u8; KEY_LEN] = plain
         .as_slice()
         .try_into()
         .map_err(|_| CryptoError::Corrupt)?;
-    Ok(Key(Zeroizing::new(bytes)))
+    let key = Key(Zeroizing::new(bytes));
+    bytes.zeroize();
+    Ok(key)
 }
 
 /// The wrapping key of the Windows Hello copy. The secret is a signature only the operating system can
@@ -277,11 +279,13 @@ fn unwrap_hello(secret: &[u8], wrapped: &Wrapped) -> Result<Key, CryptoError> {
         open(kek.as_ref(), &wrap_aad("hello"), &nonce, &ciphertext)
             .map_err(|_| CryptoError::WrongSecret)?,
     );
-    let bytes: [u8; KEY_LEN] = plain
+    let mut bytes: [u8; KEY_LEN] = plain
         .as_slice()
         .try_into()
         .map_err(|_| CryptoError::Corrupt)?;
-    Ok(Key(Zeroizing::new(bytes)))
+    let key = Key(Zeroizing::new(bytes));
+    bytes.zeroize();
+    Ok(key)
 }
 
 // RFC 4648 base32 without padding, in groups of four, so the recovery key is easy to copy by hand.
@@ -307,11 +311,12 @@ fn encode_recovery(bytes: &[u8; RECOVERY_BYTES]) -> String {
 }
 
 fn decode_recovery(text: &str) -> Option<Zeroizing<Vec<u8>>> {
-    let cleaned: String = text
-        .chars()
-        .filter(|c| !c.is_whitespace() && *c != '-')
-        .map(|c| c.to_ascii_uppercase())
-        .collect();
+    let cleaned = Zeroizing::new(
+        text.chars()
+            .filter(|c| !c.is_whitespace() && *c != '-')
+            .map(|c| c.to_ascii_uppercase())
+            .collect::<String>(),
+    );
     if cleaned.len() != RECOVERY_BYTES * 8 / 5 {
         return None;
     }
@@ -369,12 +374,23 @@ pub fn create(
     Ok((header, dek, encode_recovery(&recovery)))
 }
 
-fn check(header: &Header) -> Result<(), CryptoError> {
-    if header.version == HEADER_VERSION {
-        Ok(())
-    } else {
-        Err(CryptoError::Corrupt)
+pub fn validate_header(header: &Header) -> Result<(), CryptoError> {
+    if header.version != HEADER_VERSION
+        || (header.password.is_none() && header.hello.is_none())
+        || header.kdf.memory_kib < MIN_MEMORY_KIB
+        || header.kdf.memory_kib > MAX_MEMORY_KIB
+        || header.kdf.iterations < MIN_ITERATIONS
+        || header.kdf.iterations > MAX_ITERATIONS
+        || header.kdf.parallelism == 0
+        || header.kdf.parallelism > MAX_PARALLELISM
+    {
+        return Err(CryptoError::Corrupt);
     }
+    Ok(())
+}
+
+fn check(header: &Header) -> Result<(), CryptoError> {
+    validate_header(header)
 }
 
 pub fn unlock_with_password(header: &Header, password: &str) -> Result<Key, CryptoError> {
@@ -408,6 +424,7 @@ pub fn change_password(
     dek: &Key,
     new_password: &str,
 ) -> Result<Header, CryptoError> {
+    check(header)?;
     validate_password(new_password)?;
     let mut updated = header.clone();
     updated.password = Some(wrap("password", new_password.as_bytes(), dek, &header.kdf)?);

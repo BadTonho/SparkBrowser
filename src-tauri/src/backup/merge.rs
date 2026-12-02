@@ -419,9 +419,21 @@ fn merge_into(
         merged.extensions.push(ext.clone());
     }
     if let Some(inc_vault) = &incoming.vault {
+        let same_vault = |cur: &str, inc: &str| {
+            if cur == inc {
+                return true;
+            }
+            match (
+                serde_json::from_str::<crate::vault::crypto::Header>(cur),
+                serde_json::from_str::<crate::vault::crypto::Header>(inc),
+            ) {
+                (Ok(a), Ok(b)) => a.recovery == b.recovery,
+                _ => false,
+            }
+        };
         match &mut merged.vault {
             None => merged.vault = Some(inc_vault.clone()),
-            Some(cur_vault) if cur_vault.header == inc_vault.header => {
+            Some(cur_vault) if same_vault(&cur_vault.header, &inc_vault.header) => {
                 let mut entry_pos: HashMap<String, usize> = cur_vault
                     .entries
                     .iter()

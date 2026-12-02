@@ -325,7 +325,9 @@ pub(super) async fn confirm(app: &AppHandle, label: &str) -> Result<(), String> 
                         title: matching::display_host(&pending.site),
                         url: pending.site.clone(),
                         username,
-                        ..EntryData::default()
+                        password: String::new(),
+                        notes: String::new(),
+                        totp: String::new(),
                     },
                 };
                 data.password = password;

@@ -1,5 +1,6 @@
 //! What the vault stores for one login, and what the interface may see of it.
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
 pub const MAX_TITLE: usize = 200;
 pub const MAX_URL: usize = 2048;
@@ -11,16 +12,33 @@ pub const MAX_ENTRIES: usize = 5000;
 
 /// One saved login. It is encrypted as a whole; only `Summary` ever leaves the backend by default.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields, default)]
+#[serde(deny_unknown_fields)]
 pub struct EntryData {
+    #[serde(default)]
     pub title: String,
+    #[serde(default)]
     pub url: String,
+    #[serde(default)]
     pub username: String,
+    #[serde(default)]
     pub password: String,
+    #[serde(default)]
     pub notes: String,
     /// Optional two-factor secret: an `otpauth://` link or the setup key a website shows. Empty when
     /// the login has no 2FA. The code is computed in the backend (`vault::totp`).
+    #[serde(default)]
     pub totp: String,
+}
+
+impl Drop for EntryData {
+    fn drop(&mut self) {
+        self.title.zeroize();
+        self.url.zeroize();
+        self.username.zeroize();
+        self.password.zeroize();
+        self.notes.zeroize();
+        self.totp.zeroize();
+    }
 }
 
 /// An entry as the list shows it: no password, no notes and no 2FA secret.

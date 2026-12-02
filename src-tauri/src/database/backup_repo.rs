@@ -83,17 +83,35 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         .collect();
     let vault = {
         use base64::{engine::general_purpose::STANDARD, Engine};
-        match conn
+        let has_vault_table = conn
             .query_row(
-                "SELECT header, auto_lock_minutes FROM vault_meta WHERE id=1",
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vault_meta'",
                 [],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?)),
+                |_| Ok(()),
             )
             .optional()
-        {
-            Ok(Some((header, auto_lock_minutes))) => {
-                let entries = super::vault_repo::rows(conn)
-                    .unwrap_or_default()
+            .map_err(|e| e.to_string())?
+            .is_some();
+        let meta = if has_vault_table {
+            conn.query_row(
+                "SELECT header, auto_lock_minutes, require_hello FROM vault_meta WHERE id=1",
+                [],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, i64>(2)? != 0,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+        } else {
+            None
+        };
+        match meta {
+            Some((header, auto_lock_minutes, require_hello)) => {
+                let entries = super::vault_repo::rows(conn)?
                     .into_iter()
                     .map(|row| BackupVaultEntry {
                         id: row.id,
@@ -103,7 +121,7 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
                     .collect();
                 let mut records = Vec::new();
                 for kind in ["card", "contact"] {
-                    for row in super::vault_repo::records(conn, kind).unwrap_or_default() {
+                    for row in super::vault_repo::records(conn, kind)? {
                         records.push(BackupVaultRecord {
                             id: row.id,
                             kind: row.kind,
@@ -115,11 +133,12 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
                 Some(BackupVault {
                     header,
                     auto_lock_minutes,
+                    require_hello,
                     entries,
                     records,
                 })
             }
-            _ => None,
+            None => None,
         }
     };
     Ok(BackupData {
@@ -207,9 +226,8 @@ pub fn commit_with(
         wipe("DELETE FROM history;")?;
     }
     if !kept(RestoreGroup::Vault) && merged.vault.is_some() {
-        crate::error_log::ignored(tx.execute_batch(
-            "DELETE FROM vault_entries; DELETE FROM vault_records; DELETE FROM vault_meta;",
-        ));
+        super::vault_repo::migrate(&tx)?;
+        wipe("DELETE FROM vault_entries; DELETE FROM vault_records; DELETE FROM vault_meta;")?;
     }
     let workspace_ids: std::collections::HashSet<_> =
         current.workspaces.iter().map(|v| v.id.as_str()).collect();
@@ -366,10 +384,14 @@ pub fn commit_with(
         use base64::{engine::general_purpose::STANDARD, Engine};
         super::vault_repo::migrate(&tx)?;
         if let Some(vault) = &merged.vault {
+            let has_hello = serde_json::from_str::<crate::vault::crypto::Header>(&vault.header)
+                .map(|h| h.hello.is_some())
+                .unwrap_or(false);
+            let require_hello = i64::from(vault.require_hello && has_hello);
             tx.execute(
-                "INSERT INTO vault_meta(id, header, auto_lock_minutes) VALUES(1, ?1, ?2)
-                 ON CONFLICT(id) DO UPDATE SET header=excluded.header, auto_lock_minutes=excluded.auto_lock_minutes",
-                params![vault.header, vault.auto_lock_minutes],
+                "INSERT INTO vault_meta(id, header, auto_lock_minutes, require_hello) VALUES(1, ?1, ?2, ?3)
+                 ON CONFLICT(id) DO UPDATE SET header=excluded.header, auto_lock_minutes=excluded.auto_lock_minutes, require_hello=excluded.require_hello",
+                params![vault.header, vault.auto_lock_minutes, require_hello],
             )
             .map_err(|e| e.to_string())?;
             for entry in &vault.entries {

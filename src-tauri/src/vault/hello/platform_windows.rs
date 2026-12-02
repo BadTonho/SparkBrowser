@@ -31,9 +31,18 @@ fn status_error(what: &str, status: KeyCredentialStatus) -> HelloError {
 }
 
 pub fn is_available() -> bool {
-    KeyCredentialManager::IsSupportedAsync()
-        .and_then(|operation| operation.join())
-        .unwrap_or(false)
+    match KeyCredentialManager::IsSupportedAsync().and_then(|operation| operation.join()) {
+        Ok(supported) => supported,
+        Err(error) => {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "vault",
+                "could not check whether Windows Hello is available",
+                &error.to_string(),
+            );
+            false
+        }
+    }
 }
 
 fn sign(credential: &KeyCredential) -> Result<Zeroizing<Vec<u8>>, HelloError> {
@@ -55,7 +64,11 @@ fn sign(credential: &KeyCredential) -> Result<Zeroizing<Vec<u8>>, HelloError> {
     let mut bytes = windows_core::Array::<u8>::new();
     CryptographicBuffer::CopyToByteArray(&signature, &mut bytes)
         .map_err(|e| failed("copying the signature", e))?;
-    Ok(Zeroizing::new(bytes.to_vec()))
+    let out = Zeroizing::new(bytes.to_vec());
+    for byte in bytes.as_mut() {
+        *byte = 0;
+    }
+    Ok(out)
 }
 
 pub fn enroll(name: &str) -> Result<Zeroizing<Vec<u8>>, HelloError> {

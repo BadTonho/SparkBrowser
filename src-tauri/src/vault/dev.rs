@@ -159,11 +159,9 @@ mod tests {
         repo::migrate(&conn).unwrap();
         let (service, now) = (VaultService::default(), Instant::now());
         ops::create(&conn, &service, Some("correct horse battery"), None, now).unwrap();
-        let real = EntryData {
-            title: "Real".into(),
-            password: "pw".into(),
-            ..EntryData::default()
-        };
+        let mut real = EntryData::default();
+        real.title = "Real".into();
+        real.password = "pw".into();
         ops::save(&conn, &service, None, &real, 1, now).unwrap();
 
         let first = seed(&conn, &service, 2, now).unwrap();

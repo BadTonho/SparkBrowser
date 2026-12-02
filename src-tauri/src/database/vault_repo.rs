@@ -1,8 +1,8 @@
 //! Storage of the password vault: one header row and one encrypted blob per entry.
 //!
-//! Nothing here can read a secret: entries arrive and leave already encrypted. These tables are not
-//! part of `BackupData` (so backups, WebDAV sync and Drive never carry them) and are not copied into
-//! private-window profiles.
+//! Nothing here can read a secret: entries arrive and leave already encrypted. When included in
+//! backups, only the header and encrypted blobs are exported, and private-window profiles receive
+//! a read-only copy only when the user enables autofill in private windows.
 use crate::vault::crypto::Header;
 use rusqlite::{params, Connection, OptionalExtension};
 

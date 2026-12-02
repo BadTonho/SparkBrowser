@@ -87,6 +87,8 @@ pub struct BackupVaultRecord {
 pub struct BackupVault {
     pub header: String,
     pub auto_lock_minutes: u32,
+    #[serde(default)]
+    pub require_hello: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub entries: Vec<BackupVaultEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use zeroize::Zeroizing;
 
+use zeroize::Zeroize;
+
 pub const KIND_CARD: &str = "card";
 pub const KIND_CONTACT: &str = "contact";
 pub const MAX_RECORDS_PER_KIND: usize = 200;
@@ -19,14 +21,29 @@ const MAX_TEXT: usize = 200;
 const MAX_LONG_TEXT: usize = 500;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields, default)]
+#[serde(deny_unknown_fields)]
 pub struct Card {
+    #[serde(default)]
     pub nickname: String,
+    #[serde(default)]
     pub holder: String,
     /// Digits only, 12 to 19, passing the Luhn check.
+    #[serde(default)]
     pub number: String,
+    #[serde(default)]
     pub exp_month: u8,
+    #[serde(default)]
     pub exp_year: u16,
+}
+
+impl Drop for Card {
+    fn drop(&mut self) {
+        self.nickname.zeroize();
+        self.holder.zeroize();
+        self.number.zeroize();
+        self.exp_month.zeroize();
+        self.exp_year.zeroize();
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
