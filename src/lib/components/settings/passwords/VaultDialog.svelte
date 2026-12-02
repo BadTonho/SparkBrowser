@@ -15,29 +15,55 @@
     icon?: "lock";
   } = $props();
 
-  let layer: HTMLDivElement;
+  let dialog: HTMLDivElement;
+  const titleId = `vault-dialog-title-${Math.random().toString(36).slice(2, 8)}`;
+
+  function focusables(): HTMLElement[] {
+    return [...dialog.querySelectorAll<HTMLElement>("input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex='-1'])")]
+      .filter(el => el.offsetParent !== null || el === document.activeElement);
+  }
 
   onMount(() => {
-    layer.querySelector<HTMLElement>("input:not([disabled]), button:is(.primary-pill, .vault-primary):not([disabled])")?.focus();
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const first = dialog.querySelector<HTMLElement>("input:not([disabled]), button:is(.primary-pill, .vault-primary):not([disabled])") ?? focusables()[0] ?? dialog;
+    first.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onclose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (!list.length) return;
+      const currentIndex = list.indexOf(document.activeElement as HTMLElement);
+      if (event.shiftKey && (currentIndex <= 0)) {
+        event.preventDefault();
+        list[list.length - 1].focus();
+      } else if (!event.shiftKey && (currentIndex === -1 || currentIndex >= list.length - 1)) {
+        event.preventDefault();
+        list[0].focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      previous?.focus();
+    };
   });
-
-  function key(event: KeyboardEvent): void {
-    if (event.key === "Escape") onclose();
-  }
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="vault-dialog-layer" bind:this={layer} onkeydown={key} data-testid={testid}>
+<div class="vault-dialog-layer" data-testid={testid}>
   <button class="vault-dialog-backdrop" type="button" tabindex="-1" aria-label={$t("passwords.cancel")} onclick={onclose}></button>
-  <div class="vault-dialog" class:vault-auth-dialog={icon} role="dialog" aria-modal="true" aria-labelledby="vault-dialog-title">
+  <div class="vault-dialog" class:vault-auth-dialog={icon} bind:this={dialog} tabindex="-1" role="dialog" aria-modal="true" aria-labelledby={titleId}>
     <div class="vault-dialog-body">
       {#if icon}
         <header class="vault-auth-dialog-header">
           <span class="vault-auth-icon"><VaultIcon name={icon} /></span>
-          <h3 id="vault-dialog-title">{title}</h3>
+          <h3 id={titleId}>{title}</h3>
         </header>
       {:else}
-        <h3 id="vault-dialog-title">{title}</h3>
+        <h3 id={titleId}>{title}</h3>
       {/if}
       {@render children()}
     </div>

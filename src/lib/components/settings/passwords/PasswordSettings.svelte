@@ -13,6 +13,7 @@
 
   const desktop = isTauriRuntime();
   const showUnlock = $derived(desktop && !$vaultRecoveryKey && $vaultStatus?.initialized !== false && $vaultStatus?.unlocked === false);
+  const helloShown = $derived($vaultStatus === null || $vaultStatus.hello_available || $vaultStatus.has_hello);
 
   onMount(() => {
     dismissVaultMessages();
@@ -39,7 +40,7 @@
   <header class="vault-head">
     <div class="vault-head-text">
       <h2 id="passwords-heading" class="group-title">{$t("passwords.category")}</h2>
-      <p class="intro">{$t("passwords.description")}</p>
+      <p class="intro">{$t(helloShown ? "passwords.description" : "passwords.description_password_only")}</p>
     </div>
     <aside class="vault-warning" role="note" data-testid="vault-audit-warning">
       <strong>{$t("passwords.warning_title")}</strong>

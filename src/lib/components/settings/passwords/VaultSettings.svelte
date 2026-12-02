@@ -13,6 +13,8 @@
   let formSecret = $state("");
   let current = $state("");
   let next = $state("");
+  let confirmNext = $state("");
+  let mismatch = $state(false);
 
   const hasPassword = $derived($vaultStatus?.has_password !== false);
   const hasHello = $derived($vaultStatus?.has_hello === true);
@@ -22,6 +24,8 @@
     formSecret = "";
     current = "";
     next = "";
+    confirmNext = "";
+    mismatch = false;
     vaultFailure.set(null);
     panel = which;
   }
@@ -31,6 +35,8 @@
     formSecret = "";
     current = "";
     next = "";
+    confirmNext = "";
+    mismatch = false;
     vaultFailure.set(null);
     panel = null;
   }
@@ -44,8 +50,14 @@
 
   async function submitPassword(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (panel === "password_on" && formSecret !== confirmNext) {
+      mismatch = true;
+      return;
+    }
+    mismatch = false;
     const [mode, value] = [panel, formSecret];
     formSecret = "";
+    confirmNext = "";
     if (!value || (mode !== "password_on" && mode !== "password_off")) return;
     const done = mode === "password_on" ? await turnPasswordOn(value) : await turnPasswordOff(value);
     if (done) closePanel();
@@ -53,9 +65,15 @@
 
   async function submitChange(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (next !== confirmNext) {
+      mismatch = true;
+      return;
+    }
+    mismatch = false;
     const [old, fresh] = [current, next];
     current = "";
     next = "";
+    confirmNext = "";
     if (await changeMasterPassword(old, fresh)) closePanel();
   }
 
@@ -96,9 +114,9 @@
 
   <div class="vault-setting">
     <span class="vault-setting-text">
-      <span class="vault-setting-title">{$t("passwords.auto_lock")}</span>
+      <label for="vault-auto-lock-select" class="vault-setting-title">{$t("passwords.auto_lock")}</label>
     </span>
-    <select value={$vaultStatus?.auto_lock_minutes ?? 5} disabled={$vaultBusy} data-testid="vault-auto-lock"
+    <select id="vault-auto-lock-select" value={$vaultStatus?.auto_lock_minutes ?? 5} disabled={$vaultBusy} data-testid="vault-auto-lock"
       onchange={event => void chooseAutoLock(Number(event.currentTarget.value))}>
       {#each VAULT_AUTO_LOCK_MINUTES as minutes (minutes)}
         <option value={minutes}>{$t("passwords.minutes", { count: minutes })}</option>
@@ -185,9 +203,16 @@
           minlength={panel === "password_on" ? 8 : undefined} maxlength="256"
           placeholder={panel === "password_on" ? $t("passwords.password_hint") : undefined} disabled={$vaultBusy} required />
       </label>
+      {#if panel === "password_on"}
+        <label class="vault-field">
+          <span>{$t("passwords.confirm_password")}</span>
+          <input type="password" bind:value={confirmNext} autocomplete="new-password" maxlength="256" aria-invalid={mismatch} disabled={$vaultBusy} required />
+        </label>
+      {/if}
+      {#if mismatch}<p class="vault-error" role="alert">{$t("passwords.passwords_differ")}</p>{/if}
       {#if $vaultFailure}<p class="vault-error" role="alert">{$t($vaultFailure.key, $vaultFailure.values)}</p>{/if}
       <div class="vault-actions">
-        <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !formSecret}>{$t(panel === "password_on" ? "passwords.password_confirm_on" : "passwords.password_confirm_off")}</button>
+        <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !formSecret || (panel === "password_on" && formSecret.length < 8)}>{$t(panel === "password_on" ? "passwords.password_confirm_on" : "passwords.password_confirm_off")}</button>
         <button class="pill-action" type="button" onclick={closePanel}>{$t("passwords.cancel")}</button>
       </div>
     </form>
@@ -203,6 +228,11 @@
         <span>{$t("passwords.new_password")}</span>
         <input type="password" bind:value={next} autocomplete="new-password" minlength="8" maxlength="256" placeholder={$t("passwords.password_hint")} disabled={$vaultBusy} required />
       </label>
+      <label class="vault-field">
+        <span>{$t("passwords.confirm_password")}</span>
+        <input type="password" bind:value={confirmNext} autocomplete="new-password" maxlength="256" aria-invalid={mismatch} disabled={$vaultBusy} required />
+      </label>
+      {#if mismatch}<p class="vault-error" role="alert">{$t("passwords.passwords_differ")}</p>{/if}
       {#if $vaultFailure}<p class="vault-error" role="alert">{$t($vaultFailure.key, $vaultFailure.values)}</p>{/if}
       <div class="vault-actions">
         <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !current || next.length < 8}>{$t("passwords.change_password")}</button>

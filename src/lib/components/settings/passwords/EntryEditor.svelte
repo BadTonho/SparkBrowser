@@ -77,7 +77,7 @@
     <div class="vault-row">
       <input id="vault-field-password" type={visible ? "text" : "password"} bind:value={password} maxlength="1024"
         autocomplete="new-password" spellcheck="false" disabled={$vaultBusy} data-testid="vault-field-password" />
-      <button class="pill-action" type="button" onclick={() => (visible = !visible)}>{$t(visible ? "passwords.hide" : "passwords.show")}</button>
+      <button class="pill-action" type="button" aria-pressed={visible} onclick={() => (visible = !visible)}>{$t(visible ? "passwords.hide" : "passwords.show")}</button>
       <button class="pill-action" type="button" onclick={generate} data-testid="vault-generate">{$t("passwords.generate")}</button>
     </div>
   </div>
@@ -86,7 +86,7 @@
     <div class="vault-row">
       <input id="vault-field-totp" type={totpVisible ? "text" : "password"} bind:value={totp} maxlength="1024" placeholder={$t("passwords.totp_placeholder")}
         autocomplete="off" spellcheck="false" disabled={$vaultBusy} data-testid="vault-field-totp" />
-      <button class="pill-action" type="button" onclick={() => (totpVisible = !totpVisible)}>{$t(totpVisible ? "passwords.hide" : "passwords.show")}</button>
+      <button class="pill-action" type="button" aria-pressed={totpVisible} onclick={() => (totpVisible = !totpVisible)}>{$t(totpVisible ? "passwords.hide" : "passwords.show")}</button>
     </div>
     <div class="vault-row">
       <button class="pill-action" type="button" disabled={$vaultBusy} onclick={scan} data-testid="vault-totp-qr">{$t("passwords.totp_scan")}</button>

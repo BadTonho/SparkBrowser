@@ -12,6 +12,15 @@
   let tab = $state<"passwords" | "settings">("passwords");
   // The section opens on a list (password manager, payments, contact details), like other browsers.
   let page = $state<AutofillPage>("home");
+
+  function tabKey(event: KeyboardEvent): void {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft" || event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      tab = event.key === "Home" ? "passwords" : event.key === "End" ? "settings" : tab === "passwords" ? "settings" : "passwords";
+      const list = (event.currentTarget as HTMLElement).closest("[role='tablist']");
+      list?.querySelector<HTMLElement>(`[data-testid="vault-tab-${tab}"]`)?.focus();
+    }
+  }
 </script>
 
 <div class="vault-workspace" data-testid="vault-workspace">
@@ -27,8 +36,8 @@
     <h3>{$t("autofill.passwords")}</h3>
   </div>
   <div class="vault-tabs" role="tablist" aria-label={$t("passwords.category")}>
-    <button type="button" role="tab" class="vault-tab" aria-selected={tab === "passwords"} onclick={() => (tab = "passwords")} data-testid="vault-tab-passwords">{$t("passwords.tab_passwords")}</button>
-    <button type="button" role="tab" class="vault-tab" aria-selected={tab === "settings"} onclick={() => (tab = "settings")} data-testid="vault-tab-settings">{$t("passwords.tab_settings")}</button>
+    <button type="button" role="tab" class="vault-tab" aria-selected={tab === "passwords"} tabindex={tab === "passwords" ? 0 : -1} onkeydown={tabKey} onclick={() => (tab = "passwords")} data-testid="vault-tab-passwords">{$t("passwords.tab_passwords")}</button>
+    <button type="button" role="tab" class="vault-tab" aria-selected={tab === "settings"} tabindex={tab === "settings" ? 0 : -1} onkeydown={tabKey} onclick={() => (tab = "settings")} data-testid="vault-tab-settings">{$t("passwords.tab_settings")}</button>
   </div>
   {#if tab === "passwords"}
     <VaultList />
