@@ -12,8 +12,8 @@
 | [Painel de privacidade](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Limites de segurança entre páginas e o app](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Permissões de sites](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
-| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | ⬜ |
-| [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | ⬜ |
+| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | 🟡 0.1.9 |
+| [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | 🟡 0.1.9 |
 
 ## Proteção contra impressão digital em quadros
 
@@ -36,8 +36,7 @@
 ## Global Privacy Control
 
 - **Como testar:** cenários `gpc` e `gpc-contexts`.
-- **Windows:** 2026-12-01, 0.1.9, commit `6ff76d5`, W-nativo: `gpc` passou.
-- **Falta:** `gpc-contexts` não foi rodado. Pela leitura do código, pode haver falha em quadros da mesma origem; não testado.
+- **Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45. Os cenários `gpc` e `gpc-contexts` passaram. A página de teste verificou o sinal nas requisições da página, do quadro e do worker e a ausência dele com uma exceção de site.
 
 ## Cenários de regressão
 
@@ -53,11 +52,12 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 ## Auto skip ads do YouTube
 
 - **Como testar:** `node --test tests/auto-skip.test.mjs`, cenário nativo `privacy` e uma página de vídeo no YouTube com as proteções do site desativadas.
-- **Windows:** 2026-12-02, 0.1.9, alterações locais sobre `ba777c1`. Os testes unitários (`tests/auto-skip.test.mjs`, 5/5) e os testes de isolamento/prevenção de travamento (11/11) passaram, cobrindo anúncios sequenciais e coordenadas autenticadas do botão de pular para cliques nativos confiáveis. A verificação nativa no WebView2 e no YouTube real com proteções do site desligadas ainda está pendente.
-- **Linux:** ainda não testado.
+- **Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45. A suíte JavaScript e o cenário nativo `privacy` passaram. Falta verificar no YouTube real com as proteções do site desligadas.
+- **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. A suíte JavaScript passou, incluindo os testes de Auto skip. As verificações nativas no WebKitGTK e no YouTube real estão pendentes. [Resultados do CI](README.md#validação-automatizada-da-019)
 
 ## Endurecimento do cofre de senhas e autofill
 
 - **Como testar:** testes unitários Rust (`vault::`, `backup::`, `autofill::`, `security::sequence`), testes JS (`password-vault.test.mjs`, `vault-model.test.mjs`, `autofill-hardening.test.mjs`, `autofill-roles.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs`), `npm run check` e cenários nativos `autofill` / `vault-totp`.
-- **Windows:** 2026-12-02, 0.1.9, commits `87e9fee`..`a411fd3` + atualização de testes. Todos os testes unitários Rust (`vault::`, `backup::`, `autofill::`, `security::sequence`), todos os testes JS de cofre/autofill/isolamento e o `svelte-check` passaram. A reexecução nativa E2E no WebView2 ainda está pendente.
-- **Linux:** ainda não testado.
+- **Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45. As suítes Rust e JavaScript, as checagens do Svelte e o cenário `vault-totp` passaram. O cenário `autofill` atingiu o tempo limite em duas execuções e passou em uma execução diagnóstica com espera antes dos cliques. [Resultados da regressão nativa](README.md#regressão-nativa-no-windows)
+- **Reexecução no Windows:** Na mesma data e ambiente, o cenário `autofill` passou depois que o teste passou a respeitar o intervalo de proteção do clique. O build isolado `fast` usou as alterações locais sobre `51d15cc`. O Windows Hello continua sendo uma verificação à parte.
+- **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. As suítes Rust e JavaScript e as checagens do Svelte passaram, incluindo os testes de regressão do cofre e do autofill. Os cenários nativos no WebKitGTK estão pendentes. [Resultados do CI](README.md#validação-automatizada-da-019)

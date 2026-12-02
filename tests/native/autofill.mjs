@@ -21,16 +21,20 @@ export async function checkAutofill(context) {
   await until(() => page('return Boolean(document.querySelector("#user"))'), 'autofill probe page ready');
 
   const reference = element => element['element-6066-11e4-a52e-4f735466cecf'];
+  const clickElement = element => request('POST', `/session/${context.sessionId()}/element/${reference(element)}/click`, {});
   const click = selector => withWebview(path, async () => {
     const element = await request('POST', `/session/${context.sessionId()}/element`, { using: 'css selector', value: selector });
-    await request('POST', `/session/${context.sessionId()}/element/${reference(element)}/click`, {});
+    await clickElement(element);
   });
   const find = 'const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector(".list"));';
   const listed = () => page(`${find}return host?[...host.shadowRoot.querySelectorAll("button,p")].map(e=>e.textContent):null;`);
-  const pick = index => withWebview(path, async () => {
-    const element = await script(`${find}return host.shadowRoot.querySelectorAll("button")[arguments[0]]`, index);
-    await request('POST', `/session/${context.sessionId()}/element/${reference(element)}/click`, {});
+  const listButton = index => script(`${find}return host.shadowRoot.querySelectorAll("button")[arguments[0]]`, index);
+  const clickProtectedButton = locate => withWebview(path, async () => {
+    // The list and save prompt reject clicks in their first 120 ms.
+    await wait(120);
+    await clickElement(await locate());
   });
+  const pick = index => clickProtectedButton(() => listButton(index));
   const value = selector => page(`return document.querySelector(${JSON.stringify(selector)}).value`);
 
   // A login for this site is offered under the username field; the one for another site is not.
@@ -70,10 +74,7 @@ export async function checkAutofill(context) {
   // Saving: a sign-up submitted with a new login asks to save it, and asks again only when it changes.
   const bar = () => page(`const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector('.bar'));
     return host?{text:host.shadowRoot.querySelector('.bar div').textContent,buttons:[...host.shadowRoot.querySelectorAll('button')].map(b=>b.textContent)}:null;`);
-  const press = index => withWebview(path, async () => {
-    const element = await script(`const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector('.bar'));return host.shadowRoot.querySelectorAll('button')[arguments[0]]`, index);
-    await request('POST', `/session/${context.sessionId()}/element/${reference(element)}/click`, {});
-  });
+  const press = index => clickProtectedButton(() => script(`const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector('.bar'));return host.shadowRoot.querySelectorAll('button')[arguments[0]]`, index));
   const submit = async (user, pass) => {
     await page(`document.querySelector('#nuser').value=${JSON.stringify(user)};document.querySelector('#npass').value=${JSON.stringify(pass)};return true`);
     await click('#go');

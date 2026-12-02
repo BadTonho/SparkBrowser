@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory=$true,ParameterSetName='Resize')][ValidateRange(680,3840)][int]$Width,
     [Parameter(Mandatory=$true,ParameterSetName='Resize')][ValidateRange(480,2160)][int]$Height,
     [Parameter(Mandatory=$true,ParameterSetName='Focus')][switch]$Focus,
+    [Parameter(Mandatory=$true,ParameterSetName='Restore')][switch]$Restore,
     [Parameter(Mandatory=$true,ParameterSetName='Inspect')][switch]$Inspect
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,8 @@ public static class NativeTestWindow {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint from, uint to, bool attach);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
@@ -66,13 +68,30 @@ if ($Inspect) {
     @{ mainForeground=($foreground -eq $script:mainHandle); foregroundProcess=(Get-Process -Id $foregroundProcess -ErrorAction SilentlyContinue).ProcessName } | ConvertTo-Json -Compress
     return
 }
-if ($Focus) {
+if ($Focus -or $Restore) {
+    if ($Restore) {
+        $minimizeDeadline = [DateTime]::UtcNow.AddSeconds(2)
+        while (-not [NativeTestWindow]::IsIconic($script:mainHandle) -and [DateTime]::UtcNow -lt $minimizeDeadline) {
+            Start-Sleep -Milliseconds 10
+        }
+        if (-not [NativeTestWindow]::IsIconic($script:mainHandle)) { throw 'The isolated test window did not minimize' }
+    }
+    if ([NativeTestWindow]::IsIconic($script:mainHandle)) {
+        if (-not [NativeTestWindow]::ShowWindowAsync($script:mainHandle,9)) {
+            throw 'Could not request restoration of the isolated test window'
+        }
+        $restoreDeadline = [DateTime]::UtcNow.AddSeconds(2)
+        while ([NativeTestWindow]::IsIconic($script:mainHandle) -and [DateTime]::UtcNow -lt $restoreDeadline) {
+            Start-Sleep -Milliseconds 10
+        }
+        if ([NativeTestWindow]::IsIconic($script:mainHandle)) { throw 'The isolated test window stayed minimized' }
+    }
+    if ($Restore) { return }
     [uint32]$foregroundProcess = 0
     $foregroundThread = [NativeTestWindow]::GetWindowThreadProcessId([NativeTestWindow]::GetForegroundWindow(), [ref]$foregroundProcess)
     $inputThread = [NativeTestWindow]::GetCurrentThreadId()
     $attached = [NativeTestWindow]::AttachThreadInput($inputThread, $foregroundThread, $true)
     try {
-        [void][NativeTestWindow]::ShowWindow($script:mainHandle,9)
         [void][NativeTestWindow]::SetForegroundWindow($script:mainHandle)
     }
     finally { if ($attached) { [void][NativeTestWindow]::AttachThreadInput($inputThread, $foregroundThread, $false) } }
@@ -82,7 +101,6 @@ if ($Focus) {
     while ([NativeTestWindow]::GetForegroundWindow() -ne $script:mainHandle -and [DateTime]::UtcNow -lt $focusDeadline) {
         Start-Sleep -Milliseconds 10
     }
-    [void][NativeTestWindow]::GetWindowThreadProcessId([NativeTestWindow]::GetForegroundWindow(), [ref]$foregroundProcess)
     if ([NativeTestWindow]::GetForegroundWindow() -ne $script:mainHandle) { throw 'The isolated test application did not receive foreground focus' }
     return
 }

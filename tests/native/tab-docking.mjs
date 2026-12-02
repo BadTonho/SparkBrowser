@@ -102,10 +102,12 @@ export async function checkTabDocking(context) {
   assert.deepEqual((await invoke('get_tabs')).tabs.map(t => t.id), order, 'docking does not reorder');
   const split = (await invoke('get_tabs')).split_layout;
   await invoke('commit_split_ratio', { key: `${split.workspace_id}:${split.left_tab_id}:${split.right_tab_id}`, ratio: 0.65 });
+  assert.ok(split.right_tab_ids.includes(c.id), 'replacement starts as a background tab in its own pane');
   await dock(c.id, 'right', 'dock-b');
-  assert.equal((await invoke('get_tabs')).split_layout.ratio, 0.65);
-  assert.equal((await invoke('get_tabs')).split_layout.left_tab_id, b.id);
-  assert.ok((await invoke('get_tabs')).tabs.some(t => t.id === a.id), 'replaced page stays open');
+  const replacement = (await invoke('get_tabs')).split_layout;
+  assert.equal(replacement.ratio, 0.65);
+  assert.equal(replacement.left_tab_id, b.id);
+  assert.deepEqual(replacement.right_tab_ids, split.right_tab_ids, 'replaced page remains in the same group');
   await dock(b.id, 'right', 'dock-c');
   assert.equal((await invoke('get_tabs')).split_layout.left_tab_id, c.id, 'paired tab swaps sides');
   assert.equal((await invoke('get_tabs')).split_layout.right_tab_id, b.id);
@@ -154,6 +156,7 @@ export async function checkTabDocking(context) {
   await script(`window.reorderEvents=[];const root=document.querySelector('.browser-root');for(const type of ['pointerdown','pointermove','pointerup','lostpointercapture','blur'])window.addEventListener(type,e=>window.reorderEvents.push({type,x:e.clientX,y:e.clientY,buttons:e.buttons,capture:root.hasPointerCapture(e.pointerId||1),target:document.elementFromPoint(e.clientX||0,e.clientY||0)?.closest('[data-tab-id]')?.dataset.tabId,drag:document.querySelector('.is-dragging')?.dataset.tabId,order:[...document.querySelectorAll('.tab-row')].map(t=>t.dataset.tabId)}),true);`);
   const previousOrder=(await invoke('get_tabs')).tabs.map(tab=>tab.id);
   const dropOn = async (id,target) => {
+    await focusTestWindow();
     const p=await point(id);
     await pointer([{type:'pointerMove',duration:0,...p},{type:'pointerDown',button:0},
       {type:'pointerMove',duration:60,x:p.x+8,y:p.y},{type:'pointerMove',duration:180,x:Math.round(target.x),y:Math.round(target.y)},{type:'pointerUp',button:0}]);
@@ -161,11 +164,19 @@ export async function checkTabDocking(context) {
   await dropOn(b.id,await point(a.id));
   try { await until(async()=> (await invoke('get_tabs')).tabs.map(tab=>tab.id).join()!==previousOrder.join(),'normal tab reorder'); }
   catch(error){console.log('Reorder diagnostics',JSON.stringify(await script('return {events:window.reorderEvents,focus:document.hasFocus(),error:document.querySelector("[role=alert]")?.textContent}')));throw error;}
+  await until(async () => {
+    const current = await invoke('get_tabs');
+    const visibleOrder = await script('return [...document.querySelectorAll(".tab-row")].map(tab=>tab.dataset.tabId)');
+    const split = current.split_layout;
+    return visibleOrder.join() === [...split.left_tab_ids, ...split.right_tab_ids].join();
+  }, 'reordered split rows rendered');
+  await script('window.reorderEvents.length=0');
   const workspace=await script('const r=document.querySelector("[data-ws-id=ws-work]").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}');
   await dropOn(b.id,workspace);
-  await until(async()=> (await invoke('get_tabs')).tabs.find(tab=>tab.id===b.id).workspace_id==='ws-work','workspace drag transfer');
-  await invoke('set_split_view',{leftTabId:null,rightTabId:null});
+  try { await until(async()=> (await invoke('get_tabs')).tabs.find(tab=>tab.id===b.id).workspace_id==='ws-work','workspace drag transfer'); }
+  catch (error) { console.log('Transfer diagnostics', JSON.stringify(await script('return {events:window.reorderEvents,focus:document.hasFocus(),error:document.querySelector("[role=alert]")?.textContent}'))); throw error; }
   await invoke('switch_tab',{tabId:a.id});
+  await invoke('set_split_view',{leftTabId:null,rightTabId:null});
   await until(()=>script('return document.querySelector(".tab-row.active")?.dataset.tabId===arguments[0]',a.id),'active drag source');
   await until(()=>script('return !document.querySelector(".split-divider") && document.querySelectorAll(".tab-row").length===2'),'transfer and split removal rendered');
   await wait(250);

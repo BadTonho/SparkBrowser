@@ -43,19 +43,38 @@ Each test recorded in the details states the **date, version, commit and environ
 | **W-native** | Windows 11 Pro 10.0.26300, the isolated native-test application (`fast` build, less optimised than a release one) on the real WebView2. The runs did not record the WebView2 version; the one installed on the machine on 1 December 2026 was 158.0.4370.45. The installer was not tested. |
 | **W-auto** | Rust (`cargo test --lib`) and JavaScript (`npm test`) tests on the same Windows, without opening the application |
 
-The commit given is the one whose code was tested; the run was made just before it was created.
+Each entry identifies the commit whose code was tested.
+
+## Automated validation for 0.1.9
+
+On 2026-12-02, [GitHub Actions](https://github.com/BadTonho/SparkBrowser/actions/runs/46979175030) passed for commit `51d15cc`. The checkout still reported version 0.1.8.
+
+| Windows | Linux |
+|---|---|
+| `windows-latest`, Node 22 and stable Rust. JavaScript and Rust tests, Svelte checks, frontend build, rustfmt, architecture and repository security checks, and Clippy passed. | `ubuntu-22.04`, Node 22 and stable Rust. JavaScript and Rust tests, Svelte checks, frontend build, rustfmt, architecture and repository security checks passed. |
+
+On the same date and commit, local Windows 11 build 26300 (Node 24.18.0, Cargo 1.100.1) passed 658 JavaScript and 623 standard Rust tests, the Svelte checks, the frontend build, rustfmt, Clippy, and the architecture and repository security checks. Five opt-in Rust tests also passed, including the signature checks on existing isolated NSIS fixtures. The opt-in test that overwrites the Windows clipboard remains pending.
+
+## Native regression on Windows
+
+On 2026-12-02, for 0.1.9 in development at commit `51d15cc`, `npm run test:native:build` and `npm run test:native` used the release-profile isolated app on Windows 11 build 26300 with WebView2 158.0.4370.45. Of 79 entries in the WebDriver report, 74 passed on Windows, three failed, and the two Linux-only scenarios returned without exercising their feature.
+
+| Scenario | Full run | Isolated rerun |
+|---|---|---|
+| `autofill` | Timed out waiting for the card number after selecting the suggestion. | Timed out waiting for the login to fill. A diagnostic run passed after adding 180 ms before WebDriver clicks, indicating click timing sensitivity. |
+| `downloads-popover` | The test window did not receive foreground focus. | Same focus failure. |
+| `tab-docking` | Timed out waiting for the tab to dock on the right. | Same timeout. |
+
+On 2026-12-02, the `fast` test build from the working tree on `51d15cc` ran on the same Windows and WebView2 versions. The full rerun passed 76 Windows scenarios, including `autofill` and `tab-docking`. Two scenarios apply only to Linux. `downloads-popover` hit a foreground focus error after minimization. The final version of that scenario checked the native minimize and restore states and waited for both split panes to report visibility. It passed in two consecutive isolated runs on the same build. The working tree passed 659 JavaScript and 623 standard Rust tests.
 
 ## Pending for a whole platform
 
 ### Linux
 
-**Nothing on the branch `feat/adblock-independent-updates` has been compiled on Linux** (recorded on 2026-12-01).
-
 - [ ] In `src-tauri`, `cargo clippy --all-targets` without errors or warnings. Code Windows does not compile that changed or depends on the changes: `commands/privacy.rs` (the refusal and page rebuild in `set_site_protection`), `window/content_factory.rs` (registration of the shield and fingerprinting scripts), `window/shield_policy.rs` (an empty module outside Windows) and `privacy/filter_lists.rs` (an import used only on Linux, the WebKit rules and the hook after a list update).
-- [ ] `cargo test --lib` and, at the root, `npm test`.
 - [ ] Build the test application with `npm run test:native:build`. Running the [native suite on Linux](../contributing/native-tests.md) has not been validated yet. The scenarios of each feature are in the areas; run one with `npm run test:native -- --case <name>`. If one fails only because the script assumes how one engine behaves, record that before concluding that the feature failed.
 - [ ] Before releasing 0.1.9, check the fixes the changelog does not limit to Windows (fingerprinting in frames and other tabs kept). If they do not hold on Linux, fix them or name the platform in the text.
 
 ### Windows
 
-- [ ] The 0.1.9 work has not been tested on a release build or the installer.
+- [ ] Test the packaged 0.1.9 application and its production installer.

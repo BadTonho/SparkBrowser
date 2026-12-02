@@ -139,8 +139,12 @@ export async function checkDownloadsPopover(c) {
   await open(); await script('document.querySelector("[data-action=tools]").click()'); await closed();
   await withWebview('/index.html?surface=tools', () => until(() => script('return !!document.querySelector("[data-testid=tools-dialog]")'), 'tools after downloads'));
   await withWebview('/index.html?surface=tools', () => script('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))'));
-  await open(); await invoke('plugin:window|minimize', { label: 'main' }); await closed(); await c.focusWindow();
-  const after = Date.now(); await until(() => ['downloads-a','downloads-b'].every(id => fixture.reports.get(id).reportedAt > after), 'split reports after floating panels');
+  await open(); await invoke('plugin:window|minimize', { label: 'main' }); await closed(); await c.restoreWindow();
+  const after = Date.now();
+  await until(() => ['downloads-a','downloads-b'].every(id => {
+    const report = fixture.reports.get(id);
+    return report.reportedAt > after && report.visibility === 'visible';
+  }), 'both split panes report visibility after restoring the window');
   assert.deepEqual(['downloads-a','downloads-b'].map(id => fixture.loads.get(id)), loads);
   for(const id of ['downloads-a','downloads-b']) { assert.equal(fixture.reports.get(id).value, 'artificial-test-draft'); assert.ok(fixture.reports.get(id).scroll >= 500, 'panel preserves page scroll'); }
   // More itself uses its existing modal handoff; direct Downloads never hid a page.

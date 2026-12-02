@@ -24,7 +24,7 @@ const writable = initial => {
 };
 const get = store => { let value; store.subscribe(next => { value = next; })(); return value; };
 
-function fixture({ failDrop = false } = {}) {
+function fixture({ failDrop = false, split = null } = {}) {
   const calls = [], listeners = new Map();
   let frame;
   let acknowledge;
@@ -55,7 +55,9 @@ function fixture({ failDrop = false } = {}) {
   const store = load('src/lib/stores/tabDragStore.ts', {
     'svelte/store': { get, writable }, './browserStore': browser,
     './workspaceSelectionStore': { activeWorkspaceId: writable('ws') },
-    './splitViewStore': { splitLayout: writable(null), splitKey: () => null },
+    './splitViewStore': { splitLayout: writable(split),
+      splitKey: layout => `${layout.workspace_id}:${layout.left_tab_id}:${layout.right_tab_id}`,
+      splitGroupsKey: layout => JSON.stringify([layout.left_tab_ids, layout.right_tab_ids]) },
     './settingsStore': { tabLayout: writable('horizontal') },
     './tabGroupsStore': { tabGroups: writable({ groups: [], members: {} }), addTabsToGroup() {}, removeTabsFromGroup() {} },
     './tabSelectionStore': { selectedTabIds: writable([]) },
@@ -65,7 +67,7 @@ function fixture({ failDrop = false } = {}) {
     '../services/bridge/windows': { detachTabToNewWindow: async (tabId, x, y) => { calls.push({ command: 'detach', tabId, x, y }); } },
     '../services/tab-drag-ghost': { createTabGhost: () => ({ move() {}, setHidden() {}, destroy() {} }) },
     '../services/split-tab-groups.js': { replaceGroupOrder },
-    '../services/tab-drag-geometry.js': { crossedDragThreshold: () => true, splitDropSide: () => 'right' },
+    '../services/tab-drag-geometry.js': { crossedDragThreshold: () => true, splitDropSide: () => 'right', splitPaneDropSide: () => 'right' },
     './mediaPopoverStore': { mediaPopover: writable(null), closeMedia: async () => {} },
     './privacyPopoverStore': { privacyPopover: writable(null), closePrivacy: async () => {} },
     './zoomPopoverStore': { zoomPopover: writable(null), closeZoom: async () => {} },
@@ -122,6 +124,19 @@ test('drop drains the pending preview and commits before removing its geometry',
   assert.equal(commands.at(-1), 'set_tab_drag_preview');
   assert.equal(f.calls.at(-1).args.presentation, null);
   assert.ok(commands.indexOf('snapshot') < commands.length - 1);
+});
+
+test('a background tab can be dropped onto the pane that already owns it', async () => {
+  const f = fixture({ split: { workspace_id: 'ws', left_tab_id: 'c', right_tab_id: 'a',
+    left_tab_ids: ['c'], right_tab_ids: ['a', 'b'], ratio: 0.5 } });
+  const release = f.release();
+  f.acknowledge();
+  await release;
+
+  assert.equal(f.calls.find(c => c.args?.presentation)?.args.presentation.side, 'right');
+  const dock = f.calls.find(c => c.command === 'dock_tab_to_split');
+  assert.equal(dock?.args.tabId, 'b');
+  assert.equal(dock?.args.side, 'right');
 });
 
 test('a rejected docking commit still clears the preview and restores reorder', async () => {

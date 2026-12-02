@@ -129,6 +129,10 @@ export async function runScenario(name, scenario) {
     if (process.platform !== 'win32') return request('POST', `/session/${session}/window/rect`, { width, height });
     await windowsWindowAction(['-Width', String(width), '-Height', String(height)]);
   }
+  async function restoreWindow() {
+    if (process.platform === 'win32') await windowsWindowAction(['-Restore']);
+    else await focusWindow();
+  }
   async function focusWindow() {
     if (process.platform === 'win32') {
       const previous = await request('GET', `/session/${session}/window`);
@@ -309,7 +313,7 @@ export async function runScenario(name, scenario) {
     fixture = await createFixture();
     await startDriver();
     await openSession();
-    await scenario({ invoke, until, fixture, script, click, wait, screenshot, request, withWebview, resizeWindow, focusWindow, openSettings, closeSettings, floatingWindow, sessionId: () => session, forgetSession: () => { session = undefined; }, restart, directory, ownCleanup: cleanup => resourceCleanups.push(cleanup) });
+    await scenario({ invoke, until, fixture, script, click, wait, screenshot, request, withWebview, resizeWindow, restoreWindow, focusWindow, openSettings, closeSettings, floatingWindow, sessionId: () => session, forgetSession: () => { session = undefined; }, restart, directory, ownCleanup: cleanup => resourceCleanups.push(cleanup) });
     if (process.env.SPARK_NATIVE_FAIL_CASE === name) throw new Error('Intentional failure to verify finally cleanup');
   } catch (error) {
     failure = error;

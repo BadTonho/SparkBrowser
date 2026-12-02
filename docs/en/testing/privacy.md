@@ -12,8 +12,8 @@
 | [Privacy panel](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Security boundaries between pages and the app](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Site permissions](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
-| [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.1.9 | ⬜ |
-| [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | ⬜ |
+| [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.1.9 | 🟡 0.1.9 |
+| [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | 🟡 0.1.9 |
 
 ## Fingerprinting protection in frames
 
@@ -36,8 +36,7 @@
 ## Global Privacy Control
 
 - **How to test:** the `gpc` and `gpc-contexts` scenarios.
-- **Windows:** 2026-12-01, 0.1.9, commit `6ff76d5`, W-native: `gpc` passed.
-- **Missing:** `gpc-contexts` was not run. From reading the code, there may be a gap in same-origin frames; not tested.
+- **Windows:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Windows 11 build 26300 with WebView2 158.0.4370.45. The `gpc` and `gpc-contexts` scenarios passed. The fixture checked the signal on page, frame and worker requests and its omission for a site exception.
 
 ## Regression scenarios
 
@@ -53,11 +52,12 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 ## YouTube Auto skip ads
 
 - **How to test:** `node --test tests/auto-skip.test.mjs`, the `privacy` native scenario, and a live YouTube watch page with site protections disabled.
-- **Windows:** 2026-12-02, 0.1.9, working tree on `ba777c1`. Unit tests (`tests/auto-skip.test.mjs`, 5/5) and isolation/freeze-prevention tests (11/11) passed, covering sequential ads and authenticated skip target coordinates for native trusted clicks. Native WebView2 and live YouTube verification with site protections off is still pending.
-- **Linux:** not tested yet.
+- **Windows:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Windows 11 build 26300 with WebView2 158.0.4370.45. The JavaScript suite and native `privacy` scenario passed. Live YouTube verification with site protections off is pending.
+- **Linux:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Ubuntu 22.04 on GitHub Actions. The JavaScript suite passed, including the Auto skip tests. Native WebKitGTK and live YouTube checks are pending. [CI results](README.md#automated-validation-for-019)
 
 ## Password vault & autofill hardening
 
 - **How to test:** Rust unit tests (`vault::`, `backup::`, `autofill::`, `security::sequence`), JS tests (`password-vault.test.mjs`, `vault-model.test.mjs`, `autofill-hardening.test.mjs`, `autofill-roles.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs`), `npm run check`, and native `autofill` / `vault-totp` scenarios.
-- **Windows:** 2026-12-02, 0.1.9, commits `87e9fee`..`a411fd3` + test update. All Rust unit tests (`vault::`, `backup::`, `autofill::`, `security::sequence`), all JS vault/autofill/isolation tests, and `svelte-check` passed. Native WebView2 E2E rerun is still pending.
-- **Linux:** not tested yet.
+- **Windows:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Windows 11 build 26300 with WebView2 158.0.4370.45. The Rust and JavaScript suites, Svelte checks, and the `vault-totp` scenario passed. The `autofill` scenario timed out in two runs and passed in a diagnostic run with delayed clicks. [Native regression results](README.md#native-regression-on-windows)
+- **Windows rerun:** On the same date and environment, the `autofill` scenario passed after the test was updated to respect the click protection interval. The isolated `fast` build used the working tree on `51d15cc`. Windows Hello remains a separate check.
+- **Linux:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Ubuntu 22.04 on GitHub Actions. The Rust and JavaScript suites and Svelte checks passed, including the vault and autofill regression tests. Native WebKitGTK scenarios are pending. [CI results](README.md#automated-validation-for-019)

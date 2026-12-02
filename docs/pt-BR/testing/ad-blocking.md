@@ -5,14 +5,15 @@
 | Funcionalidade | Windows | Linux |
 |---|---|---|
 | [Bloqueio de rede pelas listas e exceção do escudo](#bloqueio-de-rede-pelas-listas-e-exceção-do-escudo) | ✅ 0.1.9 | ⬜ |
-| [Atualização das listas, uma a uma e com novas tentativas](#atualização-das-listas) | 🟡 0.1.9 | ⬜ |
-| [Remoção de anúncios do YouTube](#remoção-de-anúncios-do-youtube) | 🟡 0.1.9 | ⬜ |
+| [Atualização das listas, uma a uma e com novas tentativas](#atualização-das-listas) | 🟡 0.1.9 | 🟡 0.1.9 |
+| [Remoção de anúncios do YouTube](#remoção-de-anúncios-do-youtube) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Protótipo de injeção de scriptlets (só no app de testes)](#protótipo-de-injeção-de-scriptlets) | ✅ 0.1.9 | ⬜ |
 
 ## Bloqueio de rede pelas listas e exceção do escudo
 
 - **Como testar:** cenário `filter-lists`.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-nativo. Um script coberto pela EasyList não chegou ao servidor de teste; com a exceção do site ele carregou, e a exceção continuou após reiniciar.
+- **Reexecução no Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45 e o app isolado compilado no perfil de lançamento. O cenário `filter-lists` passou.
 - **Linux:** no Linux o cenário não confere o bloqueio do script, só a exceção e a persistência. Conferir o bloqueio manualmente.
 
 ## Atualização das listas
@@ -22,12 +23,13 @@ Cada lista vence e é atualizada separadamente; falhas são tentadas de novo ap�
 - **Como testar:** testes `filter_lists` do Rust; no app, abrir sem internet com as listas vencidas, conferir no [log de erros](../features/error-log.md) qual lista falhou, reconectar e esperar a nova tentativa.
 - **Windows:** 2026-12-01, 0.1.9, commit `67ba5b4`, W-auto: download simulado, incluindo falha de uma lista, lista inválida, cache antigo e sequência de esperas. Os testes Rust passaram de novo no commit `4e2394b`.
 - **Falta:** rede real e falta de internet no app aberto.
-- **Linux:** além do acima, conferir que um anúncio continua bloqueado em uma página aberta depois de as listas atualizarem (as regras do WebKit são refeitas).
+- **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. A suíte Rust passou com atualizações e novas tentativas simuladas. Faltam os testes com rede real e em uma página do WebKitGTK aberta após uma atualização de lista. [Resultados do CI](README.md#validação-automatizada-da-019)
 
 ## Remoção de anúncios do YouTube
 
 - **Como testar:** `tests/youtube-ads.test.mjs`; no app, assistir a vídeos com o escudo ligado e desligado.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-auto: passou em uma página **simulada**.
+- **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. Os testes JavaScript passaram em página simulada. [Resultados do CI](README.md#validação-automatizada-da-019)
 - **Falta:** verificar no YouTube real se os anúncios são bloqueados. Nenhum teste desta data mostra isso.
 
 ## Protótipo de injeção de scriptlets

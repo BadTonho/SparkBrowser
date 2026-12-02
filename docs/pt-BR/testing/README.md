@@ -43,19 +43,38 @@ Cada teste registrado nos detalhes informa **data, versão, commit e ambiente**,
 | **W-nativo** | Windows 11 Pro 10.0.26300, aplicativo isolado de testes nativos (build `fast`, menos otimizado que o de lançamento) no WebView2 real. A versão do WebView2 não foi registrada pelas execuções; a instalada na máquina em 1º de dezembro de 2026 era 158.0.4370.45. O instalador não foi testado. |
 | **W-auto** | Testes Rust (`cargo test --lib`) e JavaScript (`npm test`) no mesmo Windows, sem abrir o aplicativo |
 
-O commit informado é aquele cujo código foi testado; a execução foi feita logo antes de ele ser criado.
+Cada registro identifica o commit cujo código foi testado.
+
+## Validação automatizada da 0.1.9
+
+Em 2026-12-02, o [GitHub Actions](https://github.com/BadTonho/SparkBrowser/actions/runs/46979175030) passou para o commit `51d15cc`. O checkout ainda informava a versão 0.1.8.
+
+| Windows | Linux |
+|---|---|
+| `windows-latest`, Node 22 e Rust estável. Passaram os testes JavaScript e Rust, a checagem do Svelte, o build do frontend, o rustfmt, as verificações de arquitetura e segurança do repositório e o Clippy. | `ubuntu-22.04`, Node 22 e Rust estável. Passaram os testes JavaScript e Rust, a checagem do Svelte, o build do frontend, o rustfmt e as verificações de arquitetura e segurança do repositório. |
+
+Na mesma data e no mesmo commit, o Windows 11 local, build 26300 (Node 24.18.0, Cargo 1.100.1), passou em 658 testes JavaScript e 623 testes Rust da suíte padrão, nas checagens do Svelte, no build do frontend, no rustfmt, no Clippy e nas verificações de arquitetura e segurança do repositório. Cinco testes Rust opcionais também passaram, incluindo a verificação de assinaturas das amostras NSIS isoladas existentes. O teste opcional que sobrescreve a área de transferência do Windows continua pendente.
+
+## Regressão nativa no Windows
+
+Em 2026-12-02, para a 0.1.9 em desenvolvimento no commit `51d15cc`, `npm run test:native:build` e `npm run test:native` usaram o app isolado compilado no perfil de lançamento no Windows 11 build 26300 com WebView2 158.0.4370.45. Das 79 entradas do relatório WebDriver, 74 passaram no Windows, três falharam e os dois cenários exclusivos do Linux terminaram sem exercitar suas funcionalidades.
+
+| Cenário | Execução completa | Reexecução isolada |
+|---|---|---|
+| `autofill` | Expirou ao aguardar o número do cartão após selecionar a sugestão. | Expirou ao aguardar o preenchimento do login. Uma execução diagnóstica passou com 180 ms antes dos cliques do WebDriver, o que indica sensibilidade ao tempo de clique. |
+| `downloads-popover` | A janela de teste não recebeu o foco em primeiro plano. | Mesma falha de foco. |
+| `tab-docking` | Expirou ao aguardar o encaixe da aba à direita. | Mesmo tempo limite. |
+
+Em 2026-12-02, o build de teste `fast` das alterações locais sobre `51d15cc` rodou nas mesmas versões do Windows e do WebView2. Na reexecução completa, passaram 76 cenários de Windows, incluindo `autofill` e `tab-docking`. Dois cenários são exclusivos do Linux. O `downloads-popover` encontrou uma falha de foco em primeiro plano após minimizar. A versão final desse cenário verificou os estados nativos de minimização e restauração e aguardou os dois painéis indicarem que estavam visíveis. Ela passou em duas execuções isoladas consecutivas no mesmo build. Com as alterações, passaram 659 testes JavaScript e 623 testes Rust da suíte padrão.
 
 ## Pendências da plataforma inteira
 
 ### Linux
 
-**Nada da branch `feat/adblock-independent-updates` foi compilado no Linux** (registrado em 2026-12-01).
-
 - [ ] Em `src-tauri`, `cargo clippy --all-targets` sem erros nem avisos. Código que o Windows não compila e que mudou ou depende do que mudou: `commands/privacy.rs` (recusa e recriação das páginas em `set_site_protection`), `window/content_factory.rs` (registro dos scripts do escudo e de impressão digital), `window/shield_policy.rs` (módulo vazio fora do Windows) e `privacy/filter_lists.rs` (`import` usado só no Linux, regras do WebKit e aviso após atualizar as listas).
-- [ ] `cargo test --lib` e, na raiz, `npm test`.
 - [ ] Compilar o app de testes com `npm run test:native:build`. A execução do [conjunto nativo no Linux](../contributing/native-tests.md) ainda não foi validada. Os cenários de cada funcionalidade estão nas áreas; rodar com `npm run test:native -- --case <nome>`. Se um falhar só porque o roteiro supõe o comportamento de um motor, registrar isso antes de concluir que a funcionalidade falhou.
 - [ ] Antes de lançar a 0.1.9, conferir as correções que o changelog não restringe ao Windows (impressão digital em quadros e outras abas preservadas). Se não valerem no Linux, corrigir ou indicar a plataforma no texto.
 
 ### Windows
 
-- [ ] O trabalho da 0.1.9 não foi testado no build de lançamento nem no instalador.
+- [ ] Testar o aplicativo 0.1.9 empacotado e seu instalador de produção.
