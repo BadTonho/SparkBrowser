@@ -381,7 +381,9 @@ fn merge_into(
         if merged.site_protections.contains_key(host) {
             skip(&mut skipped, "site_protections", host, "existing");
         } else {
-            merged.site_protections.insert(host.clone(), protection.clone());
+            merged
+                .site_protections
+                .insert(host.clone(), protection.clone());
         }
     }
     let mut history_keys: HashSet<(String, i64)> = merged
@@ -403,9 +405,11 @@ fn merge_into(
             visited_at: entry.visited_at,
         });
     }
-    merged
-        .history
-        .sort_by(|a, b| b.visited_at.cmp(&a.visited_at).then_with(|| a.url.cmp(&b.url)));
+    merged.history.sort_by(|a, b| {
+        b.visited_at
+            .cmp(&a.visited_at)
+            .then_with(|| a.url.cmp(&b.url))
+    });
     let mut ext_ids: HashSet<String> = merged.extensions.iter().map(|e| e.id.clone()).collect();
     for ext in &incoming.extensions {
         if !ext_ids.insert(ext.id.clone()) {

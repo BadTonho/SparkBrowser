@@ -29,17 +29,15 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         layout.normalize(&tabs);
     }
     split_layouts.sort_by(|a, b| a.workspace_id.cmp(&b.workspace_id));
-    let site_protections = super::preferences_repo::load(
-        conn,
-        super::preferences_repo::SITE_PROTECTIONS_KEY,
-    )
-    .ok()
-    .flatten()
-    .and_then(|raw| {
-        serde_json::from_str::<crate::privacy::site_protections::SiteProtections>(&raw).ok()
-    })
-    .map(|p| p.sites)
-    .unwrap_or_default();
+    let site_protections =
+        super::preferences_repo::load(conn, super::preferences_repo::SITE_PROTECTIONS_KEY)
+            .ok()
+            .flatten()
+            .and_then(|raw| {
+                serde_json::from_str::<crate::privacy::site_protections::SiteProtections>(&raw).ok()
+            })
+            .map(|p| p.sites)
+            .unwrap_or_default();
     let cutoff = super::history_repo::current_unix_timestamp().saturating_sub(90 * 86_400);
     let history = match conn.prepare(
         "SELECT title, url, visited_at FROM history
@@ -343,7 +341,11 @@ pub fn commit_with(
             "CREATE TABLE IF NOT EXISTS app_preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
         )
         .map_err(|e| e.to_string())?;
-        super::preferences_repo::store(&tx, super::preferences_repo::SITE_PROTECTIONS_KEY, &encoded)?;
+        super::preferences_repo::store(
+            &tx,
+            super::preferences_repo::SITE_PROTECTIONS_KEY,
+            &encoded,
+        )?;
     }
     let existing_history: std::collections::HashSet<(String, i64)> = current
         .history
