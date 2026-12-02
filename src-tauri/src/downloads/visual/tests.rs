@@ -82,6 +82,26 @@ fn scaling_rejects_decompression_bombs_and_keeps_aspect_ratio() {
     }
 }
 
+#[cfg(any(windows, target_os = "linux"))]
+#[test]
+fn webp_uses_the_file_signature_and_preserves_aspect_ratio() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("photo.bin");
+    let mut webp = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(320, 200)
+        .write_to(&mut webp, image::ImageFormat::WebP)
+        .unwrap();
+    std::fs::write(&file, webp.into_inner()).unwrap();
+    let thumbnail = inspect(root.path(), &file).thumbnail_png.unwrap();
+    let png = STANDARD
+        .decode(thumbnail.strip_prefix("data:image/png;base64,").unwrap())
+        .unwrap();
+    let reader = png::Decoder::new(std::io::Cursor::new(png))
+        .read_info()
+        .unwrap();
+    assert_eq!((reader.info().width, reader.info().height), (96, 60));
+}
+
 #[cfg(windows)]
 #[test]
 fn wic_returns_only_small_reencoded_pngs_and_rejects_links() {

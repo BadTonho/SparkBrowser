@@ -2,7 +2,38 @@
 //! The decoder is chosen from the file header among four explicit formats, never by file name,
 //! and the image is scaled while it is decoded so a large picture is never fully held in memory.
 use gtk::gdk_pixbuf::{prelude::*, PixbufLoader};
-use std::cell::Cell;
+use std::{
+    cell::Cell,
+    ffi::{CString, OsStr},
+    fs::{File, OpenOptions},
+    io,
+    os::{
+        fd::{AsRawFd, FromRawFd},
+        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+    },
+    path::Path,
+};
+
+pub(super) fn open_child(root: &Path, name: &OsStr) -> io::Result<File> {
+    let directory = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(root)?;
+    let name = CString::new(name.as_bytes())?;
+    // Resolve the final component relative to the opened directory. O_NONBLOCK keeps a
+    // replacement FIFO from hanging before the caller can verify the opened file type.
+    let fd = unsafe {
+        libc::openat(
+            directory.as_raw_fd(),
+            name.as_ptr(),
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(unsafe { File::from_raw_fd(fd) })
+}
 
 fn format(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {

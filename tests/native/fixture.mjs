@@ -87,6 +87,12 @@ export async function createFixture() {
       const fixture = download.images.get(decodeURIComponent(url.pathname.slice('/download/visual/'.length)));
       if (!fixture) { response.writeHead(404).end(); return; }
       response.writeHead(200, { 'Content-Type': fixture.mime, 'Content-Length': fixture.bytes.length, 'Content-Disposition': 'attachment' });
+      if (fixture.beforeFinish) {
+        response.write(fixture.bytes.subarray(0, 64));
+        await fixture.beforeFinish;
+        response.end(fixture.bytes.subarray(64));
+        return;
+      }
       response.end(fixture.bytes); return;
     }
     const id = url.pathname.split('/')[2] ?? 'a';

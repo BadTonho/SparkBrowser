@@ -1,4 +1,6 @@
 //! Presentation-only reads of registered downloads. No caller-supplied filesystem paths.
+#[cfg(any(windows, target_os = "linux"))]
+mod extra;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(test)]
@@ -90,11 +92,16 @@ fn owned_file(root: &Path, path: &Path) -> Option<File> {
     if path.parent()?.canonicalize().ok()? != root {
         return None;
     }
-    let metadata = std::fs::symlink_metadata(path).ok()?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() {
-        return None;
-    }
-    let file = File::open(path).ok()?;
+    #[cfg(target_os = "linux")]
+    let file = linux::open_child(&root, path.file_name()?).ok()?;
+    #[cfg(not(target_os = "linux"))]
+    let file = {
+        let metadata = std::fs::symlink_metadata(path).ok()?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return None;
+        }
+        File::open(path).ok()?
+    };
     if !file.metadata().ok()?.is_file() {
         return None;
     }
@@ -102,7 +109,7 @@ fn owned_file(root: &Path, path: &Path) -> Option<File> {
     if windows::final_path(&file)?.parent()? != root {
         return None;
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     if path.canonicalize().ok()?.parent()? != root {
         return None;
     }
@@ -111,13 +118,26 @@ fn owned_file(root: &Path, path: &Path) -> Option<File> {
 
 fn inspect(root: &Path, path: &Path) -> DownloadVisual {
     let Some(file) = owned_file(root, path) else {
+        crate::error_log::report(
+            crate::error_log::Level::Info,
+            "downloads",
+            "Download preview could not open a published file",
+            "Download visual file validation",
+        );
         return DownloadVisual::default();
     };
     let Some(size) = file.metadata().ok().map(|m| m.len()) else {
+        crate::error_log::warn("Download preview could not read file metadata");
         return DownloadVisual::default();
     };
     #[cfg(any(windows, target_os = "linux"))]
-    let thumbnail_png = read_thumbnail(file, size);
+    let thumbnail_png = match read_thumbnail(file, size, root, path) {
+        Ok(png) => png.map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png))),
+        Err(context) => {
+            crate::error_log::warn(context);
+            None
+        }
+    };
     #[cfg(not(any(windows, target_os = "linux")))]
     let thumbnail_png = None;
     DownloadVisual {
@@ -127,26 +147,25 @@ fn inspect(root: &Path, path: &Path) -> DownloadVisual {
 }
 
 #[cfg(any(windows, target_os = "linux"))]
-fn read_thumbnail(mut file: File, size: u64) -> Option<String> {
-    use std::io::Read;
-    if size == 0 || size > MAX_FILE {
-        return None;
+fn read_thumbnail(mut file: File, size: u64, root: &Path, path: &Path) -> extra::Preview {
+    use std::io::{Read, Seek};
+    let mut header = [0; 12];
+    let read = size.min(header.len() as u64) as usize;
+    file.read_exact(&mut header[..read])
+        .map_err(|_| "Download preview could not read the file header")?;
+    let header = &header[..read];
+    file.rewind()
+        .map_err(|_| "Download preview could not rewind the file")?;
+    if platform::supported_header(header) {
+        if size > MAX_FILE {
+            return Ok(None);
+        }
+        let bytes = extra::read_bounded(file, MAX_FILE)?;
+        return platform::thumbnail(&bytes)
+            .map(Some)
+            .ok_or("Download preview could not decode the image");
     }
-    let mut bytes = vec![0; 12];
-    file.read_exact(&mut bytes).ok()?;
-    if !platform::supported_header(&bytes) {
-        return None;
-    }
-    if file
-        .take(MAX_FILE + 1 - 12)
-        .read_to_end(&mut bytes)
-        .is_err()
-        || bytes.len() as u64 > MAX_FILE
-    {
-        return None;
-    }
-    let png = platform::thumbnail(&bytes)?;
-    Some(format!("data:image/png;base64,{}", STANDARD.encode(png)))
+    extra::thumbnail(file, size, root, path, header)
 }
 
 #[cfg(any(windows, target_os = "linux", test))]

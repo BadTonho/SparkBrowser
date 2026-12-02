@@ -14,6 +14,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Page function buttons below the search bar in the vertical sidebar | ⬜ | ⬜ | — | — |
 | Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
 | Open file, open file location and copy link buttons in the Downloads list | ⬜ | ⬜ | — | — |
+| Embedded executable icons and expanded file previews in Downloads | 🟡 0.1.9 | ⬜ | `downloads-list`, Rust visual tests | `beb7557` + working tree |
 | Cancelling a download no longer logs a missing partial file; interrupted Windows downloads log their reason | 🟡 0.1.9 | ⬜ | `downloads` | — |
 | Dangerous file started by a page asks Keep / Discard instead of hanging at 100% | ✅ 0.1.9 | ➖ | `downloads` | — |
 | Page-started download watch on Windows (list kept in step with WebView2, stalls logged) | 🟡 0.1.9 | ➖ | `downloads` | — |
@@ -21,6 +22,8 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Dragging the window from the vertical sidebar when the toolbar is inside it | ⬜ | ⬜ | — | — |
 
 ## Details
+
+- **Download previews (Windows):** 2026-12-02, 0.1.9, uncommitted change on top of `beb7557`, W-native. The `downloads-list` scenario passed with Poppler 26.09 and FFmpeg 9.0.2 on `PATH` and passed again without either tool. It checked the type icon during transfer, the embedded PE icon after completion, the same icon in history for a 34 MiB file, uncropped previews in 40 × 40 px rows, and fallback for missing or invalid files. With the tools installed it rendered the first PDF page and the first frame of an MP4 whose metadata follows its media. The Rust visual tests also passed, including WebP decoding. Still pending on Windows are MOV, WebM and MKV fixtures and the converter timeout. Linux is pending native testing.
 
 - **Page-started download watch (Windows):** 2026-12-02, 0.1.9, uncommitted change on top of `d288c5a`, W-native. The `downloads` scenario passed. Before the Keep / Discard fix, clicking **Download for Windows** on `minecraft.net` left the 32.3 MB installer in progress at 100%, and the watch wrote `native download stalled` to the error log after 30 s, as designed. Still missing: the list catching up after lost events was not observed, hence 🟡. Linux is ➖: native downloads there do not use WebView2.
 - **Dangerous file Keep / Discard (Windows):** 2026-12-02, 0.1.9, uncommitted change on top of `d288c5a`, W-native. The `downloads` scenario serves `setup.exe` from a fixture page and checks that the task waits as `AwaitingConfirmation`, that the panel opens by itself with the buttons, that **Keep** completes it byte for byte and that **Discard** cancels it and leaves no partial file. Also checked by hand with the real **Download for Windows** button on `minecraft.net`: Keep completed the installer, Discard cancelled it, and the panel opened while the focus was inside the page. Linux is ➖: this check belongs to WebView2.

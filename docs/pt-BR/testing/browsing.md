@@ -14,6 +14,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Botões de função da página abaixo da barra de pesquisa na barra lateral vertical | ⬜ | ⬜ | — | — |
 | Desfoque real do fundo e contraste da janela de downloads nos modos Vidro / Vidro Líquido | ⬜ | ⬜ | — | — |
 | Botões de abrir arquivo, abrir local do arquivo e copiar link na lista de downloads | ⬜ | ⬜ | — | — |
+| Ícones embutidos de executáveis e prévias de mais formatos em Downloads | 🟡 0.1.9 | ⬜ | `downloads-list`, testes de prévia em Rust | `beb7557` + alterações locais |
 | Cancelar um download não registra mais aviso de arquivo parcial ausente; downloads interrompidos no Windows registram o motivo | 🟡 0.1.9 | ⬜ | `downloads` | — |
 | Arquivo perigoso iniciado por uma página pergunta Manter / Descartar em vez de travar em 100% | ✅ 0.1.9 | ➖ | `downloads` | — |
 | Vigia dos downloads iniciados por páginas no Windows (lista acompanha o WebView2, travamentos registrados) | 🟡 0.1.9 | ➖ | `downloads` | — |
@@ -21,6 +22,8 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Arrastar a janela pela barra lateral vertical com a barra de pesquisa dentro dela | ⬜ | ⬜ | — | — |
 
 ## Detalhes
+
+- **Prévias de downloads (Windows):** 2026-12-02, 0.1.9, mudança ainda não commitada sobre `beb7557`, W-native. O cenário `downloads-list` passou com Poppler 26.09 e FFmpeg 9.0.2 no `PATH` e passou novamente sem as duas ferramentas. Conferiu o ícone por tipo durante a transferência, o ícone PE embutido após a conclusão, o mesmo ícone no histórico para um arquivo de 34 MiB, prévias sem cortes em áreas de 40 × 40 px e o ícone por tipo para arquivos ausentes ou inválidos. Com as ferramentas instaladas, exibiu a primeira página de um PDF e o primeiro quadro de um MP4 com metadados após os dados de mídia. Os testes de prévia em Rust também passaram, incluindo a decodificação de WebP. Ainda faltam no Windows os cenários com MOV, WebM e MKV e o limite de tempo do conversor. O teste nativo no Linux está pendente.
 
 - **Vigia dos downloads iniciados por páginas (Windows):** 2026-12-02, 0.1.9, mudança ainda não commitada sobre `d288c5a`, W-native. O cenário `downloads` passou. Antes da correção de Manter / Descartar, clicar em **Download para Windows** no `minecraft.net` deixava o instalador de 32,3 MB em andamento em 100%, e a vigia registrou `native download stalled` no log de erros depois de 30 s, como previsto. Ainda falta: a lista se corrigindo depois de eventos perdidos não foi observada, por isso 🟡. Linux é ➖: lá os downloads nativos não usam o WebView2.
 - **Arquivo perigoso Manter / Descartar (Windows):** 2026-12-02, 0.1.9, mudança ainda não commitada sobre `d288c5a`, W-native. O cenário `downloads` serve `setup.exe` a partir de uma página de teste e confere que a tarefa espera como `AwaitingConfirmation`, que o painel abre sozinho com os botões, que **Manter** conclui o download byte a byte e que **Descartar** cancela sem deixar arquivo parcial. Conferido também à mão com o botão real **Download para Windows** do `minecraft.net`: Manter concluiu o instalador, Descartar cancelou, e o painel abriu com o foco dentro da página. Linux é ➖: essa verificação é do WebView2.
