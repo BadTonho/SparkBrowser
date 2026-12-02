@@ -42,6 +42,8 @@ pub struct Publisher {
     data: PathBuf,
     /// What the menu shows now, so an unchanged menu is not rebuilt.
     published: Option<Content>,
+    /// True after Windows refuses site categories with access denied (recently opened items off).
+    categories_refused: bool,
 }
 
 impl Publisher {
@@ -56,6 +58,7 @@ impl Publisher {
             executable: std::env::current_exe().map_err(|e| e.to_string())?,
             data: app.path().app_data_dir().map_err(|e| e.to_string())?,
             published: None,
+            categories_refused: false,
         })
     }
 
@@ -76,7 +79,7 @@ impl Publisher {
 
     /// Returns the entries the person has removed and the icon files in use.
     unsafe fn rebuild(
-        &self,
+        &mut self,
         content: &Content,
         removed: &[String],
     ) -> Result<(Vec<String>, HashSet<PathBuf>), String> {
@@ -104,7 +107,7 @@ impl Publisher {
     }
 
     unsafe fn fill(
-        &self,
+        &mut self,
         list: &ICustomDestinationList,
         content: &Content,
         slots: usize,
@@ -124,14 +127,23 @@ impl Publisher {
                 .map(|site| self.site_link(site, &mut used))
                 .collect::<Result<Vec<_>, _>>()?;
             // Windows refuses categories when the person turned off recently opened items. The
-            // tasks are still published.
-            if let Err(error) = list.AppendCategory(&HSTRING::from(name), &collection(&links)?) {
-                error_log::report(
-                    Level::Info,
-                    "taskbar",
-                    "Windows did not accept a list of sites in the taskbar menu",
-                    &error.to_string(),
-                );
+            // tasks are still published; report access-denied once per session instead of repeating.
+            match list.AppendCategory(&HSTRING::from(name), &collection(&links)?) {
+                Ok(()) => self.categories_refused = false,
+                Err(error) => {
+                    let access_denied = error.code() == windows::Win32::Foundation::E_ACCESSDENIED;
+                    if !access_denied || !self.categories_refused {
+                        if access_denied {
+                            self.categories_refused = true;
+                        }
+                        error_log::report(
+                            Level::Info,
+                            "taskbar",
+                            "Windows did not accept a list of sites in the taskbar menu",
+                            &error.to_string(),
+                        );
+                    }
+                }
             }
         }
         let private_icon = self.private_icon(&mut used);

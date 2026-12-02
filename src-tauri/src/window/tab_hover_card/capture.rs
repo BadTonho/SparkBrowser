@@ -12,9 +12,14 @@ async fn wait<T: Send + 'static>(
     receive: std::sync::mpsc::Receiver<Result<T, String>>,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        receive
-            .recv_timeout(TIMEOUT)
-            .map_err(|error| format!("no picture within {TIMEOUT:?}: {error}"))?
+        receive.recv_timeout(TIMEOUT).map_err(|error| match error {
+            std::sync::mpsc::RecvTimeoutError::Timeout => {
+                format!("no picture within {TIMEOUT:?}")
+            }
+            std::sync::mpsc::RecvTimeoutError::Disconnected => {
+                "the page closed before returning a picture".to_string()
+            }
+        })?
     })
     .await
     .map_err(|error| error.to_string())?

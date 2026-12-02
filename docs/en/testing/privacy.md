@@ -12,6 +12,7 @@
 | [Privacy panel](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Security boundaries between pages and the app](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Site permissions](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
+| [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.1.9 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -47,3 +48,9 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Privacy panel | `privacy` | `4e2394b` |
 | Security boundaries between pages and the app | `security-boundaries` | `4e2394b` |
 | Site permissions | `permissions` | `6ff76d5` |
+
+## YouTube Auto skip ads
+
+- **How to test:** `node --test tests/auto-skip.test.mjs`, the `privacy` native scenario, and a live YouTube watch page with site protections disabled.
+- **Windows:** 2026-12-02, 0.1.9, working tree on `ba777c1`. Unit tests (`tests/auto-skip.test.mjs`, 4/4) passed, including sequential ads reusing a hidden skip button. Native WebView2 and live YouTube verification with site protections off is still pending.
+- **Linux:** not tested yet.

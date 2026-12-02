@@ -33,15 +33,7 @@ pub fn apply(app: &AppHandle, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn loaded(view: &tauri::Webview, state: &BrowserState, token: &str, url: &str) {
-    let shield_on = state
-        .policies()
-        .shield_enabled()
-        .lock()
-        .map(|v| *v)
-        .unwrap_or(false);
-    let active = state.policies().auto_skip_ads_enabled()
-        && shield_on
-        && super::adblock_engine::site_is_protected(state, url);
+pub fn loaded(view: &tauri::Webview, state: &BrowserState, token: &str) {
+    let active = state.policies().auto_skip_ads_enabled();
     crate::error_log::ignored(apply_view(view, token, active));
 }

@@ -202,11 +202,15 @@ async fn capture_visible(app: &AppHandle, window_id: &str) -> Vec<String> {
     let ids = claim(app, visible_tabs(app, &state, window_id));
     let mut updated = Vec::new();
     for id in ids {
-        let picture = match app.get_webview(&webview_label_for_tab(&id)) {
+        let label = webview_label_for_tab(&id);
+        let picture = match app.get_webview(&label) {
             Some(view) => capture::thumbnail(&view).await.map_err(|error| {
-                crate::error_log::warn(&format!(
-                    "tab_hover_card::capture_visible: could not take the hover picture of tab {id}: {error}"
-                ));
+                // If the tab closed or hibernated while capturing, the cancelled screenshot is normal.
+                if app.get_webview(&label).is_some() {
+                    crate::error_log::warn(&format!(
+                        "tab_hover_card::capture_visible: could not take the hover picture of tab {id}: {error}"
+                    ));
+                }
             }),
             None => Err(()),
         };

@@ -12,6 +12,7 @@
 | [Painel de privacidade](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Limites de segurança entre páginas e o app](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Permissões de sites](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
+| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -47,3 +48,9 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Painel de privacidade | `privacy` | `4e2394b` |
 | Limites de segurança entre páginas e o app | `security-boundaries` | `4e2394b` |
 | Permissões de sites | `permissions` | `6ff76d5` |
+
+## Auto skip ads do YouTube
+
+- **Como testar:** `node --test tests/auto-skip.test.mjs`, cenário nativo `privacy` e uma página de vídeo no YouTube com as proteções do site desativadas.
+- **Windows:** 2026-12-02, 0.1.9, alterações locais sobre `ba777c1`. Os testes unitários (`tests/auto-skip.test.mjs`, 4/4) passaram, incluindo anúncios sequenciais que reutilizam o botão de pular oculto. A verificação nativa no WebView2 e no YouTube real com proteções do site desligadas ainda está pendente.
+- **Linux:** ainda não testado.

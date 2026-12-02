@@ -47,8 +47,10 @@ test('groups mutations at 500ms, never repeats a button and accepts its replacem
   assert.equal(f.timers.size, 1); f.advance(499); assert.equal(replacement.clicks, 0);
   f.advance(1); assert.equal(replacement.clicks, 1);
   f.mutate(); f.advance(); assert.equal(replacement.clicks, 1);
+  replacement.hidden = true; f.mutate(); f.advance();
+  replacement.hidden = false; f.mutate(); f.advance(); assert.equal(replacement.clicks, 2, 'a sequential ad reusing the hidden button clicks again');
   f.setAd(false); f.mutate(); f.advance();
-  f.setAd(true); f.mutate(); f.advance(); assert.equal(replacement.clicks, 2, 'a later ad may reuse its control');
+  f.setAd(true); f.mutate(); f.advance(); assert.equal(replacement.clicks, 3, 'a later ad may reuse its control');
   f.enable(false); assert.equal(f.timers.size, 0); assert.ok(f.disconnected() > 0);
   f.setButtons([f.button()]); f.mutate(); f.advance(); assert.equal(f.buttons()[0].clicks, 0);
 });

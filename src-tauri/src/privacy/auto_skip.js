@@ -18,11 +18,15 @@
     if (currentVideo !== videoKey) { clicked = new WeakSet(); videoKey = currentVideo; }
     if (!player?.classList.contains('ad-showing')) { clicked = new WeakSet(); forwarded = ''; return; }
     let skipped = false;
-    for (const button of player.querySelectorAll('button.ytp-ad-skip-button, button.ytp-skip-ad-button, button.ytp-ad-skip-button-modern')) {
+    for (const button of player.querySelectorAll('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern')) {
       const style = getComputedStyle(button);
-      if (clicked.has(button) || button.disabled || button.getAttribute('aria-disabled') === 'true'
+      if (button.disabled || button.getAttribute('aria-disabled') === 'true'
         || button.closest('[hidden],[inert]') || !button.getClientRects().length
-        || style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) continue;
+        || style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) {
+        clicked.delete(button);
+        continue;
+      }
+      if (clicked.has(button)) continue;
       clicked.add(button);
       button.click();
       skipped = true;
