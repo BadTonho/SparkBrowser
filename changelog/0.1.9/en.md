@@ -30,3 +30,4 @@
 - On Windows, a page download whose progress stops arriving is now kept in step with the real transfer, and a transfer that receives nothing for 30 seconds is written to the error log.
 - Fixed YouTube Auto skip ads not running when site or global protections were disabled, and fixed skippable video ads, blurred ad end-cards and sequential ads ("2 of 2") not skipping by dispatching a trusted native click on Windows.
 - Reduced false warnings in the error log: Windows taskbar jump list access-denied notices are now logged once per session, and closing or hibernating a tab while its hover preview is being captured no longer logs a warning.
+- Fixed automatic local backups and cloud sync failing with `backup.invalid_preferences` when window surface opacity was stored as a percentage (`30`–`100`).

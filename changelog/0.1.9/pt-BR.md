@@ -30,3 +30,4 @@
 - No Windows, um download de página cujo progresso para de chegar agora acompanha a transferência real, e uma transferência que passa 30 segundos sem receber nada é registrada no log de erros.
 - Corrigido o Auto skip ads do YouTube que não funcionava quando as proteções do site ou o escudo global estavam desativados, além de anúncios puláveis, telas borradas de encerramento e anúncios sequenciais ("2 de 2") usando clique nativo confiável no Windows.
 - Reduzidos avisos falsos no log de erros: a recusa por acesso negado nas listas da barra de tarefas do Windows agora é registrada apenas uma vez por sessão, e fechar ou hibernar uma guia durante a captura da prévia não gera mais aviso falso.
+- Corrigida a falha `backup.invalid_preferences` nos backups locais automáticos e na sincronização na nuvem quando a opacidade das janelas estava em porcentagem (`30` a `100`).

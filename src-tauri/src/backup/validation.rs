@@ -127,7 +127,7 @@ pub fn preferences(p: &BackupPreferences) -> Result<(), String> {
             || !["solid", "glass", "frosted"].contains(&app.window_style.as_str())
             || !["classic", "liquid"].contains(&app.glass_variant.as_str())
             || !app.modal_opacity.is_finite()
-            || !(0.0..=1.0).contains(&app.modal_opacity)
+            || !(0.0..=100.0).contains(&app.modal_opacity)
             || app.modal_blur > 40
             || !["top", "sidebar"].contains(&app.toolbar_location.as_str())
             || app.titlebar_action_order.len() > 32

@@ -909,3 +909,41 @@ fn sync_groups_filter_the_file_and_the_fingerprint() {
     );
     validation::document(&sent).unwrap();
 }
+
+#[test]
+fn appearance_modal_opacity_accepts_percentages_and_rejects_out_of_range() {
+    let (_, mut doc) = setup();
+    let base = BackupAppearance {
+        theme: "dark".into(),
+        palette: "default".into(),
+        custom_accent: None,
+        window_style: "glass".into(),
+        glass_variant: "liquid".into(),
+        modal_opacity: 70.0,
+        modal_blur: 20,
+        themed_browser_bars: false,
+        toolbar_location: "top".into(),
+        compact_toolbar: false,
+        wide_address_bar: false,
+        titlebar_action_order: vec![],
+        shown_titlebar_actions: vec![],
+    };
+    doc.preferences.appearance = Some(base.clone());
+    assert!(validation::document(&doc).is_ok());
+
+    let mut invalid = base.clone();
+    invalid.modal_opacity = 101.0;
+    doc.preferences.appearance = Some(invalid);
+    assert_eq!(
+        validation::document(&doc).unwrap_err(),
+        "backup.invalid_preferences"
+    );
+
+    let mut negative = base;
+    negative.modal_opacity = -1.0;
+    doc.preferences.appearance = Some(negative);
+    assert_eq!(
+        validation::document(&doc).unwrap_err(),
+        "backup.invalid_preferences"
+    );
+}

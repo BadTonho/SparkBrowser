@@ -110,7 +110,7 @@ export async function applyBackupPreferences(p: BackupPreferences): Promise<void
     if (a.custom_accent && /^#[0-9a-f]{6}$/i.test(a.custom_accent)) setCustomPaletteColor(a.custom_accent);
     if (a.window_style === "solid" || a.window_style === "glass" || a.window_style === "frosted") setWindowSurfaceStyle(a.window_style);
     if (a.glass_variant === "classic" || a.glass_variant === "liquid") setGlassVariant(a.glass_variant);
-    setWindowSurfaceOpacity(a.modal_opacity);
+    setWindowSurfaceOpacity(a.modal_opacity > 0 && a.modal_opacity <= 1 ? a.modal_opacity * 100 : a.modal_opacity);
     setWindowSurfaceBlurPx(a.modal_blur);
     setThemedBrowserBars(a.themed_browser_bars);
     if (a.toolbar_location === "top" || a.toolbar_location === "sidebar") setToolbarLocation(a.toolbar_location);
