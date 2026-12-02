@@ -4,11 +4,12 @@ use super::crypto::Key;
 use super::model::DEFAULT_AUTO_LOCK_MINUTES;
 use crate::sync::{Mutex, MutexGuard};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 struct Inner {
     key: Option<Key>,
     last_activity: Instant,
+    last_wall_activity: SystemTime,
     auto_lock: Duration,
     failures: u32,
     blocked_until: Option<Instant>,
@@ -22,6 +23,7 @@ impl Default for VaultService {
         Self(Arc::new(Mutex::new(Inner {
             key: None,
             last_activity: Instant::now(),
+            last_wall_activity: SystemTime::now(),
             auto_lock: minutes(DEFAULT_AUTO_LOCK_MINUTES),
             failures: 0,
             blocked_until: None,
@@ -40,9 +42,15 @@ impl VaultService {
     }
 
     /// Locks the vault if it has been idle for longer than the configured time.
+    /// Checks both monotonic `Instant` and wall-clock `SystemTime` so OS sleep/suspend counts on Linux.
     fn expire(inner: &mut Inner, now: Instant) -> bool {
-        let idle = now.saturating_duration_since(inner.last_activity);
-        if inner.key.is_some() && idle >= inner.auto_lock {
+        let idle_monotonic = now.saturating_duration_since(inner.last_activity);
+        let idle_wall = SystemTime::now()
+            .duration_since(inner.last_wall_activity)
+            .unwrap_or_default();
+        if inner.key.is_some()
+            && (idle_monotonic >= inner.auto_lock || idle_wall >= inner.auto_lock)
+        {
             inner.key = None;
             return true;
         }
@@ -53,6 +61,7 @@ impl VaultService {
         let mut inner = self.inner();
         inner.key = Some(key);
         inner.last_activity = now;
+        inner.last_wall_activity = SystemTime::now();
         inner.failures = 0;
         inner.blocked_until = None;
     }
@@ -70,6 +79,7 @@ impl VaultService {
             Some(key) => {
                 let key = key.clone();
                 inner.last_activity = now;
+                inner.last_wall_activity = SystemTime::now();
                 Ok(key)
             }
             None => Err("vault.locked".into()),

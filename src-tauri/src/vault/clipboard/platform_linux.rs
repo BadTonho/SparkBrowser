@@ -34,8 +34,9 @@ pub async fn run<T: Send + 'static>(
         }
     })
     .map_err(|error| format!("reaching the main thread failed: {error}"))?;
-    receiver
+    tokio::time::timeout(std::time::Duration::from_secs(5), receiver)
         .await
+        .map_err(|_| "the main thread did not finish the clipboard task within 5s".to_string())?
         .map_err(|_| "the main thread dropped the clipboard task".to_string())
 }
 

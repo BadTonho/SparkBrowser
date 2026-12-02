@@ -138,8 +138,9 @@ pub fn write(text: &str) -> Result<Mark, String> {
             );
         }
     }
+    let sequence = unsafe { GetClipboardSequenceNumber() };
     drop(opened);
-    Ok(unsafe { GetClipboardSequenceNumber() })
+    Ok(sequence)
 }
 
 /// Empties the clipboard if nothing changed it since `mark`. Returns whether it did.

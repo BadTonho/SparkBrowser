@@ -72,6 +72,7 @@ struct Columns {
     username: Option<usize>,
     password: Option<usize>,
     notes: Option<usize>,
+    totp: Option<usize>,
 }
 
 fn columns(header: &[String]) -> Columns {
@@ -88,6 +89,7 @@ fn columns(header: &[String]) -> Columns {
             "username" | "user" | "login" | "login_username" | "user name" => &mut columns.username,
             "password" | "login_password" => &mut columns.password,
             "note" | "notes" | "extra" | "comment" | "comments" => &mut columns.notes,
+            "totp" | "otpauth" | "login_totp" | "2fa" => &mut columns.totp,
             _ => continue,
         };
         slot.get_or_insert(index);
@@ -140,7 +142,7 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
                 .and_then(|i| row.get(i))
                 .map(|s| s.trim().to_string())
                 .unwrap_or_default(),
-            totp: String::new(),
+            totp: cell(&row, columns.totp),
         };
         if entry.password.is_empty() || entry.validate().is_err() {
             skipped += 1;
@@ -151,30 +153,41 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
     Ok(Parsed { entries, skipped })
 }
 
-fn cell(text: &str) -> String {
+fn push_cell(out: &mut String, text: &str) {
     if text.contains([',', '"', '\n', '\r']) || text.starts_with(' ') || text.ends_with(' ') {
-        format!("\"{}\"", text.replace('"', "\"\""))
+        out.push('"');
+        for ch in text.chars() {
+            if ch == '"' {
+                out.push('"');
+            }
+            out.push(ch);
+        }
+        out.push('"');
     } else {
-        text.to_string()
+        out.push_str(text);
     }
 }
 
-/// The file's bytes, wiped from memory when dropped. Same layout Chrome exports.
+/// The file's bytes, wiped from memory when dropped. Compatible with Chrome CSV plus optional `totp`.
 pub fn render(entries: &[EntryData]) -> Zeroizing<Vec<u8>> {
-    let mut out = Zeroizing::new(String::from("name,url,username,password,note\r\n"));
+    let mut out = Zeroizing::new(String::from("name,url,username,password,note,totp\r\n"));
     for entry in entries {
-        let line = [
-            &entry.title,
-            &entry.url,
-            &entry.username,
-            &entry.password,
-            &entry.notes,
+        for (index, field) in [
+            entry.title.as_str(),
+            entry.url.as_str(),
+            entry.username.as_str(),
+            entry.password.as_str(),
+            entry.notes.as_str(),
+            entry.totp.as_str(),
         ]
         .iter()
-        .map(|field| cell(field))
-        .collect::<Vec<_>>()
-        .join(",");
-        out.push_str(&line);
+        .enumerate()
+        {
+            if index > 0 {
+                out.push(',');
+            }
+            push_cell(&mut out, field);
+        }
         out.push_str("\r\n");
     }
     Zeroizing::new(out.as_bytes().to_vec())
@@ -267,7 +280,7 @@ mod tests {
             entry(" spaced ", "https://a.test", "u", "p", ""),
         ];
         let bytes = render(&entries);
-        assert!(String::from_utf8_lossy(&bytes).starts_with("name,url,username,password,note\r\n"));
+        assert!(String::from_utf8_lossy(&bytes).starts_with("name,url,username,password,note,totp\r\n"));
         let parsed = parse(&bytes).unwrap();
         assert_eq!(parsed.skipped, 0);
         assert_eq!(parsed.entries.len(), 3);

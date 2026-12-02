@@ -43,11 +43,26 @@ impl VaultClipboard {
         self.0.guard()
     }
 
-    fn remember(&self, mark: platform::Mark) -> u64 {
+    fn reserve(&self) -> u64 {
         let mut state = self.state();
         state.generation = state.generation.wrapping_add(1);
-        state.mark = Some(mark);
         state.generation
+    }
+
+    #[cfg(test)]
+    fn remember(&self, mark: platform::Mark) -> u64 {
+        let generation = self.reserve();
+        self.remember_if_current(generation, mark);
+        generation
+    }
+
+    fn remember_if_current(&self, generation: u64, mark: platform::Mark) -> bool {
+        let mut state = self.state();
+        if state.generation != generation {
+            return false;
+        }
+        state.mark = Some(mark);
+        true
     }
 
     /// The mark of the copy to clear: the latest one, and only if `generation` is still the latest.
@@ -76,6 +91,7 @@ pub async fn copy(app: &AppHandle, text: Zeroizing<String>) -> Result<(), String
     if text.chars().count() > MAX_COPY_CHARS {
         return Err("vault.invalid_entry".into());
     }
+    let generation = app.state::<VaultClipboard>().reserve();
     let mark = platform::run(app, move || platform::write(&text))
         .await
         .and_then(|written| written)
@@ -88,7 +104,12 @@ pub async fn copy(app: &AppHandle, text: Zeroizing<String>) -> Result<(), String
             );
             "vault.clipboard_failed".to_string()
         })?;
-    let generation = app.state::<VaultClipboard>().remember(mark);
+    if !app
+        .state::<VaultClipboard>()
+        .remember_if_current(generation, mark)
+    {
+        return Ok(());
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(CLEAR_AFTER).await;
