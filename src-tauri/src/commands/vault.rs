@@ -295,6 +295,9 @@ pub async fn vault_unlock_recovery(
 pub fn vault_lock(app: AppHandle, service: State<'_, VaultService>) -> Result<(), String> {
     allowed_read(&app)?;
     service.lock();
+    if let Some(autofill) = app.try_state::<crate::autofill::AutofillService>() {
+        autofill.clear_all();
+    }
     Ok(())
 }
 

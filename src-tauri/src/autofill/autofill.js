@@ -99,7 +99,13 @@
   function usable(el) {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || el.disabled || el.readOnly) return false;
     const rect = el.getBoundingClientRect();
-    return rect.width >= 8 && rect.height >= 8 && getComputedStyle(el).visibility !== 'hidden';
+    if (rect.width < 8 || rect.height < 8) return false;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight) return false;
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) <= 0.1) return false;
+    }
+    return true;
   }
   function info(el) {
     const label = el.labels && el.labels[0] ? el.labels[0].textContent : '';
@@ -281,6 +287,7 @@
 
   // --- Saving what the person typed -------------------------------------------------------------
   const filled = el => (el.value || '').trim();
+  const rawPassword = el => el.value || '';
   /** Month and year from a "MM/YY", "MM / YYYY" or "MMYY" field. */
   function parseExpiry(value) {
     const match = /^(\d{1,2})\s*[\/\-.]?\s*(\d{2}|\d{4})$/.exec(value.trim());
@@ -293,9 +300,11 @@
     const found = {};
     for (const el of form.querySelectorAll('input,select')) {
       const info = analyze(el);
-      if (!info || !filled(el)) continue;
+      if (!info) continue;
+      const val = info.role === 'password' ? rawPassword(el) : filled(el);
+      if (!val) continue;
       if (info.role === 'password' && found.password && !/new-password/.test(el.getAttribute('autocomplete') || '')) continue;
-      found[info.role] = filled(el);
+      found[info.role] = val;
     }
     if (found['cc-exp'] && !found['cc-exp-month']) {
       const expiry = parseExpiry(found['cc-exp']);

@@ -1,10 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+
+const MAX_RETIRED: usize = 256;
 
 #[derive(Default)]
 struct Document {
     id: String,
     last: u64,
     retired: HashSet<String>,
+    retired_order: VecDeque<String>,
 }
 #[derive(Default)]
 pub struct Sequences(HashMap<String, Document>);
@@ -12,6 +15,7 @@ impl Sequences {
     pub fn remove(&mut self, label: &str) {
         self.0.remove(label);
         self.0.remove(&format!("{label}:activity"));
+        self.0.remove(&format!("{label}:autofill"));
     }
     pub fn clear(&mut self) {
         self.0.clear();
@@ -25,10 +29,18 @@ impl Sequences {
             if state.retired.contains(document) {
                 return false;
             }
-            // Keep retired documents rejected for this WebView generation.
-            // The lifecycle removes the entry when the WebView is destroyed.
+            // Keep recently retired documents rejected for this WebView generation without
+            // growing unboundedly if a page reloads in a loop.
             if !state.id.is_empty() {
-                state.retired.insert(std::mem::take(&mut state.id));
+                let old = std::mem::take(&mut state.id);
+                if state.retired.insert(old.clone()) {
+                    state.retired_order.push_back(old);
+                    while state.retired_order.len() > MAX_RETIRED {
+                        if let Some(evicted) = state.retired_order.pop_front() {
+                            state.retired.remove(&evicted);
+                        }
+                    }
+                }
             }
             state.id = document.into();
             state.last = 0;

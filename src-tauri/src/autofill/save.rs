@@ -29,8 +29,8 @@ enum Mode {
 #[derive(Clone)]
 enum Payload {
     Login {
-        username: String,
-        password: String,
+        username: zeroize::Zeroizing<String>,
+        password: zeroize::Zeroizing<String>,
         update: Option<String>,
     },
     Card(Card),
@@ -81,6 +81,9 @@ impl PendingSave {
 }
 
 fn related(pending: &PendingSave, page: &Url) -> bool {
+    if pending.site.starts_with("https://") && page.scheme() != "https" {
+        return false;
+    }
     matching::same_family(&pending.site, page)
 }
 
@@ -146,20 +149,27 @@ fn decide(
             if password.is_empty() {
                 return Ok(None);
             }
-            let mut update = None;
+            let mut exact_update = None;
+            let mut family_update = None;
             for entry in ops::list(conn, service, now)?.entries {
                 if matching::login_applies(&entry.url, page) && entry.username == username {
                     if ops::reveal(conn, service, &entry.id, now)?.data.password == password {
                         return Ok(None);
                     }
-                    update = Some(entry.id);
-                    break;
+                    if matching::exact_host(&entry.url, page) {
+                        if exact_update.is_none() {
+                            exact_update = Some(entry.id);
+                        }
+                    } else if family_update.is_none() {
+                        family_update = Some(entry.id);
+                    }
                 }
             }
+            let update = exact_update.or(family_update);
             Ok(Some(PendingSave {
                 payload: Payload::Login {
-                    username,
-                    password,
+                    username: zeroize::Zeroizing::new(username),
+                    password: zeroize::Zeroizing::new(password),
                     update,
                 },
                 site: site.to_string(),
@@ -249,12 +259,10 @@ pub(super) async fn capture(
     if !service.is_unlocked(Instant::now()) {
         return Ok(());
     }
-    // The page says where the form was; that only counts when the page showing now is of that site.
-    let site = if matching::login_applies(claimed_origin, &page) {
-        claimed_origin.to_string()
-    } else {
-        page.origin().ascii_serialization()
-    };
+    let _ = claimed_origin;
+    // Always bind saved credentials to the canonical origin of the actual page, never letting a
+    // subdomain claim the apex domain.
+    let site = page.origin().ascii_serialization();
     let decided = {
         let (page, site) = (page.clone(), site.clone());
         executor::run(app.clone(), move |conn| {
@@ -299,6 +307,12 @@ pub(super) fn dismiss(app: &AppHandle, label: &str) {
 
 /// The person clicked Save (or Update).
 pub(super) async fn confirm(app: &AppHandle, label: &str) -> Result<(), String> {
+    if app
+        .try_state::<crate::private_session::PrivateRole>()
+        .is_some_and(|role| role.is_private())
+    {
+        return Err("autofill.private_window".into());
+    }
     let autofill = app.state::<AutofillService>();
     let Some(pending) = autofill.take_save(label) else {
         return Err("autofill.no_request".into());
@@ -324,13 +338,13 @@ pub(super) async fn confirm(app: &AppHandle, label: &str) -> Result<(), String> 
                     None => EntryData {
                         title: matching::display_host(&pending.site),
                         url: pending.site.clone(),
-                        username,
+                        username: username.to_string(),
                         password: String::new(),
                         notes: String::new(),
                         totp: String::new(),
                     },
                 };
-                data.password = password;
+                data.password = password.to_string();
                 ops::save(conn, &service, update.as_deref(), &data, stamp, now).map(|_| ())
             }
             Payload::Card(card) => {

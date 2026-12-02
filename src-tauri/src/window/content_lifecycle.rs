@@ -39,6 +39,9 @@ pub(super) fn close_and_clean(app: &AppHandle, label: &str) -> Result<(), String
         .revoke(label);
     app.state::<super::history_overlay::tab::HistoryTabSessions>()
         .revoke(label);
+    if let Some(autofill) = app.try_state::<crate::autofill::AutofillService>() {
+        autofill.clear_view(label);
+    }
     state.surfaces().content_profiles().forget(label)?;
     state
         .security()

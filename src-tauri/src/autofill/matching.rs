@@ -1,21 +1,37 @@
 //! Which saved logins belong to which page.
 use tauri::Url;
 
-fn host_of(raw: &str) -> Option<String> {
+fn parse_saved(raw: &str) -> Option<Url> {
     let text = raw.trim();
-    let parsed = Url::parse(text)
-        .or_else(|_| Url::parse(&format!("https://{text}")))
-        .ok()?;
+    if text.is_empty() {
+        return None;
+    }
+    let parsed = if text.contains("://") {
+        let url = Url::parse(text).ok()?;
+        if !matches!(url.scheme(), "http" | "https") {
+            return None;
+        }
+        url
+    } else {
+        Url::parse(&format!("https://{text}")).ok()?
+    };
+    parsed.host_str()?;
+    Some(parsed)
+}
+
+fn host_of(raw: &str) -> Option<String> {
+    let parsed = parse_saved(raw)?;
     let host = parsed.host_str()?.to_ascii_lowercase();
     Some(host.strip_prefix("www.").unwrap_or(&host).to_string())
 }
 
-/// The scheme and host of a page, to notice that the person moved to another site.
-pub fn origin(raw: &str) -> Option<(String, String)> {
+/// The scheme, host and effective port of a page, to notice that the person moved to another site.
+pub fn origin(raw: &str) -> Option<(String, String, Option<u16>)> {
     let url = Url::parse(raw).ok()?;
     Some((
         url.scheme().to_string(),
         url.host_str()?.to_ascii_lowercase(),
+        url.port_or_known_default(),
     ))
 }
 
@@ -24,21 +40,35 @@ pub fn display_host(raw: &str) -> String {
     host_of(raw).unwrap_or_else(|| raw.to_string())
 }
 
-/// A page is of the same site as an address (or a subdomain of it, or the other way round).
-pub fn same_family(site_url: &str, page: &Url) -> bool {
-    let (Some(site), Some(host)) = (host_of(site_url), page.host_str()) else {
+/// Whether the saved URL has the exact same host (or `www.` alias of exact apex) as `page`.
+pub fn exact_host(saved_url: &str, page: &Url) -> bool {
+    let (Some(saved), Some(page_host)) = (parse_saved(saved_url), page.host_str()) else {
         return false;
     };
-    let host = host.to_ascii_lowercase();
-    same_site(&site, host.strip_prefix("www.").unwrap_or(&host))
+    let Some(saved_host) = saved.host_str() else {
+        return false;
+    };
+    let a = saved_host.to_ascii_lowercase();
+    let b = page_host.to_ascii_lowercase();
+    a == b || a.strip_prefix("www.") == Some(b.as_str()) || b.strip_prefix("www.") == Some(a.as_str())
 }
 
-/// Same host, or one is a subdomain of the other (`login.example.com` and `example.com`) inside one
-/// registrable domain. The registrable domain comes from the Public Suffix List, so hosts that merely
-/// share a public suffix never match: a login for `github.io` is not offered on `anyone.github.io`,
-/// nor the other way round, and the same goes for `co.uk`, `blogspot.com` and similar suffixes.
+/// A page is of the same site as an address (or a subdomain of it, or the other way round).
+pub fn same_family(site_url: &str, page: &Url) -> bool {
+    let (Some(saved), Some(host)) = (parse_saved(site_url), page.host_str()) else {
+        return false;
+    };
+    let Some(site) = saved.host_str() else {
+        return false;
+    };
+    same_site(&site.to_ascii_lowercase(), &host.to_ascii_lowercase())
+}
+
+/// Same host, `www.` alias of the apex, or one is a subdomain of the other (`login.example.com` and
+/// `example.com`) inside one registrable domain. `www.example.com` matches `example.com` directly,
+/// but never acts as a wildcard for sibling subdomains like `attacker.example.com`.
 fn same_site(a: &str, b: &str) -> bool {
-    if a == b {
+    if a == b || a.strip_prefix("www.") == Some(b) || b.strip_prefix("www.") == Some(a) {
         return true;
     }
     let nested = a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"));
@@ -50,21 +80,27 @@ fn same_site(a: &str, b: &str) -> bool {
 }
 
 /// A login is offered on a page of its own site. A login saved for an HTTPS site is never offered on
-/// the HTTP version of it, where anyone on the network could read what gets filled in.
+/// the HTTP version of it, where anyone on the network could read what gets filled in. Explicit
+/// ports must also match so `localhost:3000` is never confused with `localhost:8080`.
 pub fn login_applies(saved_url: &str, page: &Url) -> bool {
-    let Some(saved_host) = host_of(saved_url) else {
+    let Some(saved) = parse_saved(saved_url) else {
         return false;
     };
-    let Some(page_host) = page.host_str().map(|h| {
-        let h = h.to_ascii_lowercase();
-        h.strip_prefix("www.").unwrap_or(&h).to_string()
-    }) else {
+    let Some(saved_host) = saved.host_str().map(str::to_ascii_lowercase) else {
+        return false;
+    };
+    let Some(page_host) = page.host_str().map(str::to_ascii_lowercase) else {
         return false;
     };
     if !same_site(&saved_host, &page_host) {
         return false;
     }
-    let saved_https = !saved_url.trim().to_ascii_lowercase().starts_with("http://");
+    if (saved.port().is_some() || page.port().is_some())
+        && saved.port_or_known_default() != page.port_or_known_default()
+    {
+        return false;
+    }
+    let saved_https = saved.scheme() == "https";
     page.scheme() == "https" || !saved_https || page_host == "localhost"
 }
 

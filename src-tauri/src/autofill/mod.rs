@@ -150,6 +150,31 @@ impl AutofillService {
     fn recall(&self, label: &str) -> Option<Pending> {
         self.pending.lock().ok()?.get(label).cloned()
     }
+    fn clear_offered(&self, label: &str) {
+        if let Ok(mut map) = self.pending.lock() {
+            if let Some(pending) = map.get_mut(label) {
+                pending.offered.clear();
+            }
+        }
+    }
+    /// Removes pending autofill offers and unsaved form secrets for a closed or rebuilt WebView.
+    pub fn clear_view(&self, label: &str) {
+        if let Ok(mut map) = self.pending.lock() {
+            map.remove(label);
+        }
+        if let Ok(mut map) = self.saves.lock() {
+            map.remove(label);
+        }
+    }
+    /// Clears all pending offers and unsaved form secrets (called when the vault locks).
+    pub fn clear_all(&self) {
+        if let Ok(mut map) = self.pending.lock() {
+            map.clear();
+        }
+        if let Ok(mut map) = self.saves.lock() {
+            map.clear();
+        }
+    }
 }
 
 pub fn load_settings(conn: &rusqlite::Connection) -> Result<Settings, String> {
@@ -470,6 +495,13 @@ async fn choose(
         values_for(conn, &service, kind, &id, &page)
     })
     .await?;
+    // Re-verify the WebView generation, page origin, document and offered state after async awaits
+    // (especially Windows Hello) so a navigation during the prompt never receives the previous site's secret.
+    if !crate::window::navigation_state::is_current_generation(app, label, token) {
+        return Err("autofill.page_changed".into());
+    }
+    still_current(app, label, document, kind)?;
+    app.state::<AutofillService>().clear_offered(label);
     send(app, label, token, &payload::fill(kind.as_str(), values));
     Ok(())
 }
@@ -508,7 +540,7 @@ async fn unlock(
     document: &str,
     kind: Kind,
 ) -> Result<(), String> {
-    let page = still_current(app, label, document, kind)?;
+    still_current(app, label, document, kind)?;
     if !hello::is_available() {
         return Err("vault.hello_unavailable".into());
     }
@@ -523,6 +555,10 @@ async fn unlock(
         })
         .await?;
     }
+    if !crate::window::navigation_state::is_current_generation(app, label, token) {
+        return Err("autofill.page_changed".into());
+    }
+    let page = still_current(app, label, document, kind)?;
     suggest(app, label, token, kind, &page).await
 }
 
