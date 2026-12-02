@@ -18,6 +18,9 @@ pub fn apply_view(view: &tauri::Webview, token: &str, enabled: bool) -> Result<(
 }
 
 pub fn apply(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    if enabled {
+        ensure_watcher(app);
+    }
     let tokens = app
         .state::<BrowserState>()
         .security()
@@ -35,5 +38,192 @@ pub fn apply(app: &AppHandle, enabled: bool) -> Result<(), String> {
 
 pub fn loaded(view: &tauri::Webview, state: &BrowserState, token: &str) {
     let active = state.policies().auto_skip_ads_enabled();
+    if active {
+        ensure_watcher(view.app_handle());
+    }
     crate::error_log::ignored(apply_view(view, token, active));
+}
+
+#[cfg(not(windows))]
+fn ensure_watcher(_app: &AppHandle) {}
+
+#[cfg(windows)]
+fn ensure_watcher(app: &AppHandle) {
+    use std::sync::OnceLock;
+    static WATCHER: OnceLock<()> = OnceLock::new();
+    let app = app.clone();
+    WATCHER.get_or_init(|| {
+        tauri::async_runtime::spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_millis(700));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                let Some(state) = app.try_state::<BrowserState>() else {
+                    continue;
+                };
+                if !state.policies().auto_skip_ads_enabled() {
+                    continue;
+                }
+                let targets = youtube_watch_targets(&state);
+                for (label, token) in targets {
+                    windows_click::try_trusted_click(&app, &label, &token).await;
+                }
+            }
+        });
+    });
+}
+
+#[cfg(windows)]
+fn youtube_watch_targets(state: &BrowserState) -> Vec<(String, String)> {
+    let tabs = state.snapshot_tabs();
+    let Ok(tokens) = state.security().keyboard_bridge_tokens().lock() else {
+        return Vec::new();
+    };
+    tabs.into_iter()
+        .filter(|tab| !tab.is_hibernated && is_youtube_watch(&tab.url))
+        .filter_map(|tab| {
+            let label = crate::state::tab_model::webview_label_for_tab(&tab.id);
+            tokens.get(&label).cloned().map(|token| (label, token))
+        })
+        .collect()
+}
+
+#[cfg(windows)]
+fn is_youtube_watch(raw: &str) -> bool {
+    let Ok(url) = tauri::Url::parse(raw) else {
+        return false;
+    };
+    url.scheme() == "https"
+        && matches!(url.host_str(), Some("youtube.com" | "www.youtube.com"))
+        && url.path() == "/watch"
+}
+
+#[cfg(windows)]
+mod windows_click {
+    use crate::isolate::PlatformAccess as _;
+    use std::time::Duration;
+    use tauri::{AppHandle, Manager};
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+    use windows_core::PCWSTR;
+
+    fn call_cdp(
+        core: &ICoreWebView2,
+        method: &str,
+        params: &serde_json::Value,
+        done: Box<dyn FnOnce(Result<String, String>) + 'static>,
+    ) {
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(
+            crate::isolate::com::completed(Box::new(move |status, result| {
+                done(
+                    status
+                        .map(|()| result.to_string())
+                        .map_err(|error| error.to_string()),
+                );
+                Ok(())
+            })),
+        );
+        let method_w: Vec<u16> = method.encode_utf16().chain(Some(0)).collect();
+        let params_w: Vec<u16> = params.to_string().encode_utf16().chain(Some(0)).collect();
+        crate::error_log::ignored(unsafe {
+            core.CallDevToolsProtocolMethod(
+                PCWSTR(method_w.as_ptr()),
+                PCWSTR(params_w.as_ptr()),
+                &handler,
+            )
+        });
+    }
+
+    /// Asks the page controller for a visible YouTube skip button and dispatches a native
+    /// `isTrusted: true` click via WebView2 DevTools Protocol without moving the user's cursor.
+    pub(super) async fn try_trusted_click(app: &AppHandle, label: &str, token: &str) {
+        let Some(view) = app.get_webview(label) else {
+            return;
+        };
+        let Ok(encoded_token) = serde_json::to_string(token) else {
+            return;
+        };
+        let expression = format!("window.__sparkAutoSkipTarget?.({encoded_token}) ?? null");
+        let (tx, rx) = tokio::sync::oneshot::channel::<Option<(f64, f64)>>();
+        let tx = std::sync::Arc::new(std::sync::Mutex::new(Some(tx)));
+        let tx_eval = tx.clone();
+        let scheduled = view.with_webview_isolated(move |platform| {
+            let Ok(core) = (unsafe { platform.controller().CoreWebView2() }) else {
+                if let Ok(mut slot) = tx_eval.lock() {
+                    if let Some(tx) = slot.take() {
+                        crate::error_log::ignored(tx.send(None));
+                    }
+                }
+                return;
+            };
+            let params = serde_json::json!({
+                "expression": expression,
+                "returnByValue": true,
+                "allowUnsafeEvalBlockedByCSP": false,
+            });
+            call_cdp(
+                &core,
+                "Runtime.evaluate",
+                &params,
+                Box::new(move |result| {
+                    let point = result.ok().and_then(|raw| {
+                        let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
+                        let value = &json["result"]["value"];
+                        let x = value["x"].as_f64()?;
+                        let y = value["y"].as_f64()?;
+                        (x.is_finite() && y.is_finite() && x >= 0.0 && y >= 0.0).then_some((x, y))
+                    });
+                    if let Ok(mut slot) = tx_eval.lock() {
+                        if let Some(tx) = slot.take() {
+                            crate::error_log::ignored(tx.send(point));
+                        }
+                    }
+                }),
+            );
+        });
+        if scheduled.is_err() {
+            return;
+        }
+        let Ok(Ok(Some((x, y)))) = tokio::time::timeout(Duration::from_secs(2), rx).await else {
+            return;
+        };
+        let Some(view) = app.get_webview(label) else {
+            return;
+        };
+        crate::error_log::ignored(view.with_webview_isolated(move |platform| {
+            let Ok(core) = (unsafe { platform.controller().CoreWebView2() }) else {
+                return;
+            };
+            let press = serde_json::json!({
+                "type": "mousePressed",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "clickCount": 1,
+            });
+            let release = serde_json::json!({
+                "type": "mouseReleased",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "clickCount": 1,
+            });
+            let core_release = core.clone();
+            call_cdp(
+                &core,
+                "Input.dispatchMouseEvent",
+                &press,
+                Box::new(move |result| {
+                    if result.is_ok() {
+                        call_cdp(
+                            &core_release,
+                            "Input.dispatchMouseEvent",
+                            &release,
+                            Box::new(|_| {}),
+                        );
+                    }
+                }),
+            );
+        }));
+    }
 }

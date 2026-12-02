@@ -28,5 +28,5 @@
 - Fixed cancelling a download writing a false "file not found" warning to the error log, and on Windows, downloads interrupted by the web engine now record the reason (network, server, disk and so on) in the error log.
 - On Windows, fixed downloads of programs and other dangerous file types (such as the Minecraft installer) started by a page getting stuck at 100% forever: Spark now asks whether to keep or discard the file, opening the downloads panel with the question.
 - On Windows, a page download whose progress stops arriving is now kept in step with the real transfer, and a transfer that receives nothing for 30 seconds is written to the error log.
-- Fixed YouTube Auto skip ads not running when site or global protections were disabled, and fixed sequential ads ("2 of 2") reusing the same skip button not being clicked.
+- Fixed YouTube Auto skip ads not running when site or global protections were disabled, and fixed skippable video ads, blurred ad end-cards and sequential ads ("2 of 2") not skipping by dispatching a trusted native click on Windows.
 - Reduced false warnings in the error log: Windows taskbar jump list access-denied notices are now logged once per session, and closing or hibernating a tab while its hover preview is being captured no longer logs a warning.

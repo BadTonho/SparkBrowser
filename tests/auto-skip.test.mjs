@@ -8,10 +8,12 @@ function fixture(url = 'https://www.youtube.com/watch?v=fixture') {
   const events = new Map(), timers = new Map(); let now = 0, next = 0, observe, disconnected = 0;
   const button = () => ({ clicks: 0, disabled: false, hidden: false, style: {},
     getAttribute: () => null, closest() { return this.hidden ? {} : null; },
-    getClientRects() { return this.hidden ? [] : [{}]; }, click() { this.clicks++; } });
+    getClientRects() { return this.hidden ? [] : [{}]; },
+    getBoundingClientRect() { return this.hidden ? { left: 0, top: 0, width: 0, height: 0 } : { left: 100, top: 200, width: 80, height: 40 }; },
+    click() { this.clicks++; } });
   let buttons = [button()], ad = true, player = true, video = null, marker = true;
   const context = { URL, location: new URL(url), performance: { now: () => now },
-    WeakSet, getComputedStyle: element => ({ display: 'block', visibility: 'visible', opacity: '1', ...element.style }),
+    WeakSet, WeakMap, getComputedStyle: element => ({ display: 'block', visibility: 'visible', opacity: '1', ...element.style }),
     setTimeout: (callback, delay) => { timers.set(++next, { callback, due: now + delay }); return next; },
     clearTimeout: id => timers.delete(id),
     addEventListener: (name, callback) => events.set(name, callback), removeEventListener: name => events.delete(name),
@@ -82,4 +84,19 @@ test('an ad with no skip button is played to its end once, and only while the ad
   assert.equal(content.currentTime, 5, 'without the ad controls nothing is seeked');
   f.enable(false); f.setMarker(true); const off = { duration: 10, currentTime: 0 }; f.setVideo(off); f.mutate(); f.advance();
   assert.equal(off.currentTime, 0, 'disabled does nothing');
+});
+
+test('exposes authenticated skip target coordinates for native trusted clicks with cooldown', () => {
+  const f = fixture();
+  assert.equal(f.context.__sparkAutoSkipTarget('fixture-token'), null, 'inactive before enabling');
+  f.enable(true);
+  assert.equal(f.context.__sparkAutoSkipTarget('wrong'), null, 'rejects invalid token');
+  assert.deepEqual({ ...f.context.__sparkAutoSkipTarget('fixture-token') }, { x: 140, y: 220 });
+  assert.equal(f.context.__sparkAutoSkipTarget('fixture-token'), null, 'respects cooldown while button stays visible');
+  f.advance(1200);
+  assert.deepEqual({ ...f.context.__sparkAutoSkipTarget('fixture-token') }, { x: 140, y: 220 }, 'retries after cooldown if ad still showing');
+  f.buttons()[0].hidden = true;
+  assert.equal(f.context.__sparkAutoSkipTarget('fixture-token'), null, 'skips hidden button and resets cooldown');
+  f.buttons()[0].hidden = false;
+  assert.deepEqual({ ...f.context.__sparkAutoSkipTarget('fixture-token') }, { x: 140, y: 220 }, 'clicks again immediately once shown for next ad');
 });

@@ -52,5 +52,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 ## YouTube Auto skip ads
 
 - **How to test:** `node --test tests/auto-skip.test.mjs`, the `privacy` native scenario, and a live YouTube watch page with site protections disabled.
-- **Windows:** 2026-12-02, 0.1.9, working tree on `ba777c1`. Unit tests (`tests/auto-skip.test.mjs`, 4/4) passed, including sequential ads reusing a hidden skip button. Native WebView2 and live YouTube verification with site protections off is still pending.
+- **Windows:** 2026-12-02, 0.1.9, working tree on `ba777c1`. Unit tests (`tests/auto-skip.test.mjs`, 5/5) and isolation/freeze-prevention tests (11/11) passed, covering sequential ads and authenticated skip target coordinates for native trusted clicks. Native WebView2 and live YouTube verification with site protections off is still pending.
 - **Linux:** not tested yet.

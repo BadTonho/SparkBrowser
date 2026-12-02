@@ -52,5 +52,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 ## Auto skip ads do YouTube
 
 - **Como testar:** `node --test tests/auto-skip.test.mjs`, cenário nativo `privacy` e uma página de vídeo no YouTube com as proteções do site desativadas.
-- **Windows:** 2026-12-02, 0.1.9, alterações locais sobre `ba777c1`. Os testes unitários (`tests/auto-skip.test.mjs`, 4/4) passaram, incluindo anúncios sequenciais que reutilizam o botão de pular oculto. A verificação nativa no WebView2 e no YouTube real com proteções do site desligadas ainda está pendente.
+- **Windows:** 2026-12-02, 0.1.9, alterações locais sobre `ba777c1`. Os testes unitários (`tests/auto-skip.test.mjs`, 5/5) e os testes de isolamento/prevenção de travamento (11/11) passaram, cobrindo anúncios sequenciais e coordenadas autenticadas do botão de pular para cliques nativos confiáveis. A verificação nativa no WebView2 e no YouTube real com proteções do site desligadas ainda está pendente.
 - **Linux:** ainda não testado.
