@@ -5,6 +5,12 @@ import { useAutomaticDownloads } from './download-preferences.mjs';
 export async function checkDownloadsPopover(c) {
   await useAutomaticDownloads(c);
   const { invoke, script, click, until, withWebview, fixture, wait, resizeWindow } = c;
+  await script(`
+    window.downloadsResizeErrors = [];
+    window.addEventListener('error', event => {
+      if (event.message?.startsWith('ResizeObserver loop')) window.downloadsResizeErrors.push(event.message);
+    });
+  `);
   const inside = action => withWebview('/index.html?surface=downloads', action);
   const shown = async () => {
     await until(() => script('return !!document.querySelector(".downloads-controller")'), 'downloads controller');
@@ -145,6 +151,7 @@ export async function checkDownloadsPopover(c) {
     const report = fixture.reports.get(id);
     return report.reportedAt > after && report.visibility === 'visible';
   }), 'both split panes report visibility after restoring the window');
+  assert.deepEqual(await script('return window.downloadsResizeErrors'), [], 'resizing and restoring the split window deliver all resize notifications');
   assert.deepEqual(['downloads-a','downloads-b'].map(id => fixture.loads.get(id)), loads);
   for(const id of ['downloads-a','downloads-b']) { assert.equal(fixture.reports.get(id).value, 'artificial-test-draft'); assert.ok(fixture.reports.get(id).scroll >= 500, 'panel preserves page scroll'); }
   // More itself uses its existing modal handoff; direct Downloads never hid a page.

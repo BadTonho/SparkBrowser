@@ -20,6 +20,8 @@
 
 ## Fixes
 
+- Fixed a false error notification when resizing the window with horizontal tabs, including split view.
+
 - Fixed dragging a background tab onto its own split-view pane so it replaces the visible page and keeps that page in the tab group.
 
 - Fixed fingerprinting protection not applying inside frames, which let a page read your graphics card, processor and memory details through them.

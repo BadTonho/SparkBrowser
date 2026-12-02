@@ -7,7 +7,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
 | Criação, troca e descarte repetido de abas | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
-| Listas de abas na tela dividida | 🟡 0.1.9 | ⬜ | `split-tab-groups` | `4e2394b` |
+| Listas de abas na tela dividida | 🟡 0.1.9 | ⬜ | `split-tab-groups`, `downloads-popover` | Alterações locais sobre `a8a2305` |
 | Encaixe de aba em segundo plano no próprio painel | ✅ 0.1.9 | ⬜ | `tab-docking`, `tab-drag-lifecycle.test.mjs` | Alterações locais sobre `51d15cc` |
 | Persistência da tela dividida | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | Persistência do escudo | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
@@ -25,3 +25,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Prévia da guia seguindo o tema ativo e o modo Vidro Líquido | ⬜ | ⬜ | — | — |
 
 - **Encaixe de aba em segundo plano no Windows** passou em 2026-12-02 para a 0.1.9 em desenvolvimento, com alterações locais sobre `51d15cc`, no Windows 11 build 26300 com WebView2 158.0.4370.45. O build isolado `fast` permitiu arrastar uma aba em segundo plano para o próprio painel e confirmou que a página anterior ficou no mesmo grupo e que a proporção da divisão foi preservada. A regressão JavaScript também passou. A verificação nativa no Linux está pendente.
+
+- **Listas de abas na tela dividida no Windows** passaram em 2026-12-02 para a 0.1.9 em desenvolvimento, com alterações locais sobre `a8a2305`, no Windows 11 build 26300 com WebView2 158.0.4370.45. O build isolado `fast` passou em `split-tab-groups` com várias larguras e proporções. A regressão `downloads-popover` reproduziu o erro do observador de tamanho em 780 × 620 no build anterior e passou no build corrigido, com os dois painéis visíveis após a restauração. A verificação nativa no Linux está pendente.

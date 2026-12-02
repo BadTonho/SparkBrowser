@@ -52,9 +52,20 @@
     const el = list;
     if (!el) return;
     updateScrollState();
-    const observer = new ResizeObserver(updateScrollState);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      // Updating the scroll buttons changes the observed list's available width.
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        updateScrollState();
+      });
+    });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
   });
 </script>
 

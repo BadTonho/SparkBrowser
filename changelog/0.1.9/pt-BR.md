@@ -20,6 +20,8 @@
 
 ## Correções
 
+- Corrigido um aviso de erro indevido ao redimensionar a janela com abas horizontais, inclusive na tela dividida.
+
 - Corrigido o encaixe de uma aba em segundo plano no seu próprio painel da tela dividida. Ela passa a ocupar o painel, e a página anterior continua no grupo de abas.
 
 - Corrigida a proteção contra impressão digital que não valia dentro de quadros, o que permitia a uma página ler dados da placa de vídeo, do processador e da memória por meio deles.

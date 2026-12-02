@@ -7,7 +7,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
 | Repeated creation, switching and disposal of tabs | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
-| Tab lists in split view | 🟡 0.1.9 | ⬜ | `split-tab-groups` | `4e2394b` |
+| Tab lists in split view | 🟡 0.1.9 | ⬜ | `split-tab-groups`, `downloads-popover` | Working tree on `a8a2305` |
 | Docking a background tab onto its own split pane | ✅ 0.1.9 | ⬜ | `tab-docking`, `tab-drag-lifecycle.test.mjs` | Working tree on `51d15cc` |
 | Split view persistence | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | Shield persistence | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
@@ -25,3 +25,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Tab hover preview card following active theme and Liquid Glass style | ⬜ | ⬜ | — | — |
 
 - **Background tab docking on Windows** passed on 2026-12-02 for 0.1.9 in development, in the working tree on `51d15cc`, on Windows 11 build 26300 with WebView2 158.0.4370.45. The isolated `fast` build let the user drag a background tab onto its own pane and verified that the previous page stayed in the same group and the split ratio was preserved. The JavaScript regression also passed. Native Linux verification is pending.
+
+- **Split tab lists on Windows** passed on 2026-12-02 for 0.1.9 in development, in the working tree on `a8a2305`, on Windows 11 build 26300 with WebView2 158.0.4370.45. The isolated `fast` build passed `split-tab-groups` at multiple widths and ratios. The `downloads-popover` regression reproduced the resize-observer error at 780 × 620 on the prior build and passed on the corrected build, with both panes visible after restore. Native Linux verification is pending.
