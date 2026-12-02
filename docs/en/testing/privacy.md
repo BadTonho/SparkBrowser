@@ -13,6 +13,7 @@
 | [Security boundaries between pages and the app](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Site permissions](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.1.9 | ⬜ |
+| [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -53,4 +54,10 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 - **How to test:** `node --test tests/auto-skip.test.mjs`, the `privacy` native scenario, and a live YouTube watch page with site protections disabled.
 - **Windows:** 2026-12-02, 0.1.9, working tree on `ba777c1`. Unit tests (`tests/auto-skip.test.mjs`, 5/5) and isolation/freeze-prevention tests (11/11) passed, covering sequential ads and authenticated skip target coordinates for native trusted clicks. Native WebView2 and live YouTube verification with site protections off is still pending.
+- **Linux:** not tested yet.
+
+## Password vault & autofill hardening
+
+- **How to test:** Rust unit tests (`vault::`, `backup::`, `autofill::`, `security::sequence`), JS tests (`password-vault.test.mjs`, `vault-model.test.mjs`, `autofill-hardening.test.mjs`, `autofill-roles.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs`), `npm run check`, and native `autofill` / `vault-totp` scenarios.
+- **Windows:** 2026-12-02, 0.1.9, commits `87e9fee`..`a411fd3` + test update. All Rust unit tests (`vault::`, `backup::`, `autofill::`, `security::sequence`), all JS vault/autofill/isolation tests, and `svelte-check` passed. Native WebView2 E2E rerun is still pending.
 - **Linux:** not tested yet.

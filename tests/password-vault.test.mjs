@@ -346,3 +346,14 @@ test('the optional 2FA code is computed by the backend, only with an open vault,
   assert.match(logged, /^\s*Level::Warning,\s*"vault",\s*"[^"]*",\s*code,\s*$/, 'only the error code is logged');
   assert.match(read('src-tauri/src/vault/model.rs'), /pub totp: String/);
 });
+
+test('regression guards: NaN generator length, lock cleanup hooks, and TOTP trim/lock handling', () => {
+  assert.equal(generatePassword(Number.NaN).length, GENERATED_LENGTH);
+  const totp = read('src/lib/components/settings/passwords/TotpCode.svelte');
+  assert.match(totp, /text !== secret\.trim\(\)/);
+  assert.match(totp, /syncVaultLock\(\)/);
+  assert.match(read('src/lib/stores/autofillStore.ts'), /onVaultLock\(forgetAutofill\)/);
+  const store = read('src/lib/stores/vaultStore.ts');
+  assert.match(store, /vaultRecoveryKey\.set\(null\)/);
+  assert.match(store, /clearVaultViewState/);
+});

@@ -205,5 +205,33 @@ mod tests {
         assert_eq!(origin("https://a.test/x"), origin("https://a.test/y"));
         assert_ne!(origin("https://a.test/"), origin("https://b.test/"));
         assert_ne!(origin("https://a.test/"), origin("http://a.test/"));
+        assert_ne!(
+            origin("http://localhost:3000/"),
+            origin("http://localhost:8080/")
+        );
+    }
+
+    #[test]
+    fn ports_www_siblings_and_non_http_schemes_are_isolated() {
+        assert!(!login_applies(
+            "http://localhost:3000",
+            &page("http://localhost:8080/")
+        ));
+        assert!(!login_applies(
+            "https://example.com:8443",
+            &page("https://example.com/")
+        ));
+        assert!(login_applies(
+            "https://www.example.com",
+            &page("https://example.com/")
+        ));
+        assert!(!login_applies(
+            "https://www.example.com",
+            &page("https://attacker.example.com/")
+        ));
+        assert!(!login_applies(
+            "ftp://example.com",
+            &page("https://example.com/")
+        ));
     }
 }

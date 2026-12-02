@@ -13,6 +13,7 @@
 | [Limites de segurança entre páginas e o app](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Permissões de sites](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | ⬜ |
+| [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -53,4 +54,10 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 
 - **Como testar:** `node --test tests/auto-skip.test.mjs`, cenário nativo `privacy` e uma página de vídeo no YouTube com as proteções do site desativadas.
 - **Windows:** 2026-12-02, 0.1.9, alterações locais sobre `ba777c1`. Os testes unitários (`tests/auto-skip.test.mjs`, 5/5) e os testes de isolamento/prevenção de travamento (11/11) passaram, cobrindo anúncios sequenciais e coordenadas autenticadas do botão de pular para cliques nativos confiáveis. A verificação nativa no WebView2 e no YouTube real com proteções do site desligadas ainda está pendente.
+- **Linux:** ainda não testado.
+
+## Endurecimento do cofre de senhas e autofill
+
+- **Como testar:** testes unitários Rust (`vault::`, `backup::`, `autofill::`, `security::sequence`), testes JS (`password-vault.test.mjs`, `vault-model.test.mjs`, `autofill-hardening.test.mjs`, `autofill-roles.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs`), `npm run check` e cenários nativos `autofill` / `vault-totp`.
+- **Windows:** 2026-12-02, 0.1.9, commits `87e9fee`..`a411fd3` + atualização de testes. Todos os testes unitários Rust (`vault::`, `backup::`, `autofill::`, `security::sequence`), todos os testes JS de cofre/autofill/isolamento e o `svelte-check` passaram. A reexecução nativa E2E no WebView2 ainda está pendente.
 - **Linux:** ainda não testado.
