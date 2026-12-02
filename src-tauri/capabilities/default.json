@@ -222,6 +222,8 @@
     "allow-move-tab-to-workspace",
     "allow-get-downloads",
     "allow-get-download-location",
+    "allow-get-download-security-level",
+    "allow-set-download-security-level",
     "allow-choose-download-location",
     "allow-reset-download-location",
     "allow-get-download-tasks",

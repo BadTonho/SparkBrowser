@@ -5,6 +5,7 @@ import { checkToolsPopover } from './tools-popover.mjs';
 import { checkPanelIdleRelease } from './panel-idle-release.mjs';
 import { checkDownloadsPopover } from './downloads-popover.mjs';
 import { checkDownloadsList } from './downloads-list.mjs';
+import { checkDownloadSecurity } from './download-security.mjs';
 import { checkSecurityBoundaries } from './security-boundaries.mjs';
 import { checkWebviewRuntime } from './webview-runtime.mjs';
 import { checkNewTab } from './new-tab.mjs';
@@ -106,6 +107,7 @@ export const scenarios = {
   'quick-settings-blur': checkQuickSettingsBlur,
   'themed-tab-bars': checkThemedTabBars,
   'downloads-list': checkDownloadsList,
+  'download-security': checkDownloadSecurity,
   'tab-dividers': checkTabDividers,
   'titlebar-actions': checkTitlebarActions,
   'new-tab': checkNewTab,

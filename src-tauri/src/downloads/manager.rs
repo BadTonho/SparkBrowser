@@ -1,7 +1,8 @@
 mod actions;
+mod safety;
 mod worker;
 pub use super::model::DownloadTask;
-use super::{files, model::DownloadRecord};
+use super::{files, model::DownloadRecord, security};
 use crate::sync::Mutex;
 use crate::{database::download_jobs_repo as repo, state::browser_state::BrowserState};
 use std::{
@@ -91,7 +92,19 @@ impl DownloadManager {
             repo::load(conn)?
         };
         for mut record in records {
-            if record.task.status == "Finalizing" {
+            if record.task.status == security::AWAITING {
+                safety::discard_record(&mut record, security::DISCARDED);
+                safety::clean_partial(&record);
+            } else if record.task.status == "Cancelled" && safety::was_rejected(&record) {
+                safety::clean_partial(&record);
+            } else if record.task.status == "Finalizing"
+                && !record.risk.publication_authorized
+                && record.is_risky()
+                && record.partial().exists()
+            {
+                safety::discard_record(&mut record, security::DISCARDED);
+                safety::clean_partial(&record);
+            } else if record.task.status == "Finalizing" {
                 match files::publish(&record) {
                     Ok(path) => {
                         record.task.file_name = path
@@ -197,6 +210,7 @@ impl DownloadManager {
             "download-{}",
             crate::window::webview_manager::create_internal_bridge_token()
         );
+        let risky_name = security::risky_name(&name);
         let (directory, save_path, file_name) = if let Some(target) = selected_target {
             let target = files::available_target(&target)?;
             let parent = target.parent().ok_or("downloads.invalid_target")?;
@@ -258,6 +272,10 @@ impl DownloadManager {
             etag: None,
             body_completed: false,
             published: false,
+            risk: security::DownloadRisk {
+                named: risky_name,
+                ..Default::default()
+            },
             referer,
         };
         record.refresh_capabilities(native);

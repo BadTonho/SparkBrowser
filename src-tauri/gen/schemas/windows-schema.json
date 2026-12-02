@@ -657,6 +657,12 @@
           "markdownDescription": "Enables the get_download_location command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_download_security_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-download-security-level",
+          "markdownDescription": "Enables the get_download_security_level command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_download_tasks command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-download-tasks",
@@ -1417,6 +1423,12 @@
           "type": "string",
           "const": "allow-set-download-checksum",
           "markdownDescription": "Enables the set_download_checksum command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_download_security_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-download-security-level",
+          "markdownDescription": "Enables the set_download_security_level command without any pre-configured scope."
         },
         {
           "description": "Enables the set_downloads_popover command without any pre-configured scope.",
@@ -2469,6 +2481,12 @@
           "markdownDescription": "Denies the get_download_location command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_download_security_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-download-security-level",
+          "markdownDescription": "Denies the get_download_security_level command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_download_tasks command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-download-tasks",
@@ -3229,6 +3247,12 @@
           "type": "string",
           "const": "deny-set-download-checksum",
           "markdownDescription": "Denies the set_download_checksum command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_download_security_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-download-security-level",
+          "markdownDescription": "Denies the set_download_security_level command without any pre-configured scope."
         },
         {
           "description": "Denies the set_downloads_popover command without any pre-configured scope.",

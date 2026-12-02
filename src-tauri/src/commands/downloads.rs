@@ -1,8 +1,37 @@
 use crate::database::downloads_repo::{list_downloads, DownloadItem};
 use crate::downloads::manager::{DownloadManager, DownloadTask};
 use crate::state::browser_state::BrowserState;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+
+#[tauri::command]
+pub fn get_download_security_level(
+    policy: State<'_, crate::downloads::security::Policy>,
+) -> crate::downloads::security::Level {
+    policy.get()
+}
+
+#[tauri::command]
+pub async fn set_download_security_level(
+    app: AppHandle,
+    level: crate::downloads::security::Level,
+) -> Result<crate::downloads::security::Level, String> {
+    let handle = app.clone();
+    crate::database::executor::run(app, move |conn| {
+        handle
+            .state::<crate::downloads::security::Policy>()
+            .save(conn, level)
+            .map_err(|error| {
+                crate::error_log::warn(&format!(
+                    "Downloads: could not save the profile security level ({error})"
+                ));
+                "downloads.security_save_failed".to_owned()
+            })?;
+        crate::security::emit_shell_all(&handle, "download-security-changed", level);
+        Ok(level)
+    })
+    .await
+}
 
 #[tauri::command]
 pub async fn get_download_visual(
@@ -141,7 +170,6 @@ pub fn get_download_location(
 }
 
 fn current_location(app: &AppHandle) -> Result<crate::downloads::location::Location, String> {
-    use tauri::Manager;
     let custom = app
         .state::<crate::downloads::location::DownloadLocation>()
         .custom();

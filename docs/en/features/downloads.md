@@ -18,17 +18,17 @@ An optional expected SHA-256 is checked before a URL transfer is marked complete
 
 Windows page downloads use WebView2 operations directly for progress, pause, conditional resume and cancellation. The save dialog uses a WebView2 deferral before the operation is assigned a partial path. Linux uses the engine download event and the same selected-destination policy, and follows the WebKitGTK download object to report progress and to cancel it; WebKitGTK cannot pause or resume a transfer, so those actions are not offered there. COM objects stay on the UI thread and commands validate WebView generation. Paused native transfers keep their originating WebView protected. An engine operation cannot be recovered after restarting the application; interrupted native tasks provide their source page rather than replaying authenticated, POST or blob requests through the URL downloader. Completed native files remain verifiable.
 
-### Dangerous files started by a page (Windows)
+### Download security
 
-When a page starts a download of a type that can run code or change the system when opened (`.exe`, `.msi`, `.bat`, `.ps1`, `.vbs`, `.jar`, `.lnk`, `.reg` and the rest of the list in `src-tauri/src/downloads/native_windows/confirm.rs`), WebView2 runs a save security check that waits for an answer in its own download interface. Spark hides that interface, so without an answer the download stayed at 100% forever. Spark now holds that check with a deferral and asks instead:
+The three-position slider in **Settings → Downloads → Download security** sets how the profile handles risky file types on Windows and Linux. The rounded track marks each position and changes color by level: green for Block, yellow for Ask and red for Allow. Drag the slider or use the arrow keys while it has focus. The setting applies to page downloads, pasted URLs and downloads started by Spark.
 
-- The download shows **Waiting for your confirmation** with the warning *This type of file can harm your computer. Keep it only if you trust the site it came from.* and the buttons **Keep** and **Discard**. The question comes when the download starts; the transfer goes on meanwhile.
-- The downloads panel opens by itself in the window of the tab that started the download, whatever **Show downloads when they finish** says, since only the panel can answer.
-- **Keep** lets WebView2 finish saving the file. **Discard** cancels the save and removes the partial file. Cancelling, closing the tab or quitting Spark also discards it.
-- Other types are saved without asking: WebView2 sees only Spark's `.part` name, so Spark judges the real type and tells WebView2 to skip its own policy for them.
-- The error log records, at **Info**, when a download waits and when it is kept.
+- **Block risky files** cancels downloads of programs, installers and scripts and shows the reason in the download list.
+- **Ask before keeping** is the default. The panel opens in the originating window and offers **Keep** and **Discard**. A download can finish transferring before the prompt appears. **Keep** applies only to that download, and **Discard** removes the partial file. Unanswered downloads are discarded on restart.
+- **Allow without asking** saves these files without Spark's file-type prompt. Selecting it requires confirmation.
 
-Every page download is also checked straight from WebView2 every 5 seconds. If progress or state events stop arriving, the list is brought back in step with the real transfer. A transfer that receives nothing for 30 seconds is written to the error log as `native download stalled`.
+All three levels allow ordinary files. Spark checks extensions such as `.exe`, `.msi`, `.ps1`, `.sh` and `.AppImage` in the original name, the available server or engine suggestion and the chosen filename. This is a file-type check. The privacy shield, checksum validation and external protections still apply. Changing levels leaves open prompts for the user to answer. Choosing **Keep** while **Block risky files** is active discards the pending file.
+
+On Windows, page downloads are also checked straight from WebView2 every 5 seconds. If progress or state events stop arriving, the list is brought back in step with the real transfer. A transfer that receives nothing for 30 seconds is written to the error log as `native download stalled`.
 
 New commands and events are local-shell only. Transfer journals use the named `resumable-downloads-v1` migration, remain outside backups and never sync to a server. Tests redirect Downloads only for the isolated native-test identifier, inside the scenario's data directory.
 

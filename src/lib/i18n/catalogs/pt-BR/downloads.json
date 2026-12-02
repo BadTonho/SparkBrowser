@@ -17,6 +17,8 @@
   "downloads.hash_save": "Salvar hash esperado",
   "downloads.restart_confirm": "Reiniciar do zero e descartar este arquivo parcial?",
   "downloads.danger_message": "Este tipo de arquivo pode prejudicar o computador. Mantenha só se você confia no site de onde ele veio.",
+  "downloads.risk_blocked": "Bloqueado pela sua configuração de segurança dos downloads.",
+  "downloads.risk_discarded": "Descartado antes de salvar porque aguardava confirmação.",
   "downloads.keep": "Manter",
   "downloads.discard": "Descartar",
   "downloads.source_page": "Voltar à página de origem",

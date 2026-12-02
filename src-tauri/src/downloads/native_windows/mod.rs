@@ -105,6 +105,19 @@ fn apply_state(
         core.CanResume(&mut resumable)?;
     }
     let manager = app.state::<DownloadManager>();
+    if manager
+        .record(id)
+        .is_ok_and(|record| record.task.status == "Cancelled")
+    {
+        if state != COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS {
+            OPERATIONS.with(|map| {
+                map.borrow_mut().remove(id);
+            });
+            manager.native_capability(app, id, false, false);
+            manager.clean_rejected_download(id);
+        }
+        return Ok(());
+    }
     if state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED {
         OPERATIONS.with(|map| {
             map.borrow_mut().remove(id);
@@ -169,6 +182,27 @@ struct NativeDownloadStart<'a> {
     parsed: tauri::Url,
     target: Option<std::path::PathBuf>,
 }
+
+fn remember_suggested_risk(
+    app: &AppHandle,
+    id: &str,
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    operation: &ICoreWebView2DownloadOperation,
+) -> Result<(), String> {
+    use crate::downloads::security::{risky_disposition, risky_name};
+    let mut suggested = Default::default();
+    let mut disposition = Default::default();
+    crate::error_log::ignored(unsafe { args.ResultFilePath(&mut suggested) });
+    crate::error_log::ignored(unsafe { operation.ContentDisposition(&mut disposition) });
+    if risky_name(&CoTaskMemPWSTR::from(suggested).to_string())
+        || risky_disposition(&CoTaskMemPWSTR::from(disposition).to_string())
+    {
+        app.state::<DownloadManager>()
+            .edit(app, id, true, |record| record.risk.named = true)?;
+    }
+    Ok(())
+}
+
 fn start_native_download(app: &AppHandle, start: NativeDownloadStart<'_>) -> Result<(), String> {
     let NativeDownloadStart {
         label,
@@ -213,6 +247,7 @@ fn start_native_download(app: &AppHandle, start: NativeDownloadStart<'_>) -> Res
             stream: false,
         },
     )?;
+    remember_suggested_risk(app, &task.id, args, &operation)?;
     let path = files::owned_partial(&manager.record(&task.id)?)?;
     let raw = path.to_string_lossy();
     let native_path = if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
@@ -433,6 +468,7 @@ pub fn install(
                             },
                         )?;
                         registered = Some(task.id.clone());
+                        remember_suggested_risk(&a, &task.id, &args, &operation)?;
                         let path = files::owned_partial(&manager.record(&task.id)?)?;
                         // Chromium requires a regular Win32 path here, not Rust's verbatim prefix.
                         let raw = path.to_string_lossy();
@@ -576,8 +612,11 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
             let core = OPERATIONS
                 .with(|map| map.borrow().get(&id).map(|v| v.core.clone()))
                 .ok_or("downloads.native_unavailable")?;
+            let blocked = action == "keep"
+                && a.state::<crate::downloads::security::Policy>().get()
+                    == crate::downloads::security::Level::Block;
             match action.as_str() {
-                "keep" => confirm::keep(&a, &id)?,
+                "keep" if !blocked => confirm::keep(&a, &id)?,
                 "pause" => unsafe {
                     core.Pause().map_err(|e| e.to_string())?;
                 },
@@ -615,7 +654,9 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
                         return Err(error.to_string());
                     }
                 }
-                "cancel" | "discard" => {
+                "cancel" | "discard" | "keep" => {
+                    let manager = a.state::<DownloadManager>();
+                    let awaiting = manager.record(&id)?.task.status == DANGEROUS_STATUS;
                     confirm::settle(&id, confirm::Decision::Discard);
                     OPERATIONS.with(|map| {
                         map.borrow_mut().remove(&id);
@@ -623,8 +664,15 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
                     unsafe {
                         core.Cancel().map_err(|e| e.to_string())?;
                     }
-                    let manager = a.state::<DownloadManager>();
                     manager.native_capability(&a, &id, false, false);
+                    if blocked || awaiting {
+                        use crate::downloads::security::{BLOCKED, DISCARDED};
+                        return manager.reject_risk(
+                            &a,
+                            &id,
+                            if blocked { BLOCKED } else { DISCARDED },
+                        );
+                    }
                     manager.update_saved(&a, &id, |t| {
                         t.status = "Cancelled".into();
                         t.error = None;
@@ -641,7 +689,10 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
         crate::error_log::ignored(send.send(result));
     })
     .map_err(|e| e.to_string())?;
-    receive.await.map_err(|e| e.to_string())?
+    tokio::time::timeout(std::time::Duration::from_secs(5), receive)
+        .await
+        .map_err(|_| "downloads.native_unavailable")?
+        .map_err(|e| e.to_string())?
 }
 pub fn cancel_view(app: &AppHandle, label: &str) {
     let a = app.clone();
@@ -655,6 +706,10 @@ pub fn cancel_view(app: &AppHandle, label: &str) {
                 .collect::<Vec<_>>()
         });
         for id in ids {
+            let awaiting = a
+                .state::<DownloadManager>()
+                .record(&id)
+                .is_ok_and(|record| record.task.status == DANGEROUS_STATUS);
             confirm::settle(&id, confirm::Decision::Discard);
             if let Some(v) = OPERATIONS.with(|map| map.borrow_mut().remove(&id)) {
                 unsafe {
@@ -662,6 +717,14 @@ pub fn cancel_view(app: &AppHandle, label: &str) {
                 }
                 let manager = a.state::<DownloadManager>();
                 manager.native_capability(&a, &id, false, false);
+                if awaiting {
+                    crate::error_log::ignored(manager.reject_risk(
+                        &a,
+                        &id,
+                        crate::downloads::security::DISCARDED,
+                    ));
+                    continue;
+                }
                 crate::error_log::ignored(manager.update_saved(&a, &id, |t| {
                     t.status = "Interrupted".into();
                     t.error = Some("downloads.native_unavailable".into());
@@ -679,12 +742,17 @@ pub fn stop_for_exit(app: &AppHandle) -> Result<(), String> {
         let entries = OPERATIONS.with(|m| m.borrow_mut().drain().collect::<Vec<_>>());
         let result = (|| {
             for (id, operation) in entries {
+                let manager = a.state::<DownloadManager>();
+                let awaiting = manager.record(&id)?.task.status == DANGEROUS_STATUS;
                 confirm::settle(&id, confirm::Decision::Discard);
                 unsafe {
                     operation.core.Cancel().map_err(|e| e.to_string())?;
                 }
-                let manager = a.state::<DownloadManager>();
                 manager.native_capability(&a, &id, false, false);
+                if awaiting {
+                    manager.reject_risk(&a, &id, crate::downloads::security::DISCARDED)?;
+                    continue;
+                }
                 manager.update_saved(&a, &id, |t| {
                     t.status = "Interrupted".into();
                     t.error = Some("downloads.native_unavailable".into());

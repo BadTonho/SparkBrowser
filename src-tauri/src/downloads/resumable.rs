@@ -148,6 +148,14 @@ pub(super) async fn finalize(
 ) -> Result<(), String> {
     let actual = format!("{:x}", hash.finalize());
     let manager = app.state::<DownloadManager>();
+    if record
+        .risk
+        .approved_hash
+        .as_ref()
+        .is_some_and(|expected| expected != &actual)
+    {
+        return Err("downloads.file_changed".into());
+    }
     manager.edit(app, id, true, |r| {
         r.body_completed = true;
         r.confirmed = count;
@@ -165,8 +173,7 @@ pub(super) async fn finalize(
     {
         return Err("downloads.checksum_mismatch".into());
     }
-    manager.update_saved(app, id, |t| t.status = "Finalizing".into())?;
-    manager.complete(app, id)
+    manager.publish_verified(app, id)
 }
 pub(super) fn shield_for(app: &AppHandle, record: &DownloadRecord) -> Result<bool, String> {
     let state = app.state::<crate::state::browser_state::BrowserState>();
@@ -190,8 +197,11 @@ pub async fn run(app: &AppHandle, id: &str, control: &Control, verify: bool) -> 
     let manager = app.state::<DownloadManager>();
     let record = manager.record(id)?;
     if verify {
-        let partial = record.body_completed && record.partial().is_file();
+        let partial = !record.published;
         let path = if partial {
+            if !record.body_completed || !record.partial().is_file() {
+                return Err("downloads.file_missing".into());
+            }
             files::owned_partial(&record)?
         } else {
             record
@@ -256,6 +266,12 @@ pub async fn run(app: &AppHandle, id: &str, control: &Control, verify: bool) -> 
     }
     let mut response = tokio::select! {biased;_=control.changed.notified()=>return Err("downloads.stopped".into()),r=request.send()=>r.map_err(|_|"downloads.network_error")?};
     let final_url = response.url().to_string();
+    let risk_from_response = response
+        .headers()
+        .get_all(reqwest::header::CONTENT_DISPOSITION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .any(super::security::risky_disposition);
     let etag = response
         .headers()
         .get(reqwest::header::ETAG)
@@ -297,6 +313,7 @@ pub async fn run(app: &AppHandle, id: &str, control: &Control, verify: bool) -> 
         return Err("downloads.restart_required".into());
     }
     manager.edit(app, id, true, |r| {
+        r.risk.named |= risk_from_response;
         r.final_url = Some(final_url);
         r.etag = etag;
         r.task.total = total;

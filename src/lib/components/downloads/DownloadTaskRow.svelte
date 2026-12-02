@@ -13,8 +13,9 @@
   let { task }: { task: DownloadTask } = $props();
   let busy = $state(false), error = $state(false), restart = $state(false);
   let visual = $state<DownloadVisual | null>(null);
-  const statusIcon = $derived(error ? "error" : downloadStatusIcon(task.status));
-  const statusLabel = $derived(error ? $t("downloads.action_failed") : $t(`common.download_${task.status.toLowerCase()}` as MessageKey));
+  const riskReason = $derived(task.error === "downloads.risk_blocked" || task.error === "downloads.risk_discarded" ? task.error : null);
+  const statusIcon = $derived(error || task.error === "downloads.risk_blocked" ? "error" : downloadStatusIcon(task.status));
+  const statusLabel = $derived(error ? $t("downloads.action_failed") : riskReason ? $t(riskReason) : $t(`common.download_${task.status.toLowerCase()}` as MessageKey));
   $effect(() => {
     let active = true; visual = null;
     if (task.status === "Completed") void loadDownloadVisual({ kind: "task", id: task.id }, String(task.revision)).then(value => { if (active) visual = value; });
@@ -43,6 +44,7 @@
     <DownloadCopyLinkButton url={task.url} />
   </div>
   {#if task.status === "AwaitingConfirmation"}<div class="download-restart-confirm download-danger-confirm" data-testid="download-danger-confirm" role="alert"><p>{$t("downloads.danger_message")}</p><button data-testid="download-keep" disabled={busy} onclick={() => act("keep")}>{$t("downloads.keep")}</button><button data-testid="download-discard" disabled={busy} onclick={() => act("discard")}>{$t("downloads.discard")}</button></div>{/if}
+  {#if riskReason}<div class="download-restart-confirm" data-testid="download-risk-reason" role="status"><p>{$t(riskReason)}</p></div>{/if}
   {#if restart}<div class="download-restart-confirm"><p>{$t("downloads.restart_confirm")}</p><button disabled={busy} onclick={() => act("restart")}>{$t("downloads.restart")}</button><button onclick={() => restart = false}>{$t("downloads.cancel_1976")}</button></div>{/if}
   {#if error}<span class="download-sr-only" role="alert">{$t("downloads.action_failed")}</span>{/if}
 </article>

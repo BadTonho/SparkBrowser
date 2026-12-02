@@ -59,6 +59,40 @@ impl DownloadManager {
     pub async fn control(&self, app: &AppHandle, id: &str, action: &str) -> Result<(), String> {
         let _operation = self.operations.lock().await;
         let record = self.record(id)?;
+        if matches!(action, "keep" | "discard") && record.task.status != security::AWAITING {
+            return Err("downloads.not_available".into());
+        }
+        if record.task.status == security::AWAITING && record.body_completed {
+            return match action {
+                "keep" if app.state::<security::Policy>().get() == security::Level::Block => {
+                    self.reject_risk(app, id, security::BLOCKED)
+                }
+                "keep" => {
+                    let hash = record.task.actual_sha256.ok_or("downloads.file_missing")?;
+                    self.edit(app, id, true, |record| {
+                        record.risk.approved_hash = Some(hash);
+                        record.task.status = "Paused".into();
+                    })?;
+                    if let Err(error) = self.start(app, id, true) {
+                        crate::error_log::ignored(self.edit(app, id, true, |record| {
+                            record.risk.approved_hash = None;
+                            record.task.status = security::AWAITING.into();
+                        }));
+                        return Err(error);
+                    }
+                    Ok(())
+                }
+                "discard" | "cancel" => self.reject_risk(app, id, security::DISCARDED),
+                _ => Err("downloads.not_available".into()),
+            };
+        }
+        if record.task.status == "Cancelled" {
+            return if action == "cancel" {
+                Ok(())
+            } else {
+                Err("downloads.not_available".into())
+            };
+        }
         if record.task.source == "native"
             && action != "verify"
             && !self
@@ -68,6 +102,7 @@ impl DownloadManager {
                 .get(id)
                 .is_some_and(|v| v.worker)
         {
+            drop(_operation);
             return crate::downloads::native::control(app, id, action).await;
         }
         match action {
@@ -141,6 +176,9 @@ impl DownloadManager {
                     r.final_url = None;
                     r.body_completed = false;
                     r.published = false;
+                    r.risk.native_kept = false;
+                    r.risk.approved_hash = None;
+                    r.risk.publication_authorized = false;
                     r.task.received = 0;
                     r.task.total = None;
                     r.task.actual_sha256 = None;

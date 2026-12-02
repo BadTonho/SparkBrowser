@@ -1,8 +1,6 @@
-//! Dangerous files started by a page. Before saving them, WebView2 runs a security check that
-//! waits for an answer in its own download interface, which Spark hides, so the download would
-//! stay at 100% forever. Spark asks instead: the download waits as [`DANGEROUS_STATUS`] until the
-//! person keeps or discards it from the Downloads list.
+//! Applies the shared file-type policy to save checks on Spark-owned WebView2 downloads.
 use super::{DownloadManager, OPERATIONS};
+use crate::downloads::security::{self, Level};
 use std::{cell::RefCell, collections::HashMap, path::Path};
 use tauri::{AppHandle, Manager};
 use webview2_com::{
@@ -10,99 +8,7 @@ use webview2_com::{
 };
 use windows_core::Interface;
 
-/// Status of a download that waits for the person to keep or discard a dangerous file.
-pub const DANGEROUS_STATUS: &str = "AwaitingConfirmation";
-
-/// File types that can run code or change the system when opened on Windows, after the list of
-/// dangerous types browsers warn about. Every other type is saved without asking.
-const DANGEROUS: &[&str] = &[
-    "ade",
-    "adp",
-    "app",
-    "application",
-    "appref-ms",
-    "appx",
-    "appxbundle",
-    "bas",
-    "bat",
-    "chm",
-    "cmd",
-    "com",
-    "cpl",
-    "crt",
-    "dll",
-    "drv",
-    "gadget",
-    "hta",
-    "inf",
-    "ins",
-    "isp",
-    "jar",
-    "js",
-    "jse",
-    "lnk",
-    "mad",
-    "maf",
-    "mag",
-    "mam",
-    "maq",
-    "mar",
-    "mas",
-    "mat",
-    "mau",
-    "mav",
-    "maw",
-    "mda",
-    "mdb",
-    "mde",
-    "mdt",
-    "mdw",
-    "mdz",
-    "msc",
-    "msh",
-    "msh1",
-    "msh2",
-    "mshxml",
-    "msh1xml",
-    "msh2xml",
-    "msi",
-    "msix",
-    "msixbundle",
-    "msp",
-    "mst",
-    "ocx",
-    "pcd",
-    "pif",
-    "plg",
-    "prf",
-    "prg",
-    "ps1",
-    "ps1xml",
-    "ps2",
-    "ps2xml",
-    "psc1",
-    "psc2",
-    "psd1",
-    "psm1",
-    "reg",
-    "scf",
-    "scr",
-    "sct",
-    "shb",
-    "shs",
-    "sys",
-    "url",
-    "vb",
-    "vbe",
-    "vbs",
-    "vsix",
-    "ws",
-    "wsc",
-    "wsf",
-    "wsh",
-    "xbap",
-    "exe",
-];
+pub use security::AWAITING as DANGEROUS_STATUS;
 
 /// A save check WebView2 is waiting on, held until the person decides.
 struct Pending {
@@ -115,14 +21,6 @@ thread_local! {static PENDING: RefCell<HashMap<String, Pending>> = RefCell::new(
 pub(super) enum Decision {
     Keep,
     Discard,
-}
-
-/// Whether a file name has one of the [`DANGEROUS`] types.
-pub fn is_dangerous(name: &str) -> bool {
-    Path::new(name)
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| DANGEROUS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 /// Compares two Windows paths, ignoring the verbatim prefix and letter case.
@@ -178,8 +76,16 @@ pub(super) fn install(app: &AppHandle, core: &ICoreWebView2_4) -> webview2_com::
             let Ok(record) = manager.record(&id) else {
                 return Ok(());
             };
-            let (name, tab_id) = (record.task.file_name, record.tab_id);
-            if !is_dangerous(&name) {
+            let risky = record.is_risky();
+            let level = a.state::<security::Policy>().get();
+            if risky && level == Level::Block {
+                unsafe {
+                    args.SetCancelSave(true)?;
+                }
+                crate::error_log::ignored(manager.reject_risk(&a, &id, security::BLOCKED));
+                return Ok(());
+            }
+            if !risky || level == Level::Allow {
                 // The engine sees only Spark's `.part` name; Spark judges the real type instead,
                 // so a check that would wait on the hidden interface never holds the download.
                 unsafe {
@@ -197,22 +103,16 @@ pub(super) fn install(app: &AppHandle, core: &ICoreWebView2_4) -> webview2_com::
                     },
                 )
             });
-            manager.update(&a, &id, |t| t.status = DANGEROUS_STATUS.into());
-            // Only the window of the tab that started it shows the question.
-            crate::error_log::ignored(crate::security::emit_shell_for_tab(
-                &a,
-                &tab_id,
-                "download-needs-confirmation",
-                &id,
-            ));
-            crate::error_log::report(
-                crate::error_log::Level::Info,
-                "downloads",
-                "dangerous download waiting for confirmation",
-                &format!(
-                    "downloads::native_windows::confirm: download {id} ({name}) is a type that can harm the computer; it waits until the person keeps or discards it"
-                ),
-            );
+            if let Err(error) = manager.await_confirmation(&a, &id) {
+                settle(&id, Decision::Discard);
+                crate::error_log::ignored(Err::<(), _>(error));
+                return Ok(());
+            }
+            OPERATIONS.with(|map| {
+                if let Some(operation) = map.borrow_mut().get_mut(&id) {
+                    operation.permit.take();
+                }
+            });
             Ok(())
         }),
     ));
@@ -228,13 +128,17 @@ pub(super) fn settle(id: &str, decision: Decision) -> bool {
     let Some(pending) = PENDING.with(|map| map.borrow_mut().remove(id)) else {
         return false;
     };
-    let result = unsafe {
+    let decision_result = unsafe {
         match decision {
             Decision::Keep => pending.args.SetSuppressDefaultPolicy(true),
             Decision::Discard => pending.args.SetCancelSave(true),
         }
-        .and_then(|_| pending.deferral.Complete())
     };
+    if decision_result.is_err() {
+        crate::error_log::ignored(unsafe { pending.args.SetCancelSave(true) });
+    }
+    let completed = unsafe { pending.deferral.Complete() };
+    let result = decision_result.and(completed);
     if let Err(error) = result {
         crate::error_log::report(
             crate::error_log::Level::Warning,
@@ -244,13 +148,20 @@ pub(super) fn settle(id: &str, decision: Decision) -> bool {
                 "downloads::native_windows::confirm::settle: WebView2 did not take the answer for download {id}: {error}"
             ),
         );
+        return false;
     }
     true
 }
 
 /// The person keeps a dangerous file: WebView2 finishes saving it.
 pub(super) fn keep(app: &AppHandle, id: &str) -> Result<(), String> {
+    let manager = app.state::<DownloadManager>();
+    if !PENDING.with(|map| map.borrow().contains_key(id)) {
+        return Err("downloads.not_available".into());
+    }
+    manager.edit(app, id, true, |record| record.risk.native_kept = true)?;
     if !settle(id, Decision::Keep) {
+        crate::error_log::ignored(manager.reject_risk(app, id, security::DISCARDED));
         return Err("downloads.not_available".into());
     }
     app.state::<DownloadManager>().update(app, id, |t| {
@@ -270,16 +181,6 @@ pub(super) fn keep(app: &AppHandle, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dangerous_types_are_recognised_whatever_their_case() {
-        assert!(is_dangerous("download-MinecraftInstaller.exe"));
-        assert!(is_dangerous("Setup.MSI"));
-        assert!(is_dangerous("script.ps1"));
-        assert!(!is_dangerous("photo.png"));
-        assert!(!is_dangerous("archive.zip"));
-        assert!(!is_dangerous("no-extension"));
-    }
 
     #[test]
     fn paths_match_without_the_verbatim_prefix_or_case() {

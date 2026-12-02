@@ -2,6 +2,8 @@
 
 ## Novas funcionalidades
 
+- Adicionado um controle deslizante para a segurança dos downloads, com trilha larga e arredondada, marcas de posição e coloração por nível (verde para Bloquear, amarelo para Perguntar e vermelho para Permitir).
+
 - Adicionados botões à direita dos itens nos downloads para abrir o arquivo baixado, abrir o local do arquivo e copiar o link de download.
 - Adicionada a opção de papel de parede animado Micro-ondas, mostrando comida (tigela, pizza ou pipoca) girando no prato dentro de um micro-ondas iluminado, com controles de vapor, luz interna e grade da porta.
 - Backup expandido (formato v8) para incluir configurações completas de aparência, presets de papel de parede, regras de privacidade por site, histórico recente (últimos 90 dias, até 5.000 entradas), extensões instaladas (reinstalando automaticamente as da Chrome Web Store ao restaurar) e o cofre de senhas criptografado (ativado por padrão, mantendo todos os registros sempre cifrados com Argon2id + AES-256-GCM).

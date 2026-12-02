@@ -272,6 +272,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "move_tab_to_workspace",
     "get_downloads",
     "get_download_location",
+    "get_download_security_level",
+    "set_download_security_level",
     "choose_download_location",
     "reset_download_location",
     "get_download_tasks",

@@ -53,11 +53,21 @@ pub struct DownloadRecord {
     pub body_completed: bool,
     #[serde(default)]
     pub published: bool,
+    #[serde(default)]
+    pub risk: super::security::DownloadRisk,
     /// The page a video came from, sent as `Referer`. Empty for every other download.
     #[serde(default)]
     pub referer: Option<String>,
 }
 impl DownloadRecord {
+    pub fn is_risky(&self) -> bool {
+        use super::security::{risky_name, risky_url};
+        self.risk.named
+            || risky_name(&self.task.file_name)
+            || risky_url(&self.task.url)
+            || self.final_url.as_deref().is_some_and(risky_url)
+    }
+
     pub fn partial(&self) -> PathBuf {
         self.directory
             .join(".spark-partials")
@@ -83,6 +93,7 @@ impl DownloadRecord {
         self.task.can_restart =
             (manual || stream) && idle && self.task.unfinished() && !self.published;
         self.task.can_verify = idle
+            && self.task.status != "Cancelled"
             && ((self.body_completed && !self.published && self.partial().is_file())
                 || (self.published
                     && self

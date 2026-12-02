@@ -117,8 +117,9 @@ use commands::diagnostics::get_diagnostics;
 use commands::discord_widget::{control_discord_widget, get_discord_widget};
 use commands::downloads::{
     cancel_download, choose_download_location, clear_all_downloads, control_download,
-    enqueue_download, get_download_location, get_download_tasks, get_download_visual,
-    get_downloads, open_download, reset_download_location, reveal_download, set_download_checksum,
+    enqueue_download, get_download_location, get_download_security_level, get_download_tasks,
+    get_download_visual, get_downloads, open_download, reset_download_location, reveal_download,
+    set_download_checksum, set_download_security_level,
 };
 use commands::experiments::{
     get_experimental_flags, reset_experimental_flags, set_experimental_flag,
@@ -392,6 +393,7 @@ pub fn run() {
         .manage(site_permissions::PermissionRequests::default())
         .manage(downloads::manager::DownloadManager::default())
         .manage(downloads::location::DownloadLocation::default())
+        .manage(downloads::security::Policy::default())
         .on_window_event(|window, event| {
             crate::isolate::run(|| {
                 window::night_light::on_window_event(window, event);
@@ -559,6 +561,7 @@ pub fn run() {
             app.state::<downloads::location::DownloadLocation>()
                 .load(&conn)
                 .map_err(std::io::Error::other)?;
+            app.state::<downloads::security::Policy>().load(&conn);
             // Secrets saved under the pre-rename names follow the profile; a locked keyring just retries next start.
             crate::error_log::ignored(backup::migrate_legacy_secrets(
                 &conn,
@@ -1069,6 +1072,8 @@ pub fn run() {
             move_tab_to_workspace,
             get_downloads,
             get_download_location,
+            get_download_security_level,
+            set_download_security_level,
             choose_download_location,
             reset_download_location,
             get_download_tasks,

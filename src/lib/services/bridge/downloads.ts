@@ -51,6 +51,12 @@ export interface DownloadLocation {
   /** True while the system Downloads folder is used. */
   is_default: boolean;
 }
+export type DownloadSecurityLevel = "block" | "ask" | "allow";
+export const fetchDownloadSecurityLevel = () => invoke<DownloadSecurityLevel>("get_download_security_level");
+export const saveDownloadSecurityLevel = (level: DownloadSecurityLevel) =>
+  invoke<DownloadSecurityLevel>("set_download_security_level", { level });
+export const onDownloadSecurityLevel = (callback: (level: DownloadSecurityLevel) => void) =>
+  listen<DownloadSecurityLevel>("download-security-changed", event => callback(event.payload));
 export async function fetchDownloadLocation(): Promise<DownloadLocation | null> {
   return isTauriRuntime() ? await invoke<DownloadLocation>("get_download_location") : null;
 }

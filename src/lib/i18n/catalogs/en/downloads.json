@@ -17,6 +17,8 @@
   "downloads.hash_save": "Save expected hash",
   "downloads.restart_confirm": "Restart from zero and discard this partial file?",
   "downloads.danger_message": "This type of file can harm your computer. Keep it only if you trust the site it came from.",
+  "downloads.risk_blocked": "Blocked by your download security setting.",
+  "downloads.risk_discarded": "Discarded before saving because it was awaiting confirmation.",
   "downloads.keep": "Keep",
   "downloads.discard": "Discard",
   "downloads.source_page": "Return to source page",

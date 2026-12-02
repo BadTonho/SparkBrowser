@@ -17,4 +17,5 @@ mod native_linux;
 mod native_windows;
 pub mod open;
 pub mod resumable;
+pub mod security;
 pub mod visual;

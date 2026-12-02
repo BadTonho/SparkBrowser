@@ -6,6 +6,7 @@ import { executableWithIcon, previewMedia } from './download-preview-fixtures.mj
 
 export async function checkDownloadsList(c) {
   await useAutomaticDownloads(c);
+  await c.invoke('set_download_security_level', { level: 'allow' });
   const { script, invoke, click, until, fixture } = c;
   const inside = action => c.withWebview('/index.html?surface=downloads', action);
   const shown = () => inside(() => until(() => script('return !!document.querySelector("[data-testid=downloads-dialog]")'), 'compact downloads surface'));

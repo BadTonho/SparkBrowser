@@ -88,6 +88,22 @@ impl DownloadManager {
         }
         if let Err(error) = result {
             let requested = control.requested.load(Ordering::Acquire);
+            if requested == 0 && error == security::CONFIRMATION_REQUIRED {
+                crate::error_log::ignored(self.await_confirmation(app, id));
+                return;
+            }
+            if requested == 0 && error == security::BLOCKED {
+                crate::error_log::ignored(self.reject_risk(app, id, security::BLOCKED));
+                return;
+            }
+            if requested == 0 {
+                crate::error_log::report(
+                    crate::error_log::Level::Warning,
+                    "downloads",
+                    "Download transfer, verification or publication failed",
+                    &format!("downloads::manager::worker: task {id}: {error}"),
+                );
+            }
             let cancelled = requested == 2;
             if cancelled {
                 if let Ok(record) = self.record(id) {
@@ -96,7 +112,9 @@ impl DownloadManager {
                     }
                 }
             }
-            crate::error_log::ignored(self.update_saved(app, id, |t| {
+            crate::error_log::ignored(self.edit(app, id, true, |record| {
+                record.risk.approved_hash = None;
+                let t = &mut record.task;
                 t.status = if cancelled {
                     "Cancelled"
                 } else if requested == 1 {

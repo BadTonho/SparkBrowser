@@ -15,6 +15,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
 | Open file, open file location and copy link buttons in the Downloads list | ⬜ | ⬜ | — | — |
 | Embedded executable icons and expanded file previews in Downloads | 🟡 0.1.9 | ⬜ | `downloads-list`, Rust visual tests | `beb7557` + working tree |
+| Download security levels for risky file types | 🟡 0.1.9 | ⬜ | `download-security`, Rust download tests, Edge visual check | `ba777c1` + working tree |
 | Cancelling a download no longer logs a missing partial file; interrupted Windows downloads log their reason | 🟡 0.1.9 | ⬜ | `downloads` | — |
 | Dangerous file started by a page asks Keep / Discard instead of hanging at 100% | ✅ 0.1.9 | ➖ | `downloads` | — |
 | Page-started download watch on Windows (list kept in step with WebView2, stalls logged) | 🟡 0.1.9 | ➖ | `downloads` | — |
@@ -22,6 +23,10 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Dragging the window from the vertical sidebar when the toolbar is inside it | ⬜ | ⬜ | — | — |
 
 ## Details
+
+- **Download security slider appearance (Windows):** 2026-12-02, 0.1.9, working tree on `ba777c1`. The slider track was updated to show green for Block, yellow for Ask and red for Allow. Visual verification of the updated per-level colors is still pending on Windows (WebView2) and Linux (WebKitGTK).
+
+- **Download security levels (Windows):** 2026-12-02, 0.1.9, working tree on `ba777c1`, W-native. The `download-security` scenario passed all three levels for ordinary and risky files from a page and a direct URL, including an extensionless URL with an executable name in the response. It checked the three slider positions, mouse dragging, arrow keys, and confirmation or cancellation when choosing Allow. It also checked Keep and Discard, partial cleanup, a partial changed after verification, checksum failure in Allow mode, and persistence and disposal of unanswered tasks after a forced restart. Three downloads reached the confirmation state without holding the two transfer slots. Rust tests covered the profile preference and extension classification. Linux native validation is pending.
 
 - **Download previews (Windows):** 2026-12-02, 0.1.9, uncommitted change on top of `beb7557`, W-native. The `downloads-list` scenario passed with Poppler 26.09 and FFmpeg 9.0.2 on `PATH` and passed again without either tool. It checked the type icon during transfer, the embedded PE icon after completion, the same icon in history for a 34 MiB file, uncropped previews in 40 × 40 px rows, and fallback for missing or invalid files. With the tools installed it rendered the first PDF page and the first frame of an MP4 whose metadata follows its media. The Rust visual tests also passed, including WebP decoding. Still pending on Windows are MOV, WebM and MKV fixtures and the converter timeout. Linux is pending native testing.
 

@@ -36,6 +36,10 @@ pub fn handler(
         match event {
             DownloadEvent::Requested { url, destination } => {
                 let result = (|| -> Result<(), String> {
+                    let risky_suggestion = destination
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(super::security::risky_name);
                     if !matches!(url.scheme(), "http" | "https" | "blob")
                         || !url.username().is_empty()
                         || url.password().is_some()
@@ -88,6 +92,9 @@ pub fn handler(
                             stream: false,
                         },
                     )?;
+                    if risky_suggestion {
+                        manager.edit(&app, &task.id, true, |record| record.risk.named = true)?;
+                    }
                     let path = files::owned_partial(&manager.record(&task.id)?)?;
                     *destination = path.clone();
                     manager.native_capability(&app, &task.id, false, false);

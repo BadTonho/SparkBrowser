@@ -31,6 +31,7 @@ fn record(root: &std::path::Path) -> DownloadRecord {
         etag: None,
         body_completed: false,
         published: false,
+        risk: Default::default(),
         referer: None,
     }
 }

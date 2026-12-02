@@ -46,6 +46,8 @@ const messages: Record<string, MessageKey> = {
   "downloads.native_unavailable": "downloads.native_message",
   "downloads.native_interrupted": "downloads.error",
   "downloads.blocked": "downloads.error",
+  "downloads.risk_blocked": "downloads.risk_blocked",
+  "downloads.risk_discarded": "downloads.risk_discarded",
   "downloads.not_available": "downloads.error",
 
   "closed_tabs.blocked": "closed.blocked",
