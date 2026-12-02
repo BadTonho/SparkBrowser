@@ -99,7 +99,7 @@ export interface DownloadVisual { size_bytes: number | null; thumbnail_png: stri
 export interface DownloadTask {
   id: string; revision: number; file_name: string; url: string; source: "url" | "native" | "hls";
   source_page_url: string | null;
-  status: "Queued" | "Downloading" | "Pausing" | "Paused" | "Interrupted" | "RestartRequired" | "Verifying" | "VerificationFailed" | "Finalizing" | "Cancelling" | "Completed" | "Cancelled" | "Failed";
+  status: "Queued" | "Downloading" | "AwaitingConfirmation" | "Pausing" | "Paused" | "Interrupted" | "RestartRequired" | "Verifying" | "VerificationFailed" | "Finalizing" | "Cancelling" | "Completed" | "Cancelled" | "Failed";
   received: number; total: number | null; error: string | null; cancellable: boolean;
   can_pause: boolean; can_resume: boolean; can_restart: boolean; can_verify: boolean;
   save_path: string | null; expected_sha256: string | null; actual_sha256: string | null; verification_received: number;

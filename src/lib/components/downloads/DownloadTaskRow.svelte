@@ -20,7 +20,7 @@
     if (task.status === "Completed") void loadDownloadVisual({ kind: "task", id: task.id }, String(task.revision)).then(value => { if (active) visual = value; });
     return () => { active = false; };
   });
-  async function act(action: "pause" | "resume" | "restart" | "cancel") {
+  async function act(action: "pause" | "resume" | "restart" | "cancel" | "keep" | "discard") {
     if (busy) return;
     busy = true; error = false;
     try { await controlDownload(task.id, action); await loadDownloads(); restart = false; }
@@ -42,6 +42,7 @@
     <DownloadFileActions source={{ kind: "task", id: task.id }} available={task.status === "Completed" && Boolean(task.save_path)} />
     <DownloadCopyLinkButton url={task.url} />
   </div>
+  {#if task.status === "AwaitingConfirmation"}<div class="download-restart-confirm download-danger-confirm" data-testid="download-danger-confirm" role="alert"><p>{$t("downloads.danger_message")}</p><button data-testid="download-keep" disabled={busy} onclick={() => act("keep")}>{$t("downloads.keep")}</button><button data-testid="download-discard" disabled={busy} onclick={() => act("discard")}>{$t("downloads.discard")}</button></div>{/if}
   {#if restart}<div class="download-restart-confirm"><p>{$t("downloads.restart_confirm")}</p><button disabled={busy} onclick={() => act("restart")}>{$t("downloads.restart")}</button><button onclick={() => restart = false}>{$t("downloads.cancel_1976")}</button></div>{/if}
   {#if error}<span class="download-sr-only" role="alert">{$t("downloads.action_failed")}</span>{/if}
 </article>

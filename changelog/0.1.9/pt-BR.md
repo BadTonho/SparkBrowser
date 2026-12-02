@@ -20,3 +20,6 @@
 - Corrigido o problema em que mudar a proteção de um site descartava o que estava em outras abas, como um texto digitado em um formulário, na próxima troca de aba.
 - Corrigido o problema que impedia arrastar a janela pelas áreas vazias da barra lateral vertical quando a barra de pesquisa está posicionada nela.
 - Corrigido o problema em que os painéis abertos de configuração de Sincronização e GitHub em Dados e backup deixavam vazar o texto dos cartões atrás deles nos modos Vidro e Vidro Líquido.
+- Corrigido o aviso falso de "arquivo não encontrado" gravado no log de erros ao cancelar um download e, no Windows, downloads interrompidos pelo motor web agora registram o motivo (rede, servidor, disco etc.) no log de erros.
+- No Windows, corrigidos os downloads de programas e outros tipos de arquivo perigosos (como o instalador do Minecraft) iniciados por uma página, que ficavam presos em 100% para sempre: o Spark agora pergunta se você quer manter ou descartar o arquivo, abrindo o painel de downloads com a pergunta.
+- No Windows, um download de página cujo progresso para de chegar agora acompanha a transferência real, e uma transferência que passa 30 segundos sem receber nada é registrada no log de erros.

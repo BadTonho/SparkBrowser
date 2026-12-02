@@ -27,7 +27,13 @@ impl DownloadTask {
     pub fn pending(&self) -> bool {
         matches!(
             self.status.as_str(),
-            "Queued" | "Downloading" | "Pausing" | "Cancelling" | "Verifying" | "Finalizing"
+            "Queued"
+                | "Downloading"
+                | "AwaitingConfirmation"
+                | "Pausing"
+                | "Cancelling"
+                | "Verifying"
+                | "Finalizing"
         )
     }
     pub fn unfinished(&self) -> bool {

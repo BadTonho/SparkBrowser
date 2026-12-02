@@ -37,6 +37,8 @@
 .download-state.error { color: var(--download-status-error, #ef4444); }
 .download-restart-confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 7px; background: color-mix(in srgb, currentColor 8%, transparent); }
 .download-restart-confirm p { flex: 1 1 100%; color: var(--text-secondary); font-size: 11px; }
+.download-danger-confirm { background: color-mix(in srgb, var(--download-status-paused, #eab308) 14%, transparent); }
+.download-danger-confirm p { color: var(--text-primary); }
 .download-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .downloads-empty { display: flex; flex-direction: column; align-items: center; padding: 22px 16px; gap: 8px; text-align: center; color: var(--text-muted); }
 .downloads-empty p { color: var(--text-secondary); }

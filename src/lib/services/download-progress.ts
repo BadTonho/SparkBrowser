@@ -14,6 +14,9 @@ function percent(tasks: DownloadTask[]): number | null {
 }
 export function summarizeDownloads(tasks: DownloadTask[], notices: DownloadNotices = { completed: 0, error: 0 }): DownloadProgress {
   if (notices.error) return { kind: "error", percent: 100, count: notices.error };
+  // A dangerous file waiting for the person comes first: nothing moves until it is answered.
+  const awaiting = tasks.filter(task => task.status === "AwaitingConfirmation");
+  if (awaiting.length) return { kind: "paused", percent: percent(awaiting), count: awaiting.length };
   const running = tasks.filter(task => task.status === "Downloading");
   if (running.length) {
     const value = percent(running);

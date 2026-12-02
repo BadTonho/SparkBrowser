@@ -68,6 +68,20 @@ export async function checkDownloads({ invoke, until, fixture, restart, director
     await invoke('create_tab', { url: fixture.origin + '/page/p' });
     await assert.rejects(invoke('hibernate_tab', { tabId: page.id }), /protected/);
     await act(native.id, 'resume'); await waitState(native.id, 'Completed'); assert.deepEqual(safeRead((await task(native.id)).save_path), fixture.payload(2));
+    // A dangerous type started by a page waits for the person instead of hanging at 100%.
+    for (const answer of ['keep', 'discard']) {
+      const before = new Set((await list()).map(t => t.id));
+      await invoke('create_tab', { url: fixture.origin + '/page/x' + answer });
+      await until(() => fixture.reports.has('x' + answer), 'dangerous download page'); fixture.commands.set('x' + answer, 'download-exe');
+      const waiting = await until(async () => (await list()).find(t => !before.has(t.id) && t.status === 'AwaitingConfirmation'), 'dangerous download awaits confirmation');
+      assert.equal(waiting.can_pause, false); assert.equal(waiting.cancellable, true);
+      await until(() => script('return document.querySelector("[data-testid=open-downloads]")?.getAttribute("aria-expanded") === "true"'), 'downloads panel opens for the question');
+      await until(() => panelScript(`return Boolean(document.querySelector('[data-task-id="'+arguments[0]+'"] [data-testid="download-${answer}"]'))`, waiting.id), 'keep and discard buttons');
+      await panelScript(`document.querySelector('[data-task-id="'+arguments[0]+'"] [data-testid="download-${answer}"]').click();`, waiting.id);
+      if (answer === 'keep') { await waitState(waiting.id, 'Completed'); assert.deepEqual(safeRead((await task(waiting.id)).save_path), fixture.payload(2)); }
+      else { await waitState(waiting.id, 'Cancelled'); assert.ok(!existsSync(resolve(directory, 'data', 'downloads', '.spark-partials', waiting.id + '.part'))); }
+      await panelScript(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));`);
+    }
   }
   const history = await invoke('get_downloads'); assert.equal(new Set(history.map(row => row.save_path)).size, history.length);
   const completedPath = (await task(first.id)).save_path;

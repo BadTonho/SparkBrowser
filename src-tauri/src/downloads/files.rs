@@ -56,6 +56,15 @@ pub fn owned_partial(record: &DownloadRecord) -> Result<PathBuf, String> {
     Ok(file)
 }
 
+/// Deletes a partial file left by a cancelled download. A file that is already gone is not a
+/// failure: the web engine removes its own partial file when a native download is cancelled.
+pub fn remove_partial(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
 pub fn available_target(selected: &Path) -> Result<PathBuf, String> {
     if !selected.is_absolute() || selected.file_name().is_none() {
         return Err("downloads.invalid_target".into());

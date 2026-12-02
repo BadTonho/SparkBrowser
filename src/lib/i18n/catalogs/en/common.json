@@ -70,5 +70,6 @@
   "common.download_restartrequired": "Restart required",
   "common.download_verifying": "Verifying",
   "common.download_verificationfailed": "Checksum mismatch",
-  "common.download_finalizing": "Finalizing"
+  "common.download_finalizing": "Finalizing",
+  "common.download_awaitingconfirmation": "Waiting for your confirmation"
 }

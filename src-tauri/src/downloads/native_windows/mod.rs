@@ -17,6 +17,12 @@ use webview2_com::{
     Microsoft::Web::WebView2::Win32::*, StateChangedEventHandler,
 };
 use windows_core::Interface;
+
+mod confirm;
+mod watch;
+
+use confirm::DANGEROUS_STATUS;
+use watch::watch;
 struct Operation {
     core: ICoreWebView2DownloadOperation,
     label: String,
@@ -38,6 +44,42 @@ fn valid(app: &AppHandle, id: &str) -> bool {
         })
     })
 }
+/// Readable name of a WebView2 interrupt reason, for the error log.
+fn interrupt_reason_name(reason: COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON) -> &'static str {
+    match reason.0 {
+        1 => "file failed",
+        2 => "file access denied",
+        3 => "file no space",
+        4 => "file name too long",
+        5 => "file too large",
+        6 => "file malicious",
+        7 => "file transient error",
+        8 => "file blocked by policy",
+        9 => "file security check failed",
+        10 => "file too short",
+        11 => "file hash mismatch",
+        12 => "network failed",
+        13 => "network timeout",
+        14 => "network disconnected",
+        15 => "network server down",
+        16 => "network invalid request",
+        17 => "server failed",
+        18 => "server no range",
+        19 => "server bad content",
+        20 => "server unauthorized",
+        21 => "server certificate problem",
+        22 => "server forbidden",
+        23 => "server unexpected response",
+        24 => "server content length mismatch",
+        25 => "server cross-origin redirect",
+        26 => "user canceled",
+        27 => "user shutdown",
+        28 => "user paused",
+        29 => "download process crashed",
+        _ => "none or unknown",
+    }
+}
+
 fn state_changed(
     app: &AppHandle,
     id: &str,
@@ -46,6 +88,15 @@ fn state_changed(
     if !valid(app, id) {
         return Ok(());
     }
+    apply_state(app, id, core)
+}
+
+/// Applies the current WebView2 state of a tracked download to the list.
+fn apply_state(
+    app: &AppHandle,
+    id: &str,
+    core: &ICoreWebView2DownloadOperation,
+) -> windows_core::Result<()> {
     let (mut state, mut reason, mut resumable) =
         (Default::default(), Default::default(), Default::default());
     unsafe {
@@ -74,6 +125,19 @@ fn state_changed(
                 }
             });
         }
+        if !paused {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "downloads",
+                "native download interrupted",
+                &format!(
+                    "downloads::native_windows::state_changed: WebView2 interrupted download {id} with reason {} ({}), resumable: {}",
+                    reason.0,
+                    interrupt_reason_name(reason),
+                    resumable.as_bool()
+                ),
+            );
+        }
         manager.native_capability(app, id, true, resumable.as_bool());
         crate::error_log::ignored(manager.update_saved(app, id, |t| {
             t.status = if paused { "Paused" } else { "Interrupted" }.into();
@@ -85,7 +149,10 @@ fn state_changed(
         }));
     } else {
         manager.update(app, id, |t| {
-            t.status = "Downloading".into();
+            // Still in progress for WebView2 while the person decides on a dangerous file.
+            if t.status != DANGEROUS_STATUS {
+                t.status = "Downloading".into();
+            }
             t.error = None;
         });
     }
@@ -220,6 +287,7 @@ fn start_native_download(app: &AppHandle, start: NativeDownloadStart<'_>) -> Res
     }
     manager.native_capability(app, &task.id, true, false);
     manager.refresh_protection(app, tab_id);
+    watch(app, task.id.clone());
     Ok(())
 }
 pub fn install(
@@ -443,6 +511,7 @@ pub fn install(
                         }
                         manager.native_capability(&a, &task.id, true, false);
                         manager.refresh_protection(&a, &tab_id);
+                        watch(&a, task.id.clone());
                         Ok(())
                     })();
                     if let Err(error) = admit {
@@ -469,6 +538,7 @@ pub fn install(
             unsafe {
                 core.add_DownloadStarting(&handler, &mut registration)?;
             }
+            confirm::install(&app, &core)?;
             Ok(())
         })();
         if let Err(e) = result {
@@ -489,7 +559,8 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
     app.run_on_main_thread_isolated(move || {
         let result = (|| {
             if !valid(&a, &id) {
-                if action == "cancel" {
+                if matches!(action.as_str(), "cancel" | "discard") {
+                    confirm::settle(&id, confirm::Decision::Discard);
                     let record = a.state::<DownloadManager>().record(&id)?;
                     if let Ok(path) = files::owned_partial(&record) {
                         if path.exists() {
@@ -506,6 +577,7 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
                 .with(|map| map.borrow().get(&id).map(|v| v.core.clone()))
                 .ok_or("downloads.native_unavailable")?;
             match action.as_str() {
+                "keep" => confirm::keep(&a, &id)?,
                 "pause" => unsafe {
                     core.Pause().map_err(|e| e.to_string())?;
                 },
@@ -543,7 +615,8 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
                         return Err(error.to_string());
                     }
                 }
-                "cancel" => {
+                "cancel" | "discard" => {
+                    confirm::settle(&id, confirm::Decision::Discard);
                     OPERATIONS.with(|map| {
                         map.borrow_mut().remove(&id);
                     });
@@ -558,7 +631,7 @@ pub async fn control(app: &AppHandle, id: &str, action: &str) -> Result<(), Stri
                     })?;
                     let record = manager.record(&id)?;
                     if let Ok(path) = files::owned_partial(&record) {
-                        crate::error_log::ignored(std::fs::remove_file(path));
+                        crate::error_log::ignored(files::remove_partial(&path));
                     }
                 }
                 _ => return Err("downloads.not_available".into()),
@@ -582,6 +655,7 @@ pub fn cancel_view(app: &AppHandle, label: &str) {
                 .collect::<Vec<_>>()
         });
         for id in ids {
+            confirm::settle(&id, confirm::Decision::Discard);
             if let Some(v) = OPERATIONS.with(|map| map.borrow_mut().remove(&id)) {
                 unsafe {
                     crate::error_log::ignored(v.core.Cancel());
@@ -605,6 +679,7 @@ pub fn stop_for_exit(app: &AppHandle) -> Result<(), String> {
         let entries = OPERATIONS.with(|m| m.borrow_mut().drain().collect::<Vec<_>>());
         let result = (|| {
             for (id, operation) in entries {
+                confirm::settle(&id, confirm::Decision::Discard);
                 unsafe {
                     operation.core.Cancel().map_err(|e| e.to_string())?;
                 }

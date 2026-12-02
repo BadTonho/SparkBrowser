@@ -32,6 +32,10 @@ export async function onDownloadTaskUpdated(callback: (task: DownloadTask) => vo
 export async function onDownloadsUpdated(callback: () => void): Promise<UnlistenFn> {
   return isTauriRuntime() ? listen("downloads-updated", callback) : () => { };
 }
+/** A dangerous file started by a tab of this window waits for the person to keep or discard it. */
+export async function onDownloadNeedsConfirmation(callback: (taskId: string) => void): Promise<UnlistenFn> {
+  return isTauriRuntime() ? listen<string>("download-needs-confirmation", event => callback(event.payload)) : () => { };
+}
 
 /** Clears the finished downloads from the list; with `olderThanDays`, only the ones older than that many days. */
 export async function clearAllDownloads(olderThanDays: number | null = null): Promise<string[]> {
@@ -39,7 +43,7 @@ export async function clearAllDownloads(olderThanDays: number | null = null): Pr
   return invoke<string[]>("clear_all_downloads", { olderThanDays });
 }
 
-export const controlDownload = (taskId: string, action: "pause" | "resume" | "restart" | "cancel" | "verify") => invoke<void>("control_download", { taskId, action });
+export const controlDownload = (taskId: string, action: "pause" | "resume" | "restart" | "cancel" | "verify" | "keep" | "discard") => invoke<void>("control_download", { taskId, action });
 export const setDownloadChecksum = (taskId: string, checksum: string | null) => invoke<void>("set_download_checksum", { taskId, checksum });
 
 export interface DownloadLocation {

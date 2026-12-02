@@ -20,3 +20,6 @@
 - Fixed changing a site's protections discarding what was in other tabs, such as text typed into a form, the next time you switched tabs.
 - Fixed not being able to drag the window from empty areas of the vertical sidebar when the toolbar is placed inside it.
 - Fixed the open Sync and GitHub configuration panels in Data & Backup letting the cards behind them bleed through in Glass and Liquid Glass modes.
+- Fixed cancelling a download writing a false "file not found" warning to the error log, and on Windows, downloads interrupted by the web engine now record the reason (network, server, disk and so on) in the error log.
+- On Windows, fixed downloads of programs and other dangerous file types (such as the Minecraft installer) started by a page getting stuck at 100% forever: Spark now asks whether to keep or discard the file, opening the downloads panel with the question.
+- On Windows, a page download whose progress stops arriving is now kept in step with the real transfer, and a transfer that receives nothing for 30 seconds is written to the error log.

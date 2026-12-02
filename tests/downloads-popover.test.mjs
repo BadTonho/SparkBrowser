@@ -57,7 +57,7 @@ function fixture(tick = async () => {}, settle = async () => {}) {
     '../services/bridge/overlays': { notifyOpening: id => notices.push(id), settleOverlayVisibility: settle }, '../services/bridge/downloads-popover': { setDownloadsPopover: async (...args) => calls.push(args) },
     './settingsStore': { isZenMode: zen }, '../services/tauri-bridge': {
       fetchDownloads: async () => [], fetchDownloadTasks: () => { loads++; return new Promise(resolve => resolveTasks = resolve); },
-      onDownloadTaskUpdated: async callback => { onTask = callback; return () => {}; }, onDownloadsUpdated: async () => () => {}, isTauriRuntime: () => true,
+      onDownloadTaskUpdated: async callback => { onTask = callback; return () => {}; }, onDownloadsUpdated: async () => () => {}, onDownloadNeedsConfirmation: async () => () => {}, isTauriRuntime: () => true,
     },
   }, { document: { hasFocus: () => true, querySelector: selector => selector.includes('titlebar-actions') ? button : more } });
   return { ...api, showWhenDone: value => { showWhenDone = value; }, get, button, more, zen, calls, notices, emit: value => onTask(value), resolve: value => resolveTasks(value), loads: () => loads };

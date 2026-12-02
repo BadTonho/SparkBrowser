@@ -27,7 +27,7 @@ export function downloadFileKind(name: string): "image" | "video" | "audio" | "a
 }
 
 export function downloadStatusIcon(status: string): string {
-  if (["failed", "verificationfailed", "restartrequired", "interrupted"].includes(status.toLowerCase())) return "error";
+  if (["failed", "verificationfailed", "restartrequired", "interrupted", "awaitingconfirmation"].includes(status.toLowerCase())) return "error";
   if (status.toLowerCase() === "completed") return "completed";
   if (["paused", "pausing"].includes(status.toLowerCase())) return "pause";
   return status.toLowerCase() === "cancelled" ? "close" : "processing";

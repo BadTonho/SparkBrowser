@@ -19,6 +19,7 @@ import {
   fetchDownloadTasks,
   onDownloadTaskUpdated,
   onDownloadsUpdated,
+  onDownloadNeedsConfirmation,
 } from "../services/tauri-bridge";
 import { logIgnored } from "../services/ignored-error";
 
@@ -60,7 +61,9 @@ function applyTask(task: DownloadTask): void {
 function startDownloadEvents(): () => void {
   let disposed = false;
   const stops: (() => void)[] = [];
-  const subscriptions = [onDownloadTaskUpdated(task => { if (!disposed) applyTask(task); }), onDownloadsUpdated(() => { if (!disposed) void loadDownloads(() => !disposed).catch(logIgnored); })];
+  const subscriptions = [onDownloadTaskUpdated(task => { if (!disposed) applyTask(task); }), onDownloadsUpdated(() => { if (!disposed) void loadDownloads(() => !disposed).catch(logIgnored); }),
+    // A dangerous file waits for an answer only the panel can give, so it opens whatever the setting.
+    onDownloadNeedsConfirmation(() => { if (!disposed && !get(isDownloadsDrawerOpen)) void openDownloadsDrawer().catch(logIgnored); })];
   void Promise.all(subscriptions.map(promise => promise.then(stop => { if (disposed) stop(); else stops.push(stop); })))
     .then(() => { if (!disposed) return loadDownloads(() => !disposed); }).catch(logIgnored);
   return () => { disposed = true; stops.forEach(stop => stop()); };

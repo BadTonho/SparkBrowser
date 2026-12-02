@@ -92,7 +92,7 @@ impl DownloadManager {
             if cancelled {
                 if let Ok(record) = self.record(id) {
                     if let Ok(path) = files::owned_partial(&record) {
-                        crate::error_log::ignored(std::fs::remove_file(path));
+                        crate::error_log::ignored(files::remove_partial(&path));
                     }
                 }
             }
