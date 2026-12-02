@@ -34,6 +34,8 @@
     "allow-set-pip-window-shadow",
     "allow-set-night-light",
     "allow-open-browser-window",
+    "allow-open-download",
+    "allow-reveal-download",
     "allow-get-browser-windows",
     "allow-exit-video-pip",
     "allow-enter-video-pip",

@@ -187,17 +187,11 @@ fn run(command: &mut Command) -> Result<Vec<u8>, RunError> {
             .name("download-preview-output".into())
             .spawn(move || {
                 let mut png = Vec::new();
-                let result = stdout
-                    .take(MAX_PNG as u64 + 1)
-                    .read_to_end(&mut png)
-                    .map_err(|_| RunError::Io)
-                    .and_then(|_| {
-                        if png.len() > MAX_PNG {
-                            Err(RunError::OutputLimit)
-                        } else {
-                            Ok(png)
-                        }
-                    });
+                let result = match stdout.take(MAX_PNG as u64 + 1).read_to_end(&mut png) {
+                    Err(_) => Err(RunError::Io),
+                    Ok(_) if png.len() > MAX_PNG => Err(RunError::OutputLimit),
+                    Ok(_) => Ok(png),
+                };
                 // A timeout can close the receiver before the pipe finishes draining.
                 drop(send.send(result));
             })

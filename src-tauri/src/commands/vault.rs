@@ -547,7 +547,12 @@ pub async fn vault_export_csv(
         Some(password) => {
             let (password, service) = (Zeroizing::new(password), service.clone());
             executor::run(app.clone(), move |conn| {
-                ops::confirm_reveal(conn, &service, ops::Proof::Password(&password), Instant::now())
+                ops::confirm_reveal(
+                    conn,
+                    &service,
+                    ops::Proof::Password(&password),
+                    Instant::now(),
+                )
             })
             .await?;
         }

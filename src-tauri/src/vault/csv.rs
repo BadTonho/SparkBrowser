@@ -280,7 +280,9 @@ mod tests {
             entry(" spaced ", "https://a.test", "u", "p", ""),
         ];
         let bytes = render(&entries);
-        assert!(String::from_utf8_lossy(&bytes).starts_with("name,url,username,password,note,totp\r\n"));
+        assert!(
+            String::from_utf8_lossy(&bytes).starts_with("name,url,username,password,note,totp\r\n")
+        );
         let parsed = parse(&bytes).unwrap();
         assert_eq!(parsed.skipped, 0);
         assert_eq!(parsed.entries.len(), 3);

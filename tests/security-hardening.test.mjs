@@ -54,7 +54,7 @@ test('isolation preferences flow through backups and the settings UI', () => {
   const model = read('src-tauri/src/backup/model.rs');
   assert.match(model, /pub workspace_isolation: bool/);
   const preferences = read('src/lib/services/backup/preferences.ts');
-  assert.match(preferences, /workspace_isolation:get\(workspaceIsolation\)/);
+  assert.match(preferences, /workspace_isolation:\s*get\(workspaceIsolation\)/);
   assert.match(preferences, /setWorkspaceIsolationEnabled\(p\.workspace_isolation\?\?false\)/);
   const settings = read('src/lib/components/settings/WorkspaceSettings.svelte');
   assert.match(settings, /setting-workspace-isolation/);

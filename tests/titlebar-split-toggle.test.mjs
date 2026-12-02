@@ -6,7 +6,7 @@ const read = path => readFileSync(path, 'utf8');
 const titlebar = read('src/lib/components/titlebar/Titlebar.svelte');
 
 test('horizontal tabs get a split toggle in the left corner of the address row', () => {
-  const left = /<div class="titlebar-left">([\s\S]*?)<!-- Centered Omnibox/.exec(titlebar)?.[1];
+  const left = /<div class="titlebar-left"[^>]*>([\s\S]*?)<!-- Centered Omnibox/.exec(titlebar)?.[1];
   assert.ok(left, 'the left side of the address row is found');
   // First thing in the corner, before the private badge and the workspace switcher.
   assert.match(left, /^\s*\{#if \$tabLayout === "horizontal"\}\s*(<!--[^>]*-->\s*)?<button\s+class="nav-btn split-btn"/);

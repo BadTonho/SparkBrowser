@@ -50,7 +50,9 @@ pub fn exact_host(saved_url: &str, page: &Url) -> bool {
     };
     let a = saved_host.to_ascii_lowercase();
     let b = page_host.to_ascii_lowercase();
-    a == b || a.strip_prefix("www.") == Some(b.as_str()) || b.strip_prefix("www.") == Some(a.as_str())
+    a == b
+        || a.strip_prefix("www.") == Some(b.as_str())
+        || b.strip_prefix("www.") == Some(a.as_str())
 }
 
 /// A page is of the same site as an address (or a subdomain of it, or the other way round).

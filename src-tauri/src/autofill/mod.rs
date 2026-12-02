@@ -240,9 +240,7 @@ fn send(app: &AppHandle, label: &str, token: &str, message: &serde_json::Value) 
     let name = serde_json::to_string(&function_name(&ch)).unwrap_or_default();
     let secret = serde_json::to_string(&ch).unwrap_or_default();
     let body = message.to_string();
-    error_log::ignored(view.eval(format!(
-        "window[{name}]&&window[{name}]({secret},{body});"
-    )));
+    error_log::ignored(view.eval(format!("window[{name}]&&window[{name}]({secret},{body});")));
 }
 
 fn page_of(app: &AppHandle, label: &str) -> Option<Url> {

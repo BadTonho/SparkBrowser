@@ -7,9 +7,10 @@ function cardFixture() {
   const elements = new Map(['tab-hover-card', 'tab-hover-title', 'tab-hover-memory', 'tab-hover-image', 'tab-hover-empty']
     .map(id => [id, {
       id, textContent: '', style: {}, hidden: true, src: '',
+      classList: { toggle() {} },
       removeAttribute(name) { if (name === 'src') this.src = ''; },
     }]));
-  const document = { documentElement: { lang: '' }, getElementById: id => elements.get(id) };
+  const document = { documentElement: { lang: '', style: { setProperty() {} } }, getElementById: id => elements.get(id) };
   const window = {};
   runInNewContext(readFileSync('public/overlays/tab-hover-card.js', 'utf8'), { window, document });
   let revision = 0;
