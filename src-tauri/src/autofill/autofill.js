@@ -41,12 +41,27 @@
   const setText = setter(Node.prototype, 'textContent');
   const isConnected = getter(Node.prototype, 'isConnected');
   const rectOf = Element.prototype.getBoundingClientRect;
+  const getAttr = Element.prototype.getAttribute;
+  const computedStyle = window.getComputedStyle;
+  const nowMs = Date.now;
 
   const on = (target, type, handler, options) => apply(listen, target, [type, handler, options]);
   /** Only an event the browser created for a real action of the person. */
   function trusted(event) {
     try { apply(eventTarget, event, []); } catch { return false; }
     return event.isTrusted === true;
+  }
+  /** Rejects clicks if the page styled or hid our shadow host (clickjacking / UI redressing). */
+  function hostIntact(host) {
+    if (!host || !apply(isConnected, host, [])) return false;
+    if (apply(getAttr, host, ['style'])) return false;
+    const style = apply(computedStyle, window, [host]);
+    return style.display !== 'none'
+      && style.visibility === 'visible'
+      && style.opacity === '1'
+      && style.transform === 'none'
+      && style.filter === 'none'
+      && style.clipPath === 'none';
   }
   const targetOf = event => apply(eventTarget, event, []);
   const keyOf = event => apply(eventKey, event, []);
@@ -163,12 +178,18 @@
     // Not an array: arrays go through Array.prototype, which the page controls.
     const choices = blank();
     let count = 0, shown = 0;
+    const openedAt = nowMs();
     const add = (title, subtitle, action) => {
       const button = element('button', { type: 'button', role: 'option' });
       apply(appendToElement, button, [element('b', null, '' + title)]);
       if (subtitle) apply(appendToElement, button, [element('small', null, '' + subtitle)]);
-      // Real clicks only: a page cannot pick an item for the person.
-      on(button, 'click', event => { if (trusted(event)) { cancel(event); action(); } });
+      // Real clicks only, on an untampered host: a page cannot clickjack or pick an item for the person.
+      on(button, 'click', event => {
+        if (trusted(event) && hostIntact(host) && nowMs() - openedAt >= 120) {
+          cancel(event);
+          action();
+        }
+      });
       on(button, 'mousedown', event => cancel(event));
       apply(appendToElement, list, [button]);
       const choice = blank(); choice.button = button; choice.action = action;
@@ -348,9 +369,15 @@
       : kind === 'card' ? text.saveCard : text.saveContact;
     const bar = element('div', { class: 'bar', role: 'alertdialog' });
     const row = element('div', { class: 'row' });
+    const openedAt = nowMs();
     const decide = (name, path, primary) => {
       const button = element('button', primary ? { type: 'button', class: 'primary' } : { type: 'button' }, name);
-      on(button, 'click', event => { if (!trusted(event)) return; cancel(event); closeBanner(); post(path, { kind }); });
+      on(button, 'click', event => {
+        if (!trusted(event) || !hostIntact(host) || nowMs() - openedAt < 120) return;
+        cancel(event);
+        closeBanner();
+        post(path, { kind });
+      });
       return button;
     };
     apply(appendToElement, row, [decide(text.notNow, 'dismiss', false), decide(mode === 'update' ? text.update : text.save, 'save', true)]);
@@ -364,9 +391,10 @@
   const announce = () => post('ready', { kind: 'login' });
   if (document.readyState === 'loading') on(document, 'DOMContentLoaded', announce, { once: true }); else announce();
 
-  // The browser reaches the page only through this one name, which is not writable and not guessable.
+  // The browser reaches the page only through this one name, authenticated with the channel token.
   define(window, entry, {
-    value(message) {
+    value(secret, message) {
+      if (secret !== token || !message) return;
       if (message.op === 'show') show(message);
       else if (message.op === 'fill') fill(message.kind, message.values);
       else if (message.op === 'prompt') prompt(message);

@@ -26,3 +26,9 @@ test('the suggestion list keeps its choices out of Array.prototype', () => {
   assert.doesNotMatch(show, /\.push\(|for \(const .* of /);
   assert.doesNotMatch(show, /document\.createElement|\.attachShadow\(|\.textContent =/);
 });
+
+test('host-to-page entry requires the channel token and verifies shadow host integrity', () => {
+  assert.match(source, /value\(secret, message\)\s*\{\s*if \(secret !== token \|\| !message\) return;/);
+  assert.match(source, /function hostIntact\(host\)/);
+  assert.match(source, /hostIntact\(host\)/);
+});

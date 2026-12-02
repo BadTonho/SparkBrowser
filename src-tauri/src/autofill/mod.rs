@@ -236,9 +236,13 @@ fn send(app: &AppHandle, label: &str, token: &str, message: &serde_json::Value) 
     let Some(view) = app.get_webview(label) else {
         return;
     };
-    let name = serde_json::to_string(&function_name(&channel(token))).unwrap_or_default();
+    let ch = channel(token);
+    let name = serde_json::to_string(&function_name(&ch)).unwrap_or_default();
+    let secret = serde_json::to_string(&ch).unwrap_or_default();
     let body = message.to_string();
-    error_log::ignored(view.eval(format!("window[{name}]&&window[{name}]({body});")));
+    error_log::ignored(view.eval(format!(
+        "window[{name}]&&window[{name}]({secret},{body});"
+    )));
 }
 
 fn page_of(app: &AppHandle, label: &str) -> Option<Url> {
