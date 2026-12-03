@@ -8,8 +8,14 @@ Spark tells the user when something goes wrong and keeps a local log, so bugs ca
 
 When an error happens, a card appears in the **bottom-right corner** of the browser window (up to three at a time, the rest wait). It stays until dismissed and has two buttons:
 
+Pages are drawn above the interface, so the card is a small web view of its own, one per browser window, sized to its content: the rest of the page stays clickable. It is hidden while a page is in fullscreen.
+
 - **View error** shows the details inside the card.
-- **Send error** opens a new Spark tab on the project's **new issue** page (`https://github.com/BadTonho/SparkBrowser/issues/new`) with the title and body already filled in: Spark version, system, time, type, summary and details (cut to fit the address limit). The user reviews it and submits on GitHub. If the page cannot be opened, the card says so.
+- **Send error** shows two choices. Each opens a new Spark tab with the report already filled in (Spark version, system, time, level, type, summary and details, cut to fit the address limit); the user reviews it and submits there. If the page cannot be opened, the card says so.
+  - **Form (no account)**: a [Google Forms report form](https://docs.google.com/forms/d/e/1FAIpQLSdObtVRgOG6HM3iXVc5Q9uFnTQlOjRU75Gv6JZzND-BpcPptQ/viewform) that anyone can send anonymously. The first line is the type and summary. Submissions go to the developer, not to the public issue list.
+  - **GitHub (account needed)**: the project's **new issue** page (`https://github.com/BadTonho/SparkBrowser/issues/new`). The issue is public.
+
+Errors raised before the interface is listening (up to five) are kept, and the interface asks for them as soon as it starts (`get_unseen_errors`).
 
 The same error is shown at most once a minute and at most five cards appear per minute, so a loop cannot flood the screen.
 
@@ -64,11 +70,15 @@ Everything that used to be printed only to the console (`eprintln!`) is now logg
 
 ## Privacy
 
-Reports are redacted before they are logged or shown: the user's home folder becomes `~`, and any `http(s)://` address is cut after the host (`https://example.test/…`). Summaries are limited to 300 characters and details to 6,000.
+Reports are redacted before they are logged or shown: the user's home folder becomes `~`, and any `http(s)://` address is cut after the host (`https://example.test/…`), so the names of visited sites can remain. Summaries are limited to 300 characters and details to 16,000.
+
+Opening either choice already sends the prefilled text to that site (Google or GitHub), even before it is submitted. Review it before submitting.
 
 ## Code
 
 - [`src-tauri/src/error_log.rs`](../../../src-tauri/src/error_log.rs): log, redaction, rate limit, panic hook, hang watchdog, run marker. `install` runs in `run()` before any window opens, `watch` in the application `setup`, `clean_exit` on `RunEvent::Exit`.
 - [`src-tauri/src/commands/error_report.rs`](../../../src-tauri/src/commands/error_report.rs): the `report_frontend_error` command used by the interface.
 - [`src-tauri/src/window/new_tab/bridge.js`](../../../src-tauri/src/window/new_tab/bridge.js): sends new-tab page errors through the authenticated `/error` bridge path.
-- [`src/lib/components/status/ErrorReportToast.svelte`](../../../src/lib/components/status/ErrorReportToast.svelte) and [`src/lib/services/error-report.js`](../../../src/lib/services/error-report.js): the card and the issue address.
+- [`src/lib/components/status/ErrorReportToast.svelte`](../../../src/lib/components/status/ErrorReportToast.svelte): decides what the card shows and acts on its buttons.
+- [`src-tauri/src/window/error_card/`](../../../src-tauri/src/window/error_card/mod.rs) and [`public/overlays/error-card.js`](../../../public/overlays/error-card.js): the card's native web view and its page.
+- [`src/lib/services/error-report.js`](../../../src/lib/services/error-report.js): the issue and form addresses. The form address and field identifier must be updated together if the form is recreated.

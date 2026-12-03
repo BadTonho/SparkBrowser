@@ -58,6 +58,9 @@ static WRITTEN: Mutex<Option<HashMap<String, (u64, u32)>>> = Mutex::new(None);
 /// its log entry lists these: the last lines are what the app was doing when it stopped answering.
 static TRAIL: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
 const TRAIL_LENGTH: usize = 40;
+/// Notifications raised before the interface asked for them. An event sent while the shell is still
+/// loading is lost, so they are kept until its first request (`None` from then on).
+static UNSEEN: Mutex<Option<Vec<ErrorReport>>> = Mutex::new(Some(Vec::new()));
 /// Set when the previous run left its marker behind, which means it did not close normally.
 static PREVIOUS_RUN_ENDED_BADLY: OnceLock<bool> = OnceLock::new();
 /// Ensures `clean_exit()` only logs and removes the session marker once per process.
@@ -301,9 +304,6 @@ pub fn report(level: Level, kind: &str, summary: &str, details: &str) {
     if !level.notifies() || !may_notify(&format!("{kind}:{summary}")) {
         return;
     }
-    let Some(app) = HANDLE.get() else {
-        return;
-    };
     let report = ErrorReport {
         id: format!("error-{}", COUNTER.fetch_add(1, Ordering::Relaxed)),
         level,
@@ -314,7 +314,33 @@ pub fn report(level: Level, kind: &str, summary: &str, details: &str) {
         os: std::env::consts::OS,
         time: timestamp(),
     };
+    if let Ok(mut unseen) = UNSEEN.lock() {
+        hold(&mut unseen, report.clone());
+    }
+    let Some(app) = HANDLE.get() else {
+        return;
+    };
     ignored(crate::security::emit_shell(app, "error-report", report));
+}
+
+/// Keeps the latest notifications while nobody has asked for them yet.
+fn hold<T>(unseen: &mut Option<Vec<T>>, item: T) {
+    if let Some(items) = unseen {
+        if items.len() == MAX_PER_MINUTE {
+            items.remove(0);
+        }
+        items.push(item);
+    }
+}
+
+/// The notifications raised before the interface was listening, oldest first. Only the first call
+/// gets them.
+pub fn take_unseen() -> Vec<ErrorReport> {
+    UNSEEN
+        .lock()
+        .ok()
+        .and_then(|mut unseen| unseen.take())
+        .unwrap_or_default()
 }
 
 /// A failure that was only printed to the console before: it is still printed (development), and now
@@ -587,6 +613,20 @@ mod tests {
         assert_eq!(entries[1].text, "interface: two\nmore\ndetails");
         assert_eq!(entries[2].text, "start");
         assert!(parse_entries("[not a time] [ERROR] x").is_empty());
+    }
+
+    #[test]
+    fn unseen_notifications_are_bounded_and_stop_after_being_taken() {
+        let mut unseen = Some(Vec::new());
+        for n in 0..MAX_PER_MINUTE + 2 {
+            hold(&mut unseen, n);
+        }
+        assert_eq!(
+            unseen.take(),
+            Some((2..MAX_PER_MINUTE + 2).collect::<Vec<_>>())
+        );
+        hold(&mut unseen, 9);
+        assert_eq!(unseen, None);
     }
 
     #[test]

@@ -44,6 +44,7 @@ type Dismiss = fn(&AppHandle);
 
 /// Ends whatever panel is shown by the web view `label`, so the interface stops waiting for it.
 pub fn dismiss_label(app: &AppHandle, label: &str) {
+    super::error_card::discard(app, label);
     use super::panel_popover as panel;
     use super::{
         commands_popover, downloads_popover, history_overlay, media_popover, permission_popover,
@@ -84,6 +85,7 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
 
 /// Closes every overlay hosted by a window that is going away, so none keeps the interface blocked.
 pub fn release_window(app: &AppHandle, window_id: &str) {
+    super::error_card::forget(app, window_id);
     use super::{
         commands_popover, downloads_popover, history_overlay, media_popover, permission_popover,
         privacy_popover, quick_settings_popover, resources_popover, settings_overlay,

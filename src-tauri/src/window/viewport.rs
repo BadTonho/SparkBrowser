@@ -91,6 +91,7 @@ pub fn resize_visible_webviews(app: &AppHandle, state: &BrowserState) -> Result<
     super::permission_popover::resize(app)?;
     super::history_overlay::resize(app)?;
     super::zoom_popover::resize(app)?;
+    super::error_card::sync(app)?;
     super::tab_drag_preview::paint(app, state)
 }
 

@@ -72,7 +72,10 @@ import { checkFingerprintFrames } from './fingerprint-frames.mjs';
 import { checkSiteProtectionOpenTab } from './site-protection-open-tab.mjs';
 import { checkSiteProtectionOtherTabs } from './site-protection-other-tabs.mjs';
 
+import { checkErrorCard } from './error-card.mjs';
+
 export const scenarios = {
+  'error-card': checkErrorCard,
   'site-popup': checkSitePopup,
   'scriptlet-injection': checkScriptletInjection,
   'fingerprint-frames': checkFingerprintFrames,

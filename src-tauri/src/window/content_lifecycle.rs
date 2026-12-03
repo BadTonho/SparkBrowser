@@ -275,5 +275,6 @@ pub(crate) fn sync_webviews_after_selection(
     super::permission_popover::sync(app, state)?;
     super::history_overlay::sync(app, state)?;
     super::zoom_popover::sync(app, state)?;
+    super::error_card::sync(app)?;
     super::tab_drag_preview::paint(app, state)
 }

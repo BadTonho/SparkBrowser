@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { buildIssueUrl, ISSUES_URL } from '../src/lib/services/error-report.js';
+import { buildFormUrl, buildIssueUrl, FORM_REPORT_FIELD, FORM_URL, ISSUES_URL } from '../src/lib/services/error-report.js';
 
 const report = {
   id: 'error-1', level: 'critical', kind: 'panic', summary: 'Internal error in thread main: boom',
@@ -20,6 +20,42 @@ test('a huge error is cut so the address stays short enough for GitHub', () => {
   const url = buildIssueUrl({ ...report, details: 'line of a long backtrace\n'.repeat(2000) });
   assert.ok(url.length <= 7000, String(url.length));
   assert.match(new URL(url).searchParams.get('body'), /the full text is in spark-errors\.log/);
+});
+
+test('the form address fills the report, with the type and summary on the first line', () => {
+  const url = new URL(buildFormUrl({ ...report, summary: 'first line\nsecond line' }));
+  assert.equal(`${url.origin}${url.pathname}`, FORM_URL);
+  assert.equal(url.searchParams.get('usp'), 'pp_url');
+  const text = url.searchParams.get(FORM_REPORT_FIELD);
+  assert.equal(text.split('\n')[0], '[panic] first line second line');
+  for (const part of ['0.1.2', 'windows', 'critical', 'at src/lib.rs:1']) assert.ok(text.includes(part), part);
+});
+
+test('a huge error is cut so the form address stays short enough', () => {
+  const url = buildFormUrl({ ...report, details: 'line of a long backtrace\n'.repeat(2000) });
+  assert.ok(url.length <= 7000, String(url.length));
+  assert.match(new URL(url).searchParams.get(FORM_REPORT_FIELD), /the full text is in spark-errors\.log/);
+});
+
+test('the error card offers both the form and GitHub', () => {
+  const card = readFileSync('src/lib/components/status/ErrorReportToast.svelte', 'utf8');
+  assert.match(card, /send\(report, buildFormUrl\)/);
+  assert.match(card, /send\(report, buildIssueUrl\)/);
+  assert.match(card, /logIgnored\(error\)/);
+});
+
+test('the card is a native web view, so pages cannot cover it', () => {
+  const read = (file) => readFileSync(file, 'utf8');
+  assert.match(read('src/lib/components/status/ErrorReportToast.svelte'), /setErrorCard\(/);
+  assert.match(read('src/lib/services/bridge/error-card.ts'), /"set_error_card"/);
+  assert.match(read('src-tauri/src/window/content_lifecycle.rs'), /error_card::sync/);
+  assert.match(read('src-tauri/src/window/viewport.rs'), /error_card::sync/);
+  assert.match(read('src-tauri/capabilities/default.json'), /"allow-set-error-card"/);
+  assert.match(read('src/lib/components/status/ErrorReportToast.svelte'), /fetchUnseenErrors\(\)/);
+  assert.match(read('src-tauri/capabilities/default.json'), /"allow-get-unseen-errors"/);
+  const page = read('public/overlays/error-card.js');
+  for (const action of ['toggle-details', 'toggle-send', 'form', 'github', 'dismiss', 'resize']) assert.ok(page.includes(`'${action}'`), action);
+  assert.doesNotMatch(page, /innerHTML/);
 });
 
 test('the notification is wired into the shell, every interface and the new-tab page', () => {

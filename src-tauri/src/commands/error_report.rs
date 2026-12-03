@@ -21,6 +21,12 @@ pub fn get_recent_errors() -> RecentErrors {
     RecentErrors { path, entries }
 }
 
+/// Notifications raised before the interface was listening; see `error_log::take_unseen`.
+#[tauri::command]
+pub fn get_unseen_errors() -> Vec<crate::error_log::ErrorReport> {
+    crate::error_log::take_unseen()
+}
+
 /// `level` is `"warning"` for a failure the interface ignored (logged only); anything else is an
 /// `Error`, which also shows the notification. The interface cannot send `Info` or `Critical`.
 #[tauri::command]

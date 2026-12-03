@@ -258,6 +258,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "set_forced_dark_mode",
     "set_privacy_popover",
     "set_permission_popover",
+    "set_error_card",
     "set_history_overlay",
     "set_history_tab",
     "get_workspaces",
@@ -296,6 +297,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "toggle_web_app",
     "report_frontend_error",
     "get_recent_errors",
+    "get_unseen_errors",
     "get_default_browser_status",
     "set_default_browser",
 ];

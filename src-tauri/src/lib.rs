@@ -32,7 +32,7 @@ use commands::closed_tabs::{clear_closed_tabs, get_closed_tabs, reopen_closed_ta
 use commands::command_search::{get_saved_session, search_command_items};
 use commands::dark_mode_probe::set_dark_mode_probe_scheme;
 use commands::default_browser::{get_default_browser_status, set_default_browser};
-use commands::error_report::{get_recent_errors, report_frontend_error};
+use commands::error_report::{get_recent_errors, get_unseen_errors, report_frontend_error};
 use commands::graphics::{get_graphics_status, restart_for_graphics, set_hardware_acceleration};
 use commands::network::{get_network_status, restart_for_network, set_doh_provider};
 use commands::new_tab::set_new_tab_preferences;
@@ -136,7 +136,7 @@ use commands::navigation::{
 };
 use commands::notes::{delete_page_note, get_page_note, save_page_note, search_page_notes};
 use commands::overlays::{
-    set_bookmark_context_menu_overlay, set_commands_popover, set_downloads_popover,
+    set_bookmark_context_menu_overlay, set_commands_popover, set_downloads_popover, set_error_card,
     set_history_overlay, set_history_tab, set_media_popover, set_overlay_visibility,
     set_permission_popover, set_privacy_popover, set_quick_settings_popover, set_resources_popover,
     set_settings_overlay, set_suggestions_popover, set_tools_popover, set_video_download_popover,
@@ -388,6 +388,7 @@ pub fn run() {
         .manage(window::settings_overlay::SettingsOverlay::default())
         .manage(window::privacy_popover::PrivacyPopover::default())
         .manage(window::permission_popover::PermissionPopover::default())
+        .manage(window::error_card::ErrorCard::default())
         .manage(window::history_overlay::HistoryOverlay::default())
         .manage(window::zoom_popover::ZoomPopover::default())
         .manage(shutdown::ShutdownService::default())
@@ -1062,6 +1063,7 @@ pub fn run() {
             set_settings_overlay,
             set_privacy_popover,
             set_permission_popover,
+            set_error_card,
             set_history_overlay,
             set_history_tab,
             get_workspaces,
@@ -1100,6 +1102,7 @@ pub fn run() {
             toggle_web_app,
             report_frontend_error,
             get_recent_errors,
+            get_unseen_errors,
             get_default_browser_status,
             set_default_browser
         ]))

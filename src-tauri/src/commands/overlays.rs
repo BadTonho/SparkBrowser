@@ -245,6 +245,21 @@ pub async fn set_privacy_popover(
 }
 
 #[tauri::command]
+pub async fn set_error_card(
+    app: AppHandle,
+    webview: tauri::Webview,
+    state: State<'_, BrowserState>,
+    presentation: Option<serde_json::Value>,
+) -> Result<(), String> {
+    let _operation = state.session().operation().await;
+    crate::window::error_card::set(
+        &app,
+        &crate::commands::access::caller_window(&webview),
+        presentation,
+    )
+}
+
+#[tauri::command]
 pub async fn set_permission_popover(
     app: AppHandle,
     webview: tauri::Webview,

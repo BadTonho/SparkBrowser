@@ -1,0 +1,20 @@
+html, body { margin: 0; background: transparent; }
+body { max-height: 100vh; overflow-x: hidden; overflow-y: auto; font: 12px/1.4 system-ui, "Segoe UI", sans-serif; color: #f4eded; user-select: none; }
+#cards { display: flex; flex-direction: column; gap: 8px; }
+.card { background: #201416; border: 1px solid rgba(255, 69, 58, 0.5); border-radius: 10px; padding: 10px 12px; }
+.card.critical { border-color: #ff3b30; background: #300e0e; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head strong { color: #ff6b61; font-size: 13px; }
+.summary { margin: 6px 0 8px; overflow-wrap: anywhere; max-height: 4.2em; overflow: hidden; }
+pre { margin: 0 0 8px; padding: 8px; max-height: 180px; overflow: auto; background: rgba(0, 0, 0, 0.4); border-radius: 6px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.failed { margin: 0 0 8px; color: #ffb4ab; }
+.choices { margin: 0 0 8px; padding: 8px; background: rgba(0, 0, 0, 0.25); border-radius: 6px; }
+.choices p { margin: 0 0 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+button { font: inherit; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: inherit; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: rgba(255, 255, 255, 0.2); }
+button.primary { background: #c93a30; border-color: #e0564b; }
+button.primary:hover { background: #dc4a3f; }
+button.close { background: transparent; border: 0; color: rgba(255, 255, 255, 0.6); font-size: 18px; line-height: 1; padding: 0 2px; }
+button.close:hover { background: transparent; color: #fff; }
+.more { margin: 0; padding: 4px 10px; align-self: flex-end; background: #201416; border-radius: 6px; font-size: 11px; }

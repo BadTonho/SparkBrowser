@@ -8,8 +8,14 @@ O Spark avisa o usuário quando algo dá errado e mantém um registro local, par
 
 Quando um erro acontece, um cartão aparece no **canto inferior direito** da janela do navegador (até três por vez, os demais esperam). Ele fica até ser dispensado e tem dois botões:
 
+As páginas são desenhadas por cima da interface, então o cartão é uma pequena web view própria, uma por janela do navegador, do tamanho do conteúdo: o resto da página continua clicável. Ele fica oculto enquanto uma página está em tela cheia.
+
 - **Ver erro** mostra os detalhes dentro do cartão.
-- **Enviar erro** abre uma nova aba do Spark na página de **nova issue** do projeto (`https://github.com/BadTonho/SparkBrowser/issues/new`) com título e texto já preenchidos: versão do Spark, sistema, horário, tipo, resumo e detalhes (cortados para caber no limite do endereço). O usuário revisa e envia no GitHub. Se a página não puder ser aberta, o cartão avisa.
+- **Enviar erro** mostra duas opções. Cada uma abre uma nova aba do Spark com o relato já preenchido (versão do Spark, sistema, horário, nível, tipo, resumo e detalhes, cortados para caber no limite do endereço); o usuário revisa e envia por lá. Se a página não puder ser aberta, o cartão avisa.
+  - **Formulário (sem conta)**: um [formulário do Google Forms](https://docs.google.com/forms/d/e/1FAIpQLSdObtVRgOG6HM3iXVc5Q9uFnTQlOjRU75Gv6JZzND-BpcPptQ/viewform) que qualquer pessoa envia anonimamente. A primeira linha é o tipo e o resumo. Os envios vão para o desenvolvedor, não para a lista pública de issues.
+  - **GitHub (requer conta)**: a página de **nova issue** do projeto (`https://github.com/BadTonho/SparkBrowser/issues/new`). A issue é pública.
+
+Erros ocorridos antes de a interface estar escutando (até cinco) são guardados, e a interface os pede assim que inicia (`get_unseen_errors`).
 
 O mesmo erro aparece no máximo uma vez por minuto e no máximo cinco cartões aparecem por minuto, então um laço não consegue inundar a tela.
 
@@ -64,11 +70,15 @@ Tudo que antes só era impresso no console (`eprintln!`) agora também vai para 
 
 ## Privacidade
 
-Os relatos são redigidos antes de serem registrados ou mostrados: a pasta do usuário vira `~` e qualquer endereço `http(s)://` é cortado depois do host (`https://example.test/…`). Resumos são limitados a 300 caracteres e detalhes a 6.000.
+Os relatos são redigidos antes de serem registrados ou mostrados: a pasta do usuário vira `~` e qualquer endereço `http(s)://` é cortado depois do host (`https://example.test/…`), então nomes de sites visitados podem permanecer. Resumos são limitados a 300 caracteres e detalhes a 16.000.
+
+Abrir qualquer uma das opções já envia o texto preenchido ao site correspondente (Google ou GitHub), mesmo antes de confirmar o envio. Revise antes de enviar.
 
 ## Código
 
 - [`src-tauri/src/error_log.rs`](../../../src-tauri/src/error_log.rs): registro, redação, limite de frequência, panic hook, vigia de travamento e marcador de execução. `install` roda em `run()` antes de qualquer janela abrir, `watch` no `setup` do aplicativo e `clean_exit` em `RunEvent::Exit`.
 - [`src-tauri/src/commands/error_report.rs`](../../../src-tauri/src/commands/error_report.rs): o comando `report_frontend_error` usado pela interface.
 - [`src-tauri/src/window/new_tab/bridge.js`](../../../src-tauri/src/window/new_tab/bridge.js): envia erros da página de nova guia pelo caminho autenticado `/error` da ponte.
-- [`src/lib/components/status/ErrorReportToast.svelte`](../../../src/lib/components/status/ErrorReportToast.svelte) e [`src/lib/services/error-report.js`](../../../src/lib/services/error-report.js): o cartão e o endereço da issue.
+- [`src/lib/components/status/ErrorReportToast.svelte`](../../../src/lib/components/status/ErrorReportToast.svelte): decide o que o cartão mostra e executa os botões.
+- [`src-tauri/src/window/error_card/`](../../../src-tauri/src/window/error_card/mod.rs) e [`public/overlays/error-card.js`](../../../public/overlays/error-card.js): a web view nativa do cartão e a página dela.
+- [`src/lib/services/error-report.js`](../../../src/lib/services/error-report.js): os endereços da issue e do formulário. O endereço e o identificador do campo precisam ser atualizados juntos se o formulário for recriado.

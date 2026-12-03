@@ -921,6 +921,12 @@
           "markdownDescription": "Enables the get_tracking_cleaning command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_unseen_errors command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-unseen-errors",
+          "markdownDescription": "Enables the get_unseen_errors command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_update_state command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-update-state",
@@ -1447,6 +1453,12 @@
           "type": "string",
           "const": "allow-set-downloads-popover",
           "markdownDescription": "Enables the set_downloads_popover command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_error_card command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-error-card",
+          "markdownDescription": "Enables the set_error_card command without any pre-configured scope."
         },
         {
           "description": "Enables the set_experimental_flag command without any pre-configured scope.",
@@ -2757,6 +2769,12 @@
           "markdownDescription": "Denies the get_tracking_cleaning command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_unseen_errors command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-unseen-errors",
+          "markdownDescription": "Denies the get_unseen_errors command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_update_state command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-update-state",
@@ -3283,6 +3301,12 @@
           "type": "string",
           "const": "deny-set-downloads-popover",
           "markdownDescription": "Denies the set_downloads_popover command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_error_card command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-error-card",
+          "markdownDescription": "Denies the set_error_card command without any pre-configured scope."
         },
         {
           "description": "Denies the set_experimental_flag command without any pre-configured scope.",
