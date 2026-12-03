@@ -54,6 +54,14 @@
     return node;
   }
 
+  function invitation(labels) {
+    const node = element('div', 'card invitation');
+    const actions = element('div', 'actions');
+    actions.append(button(labels.autoLater, 'auto-decline', ''), button(labels.autoEnable, 'auto-enable', '', 'primary'));
+    node.append(element('strong', '', labels.autoQuestion), element('p', '', labels.autoDetail), actions);
+    return node;
+  }
+
   window.__sparkSetErrorCard = payload => {
     if (token !== payload.token) sequence = 0;
     token = payload.token;
@@ -61,6 +69,8 @@
     cards.setAttribute('aria-label', payload.labels.region);
     cards.replaceChildren(...payload.cards.map(card => render(card, payload.labels)));
     if (payload.more) cards.append(element('p', 'more', payload.more));
+    if (payload.automatic) cards.append(element('p', 'more', payload.labels.autoOn));
+    if (payload.invite) cards.append(invitation(payload.labels));
     // Measured at once: a hidden view gets no animation frames.
     send('resize', { height: Math.ceil(cards.scrollHeight) });
   };

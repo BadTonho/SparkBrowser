@@ -2,7 +2,7 @@
 
 [Português](../../pt-BR/features/error-log.md)
 
-Spark tells the user when something goes wrong and keeps a local log, so bugs can be reported with the details already collected. Spark never uploads anything by itself: the user chooses to send an error.
+Spark tells the user when something goes wrong and keeps a local log, so bugs can be reported with the details already collected. Unless the user turns on [automatic reports](#automatic-reports), Spark uploads nothing by itself: the user chooses to send an error.
 
 ## Notification
 
@@ -18,6 +18,17 @@ Pages are drawn above the interface, so the card is a small web view of its own,
 Errors raised before the interface is listening (up to five) are kept, and the interface asks for them as soon as it starts (`get_unseen_errors`).
 
 The same error is shown at most once a minute and at most five cards appear per minute, so a loop cannot flood the screen.
+
+## Automatic reports
+
+**Settings → Privacy and security → Diagnostics → Send error reports automatically** is **off by default**. While it was never answered, the error card shows an invitation below the errors, with **Turn on** and **Not now**; either answer ends the invitation. Turning it on also sends the errors already shown in that run.
+
+- **What is sent:** every `error` and `critical` notification: type, summary, Spark version, system, time, level and details, posted to the same Google form as the manual report, marked `Sent: automatically`. Warnings are never sent.
+- **Redaction:** on top of the log redaction, whole addresses become `[address]` and e-mails `[email]`. File names, paths outside the home folder and domains written without a scheme can remain.
+- **Limits:** the same error (digits ignored) once per version, at most 10 reports per day, remembered in `logs/auto-report.json`. The text is cut at 6,000 characters.
+- **Failures:** a report that cannot be sent (offline, form unavailable) is logged as a `warning` and not queued for later; the same error is tried again if it happens again. The form submission address is not an official Google API.
+- **Never sent from:** private windows, development builds and the native-test application (the last two accept only a local `http://127.0.0.1` address in `SPARK_AUTO_REPORT_URL`).
+- The choice belongs to each profile and is not part of backups. The request does not use the DNS over HTTPS setting.
 
 ## Levels
 
@@ -66,7 +77,7 @@ Everything that used to be printed only to the console (`eprintln!`) is now logg
 
 ## Viewing the log in the app
 
-**Settings → Local diagnostics** lists the latest entries of the log (up to 150, newest first, read from the end of `spark-errors.log`), each with its level and time (UTC) and the full text with details. A filter picks one level, **Copy** puts the listed entries on the clipboard so they can be pasted into a report, and the path of the log file is shown at the bottom. Nothing is sent anywhere. The internal performance counters (operation timings and interface commands) are in a collapsed "Internal performance" block below. The `get_recent_errors` command is in [`src-tauri/src/commands/error_report.rs`](../../../src-tauri/src/commands/error_report.rs).
+**Settings → Local diagnostics** lists the latest entries of the log (up to 150, newest first, read from the end of `spark-errors.log`), each with its level and time (UTC) and the full text with details. A filter picks one level, **Copy** puts the listed entries on the clipboard so they can be pasted into a report, and the path of the log file is shown at the bottom. This screen sends nothing. The internal performance counters (operation timings and interface commands) are in a collapsed "Internal performance" block below. The `get_recent_errors` command is in [`src-tauri/src/commands/error_report.rs`](../../../src-tauri/src/commands/error_report.rs).
 
 ## Privacy
 
@@ -82,3 +93,4 @@ Opening either choice already sends the prefilled text to that site (Google or G
 - [`src/lib/components/status/ErrorReportToast.svelte`](../../../src/lib/components/status/ErrorReportToast.svelte): decides what the card shows and acts on its buttons.
 - [`src-tauri/src/window/error_card/`](../../../src-tauri/src/window/error_card/mod.rs) and [`public/overlays/error-card.js`](../../../public/overlays/error-card.js): the card's native web view and its page.
 - [`src/lib/services/error-report.js`](../../../src/lib/services/error-report.js): the issue and form addresses. The form address and field identifier must be updated together if the form is recreated.
+- [`src-tauri/src/auto_report.rs`](../../../src-tauri/src/auto_report.rs): automatic sending. It repeats the form address and field of `error-report.js`; a test keeps them equal.

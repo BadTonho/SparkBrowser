@@ -298,6 +298,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "report_frontend_error",
     "get_recent_errors",
     "get_unseen_errors",
+    "get_auto_error_report",
+    "set_auto_error_report",
     "get_default_browser_status",
     "set_default_browser",
 ];

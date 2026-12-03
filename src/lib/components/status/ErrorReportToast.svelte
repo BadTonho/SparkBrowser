@@ -3,7 +3,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { locale, t } from "../../i18n";
   import { createNewTab, isTauriRuntime } from "../../services/tauri-bridge";
-  import { fetchUnseenErrors, onErrorCardAction, setErrorCard, type ErrorCardAction } from "../../services/bridge/error-card";
+  import { fetchAutoErrorReport, fetchUnseenErrors, onErrorCardAction, setAutoErrorReport, setErrorCard, type AutoErrorReport, type ErrorCardAction } from "../../services/bridge/error-card";
   import { buildFormUrl, buildIssueUrl } from "../../services/error-report.js";
   import { logIgnored } from "../../services/ignored-error";
   import { addErrorReport, dismissErrorReport, errorReports, type ErrorReport } from "../../stores/errorReportStore";
@@ -15,6 +15,21 @@
   let choosing = $state<string | null>(null);
   let sendFailed = $state<string | null>(null);
   let shown = false;
+  let auto = $state<AutoErrorReport | null>(null);
+
+  // Read again with each new error: it can also be changed in Settings.
+  $effect(() => {
+    if ($errorReports.length > 0) void fetchAutoErrorReport().then((value) => { auto = value; }).catch(logIgnored);
+  });
+
+  async function answer(enabled: boolean) {
+    try {
+      await setAutoErrorReport(enabled);
+      if (auto) auto = { ...auto, asked: true, enabled };
+    } catch (error) {
+      logIgnored(error);
+    }
+  }
 
   $effect(() => {
     const reports = $errorReports;
@@ -36,6 +51,11 @@
         github: $t("status.error_report_send_github"),
         hint: $t("status.error_report_send_hint"),
         failed: $t("status.error_report_send_failed"),
+        autoQuestion: $t("status.error_report_auto_question"),
+        autoDetail: $t("status.error_report_auto_detail"),
+        autoEnable: $t("status.error_report_auto_enable"),
+        autoLater: $t("status.error_report_auto_later"),
+        autoOn: $t("status.error_report_auto_on"),
       },
       cards: reports.slice(0, visible).map((report) => ({
         id: report.id,
@@ -48,6 +68,8 @@
         failed: sendFailed === report.id,
       })),
       more: reports.length > visible ? $t("status.error_report_more", { count: reports.length - visible }) : "",
+      invite: auto?.supported === true && !auto.asked,
+      automatic: auto?.enabled === true,
     }).catch(logIgnored);
   });
 
@@ -63,6 +85,10 @@
   }
 
   function handleAction({ action, id }: ErrorCardAction) {
+    if (action === "auto-enable" || action === "auto-decline") {
+      void answer(action === "auto-enable");
+      return;
+    }
     const report = $errorReports.find((item) => item.id === id);
     if (!report) return;
     if (action === "dismiss") dismissErrorReport(id);

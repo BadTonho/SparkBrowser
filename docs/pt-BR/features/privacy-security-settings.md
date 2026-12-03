@@ -20,6 +20,10 @@ No Windows, a configuração do Microsoft Defender SmartScreen controla a verifi
 
 Esse controle não está disponível no Linux nem em runtimes do WebView2 para Windows que não exponham a configuração necessária. O Spark não substitui nem simula essa proteção em plataformas sem suporte.
 
+## Diagnóstico
+
+**Enviar relatórios de erro automaticamente** vem desligado. O que é enviado, os limites e quando nunca há envio estão descritos em [Log de erros e avisos de erro](error-log.md#envio-automático).
+
 ## Privacidade de rede
 
 O modo somente HTTPS e o DNS sobre HTTPS vêm desligados; a sessão Tor está adiada e não aparece. Veja [Privacidade de rede](network-privacy.md).

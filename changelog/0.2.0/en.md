@@ -4,6 +4,7 @@
 
 - Added default browser support on Windows and Linux: Spark now registers for `http` and `https` links (via Windows NSIS hooks / `HKCU` registry and Linux `.desktop` / `xdg-settings`), opens external links passed on the command line in a new tab (including forwarding from the profile picker), and adds a **Default browser** control under *Settings → Search & Navigation*.
 - Errors can now be reported without a GitHub account: **Send error** offers an anonymous **Form** that goes to the developer, besides opening a public issue on **GitHub**. Either one opens with the report filled in for you to review before sending.
+- Optional automatic error reports, off by default: turn them on from the invitation shown with the first error or in *Settings → Privacy and security → Diagnostics*. Addresses and e-mails are removed before sending, and private windows never send.
 
 ## Fixes
 

@@ -603,6 +603,12 @@
           "markdownDescription": "Enables the get_active_workspace command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_auto_error_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-auto-error-report",
+          "markdownDescription": "Enables the get_auto_error_report command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_autofill_settings command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-autofill-settings",
@@ -1369,6 +1375,12 @@
           "type": "string",
           "const": "allow-set-ask-profile-at-startup",
           "markdownDescription": "Enables the set_ask_profile_at_startup command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_auto_error_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-auto-error-report",
+          "markdownDescription": "Enables the set_auto_error_report command without any pre-configured scope."
         },
         {
           "description": "Enables the set_auto_skip_ads command without any pre-configured scope.",
@@ -2451,6 +2463,12 @@
           "markdownDescription": "Denies the get_active_workspace command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_auto_error_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-auto-error-report",
+          "markdownDescription": "Denies the get_auto_error_report command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_autofill_settings command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-autofill-settings",
@@ -3217,6 +3235,12 @@
           "type": "string",
           "const": "deny-set-ask-profile-at-startup",
           "markdownDescription": "Denies the set_ask_profile_at_startup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_auto_error_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-auto-error-report",
+          "markdownDescription": "Denies the set_auto_error_report command without any pre-configured scope."
         },
         {
           "description": "Denies the set_auto_skip_ads command without any pre-configured scope.",

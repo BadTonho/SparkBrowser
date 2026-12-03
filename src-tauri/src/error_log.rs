@@ -61,6 +61,8 @@ const TRAIL_LENGTH: usize = 40;
 /// Notifications raised before the interface asked for them. An event sent while the shell is still
 /// loading is lost, so they are kept until its first request (`None` from then on).
 static UNSEEN: Mutex<Option<Vec<ErrorReport>>> = Mutex::new(Some(Vec::new()));
+/// The latest notifications of this run, sent when the user turns automatic reports on.
+static RECENT: Mutex<Vec<ErrorReport>> = Mutex::new(Vec::new());
 /// Set when the previous run left its marker behind, which means it did not close normally.
 static PREVIOUS_RUN_ENDED_BADLY: OnceLock<bool> = OnceLock::new();
 /// Ensures `clean_exit()` only logs and removes the session marker once per process.
@@ -317,10 +319,25 @@ pub fn report(level: Level, kind: &str, summary: &str, details: &str) {
     if let Ok(mut unseen) = UNSEEN.lock() {
         hold(&mut unseen, report.clone());
     }
+    if let Ok(mut recent) = RECENT.lock() {
+        if recent.len() == MAX_PER_MINUTE {
+            recent.remove(0);
+        }
+        recent.push(report.clone());
+    }
+    crate::auto_report::submit(&report);
     let Some(app) = HANDLE.get() else {
         return;
     };
     ignored(crate::security::emit_shell(app, "error-report", report));
+}
+
+/// The latest notifications of this run, oldest first.
+pub fn recent_notified() -> Vec<ErrorReport> {
+    RECENT
+        .lock()
+        .map(|recent| recent.clone())
+        .unwrap_or_default()
 }
 
 /// Keeps the latest notifications while nobody has asked for them yet.

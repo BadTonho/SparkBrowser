@@ -19,6 +19,8 @@
     type HistoryRetention,
     type PrivacySettings,
   } from "../../services/bridge/privacy-settings";
+  import { fetchAutoErrorReport, setAutoErrorReport, type AutoErrorReport } from "../../services/bridge/error-card";
+  import { logIgnored } from "../../services/ignored-error";
   import { describeError } from "../../services/user-errors.js";
   import { networkBusy, networkError, networkStatus, refreshNetwork, restartForNetwork, setDohProvider } from "../../stores/networkStore";
   import type { DohProvider } from "../../services/bridge/network";
@@ -36,9 +38,23 @@
   let error = $state("");
   let notice = $state("");
   const desktop = isTauriRuntime();
+  let autoReport = $state<AutoErrorReport | null>(null);
+
+  async function changeAutoReport(event: Event): Promise<void> {
+    if (!autoReport) return;
+    const checkbox = event.currentTarget as HTMLInputElement;
+    const enabled = checkbox.checked;
+    busy = true; error = "";
+    try {
+      await setAutoErrorReport(enabled);
+      autoReport = { ...autoReport, asked: true, enabled };
+    } catch (cause) { checkbox.checked = !enabled; error = describeError(cause); }
+    finally { busy = false; }
+  }
 
   onMount(() => {
     void refreshNetwork();
+    if (desktop) void fetchAutoErrorReport().then(value => autoReport = value).catch(logIgnored);
     void fetchPrivacySettings().then(value => settings = value).catch(cause => error = describeError(cause));
   });
 
@@ -226,6 +242,17 @@
     <h3 class="subgroup-title" id="privacy-tracking-heading">{$t("settings.privacy_group_tracking")}</h3>
     <GpcSettings />
     <TrackingCleaningSettings />
+  </div>
+
+  <div class="setting-subgroup" role="group" aria-labelledby="privacy-diagnostics-heading">
+    <h3 class="subgroup-title" id="privacy-diagnostics-heading">{$t("settings.privacy_group_diagnostics")}</h3>
+    <label class="setting-row" id="setting-auto-error-report" tabindex="-1">
+      <span class="row-text">
+        <span class="row-label">{$t("settings.auto_error_report")}</span>
+        <span class="row-desc">{$t("settings.auto_error_report_description")}</span>
+      </span>
+      <input type="checkbox" role="switch" aria-label={$t("settings.auto_error_report")} checked={autoReport?.enabled ?? false} disabled={!autoReport?.supported || busy} onchange={changeAutoReport} />
+    </label>
   </div>
 
   {#if error}<p class="settings-message" role="alert">{error}</p>{/if}

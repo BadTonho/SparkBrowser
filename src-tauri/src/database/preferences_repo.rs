@@ -5,6 +5,8 @@ pub const WORKSPACE_ISOLATION_KEY: &str = "workspace_isolation";
 pub const HISTORY_RETENTION_KEY: &str = "history_retention";
 pub const ALLOW_POPUPS_KEY: &str = "allow_popups";
 pub const HTTPS_ONLY_KEY: &str = "https_only_mode_v1";
+/// "true" or "false"; absent while the user has not been asked.
+pub const AUTO_ERROR_REPORT_KEY: &str = "auto_error_report_v1";
 pub const SMART_SCREEN_KEY: &str = "smart_screen_enabled";
 pub const TASKBAR_SITES_KEY: &str = "taskbar_sites_enabled";
 pub const TASKBAR_LANGUAGE_KEY: &str = "taskbar_language";

@@ -2,7 +2,7 @@
 
 [English](../../en/features/error-log.md)
 
-O Spark avisa o usuário quando algo dá errado e mantém um registro local, para que bugs possam ser reportados já com os detalhes coletados. O Spark nunca envia nada sozinho: quem escolhe enviar o erro é o usuário.
+O Spark avisa o usuário quando algo dá errado e mantém um registro local, para que bugs possam ser reportados já com os detalhes coletados. A menos que o usuário ative o [envio automático](#envio-automático), o Spark não envia nada sozinho: quem escolhe enviar o erro é o usuário.
 
 ## Notificação
 
@@ -18,6 +18,17 @@ As páginas são desenhadas por cima da interface, então o cartão é uma peque
 Erros ocorridos antes de a interface estar escutando (até cinco) são guardados, e a interface os pede assim que inicia (`get_unseen_errors`).
 
 O mesmo erro aparece no máximo uma vez por minuto e no máximo cinco cartões aparecem por minuto, então um laço não consegue inundar a tela.
+
+## Envio automático
+
+**Configurações → Privacidade e segurança → Diagnóstico → Enviar relatórios de erro automaticamente** vem **desligado**. Enquanto a pergunta não for respondida, o cartão de erro mostra um convite abaixo dos erros, com **Ativar** e **Agora não**; qualquer resposta encerra o convite. Ativar também envia os erros já mostrados naquela execução.
+
+- **O que é enviado:** cada aviso de nível `error` e `critical`: tipo, resumo, versão do Spark, sistema, horário, nível e detalhes, postados no mesmo formulário do Google do envio manual, marcados com `Sent: automatically`. Avisos (`warning`) nunca são enviados.
+- **Redação:** além da redação do log, endereços inteiros viram `[address]` e e-mails `[email]`. Nomes de arquivos, caminhos fora da pasta do usuário e domínios escritos sem esquema podem permanecer.
+- **Limites:** o mesmo erro (ignorando números) uma vez por versão, no máximo 10 relatos por dia, lembrados em `logs/auto-report.json`. O texto é cortado em 6.000 caracteres.
+- **Falhas:** um relato que não pode ser enviado (sem internet, formulário indisponível) é registrado como `warning` e não fica na fila; o mesmo erro é tentado de novo se voltar a acontecer. O endereço de envio do formulário não é uma API oficial do Google.
+- **Nunca enviam:** janelas privadas, builds de desenvolvimento e o aplicativo de testes nativos (os dois últimos só aceitam um endereço local `http://127.0.0.1` em `SPARK_AUTO_REPORT_URL`).
+- A escolha é de cada perfil e não entra nos backups. A requisição não usa a configuração de DNS sobre HTTPS.
 
 ## Níveis
 
@@ -66,7 +77,7 @@ Tudo que antes só era impresso no console (`eprintln!`) agora também vai para 
 
 ## Ver o log no aplicativo
 
-**Configurações → Diagnósticos locais** lista as últimas entradas do log (até 150, da mais nova para a mais antiga, lidas do fim do `spark-errors.log`), cada uma com o nível, a hora (UTC) e o texto completo com os detalhes. Um filtro escolhe um nível, **Copiar** coloca as entradas listadas na área de transferência para colar em um relatório, e o caminho do arquivo de log aparece no fim. Nada é enviado. Os contadores internos de desempenho (tempos das operações e dos comandos da interface) ficam em um bloco recolhido, "Desempenho interno", logo abaixo. O comando `get_recent_errors` está em [`src-tauri/src/commands/error_report.rs`](../../../src-tauri/src/commands/error_report.rs).
+**Configurações → Diagnósticos locais** lista as últimas entradas do log (até 150, da mais nova para a mais antiga, lidas do fim do `spark-errors.log`), cada uma com o nível, a hora (UTC) e o texto completo com os detalhes. Um filtro escolhe um nível, **Copiar** coloca as entradas listadas na área de transferência para colar em um relatório, e o caminho do arquivo de log aparece no fim. Esta tela não envia nada. Os contadores internos de desempenho (tempos das operações e dos comandos da interface) ficam em um bloco recolhido, "Desempenho interno", logo abaixo. O comando `get_recent_errors` está em [`src-tauri/src/commands/error_report.rs`](../../../src-tauri/src/commands/error_report.rs).
 
 ## Privacidade
 
@@ -82,3 +93,4 @@ Abrir qualquer uma das opções já envia o texto preenchido ao site corresponde
 - [`src/lib/components/status/ErrorReportToast.svelte`](../../../src/lib/components/status/ErrorReportToast.svelte): decide o que o cartão mostra e executa os botões.
 - [`src-tauri/src/window/error_card/`](../../../src-tauri/src/window/error_card/mod.rs) e [`public/overlays/error-card.js`](../../../public/overlays/error-card.js): a web view nativa do cartão e a página dela.
 - [`src/lib/services/error-report.js`](../../../src/lib/services/error-report.js): os endereços da issue e do formulário. O endereço e o identificador do campo precisam ser atualizados juntos se o formulário for recriado.
+- [`src-tauri/src/auto_report.rs`](../../../src-tauri/src/auto_report.rs): o envio automático. Repete o endereço e o campo do formulário de `error-report.js`; um teste mantém os dois iguais.

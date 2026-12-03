@@ -308,6 +308,8 @@
     "allow-report-frontend-error",
     "allow-get-recent-errors",
     "allow-get-unseen-errors",
+    "allow-get-auto-error-report",
+    "allow-set-auto-error-report",
     "allow-get-default-browser-status",
     "allow-set-default-browser",
     "allow-open-snap-layouts",

@@ -33,6 +33,7 @@ fn classify(payload: &Payload) -> Option<Request> {
         "resize" if payload.height > 0.0 && payload.height <= MAX_HEIGHT => {
             Some(Request::Resize(payload.height))
         }
+        "auto-enable" | "auto-decline" => Some(Request::Forward),
         "toggle-details" | "toggle-send" | "form" | "github" | "dismiss"
             if !payload.id.is_empty() =>
         {
@@ -123,6 +124,10 @@ mod tests {
             Some(Request::Resize(120.0))
         );
         assert_eq!(request(r#"{"action":"form"}"#), None);
+        assert_eq!(
+            request(r#"{"action":"auto-enable"}"#),
+            Some(Request::Forward)
+        );
         assert_eq!(request(r#"{"action":"resize","height":-1}"#), None);
         assert_eq!(request(r#"{"action":"close-tab","id":"error-0"}"#), None);
     }

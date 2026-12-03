@@ -32,7 +32,10 @@ use commands::closed_tabs::{clear_closed_tabs, get_closed_tabs, reopen_closed_ta
 use commands::command_search::{get_saved_session, search_command_items};
 use commands::dark_mode_probe::set_dark_mode_probe_scheme;
 use commands::default_browser::{get_default_browser_status, set_default_browser};
-use commands::error_report::{get_recent_errors, get_unseen_errors, report_frontend_error};
+use commands::error_report::{
+    get_auto_error_report, get_recent_errors, get_unseen_errors, report_frontend_error,
+    set_auto_error_report,
+};
 use commands::graphics::{get_graphics_status, restart_for_graphics, set_hardware_acceleration};
 use commands::network::{get_network_status, restart_for_network, set_doh_provider};
 use commands::new_tab::set_new_tab_preferences;
@@ -65,6 +68,7 @@ use commands::vault_totp::{vault_scan_qr, vault_totp_code};
 use commands::webview_runtime::{get_webview_runtime_status, restart_webview_runtime};
 use commands::zoom::{apply_backup_zoom, get_site_zoom, set_site_zoom};
 pub mod app_lock;
+mod auto_report;
 pub mod autofill;
 pub mod backup;
 pub mod brake;
@@ -677,6 +681,14 @@ pub fn run() {
             state
                 .policies()
                 .set_history_retention_months(history_retention.state_value());
+            auto_report::start(
+                app.handle(),
+                database::preferences_repo::load_bool(
+                    &conn,
+                    database::preferences_repo::AUTO_ERROR_REPORT_KEY,
+                )
+                .unwrap_or(false),
+            );
             app.state::<taskbar::TaskbarService>().set_sites_enabled(
                 crate::database::preferences_repo::load(
                     &conn,
@@ -1103,6 +1115,8 @@ pub fn run() {
             report_frontend_error,
             get_recent_errors,
             get_unseen_errors,
+            get_auto_error_report,
+            set_auto_error_report,
             get_default_browser_status,
             set_default_browser
         ]))

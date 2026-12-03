@@ -20,6 +20,10 @@ On Windows, the setting for Microsoft Defender SmartScreen controls WebView2 rep
 
 This control is unavailable on Linux and on Windows WebView2 runtimes that do not expose the required setting. Spark does not substitute or simulate this protection on unsupported platforms.
 
+## Diagnostics
+
+**Send error reports automatically** is off by default. What it sends, its limits and when it never sends are described in [Error log and error notifications](error-log.md#automatic-reports).
+
 ## Network privacy
 
 HTTPS-only mode and DNS over HTTPS are off by default; the Tor session is deferred and not shown. See [Network privacy](network-privacy.md).

@@ -58,6 +58,17 @@ test('the card is a native web view, so pages cannot cover it', () => {
   assert.doesNotMatch(page, /innerHTML/);
 });
 
+test('automatic reports use the same form, are off until chosen and are never sent by tests', () => {
+  const read = (file) => readFileSync(file, 'utf8');
+  const sender = read('src-tauri/src/auto_report.rs');
+  assert.ok(sender.includes(FORM_URL.replace('/viewform', '/formResponse')), 'same form');
+  assert.ok(sender.includes(FORM_REPORT_FIELD), 'same field');
+  assert.match(sender, /static ENABLED: AtomicBool = AtomicBool::new\(false\)/);
+  assert.match(sender, /cfg!\(debug_assertions\) \|\| app\.config\(\)\.identifier == NATIVE_TESTS_IDENTIFIER/);
+  assert.match(read('src/lib/components/status/ErrorReportToast.svelte'), /invite: auto\?\.supported === true && !auto\.asked/);
+  for (const action of ['auto-enable', 'auto-decline']) assert.ok(read('public/overlays/error-card.js').includes(action), action);
+});
+
 test('the notification is wired into the shell, every interface and the new-tab page', () => {
   assert.match(readFileSync('src/App.svelte', 'utf8'), /<ErrorReportToast \/>/);
   assert.match(readFileSync('src/main.ts', 'utf8'), /report_frontend_error/);

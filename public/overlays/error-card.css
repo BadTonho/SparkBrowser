@@ -17,4 +17,6 @@ button.primary { background: #c93a30; border-color: #e0564b; }
 button.primary:hover { background: #dc4a3f; }
 button.close { background: transparent; border: 0; color: rgba(255, 255, 255, 0.6); font-size: 18px; line-height: 1; padding: 0 2px; }
 button.close:hover { background: transparent; color: #fff; }
+.invitation { border-color: rgba(255, 255, 255, 0.25); background: #1c1c1c; }
+.invitation p { margin: 6px 0 8px; }
 .more { margin: 0; padding: 4px 10px; align-self: flex-end; background: #201416; border-radius: 6px; font-size: 11px; }

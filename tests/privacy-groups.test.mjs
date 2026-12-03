@@ -14,6 +14,7 @@ test('privacy and security is split into titled categories, each with its own se
     'settings.privacy_group_safe_browsing': ['id="setting-smart-screen"'],
     'settings.privacy_group_shield': ['id="setting-adblock-shield"', '<ShieldExceptions />', 'id="setting-popup-policy"'],
     'settings.privacy_group_tracking': ['<GpcSettings />', '<TrackingCleaningSettings />'],
+    'settings.privacy_group_diagnostics': ['id="setting-auto-error-report"'],
   };
   assert.deepEqual(Object.keys(byTitle), Object.keys(expected));
   for (const [key, parts] of Object.entries(expected)) {
