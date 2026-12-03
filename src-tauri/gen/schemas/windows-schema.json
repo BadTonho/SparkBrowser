@@ -639,6 +639,12 @@
           "markdownDescription": "Enables the get_closed_tabs command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_default_browser_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-default-browser-status",
+          "markdownDescription": "Enables the get_default_browser_status command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_diagnostics command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-diagnostics",
@@ -1411,6 +1417,12 @@
           "type": "string",
           "const": "allow-set-dark-mode-probe-scheme",
           "markdownDescription": "Enables the set_dark_mode_probe_scheme command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_default_browser command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-default-browser",
+          "markdownDescription": "Enables the set_default_browser command without any pre-configured scope."
         },
         {
           "description": "Enables the set_doh_provider command without any pre-configured scope.",
@@ -2463,6 +2475,12 @@
           "markdownDescription": "Denies the get_closed_tabs command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_default_browser_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-default-browser-status",
+          "markdownDescription": "Denies the get_default_browser_status command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_diagnostics command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-diagnostics",
@@ -3235,6 +3253,12 @@
           "type": "string",
           "const": "deny-set-dark-mode-probe-scheme",
           "markdownDescription": "Denies the set_dark_mode_probe_scheme command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_default_browser command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-default-browser",
+          "markdownDescription": "Denies the set_default_browser command without any pre-configured scope."
         },
         {
           "description": "Denies the set_doh_provider command without any pre-configured scope.",

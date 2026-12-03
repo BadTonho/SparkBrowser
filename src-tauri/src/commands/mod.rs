@@ -1,6 +1,7 @@
 pub mod account_containers;
 pub mod app_lock;
 pub mod autofill;
+pub mod default_browser;
 pub mod downloads;
 pub mod error_report;
 pub mod experiments;

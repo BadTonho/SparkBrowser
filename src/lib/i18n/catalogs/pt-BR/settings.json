@@ -521,5 +521,17 @@
   "settings.show_downloads_when_done_description": "Abre o painel de downloads quando um download termina.",
   "settings.toolbar_video": "Baixar vídeo",
   "settings.history_display_mode": "Exibição do histórico",
-  "settings.history_display_mode_description": "Escolha se o histórico abre em um pop-up ou em uma guia do navegador."
+  "settings.history_display_mode_description": "Escolha se o histórico abre em um pop-up ou em uma guia do navegador.",
+  "settings.default_browser_title": "Navegador padrão",
+  "settings.default_browser_description": "Usar o Spark para abrir links HTTP e HTTPS clicados em outros aplicativos.",
+  "settings.default_browser_checking": "Verificando o status de navegador padrão...",
+  "settings.default_browser_is_default": "O Spark é o seu navegador padrão.",
+  "settings.default_browser_not_default": "O Spark não é o seu navegador padrão.",
+  "settings.default_browser_unknown": "Não foi possível verificar se o Spark é o seu navegador padrão.",
+  "settings.default_browser_unsupported": "A configuração de navegador padrão não está disponível neste ambiente.",
+  "settings.default_browser_windows_hint": "O Windows abrirá Aplicativos padrão para você confirmar o Spark para links HTTP e HTTPS.",
+  "settings.default_browser_action": "Definir como navegador padrão",
+  "settings.default_browser_error_register": "Não foi possível registrar o Spark no sistema operacional.",
+  "settings.default_browser_error_open_settings": "Não foi possível abrir as configurações de Aplicativos padrão do sistema.",
+  "settings.default_browser_error_set": "Não foi possível definir o Spark como navegador padrão."
 }

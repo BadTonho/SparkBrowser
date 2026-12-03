@@ -240,9 +240,10 @@ pub async fn choose_profile(
 ) -> Result<(), String> {
     require_picker(&role)?;
     let role = role.inner().clone();
+    let pending = crate::launch_action::take_pending(&app).into_iter().next();
     blocking("opening the chosen profile", move || {
         launcher::remember(role.local_root(), &id, ask_every_time)?;
-        launch::open(&role, &id)
+        launch::open_with_action(&role, &id, pending.as_ref())
     })
     .await?;
     app.exit(0);

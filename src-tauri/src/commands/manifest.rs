@@ -296,4 +296,6 @@ pub const APP_COMMANDS: &[&str] = &[
     "toggle_web_app",
     "report_frontend_error",
     "get_recent_errors",
+    "get_default_browser_status",
+    "set_default_browser",
 ];

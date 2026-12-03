@@ -521,5 +521,17 @@
   "settings.show_downloads_when_done_description": "Open the downloads panel when a download completes.",
   "settings.toolbar_video": "Download video",
   "settings.history_display_mode": "History display",
-  "settings.history_display_mode_description": "Choose whether History opens in a pop-up or in a browser tab."
+  "settings.history_display_mode_description": "Choose whether History opens in a pop-up or in a browser tab.",
+  "settings.default_browser_title": "Default browser",
+  "settings.default_browser_description": "Use Spark to open HTTP and HTTPS links clicked in other apps.",
+  "settings.default_browser_checking": "Checking default browser status...",
+  "settings.default_browser_is_default": "Spark is your default browser.",
+  "settings.default_browser_not_default": "Spark is not your default browser.",
+  "settings.default_browser_unknown": "Could not determine whether Spark is your default browser.",
+  "settings.default_browser_unsupported": "Default browser settings are unavailable in this environment.",
+  "settings.default_browser_windows_hint": "Windows will open Default apps so you can confirm Spark for HTTP and HTTPS links.",
+  "settings.default_browser_action": "Set as default browser",
+  "settings.default_browser_error_register": "Spark could not register itself with the operating system.",
+  "settings.default_browser_error_open_settings": "Spark could not open the system Default apps settings.",
+  "settings.default_browser_error_set": "Spark could not be set as the default browser."
 }

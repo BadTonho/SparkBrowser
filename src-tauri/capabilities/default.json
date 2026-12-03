@@ -306,6 +306,8 @@
     "allow-toggle-web-app",
     "allow-report-frontend-error",
     "allow-get-recent-errors",
+    "allow-get-default-browser-status",
+    "allow-set-default-browser",
     "allow-open-snap-layouts",
     "dialog:allow-message",
     "dialog:allow-confirm"

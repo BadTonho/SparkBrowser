@@ -61,7 +61,8 @@
         "silent": true
       },
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "resources/windows/installer-hooks.nsh"
       }
     }
   },

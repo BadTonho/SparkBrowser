@@ -11,6 +11,15 @@ use tauri::{AppHandle, Manager};
 pub const NEW_WINDOW_FLAG: &str = "--new-window";
 pub const NEW_PRIVATE_WINDOW_FLAG: &str = "--new-private-window";
 pub const OPEN_URL_FLAG: &str = "--open-url";
+/// Flags that consume the following argument as their value, so the value is not read as a URL.
+const VALUE_FLAGS: &[&str] = &[
+    "--profile",
+    "--private-root",
+    "--private-source",
+    "--private-cleanup",
+    "--erase-profile",
+    "--spark-runtime-restart-parent",
+];
 const NEW_WINDOW: &str = "new-window";
 const NEW_PRIVATE_WINDOW: &str = "new-private-window";
 const OPEN_URL_PREFIX: &str = "open-url ";
@@ -36,6 +45,8 @@ pub fn web_url(raw: &str) -> Option<String> {
 }
 
 /// The action named by the command line. `Ok(None)` for an ordinary launch.
+/// Accepts explicit flags (`--open-url <url>`, `--new-window`, `--new-private-window`) as well
+/// as a positional web URL passed by the operating system when Spark is the default browser.
 pub fn parse(args: &[String]) -> Result<Option<LaunchAction>, String> {
     if let Some(position) = args.iter().position(|arg| arg == OPEN_URL_FLAG) {
         return args
@@ -44,13 +55,44 @@ pub fn parse(args: &[String]) -> Result<Option<LaunchAction>, String> {
             .map(|url| Some(LaunchAction::OpenUrl(url)))
             .ok_or_else(|| "launch.invalid_url".into());
     }
-    Ok(if args.iter().any(|arg| arg == NEW_PRIVATE_WINDOW_FLAG) {
-        Some(LaunchAction::NewPrivateWindow)
-    } else if args.iter().any(|arg| arg == NEW_WINDOW_FLAG) {
-        Some(LaunchAction::NewWindow)
-    } else {
-        None
-    })
+    if args.iter().any(|arg| arg == NEW_PRIVATE_WINDOW_FLAG) {
+        return Ok(Some(LaunchAction::NewPrivateWindow));
+    }
+    if args.iter().any(|arg| arg == NEW_WINDOW_FLAG) {
+        return Ok(Some(LaunchAction::NewWindow));
+    }
+    if let Some(positional) = first_positional_arg(args) {
+        return web_url(positional)
+            .map(|url| Some(LaunchAction::OpenUrl(url)))
+            .ok_or_else(|| "launch.invalid_url".into());
+    }
+    Ok(None)
+}
+
+fn first_positional_arg(args: &[String]) -> Option<&str> {
+    let mut index = 1;
+    let mut after_double_dash = false;
+    while index < args.len() {
+        let arg = args[index].as_str();
+        if after_double_dash {
+            return Some(arg);
+        }
+        if arg == "--" {
+            after_double_dash = true;
+            index += 1;
+            continue;
+        }
+        if VALUE_FLAGS.contains(&arg) {
+            index += 2;
+            continue;
+        }
+        if arg.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        return Some(arg);
+    }
+    None
 }
 
 impl LaunchAction {
@@ -79,6 +121,12 @@ impl LaunchAction {
 #[derive(Default)]
 pub struct PendingLaunches(Mutex<Vec<LaunchAction>>);
 
+pub fn keep_if_requested(app: &AppHandle, action: Option<LaunchAction>) {
+    if let Some(action) = action.filter(|action| *action != LaunchAction::NewWindow) {
+        keep_for_later(app, action);
+    }
+}
+
 pub fn keep_for_later(app: &AppHandle, action: LaunchAction) {
     let Some(pending) = app.try_state::<PendingLaunches>() else {
         error_log::warn("A launch request was dropped: there is nowhere to keep it");
@@ -96,16 +144,16 @@ pub fn keep_for_later(app: &AppHandle, action: LaunchAction) {
     };
 }
 
-/// Runs what was waiting. Called once the pages are on screen.
-pub fn run_pending(app: &AppHandle) {
+/// Removes and returns all waiting launch requests.
+pub fn take_pending(app: &AppHandle) -> Vec<LaunchAction> {
     let Some(pending) = app.try_state::<PendingLaunches>() else {
-        return;
+        return Vec::new();
     };
-    let actions = pending
+    match pending
         .0
         .lock()
-        .map(|mut actions| std::mem::take(&mut *actions));
-    let actions = match actions {
+        .map(|mut actions| std::mem::take(&mut *actions))
+    {
         Ok(actions) => actions,
         Err(error) => {
             error_log::report(
@@ -114,10 +162,14 @@ pub fn run_pending(app: &AppHandle) {
                 "The waiting launch requests could not be read",
                 &error.to_string(),
             );
-            return;
+            Vec::new()
         }
-    };
-    for action in actions {
+    }
+}
+
+/// Runs what was waiting. Called once the pages are on screen.
+pub fn run_pending(app: &AppHandle) {
+    for action in take_pending(app) {
         spawn(app, action);
     }
 }
@@ -211,6 +263,22 @@ mod tests {
             parse(&args(&["spark", "--open-url", "https://example.com"])),
             Ok(Some(LaunchAction::OpenUrl("https://example.com/".into())))
         );
+        assert_eq!(
+            parse(&args(&["spark", "https://example.com/docs?q=1"])),
+            Ok(Some(LaunchAction::OpenUrl(
+                "https://example.com/docs?q=1".into()
+            )))
+        );
+        assert_eq!(
+            parse(&args(&[
+                "spark",
+                "--profile",
+                "default",
+                "http://example.com"
+            ])),
+            Ok(Some(LaunchAction::OpenUrl("http://example.com/".into())))
+        );
+        assert_eq!(parse(&args(&["spark", "--profile", "default"])), Ok(None));
     }
 
     #[test]
@@ -231,6 +299,18 @@ mod tests {
                 LaunchAction::from_wire(&format!("open-url {bad}")),
                 None,
                 "{bad}"
+            );
+        }
+        for bad_positional in [
+            "file:///c:/secret.html",
+            "javascript:alert(1)",
+            "spark://settings",
+            "https://user:pass@example.com/",
+            "not-a-url",
+        ] {
+            assert!(
+                parse(&args(&["spark", bad_positional])).is_err(),
+                "{bad_positional}"
             );
         }
         assert!(parse(&args(&["spark", "--open-url"])).is_err());

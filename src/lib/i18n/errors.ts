@@ -129,6 +129,10 @@ const messages: Record<string, MessageKey> = {
   "shortcut.number": "common.shortcut_number",
   "shortcut.conflict": "common.shortcut_conflict",
   "shortcut.invalid": "common.shortcut_invalid",
+  "default_browser.register_failed": "settings.default_browser_error_register",
+  "default_browser.open_settings_failed": "settings.default_browser_error_open_settings",
+  "default_browser.set_failed": "settings.default_browser_error_set",
+  "default_browser.unsupported": "settings.default_browser_unsupported",
 };
 export const errorText = derived(t, translate => (error: unknown) => {
   const { code } = errorDetails(error);

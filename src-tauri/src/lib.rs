@@ -31,6 +31,7 @@ use commands::capture_probe::full_page_capture_probe;
 use commands::closed_tabs::{clear_closed_tabs, get_closed_tabs, reopen_closed_tab};
 use commands::command_search::{get_saved_session, search_command_items};
 use commands::dark_mode_probe::set_dark_mode_probe_scheme;
+use commands::default_browser::{get_default_browser_status, set_default_browser};
 use commands::error_report::{get_recent_errors, report_frontend_error};
 use commands::graphics::{get_graphics_status, restart_for_graphics, set_hardware_acceleration};
 use commands::network::{get_network_status, restart_for_network, set_doh_provider};
@@ -69,6 +70,7 @@ pub mod backup;
 pub mod brake;
 pub mod commands;
 pub mod database;
+pub mod default_browser;
 pub mod downloads;
 pub mod error_log;
 pub mod extensions;
@@ -521,6 +523,8 @@ pub fn run() {
             error_log::watch(app.handle());
             webview_runtime::interface_watch::start(app.handle());
             if app.state::<profile::ProfileRole>().is_picker() {
+                // Keep any URL/action passed at launch so choosing a profile forwards it.
+                launch_action::keep_if_requested(app.handle(), requested_at_start.take());
                 // The profile picker is only a window with a list: no database, tabs or page content.
                 return Ok(());
             }
@@ -1095,7 +1099,9 @@ pub fn run() {
             save_qr_code_png,
             toggle_web_app,
             report_frontend_error,
-            get_recent_errors
+            get_recent_errors,
+            get_default_browser_status,
+            set_default_browser
         ]))
         .build(context)
         .expect("error while building Spark")

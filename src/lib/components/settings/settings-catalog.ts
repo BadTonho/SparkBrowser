@@ -112,6 +112,14 @@ export const searchableSettings: SearchEntry[] = [
     keywords: "fullscreen focus ctrl shift z",
   },
   {
+    id: "default-browser",
+    title: "Default browser",
+    description: "Use Spark to open HTTP and HTTPS links clicked in other apps.",
+    category: "search_navigation",
+    targetId: "setting-default-browser",
+    keywords: "default browser navegador padrao http https links system sistema windows linux",
+  },
+  {
     id: "default-search-engine",
     title: "Default Search Engine",
     description: "Used when typing search queries in the Omnibox.",
