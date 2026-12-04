@@ -96,3 +96,7 @@ browser-feature-comparison.md
 itens/
 # Notas locais (nao vao para o GitHub)
 notas-locais/
+
+# Personal release reminders, kept only on this computer
+docs/en/roadmap/release-*.md
+docs/pt-BR/roadmap/release-*.md
