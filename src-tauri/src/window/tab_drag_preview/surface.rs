@@ -133,9 +133,9 @@ pub fn paint(app: &AppHandle, window_id: &str, payload: &serde_json::Value) -> R
         if let Some(view) = app.get_webview(LABEL) {
             crate::security::harden(app, &view, true)?;
         }
-        if let Err(error) = window.set_ignore_cursor_events(true) {
+        if let Err(error) = crate::window::click_through::enable(&window) {
             crate::error_log::ignored(window.destroy());
-            return Err(error.to_string());
+            return Err(error);
         }
         window
     };

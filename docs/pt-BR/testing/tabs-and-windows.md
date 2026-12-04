@@ -24,7 +24,10 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Backup v8: metadados de extensões e reinstalação da Chrome Web Store ao restaurar | ⬜ | ⬜ | — | — |
 | Backup v8: cofre de senhas criptografado (exportação opcional, mesclagem e substituição) | ⬜ | ⬜ | — | — |
 | Prévia da guia seguindo o tema ativo e o modo Vidro Líquido | ⬜ | ⬜ | — | — |
+| Linux: prévia ao lado da guia, e prévias da guia e de arraste sem fechar o Spark | ➖ | 🟡 0.2.0 | `click-through.test.mjs` | Linux: alterações locais sobre `f63ddfa9` |
 
 - **Encaixe de aba em segundo plano no Windows** passou em 2026-12-02 para a 0.1.9 em desenvolvimento, com alterações locais sobre `51d15cc`, no Windows 11 build 26300 com WebView2 158.0.4370.45. O build isolado `fast` permitiu arrastar uma aba em segundo plano para o próprio painel e confirmou que a página anterior ficou no mesmo grupo e que a proporção da divisão foi preservada. A regressão JavaScript também passou. A verificação nativa no Linux está pendente.
 
 - **Listas de abas na tela dividida no Windows** passaram em 2026-12-02 para a 0.1.9 em desenvolvimento, com alterações locais sobre `a8a2305`, no Windows 11 build 26300 com WebView2 158.0.4370.45. O build isolado `fast` passou em `split-tab-groups` com várias larguras e proporções. A regressão `downloads-popover` reproduziu o erro do observador de tamanho em 780 × 620 no build anterior e passou no build corrigido, com os dois painéis visíveis após a restauração. A verificação nativa no Linux está pendente.
+
+- **Prévia da guia no Linux:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `f63ddfa9`, Fedora 45, GNOME no Wayland, WebKitGTK 2.54.3, teste manual de um build `debug` feito pelo usuário. O cartão foi visto abaixo da guia em vez de no meio da tela; depois da correção da sombra, o usuário informou que funcionou. O fechamento de guias e a prévia de arraste para dividir não foram relatados item a item, e as guias verticais, o X11 e outros ambientes não foram testados. A posição e a sombra do cartão não foram testadas no Windows.
