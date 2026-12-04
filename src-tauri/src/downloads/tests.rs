@@ -127,3 +127,33 @@ fn capabilities_require_valid_identity_and_checksum_input() {
     r.task.id = "../outside".into();
     assert!(files::owned_partial(&r).is_err());
 }
+
+#[test]
+fn closing_only_counts_page_downloads_the_engine_still_holds() {
+    let root = std::env::temp_dir();
+    let manager = super::manager::DownloadManager::default();
+    let with = |id: &str, source: &str, status: &str| {
+        let mut r = record(&root);
+        r.task.id = id.into();
+        r.task.file_name = format!("{id}.zip");
+        r.task.source = source.into();
+        r.task.status = status.into();
+        r
+    };
+    manager.insert_for_test(with("live", "native", "Downloading"), true);
+    manager.insert_for_test(with("stale", "native", "Interrupted"), false);
+    manager.insert_for_test(with("done", "native", "Completed"), true);
+    manager.insert_for_test(with("url", "url", "Downloading"), false);
+    manager.insert_for_test(with("paused", "url", "Paused"), false);
+    let (resumable, native) = manager.exit_risks().unwrap();
+    assert_eq!(resumable, vec!["url".to_string()]);
+    assert_eq!(
+        native.len(),
+        1,
+        "a page download from an earlier run is already lost"
+    );
+    assert_eq!(
+        (native[0].id.as_str(), native[0].file_name.as_str()),
+        ("live", "live.zip")
+    );
+}

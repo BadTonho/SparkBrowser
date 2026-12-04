@@ -4,7 +4,7 @@ use crate::{
     database::navigation_writer::NavigationWriter, downloads::manager::DownloadManager,
     state::browser_state::BrowserState,
 };
-use model::{ShutdownPurpose, ShutdownReview, ShutdownRisk, ShutdownState};
+use model::{ShutdownDownload, ShutdownPurpose, ShutdownReview, ShutdownRisk, ShutdownState};
 use tauri::{AppHandle, Manager};
 
 pub struct ShutdownService(Mutex<ShutdownState>);
@@ -227,15 +227,15 @@ pub fn review(app: &AppHandle) -> Result<ShutdownReview, String> {
         tabs,
         ..Default::default()
     };
-    for task in app.state::<DownloadManager>().list()? {
-        if task.source == "native" && task.unfinished() {
-            out.native_downloads.push(task.id);
-        } else if task.pending() {
-            out.downloads.push(task.id);
-        }
-    }
-    out.downloads.sort();
-    out.native_downloads.sort();
+    let (downloads, native) = app.state::<DownloadManager>().exit_risks()?;
+    out.downloads = downloads;
+    out.native_downloads = native
+        .into_iter()
+        .map(|task| ShutdownDownload {
+            id: task.id,
+            file_name: task.file_name,
+        })
+        .collect();
     if app
         .state::<crate::updates::UpdateService>()
         .snapshot()?

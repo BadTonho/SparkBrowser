@@ -18,12 +18,18 @@ pub struct ShutdownRisk {
     pub media: bool,
     pub native_download: bool,
 }
+/// A page download that closing would lose, named so the review can say which file.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct ShutdownDownload {
+    pub id: String,
+    pub file_name: String,
+}
 #[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
 pub struct ShutdownReview {
     pub revision: u64,
     pub tabs: Vec<ShutdownRisk>,
     pub downloads: Vec<String>,
-    pub native_downloads: Vec<String>,
+    pub native_downloads: Vec<ShutdownDownload>,
 }
 impl ShutdownReview {
     pub fn has_risks(&self) -> bool {

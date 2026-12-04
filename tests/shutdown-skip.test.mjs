@@ -13,7 +13,7 @@ test('media and resumable transfers are skipped only when the preference is on',
 });
 
 test('edited forms and non-resumable downloads always keep the review', () => {
-  for (const review of [{ tabs: [tab({ form: true })] }, { tabs: [tab({ native_download: true })] }, { native_downloads: ['d'] }]) {
+  for (const review of [{ tabs: [tab({ form: true })] }, { tabs: [tab({ native_download: true })] }, { native_downloads: [{ id: 'd', file_name: 'file.zip' }] }]) {
     assert.equal(hasIrreversibleRisk(state(review).review), true);
     assert.equal(canSkipExitReview(state(review), true), false);
   }

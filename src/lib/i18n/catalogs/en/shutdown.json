@@ -1,9 +1,7 @@
 {
   "shutdown.heading": "Close browser?",
   "shutdown.update_heading": "Prepare update",
-  "shutdown.review": "Check what will be interrupted in your workspaces.",
-  "shutdown.manual": "{count} transfers or checks will pause. Resume them manually after reopening.",
-  "shutdown.native": "{count} page downloads will lose their engine connection and cannot resume after exit. Return to the source page to start again.",
+  "shutdown.review": "This will be interrupted if you close now.",
   "shutdown.saving": "Saving the session…",
   "shutdown.preparing": "Saving your changes…",
   "shutdown.continue": "Continue browsing",
@@ -22,7 +20,12 @@
   "shutdown.section_pages": "Pages with activity",
   "shutdown.badge_form": "Edited form",
   "shutdown.badge_media": "Playing media",
-  "shutdown.badge_download": "Page download",
-  "shutdown.dont_ask": "Don't ask again when I close the browser",
-  "shutdown.dont_ask_hint": "Only skips media and transfers that can resume. Edited forms and page downloads that cannot resume are still reviewed. You can change this in Settings."
+  "shutdown.badge_download": "Downloading",
+  "shutdown.dont_ask": "Don't ask again",
+  "shutdown.manual_one": "{count} transfer will pause. Resume it in Downloads after reopening.",
+  "shutdown.manual_other": "{count} transfers will pause. Resume them in Downloads after reopening.",
+  "shutdown.section_lost_downloads": "Downloads that will be lost",
+  "shutdown.native_one": "This download stops when the browser closes and will have to start over.",
+  "shutdown.native_other": "These downloads stop when the browser closes and will have to start over.",
+  "shutdown.dont_ask_title": "You can change this in Settings > Performance."
 }

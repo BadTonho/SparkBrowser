@@ -12,6 +12,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Persistência da tela dividida | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | Persistência do escudo | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
 | Encerramento protegido | 🟡 0.1.9 | ⬜ | `shutdown` | `4e2394b` |
+| Revisão ao fechar: downloads de páginas perdidos pelo nome, downloads antigos ignorados, "Não perguntar de novo" só quando vale | ⬜ | ⬜ | — | — |
 | Recuperação de sessão | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
 | Várias janelas | 🟡 0.1.9 | ⬜ | `browser-windows` | `6ff76d5` |
 | Abas fechadas | 🟡 0.1.9 | ⬜ | `closed-tabs` | `6ff76d5` |

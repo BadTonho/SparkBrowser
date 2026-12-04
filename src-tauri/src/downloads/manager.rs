@@ -164,6 +164,41 @@ impl DownloadManager {
         out.sort_by(|a, b| b.id.cmp(&a.id));
         Ok(out)
     }
+    /// What closing would interrupt: transfers that pause and can resume, and page downloads that
+    /// the web engine still holds. A page download restored from an earlier run already lost its
+    /// engine connection, so closing again loses nothing and it is not counted.
+    pub fn exit_risks(&self) -> Result<(Vec<String>, Vec<DownloadTask>), String> {
+        let tasks = self.tasks.lock().map_err(|e| e.to_string())?;
+        let mut resumable = Vec::new();
+        let mut native = Vec::new();
+        for live in tasks.values() {
+            let task = &live.record.task;
+            if task.source == "native" {
+                if live.native_available && task.unfinished() {
+                    native.push(task.clone());
+                }
+            } else if task.pending() {
+                resumable.push(task.id.clone());
+            }
+        }
+        resumable.sort();
+        native.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok((resumable, native))
+    }
+    #[cfg(test)]
+    pub(crate) fn insert_for_test(&self, record: DownloadRecord, native_available: bool) {
+        self.tasks.lock().expect("download tasks").insert(
+            record.task.id.clone(),
+            Live {
+                record,
+                control: Arc::new(Control::default()),
+                worker: false,
+                generation: 0,
+                native_available,
+                native_resume: false,
+            },
+        );
+    }
     pub fn record(&self, id: &str) -> Result<DownloadRecord, String> {
         self.tasks
             .lock()

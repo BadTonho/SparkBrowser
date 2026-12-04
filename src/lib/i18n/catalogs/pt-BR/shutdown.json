@@ -1,9 +1,7 @@
 {
   "shutdown.heading": "Fechar o navegador?",
   "shutdown.update_heading": "Preparar atualização",
-  "shutdown.review": "Veja o que será interrompido nos seus workspaces.",
-  "shutdown.manual": "{count} transferências ou verificações serão pausadas. Retome manualmente ao reabrir.",
-  "shutdown.native": "{count} downloads de páginas perderão a conexão com o motor e não poderão ser retomados após sair. Volte à página de origem para iniciar novamente.",
+  "shutdown.review": "Isto será interrompido se você fechar agora.",
   "shutdown.saving": "Salvando a sessão…",
   "shutdown.preparing": "Salvando suas alterações…",
   "shutdown.continue": "Continuar navegando",
@@ -22,7 +20,12 @@
   "shutdown.section_pages": "Páginas com atividade",
   "shutdown.badge_form": "Formulário alterado",
   "shutdown.badge_media": "Mídia em reprodução",
-  "shutdown.badge_download": "Download da página",
-  "shutdown.dont_ask": "Não me mostre novamente ao fechar o navegador",
-  "shutdown.dont_ask_hint": "Só ignora mídia e transferências que podem ser retomadas. Formulários alterados e downloads de páginas que não retomam continuam sendo revisados. Você pode mudar isso em Configurações."
+  "shutdown.badge_download": "Baixando",
+  "shutdown.dont_ask": "Não perguntar de novo",
+  "shutdown.manual_one": "{count} transferência será pausada. Retome em Downloads ao reabrir.",
+  "shutdown.manual_other": "{count} transferências serão pausadas. Retome em Downloads ao reabrir.",
+  "shutdown.section_lost_downloads": "Downloads que serão perdidos",
+  "shutdown.native_one": "Este download para quando o navegador fechar e terá que começar do zero.",
+  "shutdown.native_other": "Estes downloads param quando o navegador fechar e terão que começar do zero.",
+  "shutdown.dont_ask_title": "Você pode mudar isso em Configurações > Desempenho."
 }

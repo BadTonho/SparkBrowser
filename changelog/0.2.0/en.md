@@ -6,7 +6,13 @@
 - Errors can now be reported without a GitHub account: **Send error** offers an anonymous **Form** that goes to the developer, besides opening a public issue on **GitHub**. Either one opens with the report filled in for you to review before sending.
 - Optional automatic error reports, off by default: turn them on from the invitation shown with the first error or in *Settings → Privacy and security → Diagnostics*. Addresses and e-mails are removed before sending, and private windows never send.
 
+## Improvements
+
+- The close confirmation is clearer and more compact: page downloads that would be lost are listed by file name, transfers that only pause are summed up in one short line, and **Don't ask again** sits next to the buttons and only appears when it actually applies.
+
 ## Fixes
+
+- Closing the browser no longer asks about page downloads left over from an earlier session. They had already stopped, so nothing was lost, but they kept the close confirmation coming back even with **Don't ask again** turned on.
 
 - The error notification card now appears over the page, in the bottom-right corner. Before, the page was drawn on top of it, so errors could go unnoticed.
 - Errors raised while Spark was still opening, such as the notice that it did not close normally, are no longer lost.

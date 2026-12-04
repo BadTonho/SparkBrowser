@@ -6,7 +6,13 @@
 - Agora é possível reportar erros sem conta no GitHub: **Enviar erro** oferece um **Formulário** anônimo que vai para o desenvolvedor, além de abrir uma issue pública no **GitHub**. Os dois abrem com o relato preenchido para você revisar antes de enviar.
 - Envio automático de erros opcional, desligado por padrão: ative pelo convite mostrado junto do primeiro erro ou em *Configurações → Privacidade e segurança → Diagnóstico*. Endereços e e-mails são removidos antes do envio, e janelas privadas nunca enviam.
 
+## Melhorias
+
+- A confirmação ao fechar ficou mais clara e compacta: os downloads de páginas que seriam perdidos aparecem pelo nome do arquivo, as transferências que só pausam são resumidas em uma linha curta, e **Não perguntar de novo** fica ao lado dos botões e só aparece quando realmente vale.
+
 ## Correções
+
+- Fechar o navegador não pergunta mais sobre downloads de páginas que sobraram de uma sessão anterior. Eles já tinham parado, então nada era perdido, mas faziam a confirmação ao fechar voltar mesmo com **Não perguntar de novo** ativado.
 
 - O cartão de aviso de erro agora aparece por cima da página, no canto inferior direito. Antes a página era desenhada sobre ele, e os erros podiam passar despercebidos.
 - Erros ocorridos enquanto o Spark ainda abria, como o aviso de que ele não fechou normalmente, não se perdem mais.

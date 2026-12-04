@@ -1,7 +1,7 @@
 /**
  * "Don't show again" only covers the lightweight parts of an exit review. Edited forms and page
  * downloads that cannot resume are lost for good, so they always keep the review on screen.
- * @param {{ tabs: { form: boolean, native_download: boolean }[], native_downloads: string[] } | null | undefined} review
+ * @param {{ tabs: { form: boolean, native_download: boolean }[], native_downloads: { id: string, file_name: string }[] } | null | undefined} review
  */
 export function hasIrreversibleRisk(review) {
   return Boolean(review && (review.tabs.some(tab => tab.form || tab.native_download) || review.native_downloads.length));

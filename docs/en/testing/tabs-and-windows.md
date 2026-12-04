@@ -12,6 +12,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Split view persistence | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | Shield persistence | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
 | Protected shutdown | 🟡 0.1.9 | ⬜ | `shutdown` | `4e2394b` |
+| Close review: lost page downloads by name, stale page downloads ignored, "Don't ask again" only when it applies | ⬜ | ⬜ | — | — |
 | Session recovery | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
 | Multiple windows | 🟡 0.1.9 | ⬜ | `browser-windows` | `6ff76d5` |
 | Closed tabs | 🟡 0.1.9 | ⬜ | `closed-tabs` | `6ff76d5` |
