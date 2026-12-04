@@ -9,6 +9,13 @@ pub fn is_store_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b))
 }
 
+/// The Chrome Web Store id of an installed extension, from its managed folder name. Engine ids of
+/// unpacked extensions use the same letters, so the id alone cannot tell a store extension apart.
+pub fn store_id_of_path(path: &str) -> Option<String> {
+    let name = std::path::Path::new(path).file_name()?.to_str()?;
+    is_store_id(name).then(|| name.to_string())
+}
+
 /// Applies extension restore actions in the background after a backup commit so network downloads
 /// never block the database transaction or UI thread.
 pub fn spawn_restore(
@@ -76,5 +83,19 @@ mod tests {
         assert!(!is_store_id("ext-0123456789abcdef"));
         assert!(!is_store_id("cjpalhdlnbpafiamejdnhcphjbkeiagz"));
         assert!(!is_store_id("short"));
+    }
+
+    #[test]
+    fn only_store_folders_give_a_store_id() {
+        use super::store_id_of_path;
+        let store = std::path::Path::new("data")
+            .join("extensions")
+            .join("cjpalhdlnbpafiamejdnhcphjbkeiagm");
+        assert_eq!(
+            store_id_of_path(&store.to_string_lossy()).as_deref(),
+            Some("cjpalhdlnbpafiamejdnhcphjbkeiagm")
+        );
+        assert_eq!(store_id_of_path("data/extensions/local-0123abcd"), None);
+        assert_eq!(store_id_of_path("data/extensions/ext-0123abcd"), None);
     }
 }

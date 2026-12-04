@@ -10,6 +10,7 @@ O que já foi testado no **Windows** e no **Linux**, organizado por funcionalida
 - [Privacidade e segurança](privacy.md)
 - [Abas, janelas e sessão](tabs-and-windows.md)
 - [Navegação e páginas](browsing.md)
+- [Extensões](extensions.md)
 
 A lista de testes do Linux da versão 0.1.7 continua como histórico em [`testes-linux.md`](../../../testes-linux.md). O que ela cobre ainda não foi trazido para este registro.
 

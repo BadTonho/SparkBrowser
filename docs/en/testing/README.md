@@ -10,6 +10,7 @@ What has been tested on **Windows** and on **Linux**, organised by feature. It i
 - [Privacy and security](privacy.md)
 - [Tabs, windows and session](tabs-and-windows.md)
 - [Browsing and pages](browsing.md)
+- [Extensions](extensions.md)
 
 The Linux checklist of version 0.1.7 is kept as history in [`testes-linux.md`](../../../testes-linux.md) (in Portuguese). What it covers has not been brought into this record yet.
 

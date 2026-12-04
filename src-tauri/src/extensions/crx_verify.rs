@@ -16,10 +16,12 @@ const FIELD_ECDSA: u64 = 3;
 const FIELD_SIGNED_HEADER_DATA: u64 = 10000;
 const MAX_PROOFS: usize = 16;
 
-/// A checked package: its id and its ZIP archive.
+/// A checked package: its id, the developer's public key (DER `SubjectPublicKeyInfo`, the value the
+/// manifest `key` field holds in base64) and its ZIP archive.
 #[derive(Debug)]
 pub struct Verified<'a> {
     pub id: String,
+    pub public_key: &'a [u8],
     pub archive: &'a [u8],
 }
 
@@ -76,7 +78,7 @@ pub fn verify<'a>(bytes: &'a [u8], expected_id: Option<&str>) -> Result<Verified
     message.extend_from_slice(archive);
 
     // Every proof present must hold (as in Chromium), and one of them must be the developer key.
-    let mut developer_key = false;
+    let mut developer_key = None;
     for (field, (spki, signature)) in &proofs {
         let key = subject_public_key(spki)?;
         let valid = if *field == FIELD_RSA {
@@ -90,11 +92,13 @@ pub fn verify<'a>(bytes: &'a [u8], expected_id: Option<&str>) -> Result<Verified
                     .into(),
             );
         }
-        developer_key |= Sha256::digest(spki)[..16] == *crx_id;
+        if Sha256::digest(spki)[..16] == *crx_id {
+            developer_key = Some(*spki);
+        }
     }
-    if !developer_key {
+    let Some(public_key) = developer_key else {
         return Err("The extension package is not signed by the key of its extension ID".into());
-    }
+    };
     let id = extension_id(crx_id);
     if let Some(expected) = expected_id {
         if id != expected {
@@ -103,7 +107,11 @@ pub fn verify<'a>(bytes: &'a [u8], expected_id: Option<&str>) -> Result<Verified
             ));
         }
     }
-    Ok(Verified { id, archive })
+    Ok(Verified {
+        id,
+        public_key,
+        archive,
+    })
 }
 
 /// The id of an extension from the 16 bytes of its `crx_id`: each nibble as a letter `a`–`p`.
@@ -278,6 +286,13 @@ mod tests {
         let bytes = package(&developer, &developer, b"PK\x03\x04archive");
         let checked = verify(&bytes, None).unwrap();
         assert_eq!(checked.archive, b"PK\x03\x04archive");
+        assert_eq!(checked.public_key, spki(&developer).as_slice());
+        // The key written into the manifest gives the engine the same id as the package.
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        assert_eq!(
+            super::super::manifest::id_from_key(&STANDARD.encode(checked.public_key)).as_deref(),
+            Some(checked.id.as_str())
+        );
         assert_eq!(checked.id.len(), 32);
         assert!(checked.id.bytes().all(|c| (b'a'..=b'p').contains(&c)));
         assert!(verify(&bytes, Some(&checked.id)).is_ok());
@@ -334,5 +349,21 @@ mod tests {
         let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";
         let bytes = super::super::crx::download_webstore_crx(id).unwrap();
         assert_eq!(verify(&bytes, Some(id)).unwrap().id, id);
+    }
+
+    /// The `key` written into a real store package's manifest gives back its store id (network).
+    #[test]
+    #[ignore]
+    fn a_real_web_store_package_keeps_its_store_id_once_extracted() {
+        let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";
+        let bytes = super::super::crx::download_webstore_crx(id).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let extracted = super::super::crx::extract_crx_or_zip(&bytes, dir.path(), Some(id));
+        assert_eq!(extracted.unwrap().as_deref(), Some(id));
+        let manifest = std::fs::read_to_string(dir.path().join("manifest.json")).unwrap();
+        assert_eq!(
+            super::super::manifest::manifest_key_id(&manifest).as_deref(),
+            Some(id)
+        );
     }
 }

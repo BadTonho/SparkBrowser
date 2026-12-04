@@ -140,20 +140,24 @@ pub fn verify_webstore_package(bytes: &[u8], id: &str) -> Result<(), String> {
 /// `crx_verify`); with `expected_id` it must also be that extension. A plain ZIP carries no signature
 /// and is accepted only where `expected_id` is `None` (a file the person picked, like an unpacked
 /// folder).
+///
+/// The developer key of a CRX is written into the extracted `manifest.json` as `key`, so the engine
+/// gives the extension the id of its package (see `manifest::insert_key`). Returns that id for a CRX.
 pub fn extract_crx_or_zip(
     bytes: &[u8],
     target_dir: &Path,
     expected_id: Option<&str>,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     if bytes.len() as u64 > MAX_ARCHIVE_BYTES {
         return Err("Extension archive exceeds the size limit".into());
     }
-    let zip_bytes = if super::crx_verify::is_crx(bytes) {
-        super::crx_verify::verify(bytes, expected_id)?.archive
+    let (zip_bytes, signed) = if super::crx_verify::is_crx(bytes) {
+        let verified = super::crx_verify::verify(bytes, expected_id)?;
+        (verified.archive, Some((verified.id, verified.public_key)))
     } else if expected_id.is_some() {
         return Err("The Chrome Web Store did not send a signed extension package".into());
     } else if bytes.starts_with(b"PK\x03\x04") {
-        bytes
+        (bytes, None)
     } else {
         return Err("Unrecognized file format: neither CRX nor ZIP".into());
     };
@@ -161,7 +165,14 @@ pub fn extract_crx_or_zip(
         fs::create_dir_all(target_dir).map_err(|e| e.to_string())?;
     }
 
-    extract_zip_stream(zip_bytes, target_dir)
+    extract_zip_stream(zip_bytes, target_dir)?;
+    match signed {
+        Some((id, public_key)) => {
+            super::manifest::insert_key(target_dir, public_key)?;
+            Ok(Some(id))
+        }
+        None => Ok(None),
+    }
 }
 
 fn extract_zip_stream(bytes: &[u8], target_dir: &Path) -> Result<(), String> {

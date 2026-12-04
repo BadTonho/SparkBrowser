@@ -42,13 +42,50 @@ fn with_database<T>(
     op(db.as_ref().ok_or("Database is not ready")?)
 }
 
-fn generate_extension_id() -> String {
-    let mut bytes = [0u8; 16];
-    crate::error_log::ignored(getrandom::fill(&mut bytes));
-    format!(
-        "ext-{}",
-        bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
-    )
+/// Where an extension being installed comes from, which decides the name of its managed folder.
+#[derive(Clone, Copy)]
+enum Origin {
+    /// A folder the person picked, or one already in managed storage.
+    Folder,
+    /// A `.zip` or `.crx` file the person picked, extracted to a temporary folder.
+    Archive,
+}
+
+fn short_hash(seed: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(seed.as_bytes())[..16]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The managed folder of an extension. The engine derives the id of an unpacked extension from its
+/// manifest `key` or, without one, from the folder path, so a stable folder keeps the same id (and
+/// the extension's data) when it is installed again or updated:
+/// - with a `key`: the id it gives, which is the Chrome Web Store id for store packages;
+/// - a picked folder: a hash of where it was picked from;
+/// - an archive: a hash of the extension name, so a newer `.zip` of it replaces the old one.
+fn install_folder_name(
+    origin: Origin,
+    source: &Path,
+    manifest: &ExtensionManifest,
+    manifest_raw: &str,
+) -> String {
+    if let Some(id) = manifest::manifest_key_id(manifest_raw) {
+        return id;
+    }
+    let seed = match origin {
+        Origin::Folder => format!(
+            "folder:{}",
+            source
+                .canonicalize()
+                .unwrap_or_else(|_| source.to_path_buf())
+                .to_string_lossy()
+                .to_lowercase()
+        ),
+        Origin::Archive => format!("archive:{}", manifest.name),
+    };
+    format!("local-{}", short_hash(&seed))
 }
 
 /// Loads an unpacked extension folder, validates its manifest, copies it to persistent storage if needed,
@@ -56,6 +93,14 @@ fn generate_extension_id() -> String {
 pub async fn load_unpacked_extension(
     app: &AppHandle,
     source_dir: &Path,
+) -> Result<ExtensionDetails, String> {
+    install_directory(app, source_dir, Origin::Folder).await
+}
+
+async fn install_directory(
+    app: &AppHandle,
+    source_dir: &Path,
+    origin: Origin,
 ) -> Result<ExtensionDetails, String> {
     ensure_supported()?;
     let source_dir = source_dir.to_path_buf();
@@ -72,15 +117,17 @@ pub async fn load_unpacked_extension(
 
         let extensions_base = storage::extensions_dir(&worker_app)?;
 
-        // Store a persistent copy in app_data_dir/extensions/<id> BEFORE registering with the browser engine,
-        // so WebView2 never points to a temporary directory that will be deleted.
+        // Store a persistent copy in app_data_dir/extensions/<folder> BEFORE registering with the
+        // browser engine, so WebView2 never points to a temporary directory that will be deleted.
         let installed_path = if source_dir.starts_with(&extensions_base) {
             source_dir.to_path_buf()
         } else {
-            let temp_id = generate_extension_id();
-            let target = extensions_base.join(&temp_id);
+            let folder = install_folder_name(origin, &source_dir, &manifest, &manifest_raw);
+            let target = extensions_base.join(folder);
             if target.exists() {
-                crate::error_log::ignored(std::fs::remove_dir_all(&target));
+                std::fs::remove_dir_all(&target).map_err(|e| {
+                    format!("Could not replace the installed copy of the extension: {e}")
+                })?;
             }
             storage::copy_dir_all(&source_dir, &target)
                 .map_err(|e| format!("Could not create persistent copy of extension: {}", e))?;
@@ -101,6 +148,19 @@ pub async fn load_unpacked_extension(
     } else {
         engine_id
     };
+    if let Some(expected) = manifest::manifest_key_id(&manifest_raw) {
+        if expected != extension_id {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "extensions",
+                "The engine gave an extension an id different from its manifest key",
+                &format!("{}: expected {expected}, got {extension_id}", manifest.name),
+            );
+        }
+    }
+
+    let path = installed_path.to_string_lossy().to_string();
+    forget_replaced_ids(app, &path, &extension_id).await?;
 
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -112,7 +172,7 @@ pub async fn load_unpacked_extension(
         name: manifest.name.clone(),
         version: manifest.version.clone(),
         description: manifest.description.clone().unwrap_or_default(),
-        path: installed_path.to_string_lossy().to_string(),
+        path,
         enabled: true,
         manifest_json: manifest_raw,
         installed_at: now,
@@ -121,6 +181,28 @@ pub async fn load_unpacked_extension(
     with_database(app, |conn| extensions_repo::save(conn, &record))?;
 
     to_extension_details(&installed_path, &record, &manifest)
+}
+
+/// An earlier install of the same folder under another id (the engine id changes when the manifest
+/// gains a `key`) is taken out of the engine and the database, so it is not listed twice.
+async fn forget_replaced_ids(app: &AppHandle, path: &str, keep_id: &str) -> Result<(), String> {
+    let replaced: Vec<String> = with_database(app, extensions_repo::get_all)?
+        .into_iter()
+        .filter(|record| record.path == path && record.id != keep_id)
+        .map(|record| record.id)
+        .collect();
+    for id in replaced {
+        if let Err(error) = platform::remove_browser_extension(app, id.clone()).await {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "extensions",
+                "An extension's earlier id could not be removed from the engine",
+                &format!("{id}: {error}"),
+            );
+        }
+        with_database(app, |conn| extensions_repo::delete(conn, &id))?;
+    }
+    Ok(())
 }
 
 /// Downloads and installs an extension directly from a Chrome Web Store URL or ID.
@@ -151,7 +233,7 @@ pub async fn install_from_webstore(
     })
     .await?;
 
-    load_unpacked_extension(app, &dest_dir).await
+    install_directory(app, &dest_dir, Origin::Folder).await
 }
 
 /// Installs an extension from a local `.crx` or `.zip` archive.
@@ -169,7 +251,7 @@ pub async fn install_from_archive(
     })
     .await?;
 
-    load_unpacked_extension(app, temp_dir.path()).await
+    install_directory(app, temp_dir.path(), Origin::Archive).await
 }
 
 /// Retrieves all installed extensions from the database and constructs full details.

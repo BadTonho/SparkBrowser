@@ -65,12 +65,11 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         .unwrap_or_default()
         .into_iter()
         .map(|rec| {
-            let source = if crate::backup::extensions_restore::is_store_id(&rec.id) {
-                ExtensionBackupSource::Store {
-                    store_id: rec.id.clone(),
-                }
-            } else {
-                ExtensionBackupSource::Unpacked
+            // Store packages are installed in a folder named after their store id; any other
+            // extension (a picked folder or archive) lives in a `local-` or `ext-` folder.
+            let source = match crate::backup::extensions_restore::store_id_of_path(&rec.path) {
+                Some(store_id) => ExtensionBackupSource::Store { store_id },
+                None => ExtensionBackupSource::Unpacked,
             };
             BackupExtension {
                 id: rec.id,

@@ -12,6 +12,8 @@
 
 ## Fixes
 
+- Extensions installed from the Chrome Web Store now keep their store id. Sites and sign-ins that talk to an extension, such as password managers and extensions that log in with Google, work as in Chrome. An extension installed before this change gets its store id when it is installed again, which may reset its settings once.
+- Installing a `.zip` or a folder of an extension again now replaces it and keeps its data, instead of adding a second copy.
 - Closing the browser no longer asks about page downloads left over from an earlier session. They had already stopped, so nothing was lost, but they kept the close confirmation coming back even with **Don't ask again** turned on.
 
 - The error notification card now appears over the page, in the bottom-right corner. Before, the page was drawn on top of it, so errors could go unnoticed.

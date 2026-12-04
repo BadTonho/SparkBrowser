@@ -5,9 +5,108 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+/// Removes `//` and `/* */` comments outside strings. Chromium accepts them in `manifest.json` and
+/// `messages.json`, and some published extensions ship with them.
+fn strip_comments(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    let mut in_string = false;
+    while let Some(c) = chars.next() {
+        if in_string {
+            out.push(c);
+            if c == '\\' {
+                if let Some(next) = chars.next() {
+                    out.push(next);
+                }
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match (c, chars.peek()) {
+            ('"', _) => {
+                in_string = true;
+                out.push(c);
+            }
+            ('/', Some('/')) => {
+                for skipped in chars.by_ref() {
+                    if skipped == '\n' {
+                        out.push('\n');
+                        break;
+                    }
+                }
+            }
+            ('/', Some('*')) => {
+                chars.next();
+                let mut previous = '\0';
+                for skipped in chars.by_ref() {
+                    if previous == '*' && skipped == '/' {
+                        break;
+                    }
+                    previous = skipped;
+                }
+                out.push(' ');
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Parses an extension JSON file the way Chromium does: a leading byte order mark and comments are
+/// allowed.
+pub fn parse_json(text: &str) -> Result<Value, String> {
+    let text = text.trim_start_matches('\u{feff}');
+    serde_json::from_str(text)
+        .or_else(|_| serde_json::from_str(&strip_comments(text)))
+        .map_err(|e| format!("Invalid JSON: {}", e))
+}
+
+/// The extension id Chromium derives from a manifest `key` (base64 of the developer's DER public
+/// key): the first 16 bytes of its SHA-256, each nibble written as a letter `a`–`p`.
+pub fn id_from_key(key: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let compact: String = key.chars().filter(|c| !c.is_whitespace()).collect();
+    let der = STANDARD
+        .decode(compact)
+        .ok()
+        .filter(|der| !der.is_empty())?;
+    Some(super::crx_verify::extension_id(&Sha256::digest(der)[..16]))
+}
+
+/// The id fixed by the manifest's `key`, when it has one.
+pub fn manifest_key_id(manifest_json: &str) -> Option<String> {
+    parse_json(manifest_json)
+        .ok()?
+        .get("key")
+        .and_then(Value::as_str)
+        .and_then(id_from_key)
+}
+
+/// Writes the developer's public key of a signed package into `manifest.json` as `key`.
+///
+/// The engine loads every extension as an unpacked folder, whose id comes from `key` or, without it,
+/// from the folder path. Packages from the Chrome Web Store leave `key` out, so without this the
+/// extension would get an id different from its store id, breaking `externally_connectable`, OAuth
+/// redirects (`https://<id>.chromiumapp.org`) and code that expects its own id. A `key` already in the
+/// manifest is replaced, as Chromium ignores it for packed extensions: otherwise a package could
+/// claim the id of another extension.
+pub fn insert_key(dir: &Path, public_key: &[u8]) -> Result<(), String> {
+    let path = dir.join("manifest.json");
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("Failed to read manifest.json to record the extension key: {e}"))?;
+    let mut value = parse_json(&text)?;
+    let object = value
+        .as_object_mut()
+        .ok_or("manifest.json is not a JSON object")?;
+    object.insert("key".into(), Value::String(STANDARD.encode(public_key)));
+    let updated = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
+    fs::write(&path, updated)
+        .map_err(|e| format!("Failed to record the extension key in manifest.json: {e}"))
+}
+
 pub fn parse_manifest(manifest_json: &str) -> Result<ExtensionManifest, String> {
-    let v: Value =
-        serde_json::from_str(manifest_json).map_err(|e| format!("Invalid JSON: {}", e))?;
+    let v: Value = parse_json(manifest_json)?;
 
     let manifest_version = v
         .get("manifest_version")
@@ -226,5 +325,31 @@ mod tests {
         assert_eq!(manifest.manifest_version, 3);
         assert_eq!(manifest.name, "Ad Blocker Lite");
         assert_eq!(manifest.host_permissions, vec!["*://*/*"]);
+    }
+
+    #[test]
+    fn accepts_a_byte_order_mark_and_comments_like_chromium() {
+        let json = "\u{feff}{\n  // line comment\n  \"name\": \"A // not a comment\", /* block */\n  \"version\": \"1.0\"\n}";
+        let manifest = parse_manifest(json).unwrap();
+        assert_eq!(manifest.name, "A // not a comment");
+        assert_eq!(manifest.version, "1.0");
+    }
+
+    #[test]
+    fn the_package_key_replaces_any_key_in_the_manifest() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("manifest.json"),
+            r#"{"name":"X","version":"1"}"#,
+        )
+        .unwrap();
+        insert_key(dir.path(), &[1, 2, 3]).unwrap();
+        let text = fs::read_to_string(dir.path().join("manifest.json")).unwrap();
+        assert_eq!(parse_json(&text).unwrap()["key"], "AQID");
+        insert_key(dir.path(), &[9]).unwrap();
+        let text = fs::read_to_string(dir.path().join("manifest.json")).unwrap();
+        assert_eq!(parse_json(&text).unwrap()["key"], "CQ==");
+        assert_eq!(manifest_key_id(&text), id_from_key("CQ=="));
+        assert_eq!(id_from_key("not base64!"), None);
     }
 }
