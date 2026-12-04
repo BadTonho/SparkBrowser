@@ -16,5 +16,7 @@ export interface ExtensionDetails {
   popup_url?: string | null;
   options_url?: string | null;
   permissions: string[];
+  /** Codes of what the extension asks for that Spark does not offer yet. */
+  limitations?: string[];
 }
 

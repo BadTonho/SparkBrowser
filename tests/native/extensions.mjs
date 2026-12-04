@@ -30,7 +30,9 @@ function writeExtension(origin) {
     action: { default_popup: 'popup.html', default_title: 'Spark test' },
     options_page: 'options.html',
     background: { service_worker: 'background.js' },
-    permissions: ['storage'],
+    // Right-click menu entries and shortcuts are not offered by Spark yet: the panel says so.
+    permissions: ['storage', 'contextMenus'],
+    commands: { run: { suggested_key: { default: 'Ctrl+Shift+Y' }, description: 'Run' } },
   }));
   manifest('1.0.0');
   for (const [locale, name] of [['en', 'Spark test extension'], ['pt_BR', 'Extensão de teste do Spark']]) {
@@ -63,7 +65,7 @@ function writeExtension(origin) {
   return { folder, id: idFromKey(der), manifest };
 }
 
-export async function checkExtensions({ invoke, until, fixture }) {
+export async function checkExtensions({ invoke, until, fixture, click, script }) {
   const { folder, id, manifest } = writeExtension(fixture.origin);
   const recentErrors = async () => (await invoke('get_recent_errors')).entries.slice(-8).map(entry => JSON.stringify(entry)).join('\n');
   try {
@@ -73,6 +75,11 @@ export async function checkExtensions({ invoke, until, fixture }) {
       `the name comes from _locales: ${installed.name}`);
     assert.equal(installed.popup_url, `chrome-extension://${id}/popup.html`);
     assert.equal(installed.options_url, `chrome-extension://${id}/options.html`);
+    assert.deepEqual(installed.limitations, ['context_menus', 'commands']);
+    await click('[data-testid="open-extensions"]');
+    await until(() => script(`return document.querySelector('[data-testid="extension-limitations"]')?.querySelectorAll('li').length === 2`),
+      'the Extensions panel says what the extension asks for that Spark does not offer');
+    await script('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
 
     await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } });
     await until(() => fixture.reports.get('extension-popup')?.ready === id && fixture.reports.get('extension-popup').visits === 1,

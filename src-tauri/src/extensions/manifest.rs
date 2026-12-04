@@ -381,9 +381,86 @@ pub fn find_best_icon_url(extension_dir: &Path, manifest: &ExtensionManifest) ->
     None
 }
 
+/// What a manifest asks for that Spark does not offer yet, as codes the Extensions panel explains.
+/// WebView2 gives extensions these APIs, but the parts of the browser they act on are missing:
+/// Spark shows no extension entries in the right-click menu, no extension keyboard shortcuts, no
+/// side panel and no toolbar button whose click reaches the extension. Sign-in with
+/// `chrome.identity` relies on Chrome's own account, and native messaging hosts register with
+/// Chrome or Edge, so both may fail.
+pub fn limitations(manifest_json: &str) -> Vec<&'static str> {
+    let Ok(manifest) = parse_json(manifest_json) else {
+        return Vec::new();
+    };
+    let permissions: Vec<&str> = manifest
+        .get("permissions")
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let asks = |name: &str| permissions.contains(&name);
+    // An action without a popup tells the extension about clicks on its toolbar button instead.
+    let click_only = ["action", "browser_action", "page_action"]
+        .iter()
+        .find_map(|key| manifest.get(*key))
+        .is_some_and(|action| {
+            action
+                .get("default_popup")
+                .and_then(Value::as_str)
+                .is_none_or(|popup| popup.trim().is_empty())
+        });
+    let commands = manifest
+        .get("commands")
+        .and_then(Value::as_object)
+        .is_some_and(|commands| !commands.is_empty());
+    [
+        (asks("contextMenus") || asks("menus"), "context_menus"),
+        (commands, "commands"),
+        (
+            asks("sidePanel") || manifest.get("side_panel").is_some(),
+            "side_panel",
+        ),
+        (click_only, "toolbar_click"),
+        (asks("identity"), "identity"),
+        (asks("nativeMessaging"), "native_messaging"),
+    ]
+    .into_iter()
+    .filter_map(|(applies, code)| applies.then_some(code))
+    .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_what_spark_does_not_offer_yet() {
+        assert!(limitations(
+            r#"{"manifest_version":3,"name":"x","version":"1","permissions":["storage"],"action":{"default_popup":"p.html"}}"#
+        )
+        .is_empty());
+        assert_eq!(
+            limitations(
+                r#"{"manifest_version":3,"name":"x","version":"1",
+                    "permissions":["contextMenus","identity","nativeMessaging","sidePanel"],
+                    "commands":{"run":{"suggested_key":{"default":"Ctrl+Shift+Y"}}},
+                    "action":{"default_title":"Run"}}"#
+            ),
+            vec![
+                "context_menus",
+                "commands",
+                "side_panel",
+                "toolbar_click",
+                "identity",
+                "native_messaging"
+            ]
+        );
+        assert_eq!(
+            limitations(
+                r#"{"name":"x","version":"1","browser_action":{"default_popup":" "},"side_panel":{}}"#
+            ),
+            vec!["side_panel", "toolbar_click"]
+        );
+        assert!(limitations("not json").is_empty());
+    }
 
     #[test]
     fn parses_manifest_v2_correctly() {

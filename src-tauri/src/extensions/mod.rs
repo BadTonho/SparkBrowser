@@ -444,5 +444,9 @@ fn to_extension_details(
         popup_url,
         options_url,
         permissions,
+        limitations: manifest::limitations(&record.manifest_json)
+            .into_iter()
+            .map(String::from)
+            .collect(),
     })
 }

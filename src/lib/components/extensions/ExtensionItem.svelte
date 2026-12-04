@@ -10,6 +10,19 @@
   let { extension }: Props = $props();
   let showDetails = $state(false);
 
+  // What the extension asks for that Spark does not offer yet, explained in the interface language.
+  const LIMITATIONS = {
+    context_menus: "extensions.limitation.context_menus",
+    commands: "extensions.limitation.commands",
+    side_panel: "extensions.limitation.side_panel",
+    toolbar_click: "extensions.limitation.toolbar_click",
+    identity: "extensions.limitation.identity",
+    native_messaging: "extensions.limitation.native_messaging",
+  } as const;
+  const limitations = $derived(
+    (extension.limitations ?? []).flatMap((code) => (code in LIMITATIONS ? [LIMITATIONS[code as keyof typeof LIMITATIONS]] : [])),
+  );
+
   async function handleToggle() {
     await toggleExtension(extension.id, !extension.enabled);
   }
@@ -43,6 +56,17 @@
       <div class="extension-id-row">
         <span class="extension-id">{$t("extensions.id")}: {extension.id}</span>
       </div>
+
+      {#if limitations.length}
+        <div class="extension-limitations" data-testid="extension-limitations">
+          <strong>{$t("extensions.limited")}</strong>
+          <ul>
+            {#each limitations as key (key)}
+              <li>{$t(key)}</li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
 
     <div class="extension-controls">
@@ -224,6 +248,21 @@
     font-size: 11px;
     font-family: monospace;
     color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  }
+
+  .extension-limitations {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--warning-border, rgba(245, 158, 11, 0.4));
+    border-radius: 6px;
+    background: var(--warning-fill, rgba(245, 158, 11, 0.1));
+    color: var(--warning-ink, #fbbf24);
+    font-size: 12px;
+  }
+
+  .extension-limitations ul {
+    margin: 4px 0 0;
+    padding-left: 16px;
   }
 
   .extension-controls {

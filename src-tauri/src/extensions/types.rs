@@ -35,4 +35,6 @@ pub struct ExtensionDetails {
     pub popup_url: Option<String>,
     pub options_url: Option<String>,
     pub permissions: Vec<String>,
+    /// Codes of what the extension asks for that Spark does not offer yet (`manifest::limitations`).
+    pub limitations: Vec<String>,
 }

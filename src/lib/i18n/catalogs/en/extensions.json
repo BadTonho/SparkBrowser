@@ -26,5 +26,12 @@
   "extensions.install_in_spark": "Install in Spark",
   "extensions.installed_badge": "Installed in Spark",
   "extensions.install_success": "Extension {name} installed successfully!",
-  "extensions.load_archive_desc": "Install an extension from a .zip or .crx file"
+  "extensions.load_archive_desc": "Install an extension from a .zip or .crx file",
+  "extensions.limited": "Partly works in Spark",
+  "extensions.limitation.context_menus": "Its entries in the right-click menu are not shown.",
+  "extensions.limitation.commands": "Its keyboard shortcuts do not work.",
+  "extensions.limitation.side_panel": "Its side panel cannot be opened.",
+  "extensions.limitation.toolbar_click": "It reacts to a click on its toolbar button, which Spark does not have yet.",
+  "extensions.limitation.identity": "Signing in through the browser (chrome.identity) may not work.",
+  "extensions.limitation.native_messaging": "Talking to a program installed on your computer may not work, because those programs register with Chrome or Edge."
 }
