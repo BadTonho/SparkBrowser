@@ -35,3 +35,4 @@
 - O cartão de aviso de erro agora aparece por cima da página, no canto inferior direito. Antes a página era desenhada sobre ele, e os erros podiam passar despercebidos.
 - Erros ocorridos enquanto o Spark ainda abria, como o aviso de que ele não fechou normalmente, não se perdem mais.
 - No Linux, uma abertura lenta não é mais confundida com uma interface travada, o que registrava um aviso falso e podia recarregar uma interface que estava funcionando.
+- No Linux, abrir o Spark não registra mais um aviso sobre extensões, e o painel de Extensões explica que elas ainda não estão disponíveis, com os controles de instalação desabilitados, em vez de mostrar um erro.

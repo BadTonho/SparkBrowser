@@ -35,3 +35,4 @@
 - The error notification card now appears over the page, in the bottom-right corner. Before, the page was drawn on top of it, so errors could go unnoticed.
 - Errors raised while Spark was still opening, such as the notice that it did not close normally, are no longer lost.
 - On Linux, a slow start is no longer mistaken for a frozen interface, which logged a false warning and could reload an interface that was working.
+- On Linux, opening Spark no longer logs a warning about extensions, and the Extensions panel explains that they are not available yet, with the install controls disabled, instead of showing an error.

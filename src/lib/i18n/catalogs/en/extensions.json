@@ -22,6 +22,7 @@
   "extensions.options": "Options",
   "extensions.installed_at": "Installed on",
   "extensions.search_placeholder": "Search extensions...",
+  "extensions.unsupported": "Extensions are not available on Linux yet.",
   "extensions.error_loading": "Failed to load extension",
   "extensions.install_in_spark": "Install in Spark",
   "extensions.installed_badge": "Installed in Spark",

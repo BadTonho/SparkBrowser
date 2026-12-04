@@ -4,6 +4,7 @@
   import { fade, fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { onOverlayOpening } from "../../services/bridge/overlays";
+  import { supportsExtensions } from "../../services/bridge/extensions";
   import {
     installedExtensions,
     isExtensionsModalOpen,
@@ -107,7 +108,7 @@
           <button
             type="button"
             class="action-btn secondary-btn"
-            disabled={$extensionsLoading || isInstallingWebStore}
+            disabled={!supportsExtensions || $extensionsLoading || isInstallingWebStore}
             onclick={handleLoadArchive}
             title={$t("extensions.load_archive_desc")}
           >
@@ -122,7 +123,7 @@
           <button
             type="button"
             class="action-btn primary-btn"
-            disabled={$extensionsLoading || isInstallingWebStore}
+            disabled={!supportsExtensions || $extensionsLoading || isInstallingWebStore}
             onclick={handleLoadUnpacked}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
@@ -163,13 +164,13 @@
             placeholder={$t("extensions.webstore_placeholder")}
             bind:value={webstoreInput}
             onkeydown={handleWebStoreKeydown}
-            disabled={$extensionsLoading || isInstallingWebStore}
+            disabled={!supportsExtensions || $extensionsLoading || isInstallingWebStore}
           />
         </div>
         <button
           type="button"
           class="webstore-btn"
-          disabled={!webstoreInput.trim() || $extensionsLoading || isInstallingWebStore}
+          disabled={!supportsExtensions || !webstoreInput.trim() || $extensionsLoading || isInstallingWebStore}
           onclick={handleInstallWebStore}
         >
           {#if isInstallingWebStore}
@@ -220,8 +221,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48">
               <path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z" />
             </svg>
-            <p class="empty-title">{$t("extensions.no_extensions")}</p>
-            <p class="empty-hint">{$t("extensions.no_extensions_hint")}</p>
+            {#if supportsExtensions}
+              <p class="empty-title">{$t("extensions.no_extensions")}</p>
+              <p class="empty-hint">{$t("extensions.no_extensions_hint")}</p>
+            {:else}
+              <p class="empty-title">{$t("extensions.unsupported")}</p>
+            {/if}
           </div>
         {/if}
       </div>
