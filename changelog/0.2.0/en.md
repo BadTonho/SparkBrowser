@@ -19,6 +19,7 @@
 
 ## Fixes
 
+- On Linux, files downloaded from a page now appear in Downloads and follow the download settings and safety checks, including **Ask where to save each download**. Before, they were saved straight into the Downloads folder, unrecorded and unchecked.
 - Extensions whose name is translated now show their real name and description, in the interface language when the extension has it, instead of codes like `__MSG_extName__`.
 - Extension icons in JPEG, WebP, GIF, ICO or BMP, or in sizes such as 38 or 96 pixels, now show in the Extensions panel, sharp and at their largest size, instead of a broken image or the generic puzzle piece.
 - Turning an extension on or off, or removing it, now applies to every open profile (isolated workspaces, account containers and private tabs), not only to the tab you were on. New tabs no longer load extensions that were turned off or removed.

@@ -203,7 +203,8 @@ pub(super) fn create_tab_webview(
         None => webview_builder,
     };
 
-    #[cfg(not(windows))]
+    // Windows and Linux take downloads from the web engine itself (see `downloads::native`).
+    #[cfg(not(any(windows, target_os = "linux")))]
     let webview_builder = webview_builder.on_download(crate::isolate::refusal(
         crate::downloads::native::handler(app.clone(), tab_id.to_string()),
     ));
@@ -529,6 +530,7 @@ pub(super) fn create_tab_webview(
     crate::downloads::native::install(
         app,
         &app.get_webview(&label).ok_or("New WebView was not found")?,
+        tab_id,
     )?;
     #[cfg(windows)]
     crate::downloads::native::install(

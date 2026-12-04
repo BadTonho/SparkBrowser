@@ -19,6 +19,7 @@
 
 ## Correções
 
+- No Linux, arquivos baixados de uma página agora aparecem em Downloads e seguem as configurações e as verificações de segurança, inclusive **Perguntar onde salvar cada download**. Antes, eram salvos direto na pasta Downloads, sem registro e sem verificação.
 - Extensões com nome traduzido agora mostram o nome e a descrição de verdade, no idioma da interface quando a extensão o tem, em vez de códigos como `__MSG_extName__`.
 - Ícones de extensão em JPEG, WebP, GIF, ICO ou BMP, ou em tamanhos como 38 ou 96 pixels, agora aparecem no painel de Extensões, nítidos e no maior tamanho, em vez de uma imagem quebrada ou da peça de quebra-cabeça genérica.
 - Ligar, desligar ou remover uma extensão agora vale para todos os perfis abertos (workspaces isolados, contêineres de conta e abas privadas), não só para a aba em que você estava. Abas novas não carregam mais extensões que foram desligadas ou removidas.
