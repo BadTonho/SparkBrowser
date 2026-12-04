@@ -65,3 +65,57 @@ Lista de funcionalidades, melhorias e correções adicionadas desde a `v0.1.6` q
 - [ ] **Perfis:** grade vertical de cards, avatar `68 px`, nome `16 px`, renomeação inline ao clicar no nome com ícone de lápis, botões **Abrir** / **Apagar** compactos na mesma linha e card **Padrão** com `"O perfil original"` sem divisória vazia no rodapé.
 - [ ] **Desempenho:** seletor numérico com botões `−` e `+` em **Limite de abas residentes**.
 - [ ] **Workspaces e tema / Contêineres de contas:** criação inline de contêineres, cards de workspace com faixa de cor, prévia ao vivo, seletor de ícones e paletas prontas.
+
+---
+
+# O que ainda não é suportado no Linux
+
+Levantado em 04/12/2026 (Spark 0.1.9 em desenvolvimento, 0.2.0 no changelog), a partir da documentação e do código. **Os itens não foram testados um a um no app**, e a lista pode não estar completa.
+
+> A seção 1 acima pede testes do **WhatsApp**, mas hoje os painéis de apps web aparecem só no Windows.
+
+## Sem suporte (a funcionalidade não existe no Linux)
+
+- [ ] **Extensões:** instalar, carregar pasta ou `.zip`, ligar/desligar, remover, popup, página de opções e atualização automática. O painel Extensões avisa e desabilita a instalação. Código: `src-tauri/src/extensions/linux.rs` e `ensure_supported` em `extensions/mod.rs`. Guia: `docs/pt-BR/architecture/linux-extensions-guide.md`.
+- [ ] **Botão "Instalar no Spark" na Chrome Web Store:** continua aparecendo na barra de endereços, mas a instalação falha. **Corrigir junto com o suporte a extensões; apenas ocultar não resolve.** Código: `src/lib/components/titlebar/WebStoreInstallButton.svelte`.
+- [ ] **Painéis de apps web (WhatsApp, Discord e ChatGPT):** botões e configurações ficam ocultos (`supportsWebApps` em `src/lib/services/web-apps.ts`).
+- [ ] **Widget do Discord** (nova guia e barra lateral).
+- [ ] **Modo Leitura:** só mostra a mensagem de que é exclusivo do Windows (`window/reader/mod.rs`).
+- [ ] **Widget de localização** ("Usar localização atual" do clima): falta integração, por exemplo com o GeoClue.
+- [ ] **Atualização automática do Spark:** só em releases Windows x64. No Linux é preciso instalar o pacote ou AppImage novo.
+- [ ] **Aviso de atualização do motor web:** a detecção não está disponível.
+- [ ] **Windows Hello / biometria:** o cofre de senhas e o bloqueio do app abrem só com senha.
+- [ ] **SmartScreen (navegação segura):** não há verificação de reputação de sites nem substituto.
+- [ ] **Mica / Acrylic** na aparência da janela.
+- [ ] **Sombra da janela flutuante** do Picture-in-Picture.
+
+## Suporte parcial
+
+- [ ] **Escudo – contador:** só conta navegações bloqueadas, não cada requisição.
+- [ ] **Escudo – parâmetros de rastreamento:** a limpeza em requisições `GET` e redirecionamentos não está disponível.
+- [ ] **Global Privacy Control:** o cabeçalho `Sec-GPC` não é enviado.
+- [ ] **Escudo – mudar opções:** mudar o escudo, o bloqueio de rastreadores ou a proteção contra impressão digital recria as páginas e perde o estado e o histórico delas.
+- [ ] **"Esqueça de mim quando fechar este site":** os dados do site não são limpos; só registra `Info` no log (`privacy/forget_site.rs`).
+- [ ] **Permissões de site:** captura de tela e outros tipos de pedido são negados; o diálogo mostra a origem da página, não a do quadro.
+- [ ] **Downloads:** sem pausar e retomar. A conferência periódica que detecta download parado também é só do Windows.
+- [ ] **Baixar vídeos:** só o quadro principal é examinado; players incorporados não são encontrados.
+- [ ] **Mídia em quadros incorporados:** é informada apenas por aba.
+- [ ] **Limite de processador (Recursos):** só baixa a prioridade, e só é desfeito reiniciando o navegador.
+- [ ] **Limite de internet:** vale apenas para downloads do próprio navegador; a rede não é medida.
+- [ ] **Modo jogo:** detecta só jogos da biblioteca Steam (não detecta tela cheia) e não baixa a prioridade do navegador.
+- [ ] **Limpeza por idade:** cache e cookies/dados dos sites não podem ser limpos por idade; só com **Tudo**.
+- [ ] **Menu do ícone na barra de tarefas:** `deb`/`rpm` têm só **Nova janela** e **Nova janela privada**; sem mais visitados nem fechadas recentemente. AppImage não tem o menu.
+- [ ] **Wallpaper Engine:** não dá para seguir o que está em execução; só escolher um instalado pela Steam.
+- [ ] **Papel de parede do sistema:** só GNOME, Budgie, Pantheon, Cinnamon, MATE, KDE Plasma e Xfce.
+- [ ] **Posição das janelas no Wayland:** o monitor e a posição não são restaurados.
+
+## Robustez e diagnóstico
+
+- [ ] **Travamentos:** o log não registra onde cada thread está parada (`src-tauri/src/hang_stack.rs` é só Windows).
+- [ ] **Interface travada:** a recuperação só pede para recarregar; não encerra o processo preso.
+- [ ] **Falhas internas (panic):** os tratadores de sinais do GTK não têm barreira, então uma falha neles pode fechar o app.
+
+## Dependências do sistema (funciona, se instaladas)
+
+- `secret-tool` (`libsecret-tools`) com um Secret Service desbloqueado: senhas de backup/sincronização, Gmail e Spotify.
+- `libpulse0` com PulseAudio ou PipeWire: áudio no fundo da nova guia.
