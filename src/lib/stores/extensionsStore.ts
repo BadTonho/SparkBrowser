@@ -8,15 +8,11 @@ import {
   toggleNativeExtension,
   removeNativeExtension,
 } from "../services/tauri-bridge";
+import { openNativeExtensionPopup, type PopupAnchor } from "../services/bridge/extensions";
 import { setOverlayVisibility } from "../services/bridge/overlays";
 
 export const installedExtensions = writable<ExtensionDetails[]>([]);
 export const isExtensionsModalOpen = writable(false);
-export const activeExtensionPopup = writable<{
-  id: string;
-  name: string;
-  popup_url: string;
-} | null>(null);
 export const extensionsLoading = writable(false);
 export const extensionsError = writable<string | null>(null);
 
@@ -132,17 +128,26 @@ export async function toggleExtensionsModal(): Promise<void> {
   }
 }
 
-export function openExtensionPopup(ext: ExtensionDetails): void {
-  if (ext.popup_url) {
-    activeExtensionPopup.set({
-      id: ext.id,
-      name: ext.name,
-      popup_url: ext.popup_url,
-    });
-  }
+function anchorOf(element: Element): PopupAnchor {
+  const rect = element.getBoundingClientRect();
+  return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
 }
 
-export function closeExtensionPopup(): void {
-  activeExtensionPopup.set(null);
+/**
+ * Opens the extension's popup the way Chrome does: in its own window under the Extensions toolbar
+ * button (or under `from` when the button is hidden), where the page has the extension APIs.
+ */
+export async function openExtensionPopup(ext: ExtensionDetails, from?: Element): Promise<void> {
+  if (!ext.popup_url) return;
+  const button = document.querySelector('[data-testid="open-extensions"]');
+  const anchor = button && button.getBoundingClientRect().width > 0 ? anchorOf(button) : from ? anchorOf(from) : null;
+  if (!anchor) return;
+  try {
+    extensionsError.set(null);
+    if (get(isExtensionsModalOpen)) await closeExtensionsModal();
+    await openNativeExtensionPopup(ext.id, anchor);
+  } catch (e: any) {
+    extensionsError.set(e?.message ?? String(e));
+  }
 }
 

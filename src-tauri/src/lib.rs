@@ -132,7 +132,8 @@ use commands::experiments::{
 };
 use commands::extensions::{
     get_extension_action, get_installed_extensions, install_extension_from_archive,
-    install_extension_from_url, load_unpacked_extension, remove_extension, toggle_extension,
+    install_extension_from_url, load_unpacked_extension, open_extension_popup, remove_extension,
+    toggle_extension,
 };
 use commands::feeds::{delete_feed, get_feed_entries, get_feeds, refresh_feed, save_feed};
 use commands::navigation::{
@@ -1110,6 +1111,7 @@ pub fn run() {
             get_extension_action,
             install_extension_from_url,
             install_extension_from_archive,
+            open_extension_popup,
             save_qr_code_png,
             toggle_web_app,
             report_frontend_error,

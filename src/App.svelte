@@ -57,7 +57,7 @@
   import ViewportFrame from "./lib/components/viewport/ViewportFrame.svelte";
   import CommandBar from "./lib/components/commandbar/CommandBar.svelte";
   import TabSelectionActions from "./lib/components/tabs/TabSelectionActions.svelte";
-  import { refreshExtensions, isExtensionsModalOpen, activeExtensionPopup } from "./lib/stores/extensionsStore";
+  import { refreshExtensions, isExtensionsModalOpen } from "./lib/stores/extensionsStore";
   import { isHistoryDrawerOpen, bookmarkEditorState } from "./lib/stores/persistenceStore";
   import { HISTORY_URL } from "./lib/stores/historyDisplayStore";
   import { isDownloadsDrawerOpen } from "./lib/stores/downloadsStore";
@@ -164,7 +164,6 @@
         SitePermissionsPanel: () => import("./lib/components/permissions/SitePermissionsPanel.svelte"),
         BookmarkEditor: () => import("./lib/components/bookmarks/BookmarkEditor.svelte"),
         ExtensionsModal: () => import("./lib/components/extensions/ExtensionsModal.svelte"),
-        ExtensionActionPopover: () => import("./lib/components/extensions/ExtensionActionPopover.svelte"),
         ReaderOverlay: () => import("./lib/components/reader/ReaderOverlay.svelte"),
   };
   const pendingSurfaces = new Set<string>();
@@ -191,7 +190,6 @@
     if ($isSitePermissionsOpen) void loadSurface("SitePermissionsPanel");
     if ($bookmarkEditorState) void loadSurface("BookmarkEditor");
     if ($isExtensionsModalOpen) void loadSurface("ExtensionsModal");
-    if ($activeExtensionPopup) void loadSurface("ExtensionActionPopover");
     if ($isReaderOpen) void loadSurface("ReaderOverlay");
   });
 
@@ -535,7 +533,6 @@
   <BookmarkContextMenu />
   <WorkspaceSwitcherOverlay />
   {#if Lazy.ExtensionsModal}<Lazy.ExtensionsModal />{/if}
-  {#if Lazy.ExtensionActionPopover}<Lazy.ExtensionActionPopover />{/if}
   {#if Lazy.ReaderOverlay}<Lazy.ReaderOverlay />{/if}
 </div>
 

@@ -89,3 +89,24 @@ pub async fn get_extension_action(
 ) -> Result<Option<ExtensionAction>, String> {
     crate::extensions::get_extension_action(&app, &id)
 }
+
+/// Opens the popup of an extension's toolbar action under `anchor` in the caller's window.
+#[tauri::command]
+pub async fn open_extension_popup(
+    app: AppHandle,
+    webview: tauri::Webview,
+    id: String,
+    anchor: crate::extensions::popup::Anchor,
+) -> Result<(), String> {
+    let window_id = crate::commands::access::caller_window(&webview);
+    let result = crate::extensions::popup::open(&app, &window_id, &id, anchor).await;
+    if let Err(error) = &result {
+        crate::error_log::report(
+            crate::error_log::Level::Warning,
+            "extensions",
+            &format!("The popup of extension {id} could not open"),
+            error,
+        );
+    }
+    result
+}

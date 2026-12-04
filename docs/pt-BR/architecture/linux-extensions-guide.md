@@ -65,7 +65,7 @@ Ao iniciar o desenvolvimento no Linux, siga este roteiro incremental:
 ### Fase 2: Popups de Ação & Interface
 1. Se a extensão declarar uma ação (`action` ou `browser_action`) com `default_popup`:
    * A interface do Spark renderiza o ícone de ação em `TitlebarActions.svelte`.
-   * O clique no botão abre um popover interno (`ExtensionActionPopover.svelte`) carregando `file:///<extension_path>/<popup.html>` ou uma webview interna do Tauri.
+   * O clique no botão abre a janela de popup de `src-tauri/src/extensions/popup.rs`, que no Windows carrega `chrome-extension://<id>/<popup.html>`; uma versão para Linux carregaria a página pelo seu próprio esquema de extensão ali.
 
 ### Fase 3: Biblioteca Compartilhada WebKitWebExtension (`.so`)
 Para extensões que necessitam de scripts de background e troca completa de mensagens `chrome.runtime`:

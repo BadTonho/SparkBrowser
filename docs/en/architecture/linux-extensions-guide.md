@@ -65,7 +65,7 @@ When developing on Linux, follow this incremental roadmap:
 ### Phase 2: Action Popups & UI Actions
 1. If the extension declares an `action` or `browser_action` with `default_popup`:
    * The Spark shell renders the action icon in `TitlebarActions.svelte`.
-   * Clicking the button opens an internal popover (`ExtensionActionPopover.svelte`) loading `file:///<extension_path>/<popup.html>` or a Tauri internal webview.
+   * Clicking the button opens the popup window of `src-tauri/src/extensions/popup.rs`, which on Windows loads `chrome-extension://<id>/<popup.html>`; a Linux port would load the page through its own extension scheme there.
 
 ### Phase 3: WebKitWebExtension Shared Library (`.so`)
 For extensions that require background scripts and full `chrome.runtime` message passing:

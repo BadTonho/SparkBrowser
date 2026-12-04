@@ -12,6 +12,7 @@
 
 ## Correções
 
+- Os popups das extensões agora funcionam: abrem numa janela própria abaixo do botão de Extensões, com acesso à extensão e aos dados salvos dela, no tamanho do conteúdo, e fecham quando você clica em outro lugar. Antes, o popup era carregado como um arquivo comum, sem os recursos da extensão, e a maioria não mostrava nada ou não funcionava.
 - Extensões instaladas pela Chrome Web Store agora mantêm o ID da loja. Sites e logins que conversam com uma extensão, como gerenciadores de senha e extensões que entram com a conta Google, funcionam como no Chrome. Uma extensão instalada antes desta mudança recebe o ID da loja quando é instalada de novo, o que pode zerar as configurações dela uma vez.
 - Instalar de novo um `.zip` ou uma pasta de extensão agora substitui a cópia e mantém os dados, em vez de criar uma segunda cópia.
 - Fechar o navegador não pergunta mais sobre downloads de páginas que sobraram de uma sessão anterior. Eles já tinham parado, então nada era perdido, mas faziam a confirmação ao fechar voltar mesmo com **Não perguntar de novo** ativado.

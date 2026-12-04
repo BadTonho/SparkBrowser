@@ -33,3 +33,13 @@ pub async fn remove_browser_extension(
 pub fn sync_new_webview(_app: &AppHandle, _view: &Webview) -> Result<(), String> {
     Ok(())
 }
+
+/// Extension popups need extension support, which Linux does not have yet.
+pub fn show_popup(
+    _app: AppHandle,
+    window: tauri::Window,
+    _placement: super::popup::Placement,
+) -> Result<(), String> {
+    crate::error_log::ignored(window.destroy());
+    Err("Browser extensions are not supported on Linux yet".into())
+}

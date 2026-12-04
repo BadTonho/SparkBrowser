@@ -12,6 +12,28 @@ pub fn popup_target_allowed(enabled: bool, url: &tauri::Url) -> bool {
         && url.password().is_none()
 }
 
+/// Opens a web page that an extension's own interface (its popup) asks for as a new tab of browser
+/// window `window_id`, as Chrome does.
+pub fn open_extension_link(app: AppHandle, window_id: String, url: tauri::Url) {
+    if !popup_target_allowed(true, &url) {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<BrowserState>();
+        let _operation = state.session().operation().await;
+        if let Err(error) =
+            create_tab_inner(&app, &state, Some(url.to_string()), None, None, &window_id)
+        {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "extensions",
+                "A link from an extension popup could not open as a tab",
+                &error,
+            );
+        }
+    });
+}
+
 /// Opens an authenticated user-selected link without activating the new tab.
 pub fn open_user_link(app: AppHandle, source_tab: String, generation: String, url: tauri::Url) {
     if !popup_target_allowed(true, &url) {

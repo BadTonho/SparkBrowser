@@ -2,6 +2,7 @@ pub mod crx;
 pub mod crx_verify;
 mod io;
 pub mod manifest;
+pub mod popup;
 pub mod storage;
 pub mod types;
 
@@ -21,7 +22,7 @@ use tauri::AppHandle;
 use tauri::Manager;
 use types::{ExtensionAction, ExtensionDetails, ExtensionManifest};
 
-fn ensure_supported() -> Result<(), String> {
+pub(crate) fn ensure_supported() -> Result<(), String> {
     if cfg!(target_os = "linux") {
         Err("Browser extensions are not supported on Linux yet".into())
     } else {
@@ -29,7 +30,7 @@ fn ensure_supported() -> Result<(), String> {
     }
 }
 
-fn with_database<T>(
+pub(crate) fn with_database<T>(
     app: &AppHandle,
     op: impl FnOnce(&rusqlite::Connection) -> Result<T, String>,
 ) -> Result<T, String> {
@@ -324,19 +325,19 @@ fn to_extension_details(
 ) -> Result<ExtensionDetails, String> {
     let icon_data_url = manifest::find_best_icon_url(dir, manifest);
 
+    // Extension pages are addressed as `chrome-extension://<id>/<page>`, where the engine gives them
+    // the extension APIs; a path on disk would load without them.
+    let page = |page: &String| {
+        popup::page_url(&record.id, page)
+            .map(|url| url.to_string())
+            .ok()
+    };
     let popup_url = manifest
         .action
         .as_ref()
         .and_then(|a| a.default_popup.as_ref())
-        .map(|popup| {
-            let clean = popup.trim_start_matches(['/', '\\']);
-            dir.join(clean).to_string_lossy().to_string()
-        });
-
-    let options_url = manifest.options_page.as_ref().map(|opt| {
-        let clean = opt.trim_start_matches(['/', '\\']);
-        dir.join(clean).to_string_lossy().to_string()
-    });
+        .and_then(page);
+    let options_url = manifest.options_page.as_ref().and_then(page);
 
     let mut permissions = manifest.permissions.clone();
     permissions.extend(manifest.host_permissions.clone());

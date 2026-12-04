@@ -30,6 +30,19 @@ export async function removeNativeExtension(id: string): Promise<void> {
   await invoke<void>("remove_extension", { id });
 }
 
+export interface PopupAnchor {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Opens the extension's action popup natively, under `anchor` (CSS pixels of this window). */
+export async function openNativeExtensionPopup(id: string, anchor: PopupAnchor): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("open_extension_popup", { id, anchor });
+}
+
 export async function fetchExtensionAction(id: string): Promise<ExtensionAction | null> {
   if (!isTauriRuntime()) return null;
   return await invoke<ExtensionAction | null>("get_extension_action", { id });

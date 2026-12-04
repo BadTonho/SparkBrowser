@@ -293,6 +293,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "get_extension_action",
     "install_extension_from_url",
     "install_extension_from_archive",
+    "open_extension_popup",
     "save_qr_code_png",
     "toggle_web_app",
     "report_frontend_error",

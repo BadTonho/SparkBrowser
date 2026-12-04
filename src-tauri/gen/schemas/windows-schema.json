@@ -1083,6 +1083,12 @@
           "markdownDescription": "Enables the open_download command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_extension_popup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-extension-popup",
+          "markdownDescription": "Enables the open_extension_popup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the open_private_window command without any pre-configured scope.",
           "type": "string",
           "const": "allow-open-private-window",
@@ -2941,6 +2947,12 @@
           "type": "string",
           "const": "deny-open-download",
           "markdownDescription": "Denies the open_download command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_extension_popup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-extension-popup",
+          "markdownDescription": "Denies the open_extension_popup command without any pre-configured scope."
         },
         {
           "description": "Denies the open_private_window command without any pre-configured scope.",

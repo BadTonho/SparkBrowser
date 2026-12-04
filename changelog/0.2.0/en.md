@@ -12,6 +12,7 @@
 
 ## Fixes
 
+- Extension popups now work: they open in their own window under the Extensions button, with access to the extension and its saved data, at the size of their content, and close when you click elsewhere. Before, the popup was loaded as a plain file without the extension features, so most popups showed nothing or did not work.
 - Extensions installed from the Chrome Web Store now keep their store id. Sites and sign-ins that talk to an extension, such as password managers and extensions that log in with Google, work as in Chrome. An extension installed before this change gets its store id when it is installed again, which may reset its settings once.
 - Installing a `.zip` or a folder of an extension again now replaces it and keeps its data, instead of adding a second copy.
 - Closing the browser no longer asks about page downloads left over from an earlier session. They had already stopped, so nothing was lost, but they kept the close confirmation coming back even with **Don't ask again** turned on.
