@@ -62,6 +62,19 @@ export async function checkExtensions({ invoke, until, fixture }) {
       return Math.abs(width - 300) <= 2 && Math.abs(height - 220) <= 2;
     }, 'the popup is sized to its content');
 
+    // The options page opens as a tab, and the address bar opens extension pages too.
+    const optionsUrl = `chrome-extension://${id}/options.html`;
+    await invoke('open_extension_options', { id });
+    await until(() => fixture.reports.get('extension-options')?.ready === id, 'the options page opens as a tab with the extension APIs');
+    await until(async () => (await invoke('get_tabs')).tabs.some(tab => tab.is_active && tab.url === optionsUrl), 'the options tab is the active tab');
+    fixture.reports.delete('extension-options');
+    await invoke('navigate_to', { input: fixture.origin + '/page/a' });
+    await invoke('navigate_to', { input: optionsUrl });
+    await until(() => fixture.reports.get('extension-options')?.ready === id, 'typing an extension page address opens it');
+    // Pages of extensions that are not installed stay closed.
+    await invoke('navigate_to', { input: 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/options.html' });
+    assert.ok(!(await invoke('get_tabs')).tabs.some(tab => tab.url.startsWith('chrome-extension://aaaa')));
+
     // Turning it off and on again reaches every open profile.
     const popupReady = async (what) => {
       fixture.reports.delete('extension-popup');

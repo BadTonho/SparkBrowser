@@ -24,7 +24,9 @@ pub fn resolve_input_to_url_with_search_engine(
     }
 
     if let Ok(parsed) = Url::parse(trimmed) {
-        if matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some() {
+        if (matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some())
+            || crate::extensions::pages::is_extension_page(&parsed)
+        {
             return Ok(parsed);
         }
     }

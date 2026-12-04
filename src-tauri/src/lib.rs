@@ -132,8 +132,8 @@ use commands::experiments::{
 };
 use commands::extensions::{
     get_extension_action, get_installed_extensions, install_extension_from_archive,
-    install_extension_from_url, load_unpacked_extension, open_extension_popup, remove_extension,
-    toggle_extension,
+    install_extension_from_url, load_unpacked_extension, open_extension_options,
+    open_extension_popup, remove_extension, toggle_extension,
 };
 use commands::feeds::{delete_feed, get_feed_entries, get_feeds, refresh_feed, save_feed};
 use commands::navigation::{
@@ -563,6 +563,15 @@ pub fn run() {
             database::preferences_repo::initialize_preferences_table(&conn)
                 .map_err(std::io::Error::other)?;
             state.load_protection_preferences(&conn);
+            // Restored tabs may show extension pages; their guard needs the list before they load.
+            if let Err(error) = extensions::pages::load(&conn) {
+                crate::error_log::report(
+                    crate::error_log::Level::Warning,
+                    "extensions",
+                    "The installed extensions could not be read at start-up",
+                    &error,
+                );
+            }
             if app_lock::ops::is_enabled(&conn).map_err(std::io::Error::other)? {
                 app.state::<app_lock::AppLockService>().set_locked(true);
             }
@@ -1112,6 +1121,7 @@ pub fn run() {
             install_extension_from_url,
             install_extension_from_archive,
             open_extension_popup,
+            open_extension_options,
             save_qr_code_png,
             toggle_web_app,
             report_frontend_error,

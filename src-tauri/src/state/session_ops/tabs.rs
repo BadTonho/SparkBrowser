@@ -5,11 +5,27 @@ use crate::state::{tab_checkpoint::TabCheckpoint, tab_model::TabInfo};
 use tauri::{AppHandle, Manager, State};
 
 pub fn popup_target_allowed(enabled: bool, url: &tauri::Url) -> bool {
-    enabled
+    let web = enabled
         && matches!(url.scheme(), "http" | "https")
         && url.host_str().is_some()
         && url.username().is_empty()
-        && url.password().is_none()
+        && url.password().is_none();
+    // Pages of installed extensions that are turned on open like web pages, as in Chrome.
+    web || (enabled && crate::extensions::pages::is_extension_page(url))
+}
+
+/// Opens a page of an installed extension (such as its options) as a new tab of `window_id`.
+pub async fn open_extension_page(
+    app: &AppHandle,
+    window_id: &str,
+    url: tauri::Url,
+) -> Result<(), String> {
+    if !crate::extensions::pages::is_extension_page(&url) {
+        return Err("Not a page of an extension that is turned on".into());
+    }
+    let state = app.state::<BrowserState>();
+    let _operation = state.session().operation().await;
+    create_tab_inner(app, &state, Some(url.to_string()), None, None, window_id).map(|_| ())
 }
 
 /// Opens a web page that an extension's own interface (its popup) asks for as a new tab of browser

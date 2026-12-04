@@ -43,6 +43,12 @@ export async function openNativeExtensionPopup(id: string, anchor: PopupAnchor):
   await invoke<void>("open_extension_popup", { id, anchor });
 }
 
+/** Opens the extension's options page as a new tab of this window. */
+export async function openNativeExtensionOptions(id: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("open_extension_options", { id });
+}
+
 export async function fetchExtensionAction(id: string): Promise<ExtensionAction | null> {
   if (!isTauriRuntime()) return null;
   return await invoke<ExtensionAction | null>("get_extension_action", { id });

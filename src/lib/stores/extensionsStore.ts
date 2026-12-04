@@ -8,7 +8,7 @@ import {
   toggleNativeExtension,
   removeNativeExtension,
 } from "../services/tauri-bridge";
-import { openNativeExtensionPopup, type PopupAnchor } from "../services/bridge/extensions";
+import { openNativeExtensionOptions, openNativeExtensionPopup, type PopupAnchor } from "../services/bridge/extensions";
 import { setOverlayVisibility } from "../services/bridge/overlays";
 
 export const installedExtensions = writable<ExtensionDetails[]>([]);
@@ -125,6 +125,18 @@ export async function toggleExtensionsModal(): Promise<void> {
     await closeExtensionsModal();
   } else {
     await openExtensionsModal();
+  }
+}
+
+/** Opens the extension's options page in a new tab, as Chrome does. */
+export async function openExtensionOptions(ext: ExtensionDetails): Promise<void> {
+  if (!ext.options_url) return;
+  try {
+    extensionsError.set(null);
+    await openNativeExtensionOptions(ext.id);
+    if (get(isExtensionsModalOpen)) await closeExtensionsModal();
+  } catch (e: any) {
+    extensionsError.set(e?.message ?? String(e));
   }
 }
 

@@ -110,3 +110,23 @@ pub async fn open_extension_popup(
     }
     result
 }
+
+/// Opens the options page of an extension as a new tab of the caller's window.
+#[tauri::command]
+pub async fn open_extension_options(
+    app: AppHandle,
+    webview: tauri::Webview,
+    id: String,
+) -> Result<(), String> {
+    let window_id = crate::commands::access::caller_window(&webview);
+    let result = crate::extensions::open_options(&app, &window_id, &id).await;
+    if let Err(error) = &result {
+        crate::error_log::report(
+            crate::error_log::Level::Warning,
+            "extensions",
+            &format!("The options of extension {id} could not open"),
+            error,
+        );
+    }
+    result
+}

@@ -2,6 +2,7 @@ pub mod crx;
 pub mod crx_verify;
 mod io;
 pub mod manifest;
+pub mod pages;
 pub mod popup;
 pub mod storage;
 pub mod types;
@@ -68,7 +69,7 @@ pub(crate) struct Desired {
 }
 
 pub(crate) fn desired(app: &AppHandle) -> Result<Desired, String> {
-    with_database(app, |conn| {
+    let desired = with_database(app, |conn| {
         Ok(Desired {
             installed: extensions_repo::get_all(conn)?
                 .into_iter()
@@ -80,7 +81,15 @@ pub(crate) fn desired(app: &AppHandle) -> Result<Desired, String> {
                 .collect(),
             retired: extensions_repo::retired_ids(conn)?,
         })
-    })
+    })?;
+    pages::remember(
+        desired
+            .installed
+            .iter()
+            .filter(|extension| extension.enabled)
+            .map(|extension| extension.id.clone()),
+    );
+    Ok(desired)
 }
 
 /// Applies the database to every open profile. Failures are logged by the platform with the
@@ -326,6 +335,21 @@ pub fn get_installed_extensions(app: &AppHandle) -> Result<Vec<ExtensionDetails>
         }
     }
     Ok(details)
+}
+
+/// Opens the options page of extension `id` as a new tab of browser window `window_id`.
+pub async fn open_options(app: &AppHandle, window_id: &str, id: &str) -> Result<(), String> {
+    ensure_supported()?;
+    let record =
+        with_database(app, |conn| extensions_repo::get(conn, id))?.ok_or("Extension not found")?;
+    if !record.enabled {
+        return Err("The extension is turned off".into());
+    }
+    let options = manifest::parse_manifest(&record.manifest_json)?
+        .options_page
+        .ok_or("This extension has no options page")?;
+    let url = popup::page_url(id, &options)?;
+    crate::state::session_ops::tabs::open_extension_page(app, window_id, url).await
 }
 
 /// Turns an extension on or off in every open profile.

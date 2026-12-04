@@ -304,6 +304,7 @@
     "allow-install-extension-from-url",
     "allow-install-extension-from-archive",
     "allow-open-extension-popup",
+    "allow-open-extension-options",
     "allow-save-qr-code-png",
     "allow-toggle-web-app",
     "allow-report-frontend-error",

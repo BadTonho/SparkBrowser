@@ -44,6 +44,8 @@ test('pop-ups accept only enabled web destinations and keep the PiP path separat
   const popups = read('src-tauri/src/window/site_popup/mod.rs');
   const pip = read('src-tauri/src/media/pip_window.rs');
   assert.match(tabs, /enabled\s*&&\s*matches!\(url\.scheme\(\), "http" \| "https"\)/);
+  // Extension pages are the only other destination, and only when pop-ups are allowed too.
+  assert.match(tabs, /web \|\| \(enabled && crate::extensions::pages::is_extension_page\(url\)\)/);
   // Windows and Linux handle new windows in site_popup, installed on every tab; other platforms use the builder.
   assert.match(windows, /#\[cfg\(any\(windows, target_os = "linux"\)\)\]\s*super::site_popup::install\(/);
   assert.match(windows, /#\[cfg\(not\(any\(windows, target_os = "linux"\)\)\)\][\s\S]*?on_new_window[\s\S]*?open_popup_url/);

@@ -308,6 +308,10 @@ pub(super) fn create_tab_webview(
             {
                 return true;
             }
+            // Pages of installed extensions that are turned on, such as their options.
+            if crate::extensions::pages::is_extension_page(nav_url) {
+                return true;
+            }
             if !matches!(nav_url.scheme(), "http" | "https")
                 || nav_url.host_str() == Some("tauri.localhost")
                 || nav_url.origin()
