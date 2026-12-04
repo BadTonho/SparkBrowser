@@ -9,7 +9,20 @@ use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Url, WindowBuilder,
 };
 
-pub(super) const LABEL: &str = "extension-popup";
+const LABEL_PREFIX: &str = "extension-popup-";
+/// Each popup gets its own window label: a popup closing (its window destroyed a moment later)
+/// must not collide with the next one being created.
+static CURRENT: crate::sync::Mutex<String> = crate::sync::Mutex::new(String::new());
+static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// The label of the popup that is open (or being opened), if any.
+pub(super) fn current_label() -> Option<String> {
+    CURRENT
+        .lock()
+        .ok()
+        .map(|label| label.clone())
+        .filter(|label| !label.is_empty())
+}
 /// Size used until the content is measured, in CSS pixels.
 const INITIAL: (f64, f64) = (360.0, 480.0);
 /// Chrome's limits for an action popup.
@@ -70,7 +83,7 @@ pub(super) fn clamp_size(width: f64, height: f64) -> Option<(f64, f64)> {
 
 /// Closes the popup that is open, if any.
 pub fn close(app: &AppHandle) {
-    if let Some(window) = app.get_window(LABEL) {
+    if let Some(window) = current_label().and_then(|label| app.get_window(&label)) {
         crate::error_log::ignored(window.destroy());
     }
 }
@@ -126,7 +139,14 @@ pub async fn open(
     let view_size = (view.width, view.height);
     let (left, top) = place(anchor, INITIAL, view_size);
 
-    let window = WindowBuilder::new(app, LABEL)
+    let label = format!(
+        "{LABEL_PREFIX}{}",
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    if let Ok(mut current) = CURRENT.lock() {
+        current.clone_from(&label);
+    }
+    let window = WindowBuilder::new(app, &label)
         .title(&name)
         .parent(&main)
         .map_err(|e| e.to_string())?
@@ -147,7 +167,7 @@ pub async fn open(
     let links_window = window_id.to_string();
     let new_window_app = app.clone();
     let new_window_target = window_id.to_string();
-    let builder = crate::window::create_webview_builder(LABEL, tauri::WebviewUrl::External(url))
+    let builder = crate::window::create_webview_builder(&label, tauri::WebviewUrl::External(url))
         .on_navigation(crate::isolate::navigation(move |target| {
             if stays_in_extension(&extension, target) {
                 return true;

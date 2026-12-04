@@ -222,6 +222,107 @@ pub fn parse_manifest(manifest_json: &str) -> Result<ExtensionManifest, String> 
     })
 }
 
+/// Chrome's `_locales` folders to read for an interface language, most specific last: the
+/// manifest's `default_locale`, then the language (`pt`), then the language and region (`pt_BR`).
+fn locale_folders(language: &str, default_locale: Option<&str>) -> Vec<String> {
+    let full = language.replace('-', "_");
+    let base = full.split('_').next().unwrap_or_default().to_string();
+    let mut folders: Vec<String> = default_locale.map(str::to_string).into_iter().collect();
+    for folder in [base, full] {
+        if !folder.is_empty() && !folders.contains(&folder) {
+            folders.push(folder);
+        }
+    }
+    folders
+}
+
+/// The messages of an extension for `language`, keyed by lower-case name (Chrome ignores case). A
+/// more specific locale overrides a more general one; a missing or broken file is skipped.
+pub fn load_messages(
+    dir: &Path,
+    language: &str,
+    default_locale: Option<&str>,
+) -> HashMap<String, String> {
+    let mut messages = HashMap::new();
+    for folder in locale_folders(language, default_locale) {
+        let path = dir.join("_locales").join(&folder).join("messages.json");
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Some(entries) = parse_json(&text).ok().and_then(|value| match value {
+            Value::Object(entries) => Some(entries),
+            _ => None,
+        }) else {
+            crate::error_log::report(
+                crate::error_log::Level::Info,
+                "extensions",
+                "An extension's messages.json could not be read",
+                &path.display().to_string(),
+            );
+            continue;
+        };
+        for (name, entry) in entries {
+            if let Some(message) = entry.get("message").and_then(Value::as_str) {
+                messages.insert(name.to_lowercase(), message.to_string());
+            }
+        }
+    }
+    messages
+}
+
+/// Replaces every `__MSG_name__` in `text` with its message. An unknown name stays as written.
+pub fn localize_text(text: &str, messages: &HashMap<String, String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("__MSG_") {
+        let after = &rest[start + 6..];
+        let Some(end) = after.find("__") else {
+            break;
+        };
+        let name = &after[..end];
+        out.push_str(&rest[..start]);
+        match messages.get(&name.to_lowercase()) {
+            Some(message) if !name.is_empty() => out.push_str(message),
+            _ => out.push_str(&rest[start..start + 6 + end + 2]),
+        }
+        rest = &after[end + 2..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Puts the name, description and action title of `manifest` in `language`, reading the
+/// extension's `_locales` in `dir` as Chrome does.
+pub fn localize(dir: &Path, manifest: &mut ExtensionManifest, manifest_json: &str, language: &str) {
+    let texts = [Some(&manifest.name), manifest.description.as_ref()]
+        .into_iter()
+        .chain([manifest
+            .action
+            .as_ref()
+            .and_then(|a| a.default_title.as_ref())]);
+    if !texts.flatten().any(|text| text.contains("__MSG_")) {
+        return;
+    }
+    let default_locale = parse_json(manifest_json).ok().and_then(|value| {
+        value
+            .get("default_locale")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    });
+    let messages = load_messages(dir, language, default_locale.as_deref());
+    manifest.name = localize_text(&manifest.name, &messages);
+    if let Some(description) = manifest.description.as_mut() {
+        *description = localize_text(description, &messages);
+    }
+    if let Some(title) = manifest
+        .action
+        .as_mut()
+        .and_then(|action| action.default_title.as_mut())
+    {
+        *title = localize_text(title, &messages);
+    }
+}
+
 pub fn read_manifest_from_directory(dir: &Path) -> Result<(ExtensionManifest, String), String> {
     let manifest_path = dir.join("manifest.json");
     if !manifest_path.exists() {
@@ -325,6 +426,47 @@ mod tests {
         assert_eq!(manifest.manifest_version, 3);
         assert_eq!(manifest.name, "Ad Blocker Lite");
         assert_eq!(manifest.host_permissions, vec!["*://*/*"]);
+    }
+
+    #[test]
+    fn names_are_localized_like_chrome() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |locale: &str, json: &str| {
+            let folder = dir.path().join("_locales").join(locale);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("messages.json"), json).unwrap();
+        };
+        write(
+            "en",
+            r#"{"appName":{"message":"Dark Reader"},"appDesc":{"message":"Dark mode"},"title":{"message":"Open"}}"#,
+        );
+        write("pt", r#"{"appDesc":{"message":"Modo escuro"}}"#);
+        write(
+            "pt_BR",
+            "\u{feff}{\"APPNAME\":{\"message\":\"Leitor Escuro\"}}",
+        );
+        let raw = r#"{"name":"__MSG_appName__","description":"__MSG_appDesc__ (beta) __MSG_unknown__","default_locale":"en","version":"1","action":{"default_title":"__MSG_title__"}}"#;
+
+        let mut manifest = parse_manifest(raw).unwrap();
+        localize(dir.path(), &mut manifest, raw, "pt-BR");
+        assert_eq!(
+            manifest.name, "Leitor Escuro",
+            "pt_BR wins, names ignore case"
+        );
+        assert_eq!(
+            manifest.description.as_deref(),
+            Some("Modo escuro (beta) __MSG_unknown__"),
+            "pt fills what pt_BR lacks; unknown names stay"
+        );
+        assert_eq!(
+            manifest.action.unwrap().default_title.as_deref(),
+            Some("Open"),
+            "default_locale fills the rest"
+        );
+
+        let mut english = parse_manifest(raw).unwrap();
+        localize(dir.path(), &mut english, raw, "en");
+        assert_eq!(english.name, "Dark Reader");
     }
 
     #[test]

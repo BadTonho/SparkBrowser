@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -23,7 +23,8 @@ function writeExtension(origin) {
     `fetch(${JSON.stringify(`${origin}/report/${name}`)}, { method: 'POST', mode: 'no-cors', body: JSON.stringify(${value}) });`;
   writeFileSync(join(folder, 'manifest.json'), JSON.stringify({
     manifest_version: 3,
-    name: 'Spark native test extension',
+    name: '__MSG_extName__',
+    default_locale: 'en',
     version: '1.0.0',
     key: der.toString('base64'),
     action: { default_popup: 'popup.html', default_title: 'Spark test' },
@@ -31,6 +32,10 @@ function writeExtension(origin) {
     background: { service_worker: 'background.js' },
     permissions: ['storage'],
   }));
+  for (const [locale, name] of [['en', 'Spark test extension'], ['pt_BR', 'Extensão de teste do Spark']]) {
+    mkdirSync(join(folder, '_locales', locale), { recursive: true });
+    writeFileSync(join(folder, '_locales', locale, 'messages.json'), JSON.stringify({ extName: { message: name } }));
+  }
   writeFileSync(join(folder, 'background.js'), 'chrome.runtime.onInstalled.addListener(() => {});');
   writeFileSync(join(folder, 'popup.html'), '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;width:300px;height:220px}</style></head><body><p>Popup</p><script src="popup.js"></script></body></html>');
   writeFileSync(join(folder, 'popup.js'), [
@@ -50,6 +55,8 @@ export async function checkExtensions({ invoke, until, fixture }) {
   try {
     const installed = await invoke('load_unpacked_extension', { path: folder });
     assert.equal(installed.id, id, 'the engine gives the extension the id of its manifest key');
+    assert.ok(['Spark test extension', 'Extensão de teste do Spark'].includes(installed.name),
+      `the name comes from _locales: ${installed.name}`);
     assert.equal(installed.popup_url, `chrome-extension://${id}/popup.html`);
     assert.equal(installed.options_url, `chrome-extension://${id}/options.html`);
 

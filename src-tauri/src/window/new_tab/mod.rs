@@ -174,6 +174,18 @@ pub fn invalidate(app: &AppHandle) {
         }
     }
 }
+/// The interface language (`en` or `pt-BR`) the shell last reported.
+pub fn interface_language(app: &AppHandle) -> String {
+    app.try_state::<NewTabService>()
+        .and_then(|service| {
+            service
+                .preferences
+                .lock()
+                .ok()
+                .map(|preferences| preferences.language.clone())
+        })
+        .unwrap_or_else(|| "en".into())
+}
 pub fn set_preferences(app: &AppHandle, engine: String, language: String) -> Result<(), String> {
     if !crate::search_engines::is_valid(&engine) || !["en", "pt-BR"].contains(&language.as_str()) {
         return Err("Invalid new tab preferences".into());

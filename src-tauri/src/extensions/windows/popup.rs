@@ -125,9 +125,14 @@ pub fn show_popup(
         let mut was_in_front = false;
         for tick in 0u32.. {
             tokio::time::sleep(POPUP_TICK).await;
-            let current = match app.get_window(super::super::popup::LABEL) {
-                Some(current) if current.label() == window.label() => current,
-                _ => return,
+            // A newer popup replaced this one, or this one was closed.
+            if super::super::popup::current_label().as_deref() != Some(window.label()) {
+                crate::error_log::ignored(window.destroy());
+                return;
+            }
+            let current = match app.get_window(window.label()) {
+                Some(current) => current,
+                None => return,
             };
             // Measure on every other tick: popups often grow after loading their data.
             if tick % 2 == 0 || !shown {

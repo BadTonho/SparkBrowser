@@ -225,11 +225,15 @@ async fn install_directory(
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
 
+    // The database keeps readable names (backups list them); the panel localizes again on display.
+    let language = interface_language(app);
+    let mut readable = manifest.clone();
+    manifest::localize(&installed_path, &mut readable, &manifest_raw, &language);
     let record = ExtensionRecord {
         id: extension_id.clone(),
-        name: manifest.name.clone(),
+        name: readable.name,
         version: manifest.version.clone(),
-        description: manifest.description.clone().unwrap_or_default(),
+        description: readable.description.unwrap_or_default(),
         path,
         enabled: true,
         manifest_json: manifest_raw,
@@ -241,7 +245,7 @@ async fn install_directory(
     // and retried when one of their tabs is created.
     crate::error_log::ignored(apply_everywhere(app).await);
 
-    to_extension_details(&installed_path, &record, &manifest)
+    to_extension_details(&installed_path, &record, &manifest, &language)
 }
 
 /// An earlier install of the same folder under another id (the engine id changes when the manifest
@@ -313,6 +317,7 @@ pub async fn install_from_archive(
 pub fn get_installed_extensions(app: &AppHandle) -> Result<Vec<ExtensionDetails>, String> {
     ensure_supported()?;
     let records = with_database(app, extensions_repo::get_all)?;
+    let language = interface_language(app);
 
     let mut details = Vec::new();
     for rec in records {
@@ -330,7 +335,7 @@ pub fn get_installed_extensions(app: &AppHandle) -> Result<Vec<ExtensionDetails>
             });
 
         let path = PathBuf::from(&rec.path);
-        if let Ok(item) = to_extension_details(&path, &rec, &manifest) {
+        if let Ok(item) = to_extension_details(&path, &rec, &manifest, &language) {
             details.push(item);
         }
     }
@@ -384,11 +389,20 @@ pub fn get_extension_action(app: &AppHandle, id: &str) -> Result<Option<Extensio
     Ok(manifest.action)
 }
 
+/// The interface language (`en` or `pt-BR`), in which extension names and descriptions are shown.
+fn interface_language(app: &AppHandle) -> String {
+    crate::window::new_tab::interface_language(app)
+}
+
 fn to_extension_details(
     dir: &Path,
     record: &ExtensionRecord,
     manifest: &ExtensionManifest,
+    language: &str,
 ) -> Result<ExtensionDetails, String> {
+    let mut manifest = manifest.clone();
+    manifest::localize(dir, &mut manifest, &record.manifest_json, language);
+    let manifest = &manifest;
     let icon_data_url = manifest::find_best_icon_url(dir, manifest);
 
     // Extension pages are addressed as `chrome-extension://<id>/<page>`, where the engine gives them
@@ -410,9 +424,9 @@ fn to_extension_details(
 
     Ok(ExtensionDetails {
         id: record.id.clone(),
-        name: record.name.clone(),
+        name: manifest.name.clone(),
         version: record.version.clone(),
-        description: record.description.clone(),
+        description: manifest.description.clone().unwrap_or_default(),
         path: record.path.clone(),
         enabled: record.enabled,
         installed_at: record.installed_at,
