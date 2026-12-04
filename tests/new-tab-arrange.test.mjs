@@ -215,7 +215,7 @@ test('a failure while starting never leaves the page covered', () => {
 test('the page has the controls, and every movable item exists', () => {
   const html = readFileSync('public/new-tab.html', 'utf8');
   const ids = [...readFileSync('public/new-tab/arrange.js', 'utf8').matchAll(/\{ id: '([^']+)'/g)].map(match => match[1]);
-  assert.equal(ids.length, 12);
+  assert.equal(ids.length, 13);
   for (const id of [...ids, 'arrange-layer', 'arrange-start', 'arrange-reset', 'arrange-done', 'arrange-cancel', 'arrange-restore']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }

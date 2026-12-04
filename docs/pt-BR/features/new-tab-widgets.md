@@ -4,7 +4,7 @@ Abra **Personalizar nova guia** no canto inferior direito. Por padrão o painel 
 
 O Spotify e o YouTube dividem a entrada **Música e vídeo** do menu de personalização, como uma lista vertical (Spotify, depois YouTube). Consulte [Widget do Spotify](spotify-widget.md) para configuração, controles e requisitos de plataforma, e [Widget do YouTube](youtube-widget.md) para o cartão do que está tocando nas suas abas do YouTube.
 
-Abra **Personalizar nova guia** no canto inferior direito para configurar **Clima**, **Gmail**, **Spotify**, **Plano de fundo**, **Relógio**, **Calendário** e **Timer e alarme**. O painel compacto abre acima do botão, com ícones SVG e um menu vertical de categorias. Seu tamanho responsivo permanece estável ao alternar entre categorias; configurações mais longas rolam dentro do painel. Ao selecionar uma categoria, as opções deslizam da esquerda para a direita; o botão de voltar inverte a transição. O movimento é reduzido quando solicitado pelo sistema operacional. As preferências são locais do dispositivo, compartilhadas entre workspaces e restauradas após reiniciar. O clima fica no canto superior esquerdo e o Gmail no superior direito; painéis estreitos os empilham acima da busca. O diálogo aceita Tab, Escape e clique externo, devolvendo o foco ao botão ao fechar. Rascunhos da busca e sites recentes são preservados durante as atualizações dos widgets.
+Abra **Personalizar nova guia** no canto inferior direito para configurar **Clima**, **Gmail**, **Spotify**, **Plano de fundo**, **Relógio**, **Calendário**, **Timer e alarme** e **Uso do PC**. O painel compacto abre acima do botão, com ícones SVG e um menu vertical de categorias. Seu tamanho responsivo permanece estável ao alternar entre categorias; configurações mais longas rolam dentro do painel. Ao selecionar uma categoria, as opções deslizam da esquerda para a direita; o botão de voltar inverte a transição. O movimento é reduzido quando solicitado pelo sistema operacional. As preferências são locais do dispositivo, compartilhadas entre workspaces e restauradas após reiniciar. O clima fica no canto superior esquerdo e o Gmail no superior direito; painéis estreitos os empilham acima da busca. O diálogo aceita Tab, Escape e clique externo, devolvendo o foco ao botão ao fechar. Rascunhos da busca e sites recentes são preservados durante as atualizações dos widgets.
 
 ## Clima
 
@@ -57,7 +57,7 @@ Você pode definir uma imagem ou vídeo em loop personalizado a partir do seu di
 
 **Organizar tela**, na barra de baixo do painel de personalização, tem **Mover itens** e **Restaurar padrão**. **Mover itens** fecha o painel e entra no modo de edição: cada item visível ganha uma alça tracejada, uma barra oferece **Restaurar padrão**, **Cancelar** (também `Esc`) e **Concluir**, e a página em si fica inerte, então nada abre nem toca sem querer.
 
-- **Itens**: a busca (com as sugestões), os cartões de atalho, o relógio grande (acima da busca e embaixo guardam cada um a própria posição), o cartão do relógio, Clima, Spotify, YouTube, Discord, Timer e alarme, Gmail e Calendário. Só o que está na tela pode ser movido; um item desligado guarda a posição para quando voltar.
+- **Itens**: a busca (com as sugestões), os cartões de atalho, o relógio grande (acima da busca e embaixo guardam cada um a própria posição), o cartão do relógio, Clima, Spotify, YouTube, Discord, Timer e alarme, Uso do PC, Gmail e Calendário. Só o que está na tela pode ser movido; um item desligado guarda a posição para quando voltar.
 - **O arrasto** é livre. Segurar **Shift** encaixa o item no centro horizontal ou vertical da janela, ou alinha suas bordas e seu centro com os dos outros itens, com linhas-guia. Os itens podem se sobrepor.
 - **Teclado**: `Tab` escolhe o item e as setas o movem 10 px (`Alt` + setas, 1 px).
 - **Armazenamento**: `localStorage` (`spark_layout_positions`), por dispositivo e sincronizado entre as novas guias abertas. Cada item guarda o centro horizontal e o topo como frações da janela, então acompanha o tamanho dela e continua dentro. Em janelas com até 720 px de largura vale o layout empilhado normal, sem apagar as posições salvas, e a movimentação fica desativada.
@@ -104,6 +104,20 @@ O widget offline **Timer e alarme** reúne três ferramentas em abas dentro de u
 - **Cronômetro**: Contagem de alta precisão (`MM:SS.cc`) com Iniciar/Pausar, registro de **Voltas** (parcial e total) e Reiniciar.
 - **Alarme**: Adicione alarmes locais com horário e rótulo opcional, ative/desative ou exclua. Alarmes disparados e timers concluídos exibem um banner de alerta no cartão e tocam um sinal sonoro suave via Web Audio quando **Tocar som de alerta** está ativado.
 - **Personalização**: Escolha a posição na coluna **Esquerda** ou **Direita** e ative ou desative o som de alerta. Estado e preferências sincronizam entre novas guias abertas via `localStorage`.
+
+## Uso do PC
+
+O widget **Uso do PC** mostra o quanto o computador inteiro está sendo usado. Ele vem desligado; ligue em **Personalizar nova guia → Uso do PC** e escolha a coluna **Esquerda** ou **Direita**.
+- **Processador** e **Placa de vídeo** são barras com a porcentagem. Embaixo da barra da placa de vídeo aparece a memória dela em uso e o total. Quando a placa de vídeo não pode ser lida, a barra mostra "—" e avisa.
+- **Memória** é um anel com a parte em uso no meio e a quantidade usada e o total embaixo.
+- **Disco** (leitura e gravação) e **Rede** (download e upload) são pequenos gráficos do último minuto, com a velocidade atual de cada linha. O gráfico do disco mostra também o espaço livre da unidade do sistema.
+
+A página pede uma nova leitura a cada 2 segundos, a cada 5 segundos no nível **Ultra desempenho**, e só enquanto a guia está visível e o widget ligado. Uma pergunta é respondida antes de a próxima ser enviada. Os gráficos recomeçam quando a guia volta a aparecer. Duas guias pedindo ao mesmo tempo dividem a mesma leitura.
+
+Os números vêm do Spark pela ponte autenticada dos widgets (`system_usage_read`, que não leva dados); nada é enviado para lugar nenhum. Código: `src-tauri/src/system_usage/` e `public/new-tab/system-usage.js`.
+- **Windows**: contadores de desempenho (processador, motores e memória da placa de vídeo, disco e rede), adicionados pelos nomes em inglês para funcionar no Windows em qualquer idioma; o nome e a memória total da placa de vídeo vêm do DXGI.
+- **Linux**: `/proc/stat`, `/proc/meminfo`, `/proc/diskstats`, `/proc/net/dev` e o espaço livre de `/`. Placas AMD são lidas em `/sys/class/drm`, placas NVIDIA pelo `nvidia-smi` (com limite de 1 segundo, tentado de novo após 60 segundos quando não existe). Outras placas aparecem como indisponíveis.
+- Uma parte que não pode ser lida é escrita uma vez no log de erros como Aviso, não a cada leitura.
 
 ## Dados e validação
 

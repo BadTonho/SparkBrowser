@@ -166,6 +166,18 @@ async fn perform(
             crate::media::visualizer::unsubscribe(app, &source.label);
             Ok(serde_json::json!({}))
         }
+        // The computer's usage for the PC usage widget. Reading the counters can take a moment (and runs
+        // `nvidia-smi` on Linux): not on this task.
+        "system_usage_read" => {
+            let value = tauri::async_runtime::spawn_blocking(crate::system_usage::read)
+                .await
+                .map_err(|_| "system_usage_failed")?
+                .map_err(|error| {
+                    crate::system_usage::warn_once("the computer's usage", &error);
+                    "system_usage_failed".to_owned()
+                })?;
+            Ok(serde_json::json!({ "system_usage": value }))
+        }
         // Reading the desktop wallpaper waits on files, COM and other programs: not on this task.
         "system_wallpaper_follow" => {
             let consumer = super::super::audio::Consumer {

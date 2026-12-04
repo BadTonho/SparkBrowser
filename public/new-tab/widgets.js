@@ -46,7 +46,7 @@
   });
   panel.addEventListener('close', () => gear.setAttribute('aria-expanded', 'false'));
 
-  const categories = ['weather', 'gmail', 'spotify', 'discord', 'wallpaper', 'clock', 'calendar', 'timer', 'shortcuts'];
+  const categories = ['weather', 'gmail', 'spotify', 'discord', 'wallpaper', 'clock', 'calendar', 'timer', 'sysusage', 'shortcuts'];
   let currentCategory = null;
 
   function showCategory(cat, direction = null) {
@@ -216,9 +216,13 @@
     const timerVisible = Boolean(timer && !timer.hidden);
     const timerOnLeft = timerVisible && leftHost && timer.parentNode === leftHost;
     const timerOnRight = timerVisible && (!leftHost || timer.parentNode !== leftHost);
-    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !discordOn && !calendarOnLeft && !timerOnLeft;
-    if (rightHost) rightHost.hidden = !gmailOn && !calendarOnRight && !timerOnRight;
-    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && !discordOn && (!clockCard || clockCard.hidden) && !calendarVisible && !timerVisible;
+    const sysusage = $('sysusage-widget');
+    const sysusageVisible = Boolean(sysusage && !sysusage.hidden);
+    const sysusageOnLeft = sysusageVisible && leftHost && sysusage.parentNode === leftHost;
+    const sysusageOnRight = sysusageVisible && (!leftHost || sysusage.parentNode !== leftHost);
+    if (leftHost) leftHost.hidden = !weatherOn && !spotifyOn && !youtubeOn && !discordOn && !calendarOnLeft && !timerOnLeft && !sysusageOnLeft;
+    if (rightHost) rightHost.hidden = !gmailOn && !calendarOnRight && !timerOnRight && !sysusageOnRight;
+    $('widgets').hidden = !weatherOn && !gmailOn && !spotifyOn && !youtubeOn && !discordOn && (!clockCard || clockCard.hidden) && !calendarVisible && !timerVisible && !sysusageVisible;
   }
   window.__sparkSyncWidgetsVisibility = syncWidgetsVisibility;
 
@@ -253,6 +257,9 @@
     showCategory(currentCategory);
   });
   window.addEventListener('spark-new-tab-widgets', event => {
+    // The PC usage widget asks every couple of seconds and draws its own answer (system-usage.js): the rest of the
+    // page only keeps the newer snapshot, without drawing everything again or showing its errors here.
+    if (event.detail?.operation === 'system_usage_read') { if (!event.detail.action_error) snapshot = event.detail; return; }
     snapshot = event.detail;
     if (snapshot.action_error || snapshot.settings_error) {
       $('settings-status').textContent = errorText(snapshot.action_error ?? snapshot.settings_error, snapshot.operation);

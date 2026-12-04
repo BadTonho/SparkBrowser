@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="/new-tab/clock.css">
   <link rel="stylesheet" href="/new-tab/calendar.css">
   <link rel="stylesheet" href="/new-tab/timer.css">
+<link rel="stylesheet" href="/new-tab/system-usage.css">
   <link rel="stylesheet" href="/new-tab/choice-picker.css">
   <link rel="stylesheet" href="/new-tab/clock-settings.css">
   <link rel="stylesheet" href="/new-tab/shortcuts.css">
@@ -51,6 +52,7 @@
   <script src="/new-tab/clock.js" defer></script>
   <script src="/new-tab/calendar.js" defer></script>
   <script src="/new-tab/timer.js" defer></script>
+<script src="/new-tab/system-usage.js" defer></script>
   <script src="/new-tab/choice-picker.js" defer></script>
   <script src="/new-tab/arrange.js" defer></script>
   <link rel="stylesheet" href="/new-tab/scrollbars.css">
@@ -223,6 +225,39 @@
         </div>
         <ul id="alarm-list" class="alarm-list"></ul>
         <p id="alarm-empty" class="alarm-empty" data-label="timerNoAlarms"></p>
+      </div>
+    </section>
+    <section id="sysusage-widget" class="widget" aria-labelledby="sysusage-heading" hidden>
+      <div class="widget-heading"><h2 id="sysusage-heading" data-label="sysusage"></h2></div>
+      <p id="sysusage-message" class="sysusage-message" hidden></p>
+      <div class="sysusage-top">
+        <div class="sysusage-bars">
+          <div class="sysusage-bar-row">
+            <div class="sysusage-row-head"><span data-label="sysusageCpu"></span><strong id="sysusage-cpu-value">—</strong></div>
+            <div class="sysusage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="sysusage-cpu-bar"><span id="sysusage-cpu-fill"></span></div>
+          </div>
+          <div class="sysusage-bar-row">
+            <div class="sysusage-row-head"><span data-label="sysusageGpu"></span><strong id="sysusage-gpu-value">—</strong></div>
+            <div class="sysusage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="sysusage-gpu-bar"><span id="sysusage-gpu-fill"></span></div>
+            <small id="sysusage-gpu-note" class="sysusage-note"></small>
+          </div>
+        </div>
+        <div class="sysusage-ring" id="sysusage-memory">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="sysusage-ring-track" cx="32" cy="32" r="27"/><circle id="sysusage-memory-arc" class="sysusage-ring-arc" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="0 100"/></svg>
+          <strong id="sysusage-memory-value">—</strong>
+          <span data-label="sysusageMemory"></span>
+          <small id="sysusage-memory-note"></small>
+        </div>
+      </div>
+      <div class="sysusage-graph" id="sysusage-disk">
+        <div class="sysusage-row-head"><span data-label="sysusageDisk"></span><small id="sysusage-disk-note"></small></div>
+        <svg class="sysusage-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline id="sysusage-disk-read-line" class="sysusage-line-a" points=""/><polyline id="sysusage-disk-write-line" class="sysusage-line-b" points=""/></svg>
+        <div class="sysusage-legend"><span class="sysusage-key-a"><span data-label="sysusageDiskRead"></span> <strong id="sysusage-disk-read">—</strong></span><span class="sysusage-key-b"><span data-label="sysusageDiskWrite"></span> <strong id="sysusage-disk-write">—</strong></span></div>
+      </div>
+      <div class="sysusage-graph" id="sysusage-net">
+        <div class="sysusage-row-head"><span data-label="sysusageNet"></span><small id="sysusage-net-note"></small></div>
+        <svg class="sysusage-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline id="sysusage-net-down-line" class="sysusage-line-a" points=""/><polyline id="sysusage-net-up-line" class="sysusage-line-b" points=""/></svg>
+        <div class="sysusage-legend"><span class="sysusage-key-a"><span data-label="sysusageNetDown"></span> <strong id="sysusage-net-down">—</strong></span><span class="sysusage-key-b"><span data-label="sysusageNetUp"></span> <strong id="sysusage-net-up">—</strong></span></div>
       </div>
     </section>
     </div>
@@ -421,6 +456,11 @@
         <button id="menu-item-timer" type="button" class="settings-menu-item" data-category="timer" role="menuitem">
           <span class="menu-item-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M12 2v3"/></svg></span>
           <span class="menu-item-label" data-label="timer"></span>
+          <span class="menu-item-chevron" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+        <button id="menu-item-sysusage" type="button" class="settings-menu-item" data-category="sysusage" role="menuitem">
+          <span class="menu-item-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/></svg></span>
+          <span class="menu-item-label" data-label="sysusage"></span>
           <span class="menu-item-chevron" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
         </button>
         <button id="menu-item-shortcuts" type="button" class="settings-menu-item" data-category="shortcuts" role="menuitem">
@@ -754,6 +794,16 @@
           <option value="right" data-label="calendarPositionRight"></option>
         </select>
         <label class="toggle"><span data-label="timerSound"></span><input id="timer-sound" type="checkbox"></label>
+      </div>
+    </section>
+    <section id="sysusage-section" class="settings-view" aria-labelledby="settings-heading" hidden>
+      <label class="toggle"><span data-label="showSysusage"></span><input id="sysusage-enabled" type="checkbox"></label>
+      <div id="sysusage-options" hidden>
+        <label for="sysusage-position" data-label="sysusagePosition"></label>
+        <select id="sysusage-position" data-choice="segmented">
+          <option value="left" data-label="calendarPositionLeft"></option>
+          <option value="right" data-label="calendarPositionRight"></option>
+        </select>
       </div>
     </section>
     </div>

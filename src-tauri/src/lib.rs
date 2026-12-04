@@ -95,6 +95,7 @@ pub mod recovery;
 pub mod resources;
 pub mod search_engines;
 pub mod security;
+pub mod system_usage;
 pub mod session_start;
 pub mod shutdown;
 pub mod site_permissions;

@@ -73,7 +73,8 @@ fn widget(operation: &str, data: &str) -> bool {
         | "wallpaper_editor"
         | "system_wallpaper_follow"
         | "system_wallpaper_unfollow"
-        | "wallpaper_engine_list" => serde_json::from_str::<Empty>(data).is_ok(),
+        | "wallpaper_engine_list"
+        | "system_usage_read" => serde_json::from_str::<Empty>(data).is_ok(),
         "wallpaper_engine_select" => serde_json::from_str::<WallpaperItem>(data)
             .is_ok_and(|value| super::system_wallpaper::valid_id(&value.id)),
         "discord_item" => serde_json::from_str::<DiscordItem>(data)
@@ -156,6 +157,12 @@ mod tests {
             assert!(!widget(op, r#"{"script":"alert(1)"}"#), "{op}");
         }
         assert!(!widget("youtube_eval", "{}"));
+    }
+    #[test]
+    fn the_pc_usage_reading_carries_no_data() {
+        assert!(widget("system_usage_read", "{}"));
+        assert!(!widget("system_usage_read", r#"{"path":"C:\\"}"#));
+        assert!(!widget("system_usage_read", "null"));
     }
     #[test]
     fn youtube_seek_needs_a_bounded_number_of_seconds() {

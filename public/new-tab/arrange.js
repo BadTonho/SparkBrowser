@@ -19,6 +19,7 @@
     { id: 'youtube-widget', brand: 'YouTube' },
     { id: 'discord-widget', brand: 'Discord' },
     { id: 'timer-widget', name: 'timer' },
+    { id: 'sysusage-widget', name: 'sysusage' },
     { id: 'gmail-widget', brand: 'Gmail' },
     { id: 'calendar-widget', name: 'calendar' },
   ];

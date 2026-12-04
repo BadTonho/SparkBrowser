@@ -1,0 +1,48 @@
+/* PC usage widget (system-usage.js). It is a .widget, so the Matte, Glass, Liquid glass and Ice styles apply.
+   Processor and video card are bars, memory a ring, disk and network small graphs of the last minute. */
+#sysusage-widget { display:flex; flex-direction:column; gap:12px; }
+#sysusage-widget[hidden] { display:none; }
+
+.sysusage-message { margin:0; color:#fca5a5; font-size:12px; }
+.sysusage-message[hidden] { display:none; }
+
+.sysusage-top { display:grid; grid-template-columns:minmax(0, 1fr) 96px; gap:14px; align-items:center; }
+.sysusage-bars { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.sysusage-bar-row { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.sysusage-row-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0; font-size:12px; color:#d4d4d8; }
+.sysusage-row-head strong { color:#fff; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+.sysusage-row-head small { overflow:hidden; color:#a3a3a3; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.sysusage-bar { height:8px; overflow:hidden; border-radius:99px; background:rgba(255, 255, 255, 0.1); }
+.sysusage-bar > span { display:block; width:0; height:100%; border-radius:inherit; background:var(--nt-accent, #e5e5e5); transition:width 400ms ease; }
+.sysusage-note { overflow:hidden; color:#a3a3a3; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+
+.sysusage-ring { position:relative; display:grid; justify-items:center; gap:1px; text-align:center; }
+.sysusage-ring svg { width:80px; height:80px; transform:rotate(-90deg); }
+.sysusage-ring circle { fill:none; stroke-width:6; }
+.sysusage-ring-track { stroke:rgba(255, 255, 255, 0.1); }
+.sysusage-ring-arc { stroke:var(--nt-accent, #e5e5e5); stroke-linecap:round; transition:stroke-dasharray 400ms ease; }
+.sysusage-ring > strong { position:absolute; top:28px; left:0; right:0; color:#fff; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.sysusage-ring > span { color:#d4d4d8; font-size:12px; }
+.sysusage-ring > small { color:#a3a3a3; font-size:10.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+.sysusage-graph { display:flex; flex-direction:column; gap:5px; padding-top:10px; border-top:1px solid rgba(255, 255, 255, 0.08); }
+.sysusage-spark { display:block; width:100%; height:34px; overflow:visible; }
+.sysusage-spark polyline { fill:none; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.sysusage-line-a { stroke:var(--nt-accent, #e5e5e5); }
+.sysusage-line-b { stroke:#a78bfa; }
+.sysusage-legend { display:flex; justify-content:space-between; gap:8px; color:#a3a3a3; font-size:11px; }
+.sysusage-legend strong { color:#e5e5e5; font-weight:650; font-variant-numeric:tabular-nums; }
+.sysusage-legend > span::before { content:""; display:inline-block; width:8px; height:8px; margin-right:5px; border-radius:2px; vertical-align:-1px; }
+.sysusage-key-a::before { background:var(--nt-accent, #e5e5e5); }
+.sysusage-key-b::before { background:#a78bfa; }
+
+html[data-theme="light"] .sysusage-row-head, html[data-theme="light"] .sysusage-ring > span { color:#3f3f46; }
+html[data-theme="light"] .sysusage-row-head strong, html[data-theme="light"] .sysusage-ring > strong, html[data-theme="light"] .sysusage-legend strong { color:#09090b; }
+html[data-theme="light"] :is(.sysusage-row-head small, .sysusage-note, .sysusage-ring > small, .sysusage-legend) { color:#52525b; }
+html[data-theme="light"] .sysusage-bar, html[data-theme="light"] .sysusage-ring-track { background:rgba(0, 0, 0, 0.1); stroke:rgba(0, 0, 0, 0.1); }
+html[data-theme="light"] .sysusage-graph { border-top-color:rgba(0, 0, 0, 0.1); }
+html[data-theme="light"] .sysusage-line-b { stroke:#7c3aed; }
+html[data-theme="light"] .sysusage-key-b::before { background:#7c3aed; }
+html[data-theme="light"] .sysusage-message { color:#b91c1c; }
+
+@media (prefers-reduced-motion: reduce) { .sysusage-bar > span, .sysusage-ring-arc { transition:none; } }
