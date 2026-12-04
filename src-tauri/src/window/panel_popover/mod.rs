@@ -101,6 +101,8 @@ impl Panel for Tools {
     const HOST: &'static str = "tools-popover";
     const SETTER: &'static str = "__sparkSetToolsPopover";
     const EVENT: &'static str = "tools-popover-action";
+    // A layer of its own cannot blur the page behind it, so Glass draws a blurred capture of the page instead.
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetToolsBackdrop");
 }
 impl Panel for Downloads {
     const LABEL: &'static str = "downloads-popover-webview";

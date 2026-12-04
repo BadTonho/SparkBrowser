@@ -26,6 +26,7 @@
 - A tab on an extension page now shows the extension page's address, instead of the address of the page before it, and reopens on it after a restart.
 - Replacing an installed extension (an update or installing it again) no longer risks leaving it broken: the new files are put in place only once they are complete, and the old copy comes back if the swap fails.
 - Closing the browser no longer asks about page downloads left over from an earlier session. They had already stopped, so nothing was lost, but they kept the close confirmation coming back even with **Don't ask again** turned on.
+- The **Tools** panel is readable in Glass and Liquid Glass: the page behind it is now blurred, as in the Downloads panel, instead of its text showing through sharp. Fields, buttons and cards in the panel also stand out more from the glass.
 
 - The error notification card now appears over the page, in the bottom-right corner. Before, the page was drawn on top of it, so errors could go unnoticed.
 - Errors raised while Spark was still opening, such as the notice that it did not close normally, are no longer lost.

@@ -13,6 +13,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Autofill | 🟡 0.1.9 | ⬜ | `autofill` | `6ff76d5` |
 | Page function buttons below the search bar in the vertical sidebar | ⬜ | ⬜ | — | — |
 | Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
+| Tools panel blurred page backdrop and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
 | Open file, open file location and copy link buttons in the Downloads list | ⬜ | ⬜ | — | — |
 | Embedded executable icons and expanded file previews in Downloads | 🟡 0.1.9 | ⬜ | `downloads-list`, Rust visual tests | `beb7557` + working tree |
 | Download security levels for risky file types | 🟡 0.1.9 | ⬜ | `download-security`, Rust download tests, Edge visual check | `ba777c1` + working tree |

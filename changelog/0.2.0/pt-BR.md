@@ -26,6 +26,7 @@
 - Uma aba numa página de extensão agora mostra o endereço da página da extensão, em vez do endereço da página anterior, e reabre nela depois de reiniciar.
 - Substituir uma extensão instalada (numa atualização ou ao instalar de novo) não corre mais o risco de deixá-la quebrada: os arquivos novos só entram no lugar quando estão completos, e a cópia antiga volta se a troca falhar.
 - Fechar o navegador não pergunta mais sobre downloads de páginas que sobraram de uma sessão anterior. Eles já tinham parado, então nada era perdido, mas faziam a confirmação ao fechar voltar mesmo com **Não perguntar de novo** ativado.
+- O painel **Ferramentas** agora é legível em Vidro e Vidro Líquido: a página atrás dele fica desfocada, como no painel de Downloads, em vez de o texto dela aparecer nítido por trás. Campos, botões e cartões do painel também se destacam mais do vidro.
 
 - O cartão de aviso de erro agora aparece por cima da página, no canto inferior direito. Antes a página era desenhada sobre ele, e os erros podiam passar despercebidos.
 - Erros ocorridos enquanto o Spark ainda abria, como o aviso de que ele não fechou normalmente, não se perdem mais.

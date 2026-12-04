@@ -1,5 +1,10 @@
 .tools-dismiss { position: fixed; inset: 0; z-index: 700; background: transparent; }
 .tools-surface { position: absolute; max-height: min(640px, calc(100vh - 16px)); }
+/* Glass: the panel is a layer of its own above the page, where backdrop-filter cannot reach the page. A blurred
+   capture of the page is drawn under it instead, so the page's text never shows through sharp. */
+.tools-backdrop { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: var(--settings-quick-backdrop-base, #18181b); pointer-events: none; }
+.tools-backdrop img { position: absolute; filter: var(--modal-surface-filter); }
+.tools-with-backdrop .tools-panel { position: relative; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .tools-controller { position: fixed; left: -10000px; top: 0; width: 640px; height: 640px; visibility: hidden; pointer-events: none; }
 .tools-controller .tools-surface { position: static; width: 640px !important; max-height: 640px !important; }
 .tools-panel { width: 100%; max-height: inherit; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 16px; gap: 14px; background: var(--modal-surface-bg); backdrop-filter: var(--modal-surface-filter); -webkit-backdrop-filter: var(--modal-surface-filter); color: var(--text-primary, #f5f5f5); border: var(--modal-surface-border); border-radius: 12px; box-shadow: var(--modal-surface-shadow); text-shadow: var(--modal-text-shadow, none); font-size: 12px; line-height: 1.5; }
@@ -13,18 +18,18 @@
 .tools-panel .tools-tabs button[aria-selected=true] { color: var(--text-primary); background: color-mix(in srgb, var(--accent-primary) 14%, transparent); border-color: color-mix(in srgb, var(--accent-primary) 24%, transparent); }
 .tools-panel .tools-content { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 1px 2px 2px; overscroll-behavior: contain; }
 .tools-panel p, .tools-panel span { color: var(--text-secondary, #a3a3a3); overflow-wrap: anywhere; }
-.tools-panel input, .tools-panel textarea, .tools-panel select { min-width: 0; padding: 8px 10px; color: inherit; background: #ffffff06; border: 1px solid var(--border-subtle); border-radius: 7px; font: inherit; }
+.tools-panel input, .tools-panel textarea, .tools-panel select { min-width: 0; padding: 8px 10px; color: inherit; background: var(--settings-row-bg, #ffffff06); border: 1px solid var(--settings-row-border, var(--border-subtle)); border-radius: 7px; font: inherit; }
 .tools-panel input:not([type=checkbox]) { flex: 1; min-height: 34px; }
 .tools-panel input[type=checkbox] { flex: none; accent-color: var(--accent-primary); }
 .tools-panel select { max-width: 100%; }
 .tools-panel textarea { min-height: 130px; resize: vertical; user-select: text; }
 .tools-panel input::placeholder, .tools-panel textarea::placeholder { color: var(--text-muted); }
-.tools-panel button { padding: 7px 10px; min-height: 32px; color: inherit; background: #ffffff08; border: 1px solid var(--border-subtle); border-radius: 7px; cursor: pointer; font: inherit; transition: background .15s, border-color .15s; }
+.tools-panel button { padding: 7px 10px; min-height: 32px; color: inherit; background: var(--settings-row-bg, #ffffff08); border: 1px solid var(--settings-row-border, var(--border-subtle)); border-radius: 7px; cursor: pointer; font: inherit; transition: background .15s, border-color .15s; }
 .tools-panel button:hover:not(:disabled) { background: var(--bg-glass-hover); border-color: color-mix(in srgb, var(--accent-primary) 28%, transparent); }
 .tools-panel button:disabled { opacity: .45; cursor: default; }
 .tools-panel .tools-close { display: grid; place-items: center; padding: 5px; min-height: 28px; width: 28px; color: var(--text-secondary); border-color: transparent; background: transparent; }
 .tools-panel .tools-close svg { pointer-events: none; }
-.tools-panel .tool-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #ffffff03; border: 1px solid var(--border-subtle); border-radius: 9px; }
+.tools-panel .tool-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--settings-row-bg, #ffffff03); border: 1px solid var(--settings-row-border, var(--border-subtle)); border-radius: 9px; }
 .tools-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
 .tools-panel :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .tools-panel label { display: flex; align-items: center; gap: 6px; }
