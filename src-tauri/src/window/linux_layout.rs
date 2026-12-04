@@ -183,6 +183,8 @@ pub fn raise_passive(app: &AppHandle, label: &str) -> Result<(), String> {
                 if widget.parent().as_ref() == Some(overlay.upcast_ref()) {
                     overlay.reorder_overlay(&widget, -1);
                     overlay.set_overlay_pass_through(&widget, true);
+                    // The web view has its own surface: give it no area that takes the pointer.
+                    widget.input_shape_combine_region(Some(&gtk::cairo::Region::create()));
                     raise_veil(&overlay);
                 }
             }

@@ -2,7 +2,6 @@ use crate::isolate::PlatformAccess as _;
 pub mod browser_windows;
 #[cfg(any(windows, target_os = "linux"))]
 mod caret_browsing;
-mod click_through;
 pub(crate) mod content_bridge;
 mod content_focus;
 mod content_lifecycle;

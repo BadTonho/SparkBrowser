@@ -137,7 +137,11 @@ fn create(app: &AppHandle, main: &tauri::Window, window_id: &str) -> Result<taur
             Some(view) => crate::security::harden(app, &view, true),
             None => Err("Tab preview WebView not found".into()),
         })
-        .and_then(|()| crate::window::click_through::enable(&window));
+        .and_then(|()| {
+            window
+                .set_ignore_cursor_events(true)
+                .map_err(|e| e.to_string())
+        });
     if let Err(error) = built {
         crate::error_log::ignored(window.destroy());
         return Err(error);

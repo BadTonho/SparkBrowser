@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 mod geometry;
+// A separate window would take the focus on Wayland and cancel the drag.
+#[cfg_attr(target_os = "linux", path = "tab_drag_preview/surface_linux.rs")]
 mod surface;
 pub use surface::hide as hide_surface;
 

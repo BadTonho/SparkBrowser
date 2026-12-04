@@ -36,6 +36,7 @@
 - Errors raised while Spark was still opening, such as the notice that it did not close normally, are no longer lost.
 - On Linux, a slow start is no longer mistaken for a frozen interface, which logged a false warning and could reload an interface that was working.
 - On Linux, opening Spark no longer logs a warning about extensions, and the Extensions panel explains that they are not available yet, with the install controls disabled, instead of showing an error.
+- On Linux with Wayland, dragging a tab now works: the split preview no longer takes the focus and cancels the drag.
 - On Linux, Spark no longer closes by itself when the pointer rests on a tab, such as on the way to closing it, or when a tab is dragged to split the view.
 - On Linux with Wayland, the tab preview card now appears next to its tab instead of in the middle of the screen.
 - The tab preview card no longer has a box-like edge around it, caused by its shadow being cut off.

@@ -24,10 +24,12 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Backup v8: extensions metadata and Chrome Web Store reinstall on restore | ⬜ | ⬜ | — | — |
 | Backup v8: encrypted password vault (opt-in export, merge and replace) | ⬜ | ⬜ | — | — |
 | Tab hover preview card following active theme and Liquid Glass style | ⬜ | ⬜ | — | — |
-| Linux: hover card next to its tab, and card and drag preview without closing Spark | ➖ | 🟡 0.2.0 | `click-through.test.mjs` | Linux: working tree on `f63ddfa9` |
+| Linux: hover card next to its tab, and card and drag preview without closing Spark | ➖ | 🟡 0.2.0 | `tab-preview-surfaces.test.mjs` | Linux: working tree on `f63ddfa9` |
 
 - **Background tab docking on Windows** passed on 2026-12-02 for 0.1.9 in development, in the working tree on `51d15cc`, on Windows 11 build 26300 with WebView2 158.0.4370.45. The isolated `fast` build let the user drag a background tab onto its own pane and verified that the previous page stayed in the same group and the split ratio was preserved. The JavaScript regression also passed. Native Linux verification is pending.
 
 - **Split tab lists on Windows** passed on 2026-12-02 for 0.1.9 in development, in the working tree on `a8a2305`, on Windows 11 build 26300 with WebView2 158.0.4370.45. The isolated `fast` build passed `split-tab-groups` at multiple widths and ratios. The `downloads-popover` regression reproduced the resize-observer error at 780 × 620 on the prior build and passed on the corrected build, with both panes visible after restore. Native Linux verification is pending.
 
 - **Tab hover card on Linux:** 2026-12-04, 0.2.0 in development, working tree on `f63ddfa9`, Fedora 45, GNOME on Wayland, WebKitGTK 2.54.3, manual test of a `debug` build by the user. The card was seen under its tab instead of in the middle of the screen; after the shadow fix the user reported that it worked. Closing tabs and the split drag preview were not reported item by item, and vertical tabs, X11 and other desktops were not tested. The card placement and shadow were not tested on Windows.
+
+- **Split by dragging a tab on Linux:** 2026-12-04, 0.2.0 in development, working tree on `b609d823`, Fedora 45, GNOME on Wayland, manual test of a `debug` build by the user: after the preview moved inside the browser window, dragging a tab created the split. Reordering, cancelling with Escape and the hover card after this change were not reported.
