@@ -62,7 +62,34 @@ export async function checkExtensions({ invoke, until, fixture }) {
       return Math.abs(width - 300) <= 2 && Math.abs(height - 220) <= 2;
     }, 'the popup is sized to its content');
 
+    // Turning it off and on again reaches every open profile.
+    const popupReady = async (what) => {
+      fixture.reports.delete('extension-popup');
+      await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } });
+      await until(() => fixture.reports.get('extension-popup')?.ready === `${id}:1`, what);
+    };
+    await invoke('toggle_extension', { id, enabled: false });
+    await assert.rejects(invoke('open_extension_popup', { id, anchor: { x: 0, y: 0, width: 1, height: 1 } }));
+    await invoke('toggle_extension', { id, enabled: true });
+    await popupReady('the popup works again after turning the extension back on');
+
+    // An account container is another WebView2 profile: its first tab brings the extension there,
+    // and the popup opens in that profile.
+    const container = (await invoke('create_account_container', { name: 'Extension profile' }))
+      .find(item => item.name === 'Extension profile');
+    await invoke('set_workspace_isolation', { enabled: true });
+    await invoke('create_container_tab', { id: container.id });
+    await popupReady('the popup works in the profile of an account container tab');
+    await invoke('toggle_extension', { id, enabled: false });
+    await invoke('toggle_extension', { id, enabled: true });
+    await popupReady('turning it off and on again also reaches the container profile');
+
     await invoke('remove_extension', { id });
+    await assert.rejects(invoke('open_extension_popup', { id, anchor: { x: 0, y: 0, width: 1, height: 1 } }));
+    const warnings = (await invoke('get_recent_errors')).entries
+      // The popups refused on purpose above are expected.
+      .filter(entry => entry.level !== 'INFO' && /extension/i.test(entry.text) && !/popup of extension .* could not open/.test(entry.text));
+    assert.deepEqual(warnings, [], 'no extension step failed in any profile');
   } catch (error) {
     error.message += `\nRecent errors:\n${await recentErrors().catch(e => String(e))}`;
     throw error;

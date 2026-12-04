@@ -43,6 +43,52 @@ pub(crate) fn with_database<T>(
     op(db.as_ref().ok_or("Database is not ready")?)
 }
 
+/// Serializes changes to extensions: an install, a toggle or a removal and the sync of a new tab's
+/// profile never run at the same time, so a sync cannot remove an extension that is being installed.
+/// It is an async lock: waiting for it never blocks the interface thread.
+pub(crate) async fn operation_lock() -> tokio::sync::MutexGuard<'static, ()> {
+    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    LOCK.lock().await
+}
+
+/// One installed extension, as every profile must hold it.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) struct Wanted {
+    pub id: String,
+    pub path: String,
+    pub enabled: bool,
+}
+
+/// What every profile must hold, from the database: the installed extensions, and the ids Spark
+/// retired, which are the only ones a profile may lose.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) struct Desired {
+    pub installed: Vec<Wanted>,
+    pub retired: Vec<String>,
+}
+
+pub(crate) fn desired(app: &AppHandle) -> Result<Desired, String> {
+    with_database(app, |conn| {
+        Ok(Desired {
+            installed: extensions_repo::get_all(conn)?
+                .into_iter()
+                .map(|record| Wanted {
+                    id: record.id,
+                    path: record.path,
+                    enabled: record.enabled,
+                })
+                .collect(),
+            retired: extensions_repo::retired_ids(conn)?,
+        })
+    })
+}
+
+/// Applies the database to every open profile. Failures are logged by the platform with the
+/// profile and the step; the first one is returned.
+async fn apply_everywhere(app: &AppHandle) -> Result<(), String> {
+    platform::reconcile_all(app, &desired(app)?).await
+}
+
 /// Where an extension being installed comes from, which decides the name of its managed folder.
 #[derive(Clone, Copy)]
 enum Origin {
@@ -95,9 +141,11 @@ pub async fn load_unpacked_extension(
     app: &AppHandle,
     source_dir: &Path,
 ) -> Result<ExtensionDetails, String> {
+    let _operation = operation_lock().await;
     install_directory(app, source_dir, Origin::Folder).await
 }
 
+/// Installs a folder; the caller holds `operation_lock`.
 async fn install_directory(
     app: &AppHandle,
     source_dir: &Path,
@@ -161,7 +209,7 @@ async fn install_directory(
     }
 
     let path = installed_path.to_string_lossy().to_string();
-    forget_replaced_ids(app, &path, &extension_id).await?;
+    forget_replaced_ids(app, &path, &extension_id)?;
 
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -180,30 +228,25 @@ async fn install_directory(
     };
 
     with_database(app, |conn| extensions_repo::save(conn, &record))?;
+    // The other open profiles get it too (and lose an earlier id of it); a failure there is logged
+    // and retried when one of their tabs is created.
+    crate::error_log::ignored(apply_everywhere(app).await);
 
     to_extension_details(&installed_path, &record, &manifest)
 }
 
 /// An earlier install of the same folder under another id (the engine id changes when the manifest
-/// gains a `key`) is taken out of the engine and the database, so it is not listed twice.
-async fn forget_replaced_ids(app: &AppHandle, path: &str, keep_id: &str) -> Result<(), String> {
-    let replaced: Vec<String> = with_database(app, extensions_repo::get_all)?
-        .into_iter()
-        .filter(|record| record.path == path && record.id != keep_id)
-        .map(|record| record.id)
-        .collect();
-    for id in replaced {
-        if let Err(error) = platform::remove_browser_extension(app, id.clone()).await {
-            crate::error_log::report(
-                crate::error_log::Level::Warning,
-                "extensions",
-                "An extension's earlier id could not be removed from the engine",
-                &format!("{id}: {error}"),
-            );
+/// gains a `key`) leaves the database, so it is not listed twice; syncing the profiles then removes
+/// it from the engine.
+fn forget_replaced_ids(app: &AppHandle, path: &str, keep_id: &str) -> Result<(), String> {
+    with_database(app, |conn| {
+        for record in extensions_repo::get_all(conn)? {
+            if record.path == path && record.id != keep_id {
+                extensions_repo::delete(conn, &record.id)?;
+            }
         }
-        with_database(app, |conn| extensions_repo::delete(conn, &id))?;
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 /// Downloads and installs an extension directly from a Chrome Web Store URL or ID.
@@ -217,6 +260,7 @@ pub async fn install_from_webstore(
 
     let download_id = id.clone();
     let bytes = io::run(move || crx::download_webstore_crx(&download_id)).await?;
+    let _operation = operation_lock().await;
 
     // Extract directly into the permanent extension directory: app_data_dir/extensions/<id>
     let worker_app = app.clone();
@@ -252,6 +296,7 @@ pub async fn install_from_archive(
     })
     .await?;
 
+    let _operation = operation_lock().await;
     install_directory(app, temp_dir.path(), Origin::Archive).await
 }
 
@@ -283,30 +328,27 @@ pub fn get_installed_extensions(app: &AppHandle) -> Result<Vec<ExtensionDetails>
     Ok(details)
 }
 
-/// Toggles extension enabled/disabled state.
+/// Turns an extension on or off in every open profile.
 pub async fn toggle_extension(app: &AppHandle, id: &str, enabled: bool) -> Result<(), String> {
     ensure_supported()?;
-    let record =
-        with_database(app, |conn| extensions_repo::get(conn, id))?.ok_or("Extension not found")?;
-    platform::set_browser_extension_enabled(app, id.to_string(), enabled).await?;
-    if let Err(error) = with_database(app, |conn| extensions_repo::set_enabled(conn, id, enabled)) {
-        crate::error_log::ignored(
-            platform::set_browser_extension_enabled(app, id.to_string(), record.enabled).await,
-        );
-        return Err(error);
-    }
-    Ok(())
+    let _operation = operation_lock().await;
+    with_database(app, |conn| extensions_repo::get(conn, id))?.ok_or("Extension not found")?;
+    with_database(app, |conn| extensions_repo::set_enabled(conn, id, enabled))?;
+    apply_everywhere(app).await
 }
 
-/// Removes an extension from database, engine runtime, and disk.
+/// Removes an extension from the database, every open profile and the disk.
 pub async fn remove_extension(app: &AppHandle, id: &str) -> Result<(), String> {
     ensure_supported()?;
+    let _operation = operation_lock().await;
     let record =
         with_database(app, |conn| extensions_repo::get(conn, id))?.ok_or("Extension not found")?;
-    platform::remove_browser_extension(app, id.to_string()).await?;
+    with_database(app, |conn| extensions_repo::delete(conn, id))?;
+    // A profile that could not drop it now drops it when one of its tabs is created.
+    let engine = apply_everywhere(app).await;
     let worker_app = app.clone();
     io::run(move || storage::remove_extension_dir(&worker_app, Path::new(&record.path))).await?;
-    with_database(app, |conn| extensions_repo::delete(conn, id))
+    engine
 }
 
 /// Retrieves action/popup info for an installed extension.

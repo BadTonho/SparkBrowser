@@ -12,20 +12,8 @@ pub async fn add_browser_extension(
     Err("Browser extensions are not supported on Linux yet".into())
 }
 
-/// Toggles extension status on Linux.
-pub async fn set_browser_extension_enabled(
-    _app: &AppHandle,
-    _extension_id: String,
-    _enabled: bool,
-) -> Result<(), String> {
-    Err("Browser extensions are not supported on Linux yet".into())
-}
-
-/// Removes extension on Linux.
-pub async fn remove_browser_extension(
-    _app: &AppHandle,
-    _extension_id: String,
-) -> Result<(), String> {
+/// Applies the installed extensions to the open profiles on Linux.
+pub async fn reconcile_all(_app: &AppHandle, _desired: &super::Desired) -> Result<(), String> {
     Err("Browser extensions are not supported on Linux yet".into())
 }
 

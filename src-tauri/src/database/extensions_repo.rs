@@ -29,10 +29,53 @@ pub fn migrate(conn: &Connection) -> Result<(), String> {
             CREATE INDEX IF NOT EXISTS idx_extensions_installed_at ON installed_extensions(installed_at DESC);",
         )
         .map_err(|e| e.to_string())
+    })?;
+    // Ids Spark took out (uninstalled, or replaced by a new id). Profiles that were closed at the
+    // time still hold them, and only these may be removed from a profile: WebView2 also lists its
+    // own built-in extensions, which must stay.
+    super::migrations::apply(conn, "retired-extensions-v1", |conn| {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS retired_extensions (
+                id TEXT PRIMARY KEY,
+                retired_at INTEGER NOT NULL
+            );",
+        )
+        .map_err(|e| e.to_string())
     })
 }
 
+/// Records that Spark took extension `id` out, so open and later profiles drop it.
+pub fn retire(conn: &Connection, id: &str) -> Result<(), String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    conn.execute(
+        "INSERT INTO retired_extensions (id, retired_at) VALUES (?1, ?2)
+         ON CONFLICT(id) DO UPDATE SET retired_at = excluded.retired_at",
+        params![id, now],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn retired_ids(conn: &Connection) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id FROM retired_extensions ORDER BY id")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
 pub fn save(conn: &Connection, record: &ExtensionRecord) -> Result<(), String> {
+    // An extension installed again is no longer retired.
+    conn.execute(
+        "DELETE FROM retired_extensions WHERE id = ?1",
+        params![record.id],
+    )
+    .map_err(|e| e.to_string())?;
     conn.execute(
         "INSERT INTO installed_extensions (id, name, version, description, path, enabled, manifest_json, installed_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -121,13 +164,14 @@ pub fn set_enabled(conn: &Connection, id: &str, enabled: bool) -> Result<(), Str
     Ok(())
 }
 
+/// Uninstalls extension `id` from the database and retires its id.
 pub fn delete(conn: &Connection, id: &str) -> Result<(), String> {
     conn.execute(
         "DELETE FROM installed_extensions WHERE id = ?1",
         params![id],
     )
     .map_err(|e| e.to_string())?;
-    Ok(())
+    retire(conn, id)
 }
 
 #[cfg(test)]
@@ -164,5 +208,9 @@ mod tests {
 
         delete(&conn, "ext-1").unwrap();
         assert!(get(&conn, "ext-1").unwrap().is_none());
+        assert_eq!(retired_ids(&conn).unwrap(), vec!["ext-1".to_string()]);
+        // Installing it again takes it off the retired list.
+        save(&conn, &record).unwrap();
+        assert!(retired_ids(&conn).unwrap().is_empty());
     }
 }

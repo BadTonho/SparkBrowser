@@ -15,6 +15,24 @@ impl ContentProfiles {
             .insert(label.into(), profile);
         Ok(())
     }
+    /// One document label for each distinct profile, with that profile, in a stable order.
+    pub(crate) fn one_label_per_profile(&self) -> Result<Vec<(String, Option<PathBuf>)>, String> {
+        let mut by_profile: HashMap<Option<PathBuf>, String> = HashMap::new();
+        for (label, profile) in self.0.lock().map_err(|e| e.to_string())?.iter() {
+            let kept = by_profile
+                .entry(profile.clone())
+                .or_insert_with(|| label.clone());
+            if label < kept {
+                kept.clone_from(label);
+            }
+        }
+        let mut labels: Vec<_> = by_profile
+            .into_iter()
+            .map(|(profile, label)| (label, profile))
+            .collect();
+        labels.sort();
+        Ok(labels)
+    }
     pub(crate) fn forget(&self, label: &str) -> Result<(), String> {
         self.0.lock().map_err(|e| e.to_string())?.remove(label);
         Ok(())
@@ -37,6 +55,15 @@ mod tests {
         assert!(!profiles
             .matches("tab", &Some(PathBuf::from("workspaces/other")))
             .unwrap());
+        profiles.remember("other-tab", None).unwrap();
+        profiles.remember("same-account", account.clone()).unwrap();
+        assert_eq!(
+            profiles.one_label_per_profile().unwrap(),
+            vec![
+                ("other-tab".to_string(), None),
+                ("same-account".to_string(), account.clone()),
+            ]
+        );
         profiles.forget("tab").unwrap();
         assert!(!profiles.matches("tab", &account).unwrap());
     }
