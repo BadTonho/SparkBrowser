@@ -18,6 +18,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | New tab background following Wallpaper Engine | 🟡 0.2.0 | ➖ | `system-wallpaper`, Rust tests | `1c80008` + working tree |
 | Choosing an installed Wallpaper Engine wallpaper for the new tab | 🟡 0.2.0 | ⬜ | `system-wallpaper` | `1c80008` + working tree |
 | Websites cannot load the new tab's wallpaper files (`spark-wallpaper`) | ✅ 0.2.0 | ⬜ | `system-wallpaper` | `1c80008` + working tree |
+| Custom scroll bars in *Customize new tab* | 🟡 0.2.0 | ⬜ | `system-wallpaper` | `16bbbf1` + working tree |
 | Open file, open file location and copy link buttons in the Downloads list | ⬜ | ⬜ | — | — |
 | Embedded executable icons and expanded file previews in Downloads | 🟡 0.1.9 | ⬜ | `downloads-list`, Rust visual tests | `beb7557` + working tree |
 | Download security levels for risky file types | 🟡 0.1.9 | ⬜ | `download-security`, Rust download tests, Edge visual check | `ba777c1` + working tree |
@@ -32,6 +33,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 ## Details
 
+- **Custom scroll bars in *Customize new tab* (Windows):** 2026-12-04, 0.2.0, working tree on `16bbbf1`, W-native (`fast` build). The `system-wallpaper` scenario opened the panel on the Wallpaper Engine grid, checked that the custom bars are in use (`scrollbar-width: auto`) and a capture showed slim rounded bars without arrows on the panel and on the grid, in the dark theme. Not checked: the light theme, the centered panel layout and hovering or dragging the bar. Linux (WebKitGTK) not tested.
 - **New tab background from the desktop and Wallpaper Engine (Windows):** 2026-12-04, 0.2.0, working tree on `1c80008`, W-native (`fast` build) on the developer's Windows 11 with Wallpaper Engine running on two monitors (a video on the first, a scene on the second). The `system-wallpaper` scenario passed: with **Follow system wallpaper** the new tab drew the wallpaper of the monitor showing the window (the scene's preview GIF, with its note) from a `spark-wallpaper` address; a website tab trying to load the same address got an error; the Wallpaper Engine grid listed the installed wallpapers and choosing a video played it (checked in captures). Rust tests read the real Steam libraries, `config.json` (both monitors) and the 47 installed wallpapers. Not tested: the background updating while open when the wallpaper changes (it would change the developer's desktop), the Windows wallpaper with Wallpaper Engine closed, slideshow and Spotlight, whether Wallpaper Engine's monitor numbers match Windows' order on other setups, and the grid search. Linux was not tested; following Wallpaper Engine there is ➖ because it does not run natively.
 - **Download security slider appearance (Windows):** 2026-12-02, 0.1.9, working tree on `ba777c1`. The slider track was updated to show green for Block, yellow for Ask and red for Allow. Visual verification of the updated per-level colors is still pending on Windows (WebView2) and Linux (WebKitGTK).
 

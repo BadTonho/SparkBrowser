@@ -33,6 +33,11 @@ export async function checkSystemWallpaper(context){
   await choose('engine');
   const listed=await inside(()=>until(()=>script('const m=document.querySelector("#wallpaper-engine-message").textContent;const n=document.querySelectorAll(".wallpaper-engine-item:not(:disabled)").length;return n||(/not found|não foi encontrado/i.test(m)?-1:0)'),'Wallpaper Engine list answered',30000));
   if(listed>0){
+    // The panel's lists scroll with the custom bars (no native arrows).
+    await inside(()=>context.click('#widget-settings'));await inside(()=>context.click('#menu-item-wallpaper'));await inside(()=>context.click('#wallpaper-tab-media'));
+    assert.equal(await inside(()=>script('return getComputedStyle(document.querySelector("#wallpaper-engine-items")).scrollbarWidth')),'auto');
+    await inside(()=>screenshot('wallpaper-engine-grid'));
+    await inside(()=>context.click('#settings-close'));
     // A video when there is one: it plays through ranges of the file.
     await inside(()=>script('(document.querySelector(".wallpaper-engine-item[data-kind=video]")??document.querySelector(".wallpaper-engine-item:not(:disabled)")).click()'));
     const chosen=await inside(()=>until(()=>script(loaded),'the chosen Wallpaper Engine wallpaper is drawn',20000));
