@@ -97,17 +97,74 @@ pub fn parse_webstore_id(input: &str) -> Option<String> {
     None
 }
 
-/// Downloads a CRX package from Google's official update server for a given extension ID.
+/// Used when the engine version cannot be read.
+const FALLBACK_ENGINE_VERSION: &str = "130.0.0.0";
+
+/// The Chromium version of the engine (the WebView2 runtime), such as `158.0.4370.45`.
+pub fn engine_version() -> Option<String> {
+    static VERSION: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    VERSION
+        .get_or_init(|| {
+            #[cfg(windows)]
+            match tauri::webview_version() {
+                Ok(version) => return Some(version),
+                Err(error) => crate::error_log::report(
+                    crate::error_log::Level::Warning,
+                    "extensions",
+                    "The WebView2 version could not be read; the store is asked for older packages",
+                    &error.to_string(),
+                ),
+            }
+            None
+        })
+        .clone()
+}
+
+/// The numeric parts of a dotted version (`"120.0.6099"` → `[120, 0, 6099]`); `None` if not numeric.
+fn version_parts(version: &str) -> Option<Vec<u64>> {
+    version
+        .trim()
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect()
+}
+
+/// Whether dotted version `version` is at least `minimum`, comparing part by part.
+pub fn version_at_least(version: &str, minimum: &str) -> Option<bool> {
+    let (mut version, mut minimum) = (version_parts(version)?, version_parts(minimum)?);
+    let len = version.len().max(minimum.len());
+    version.resize(len, 0);
+    minimum.resize(len, 0);
+    Some(version >= minimum)
+}
+
+/// Refuses an extension whose `minimum_chrome_version` is newer than the engine, with a message
+/// saying what to update, instead of letting it fail inside the engine.
+pub fn check_minimum_version(minimum: Option<&str>, engine: Option<&str>) -> Result<(), String> {
+    let (Some(minimum), Some(engine)) = (minimum, engine) else {
+        return Ok(());
+    };
+    match version_at_least(engine, minimum) {
+        Some(false) => Err(format!(
+            "This extension needs Chromium {minimum} or newer, and the Microsoft Edge WebView2 Runtime Spark runs on is {engine}. Update the WebView2 Runtime and try again."
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Downloads a CRX package from Google's official update server for a given extension ID, asking
+/// for the newest package that supports the engine's Chromium version.
 pub fn download_webstore_crx(extension_id: &str) -> Result<Vec<u8>, String> {
+    let engine = engine_version().unwrap_or_else(|| FALLBACK_ENGINE_VERSION.into());
+    let major = engine.split('.').next().unwrap_or("130");
     let url = format!(
-        "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=130.0&acceptformat=crx3&x=id%3D{}%26uc",
-        extension_id
+        "https://clients2.google.com/service/update2/crx?response=redirect&prodversion={engine}&acceptformat=crx3&x=id%3D{extension_id}%26uc"
     );
 
     let client = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(60))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
+        .user_agent(format!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
@@ -416,6 +473,24 @@ mod tests {
         assert!(decompress_entry(&[], 0, MAX_ENTRY_BYTES as usize + 1, &mut 0).is_err());
         assert!(safe_path(Path::new("base"), "C:/escape").is_err());
         assert!(safe_path(Path::new("base"), "/escape").is_err());
+    }
+
+    #[test]
+    fn extensions_newer_than_the_engine_are_refused_with_a_reason() {
+        assert_eq!(version_at_least("158.0.4370.45", "120"), Some(true));
+        assert_eq!(
+            version_at_least("158.0.4370.45", "158.0.4370.45"),
+            Some(true)
+        );
+        assert_eq!(version_at_least("158.0.4370.45", "158.0.4371"), Some(false));
+        assert_eq!(version_at_least("158", "not a version"), None);
+        assert!(check_minimum_version(Some("120"), Some("158.0.4370.45")).is_ok());
+        let refused = check_minimum_version(Some("200.1"), Some("158.0.4370.45")).unwrap_err();
+        assert!(refused.contains("200.1") && refused.contains("158.0.4370.45"));
+        // Without a minimum, an unreadable minimum or an unknown engine, nothing is refused.
+        assert!(check_minimum_version(None, Some("158")).is_ok());
+        assert!(check_minimum_version(Some("x"), Some("158")).is_ok());
+        assert!(check_minimum_version(Some("200"), None).is_ok());
     }
 
     #[test]

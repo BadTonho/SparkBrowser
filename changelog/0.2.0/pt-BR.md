@@ -9,6 +9,7 @@
 
 ## Melhorias
 
+- Extensões da Chrome Web Store agora vêm na versão mais nova que funciona com o motor do Spark, em vez de uma versão feita para um Chrome mais antigo. Uma extensão que exige um motor mais novo é recusada com uma mensagem pedindo para atualizar o Microsoft Edge WebView2 Runtime, em vez de instalar e não funcionar.
 - A confirmação ao fechar ficou mais clara e compacta: os downloads de páginas que seriam perdidos aparecem pelo nome do arquivo, as transferências que só pausam são resumidas em uma linha curta, e **Não perguntar de novo** fica ao lado dos botões e só aparece quando realmente vale.
 
 ## Correções

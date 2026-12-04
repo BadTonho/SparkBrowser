@@ -104,11 +104,21 @@ export async function checkExtensions({ invoke, until, fixture }) {
     await invoke('toggle_extension', { id, enabled: true });
     await popupReady('turning it off and on again also reaches the container profile');
 
+    // An extension that needs a newer Chromium than the engine is refused with the reason.
+    const future = mkdtempSync(join(tmpdir(), 'spark-extension-future-'));
+    try {
+      writeFileSync(join(future, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Future', version: '1', minimum_chrome_version: '999' }));
+      await assert.rejects(invoke('load_unpacked_extension', { path: future }), /Chromium 999 or newer.*WebView2/);
+    } finally {
+      rmSync(future, { recursive: true, force: true });
+    }
+
     await invoke('remove_extension', { id });
     await assert.rejects(invoke('open_extension_popup', { id, anchor: { x: 0, y: 0, width: 1, height: 1 } }));
     const warnings = (await invoke('get_recent_errors')).entries
-      // The popups refused on purpose above are expected.
-      .filter(entry => entry.level !== 'INFO' && /extension/i.test(entry.text) && !/popup of extension .* could not open/.test(entry.text));
+      // The popups and the install refused on purpose above are expected.
+      .filter(entry => entry.level !== 'INFO' && /extension/i.test(entry.text)
+        && !/popup of extension .* could not open|load an unpacked extension\nThis extension needs Chromium 999/.test(entry.text));
     assert.deepEqual(warnings, [], 'no extension step failed in any profile');
   } catch (error) {
     error.message += `\nRecent errors:\n${await recentErrors().catch(e => String(e))}`;

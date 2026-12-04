@@ -3,6 +3,19 @@ use std::path::PathBuf;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
+/// Writes a failed extension command to the error log with what was asked, then returns it.
+fn logged<T>(result: Result<T, String>, what: &str) -> Result<T, String> {
+    if let Err(error) = &result {
+        crate::error_log::report(
+            crate::error_log::Level::Warning,
+            "extensions",
+            &format!("Extension command failed: {what}"),
+            error,
+        );
+    }
+    result
+}
+
 #[tauri::command]
 pub async fn get_installed_extensions(app: AppHandle) -> Result<Vec<ExtensionDetails>, String> {
     crate::extensions::get_installed_extensions(&app)
@@ -30,18 +43,27 @@ pub async fn load_unpacked_extension(
         }
     };
 
-    let details = crate::extensions::load_unpacked_extension(&app, &folder_path).await?;
+    let details = logged(
+        crate::extensions::load_unpacked_extension(&app, &folder_path).await,
+        "load an unpacked extension",
+    )?;
     Ok(Some(details))
 }
 
 #[tauri::command]
 pub async fn toggle_extension(app: AppHandle, id: String, enabled: bool) -> Result<(), String> {
-    crate::extensions::toggle_extension(&app, &id, enabled).await
+    logged(
+        crate::extensions::toggle_extension(&app, &id, enabled).await,
+        &format!("turn {} {id}", if enabled { "on" } else { "off" }),
+    )
 }
 
 #[tauri::command]
 pub async fn remove_extension(app: AppHandle, id: String) -> Result<(), String> {
-    crate::extensions::remove_extension(&app, &id).await
+    logged(
+        crate::extensions::remove_extension(&app, &id).await,
+        &format!("remove {id}"),
+    )
 }
 
 #[tauri::command]
@@ -49,7 +71,10 @@ pub async fn install_extension_from_url(
     app: AppHandle,
     url: String,
 ) -> Result<ExtensionDetails, String> {
-    crate::extensions::install_from_webstore(&app, &url).await
+    logged(
+        crate::extensions::install_from_webstore(&app, &url).await,
+        "install from the Chrome Web Store",
+    )
 }
 
 #[tauri::command]
@@ -78,7 +103,10 @@ pub async fn install_extension_from_archive(
         }
     };
 
-    let details = crate::extensions::install_from_archive(&app, &file_path).await?;
+    let details = logged(
+        crate::extensions::install_from_archive(&app, &file_path).await,
+        "install from an archive",
+    )?;
     Ok(Some(details))
 }
 

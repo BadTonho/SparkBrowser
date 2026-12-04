@@ -9,6 +9,7 @@
 
 ## Improvements
 
+- Extensions from the Chrome Web Store now come in the newest version that works with Spark's engine, instead of a version made for an older Chrome. An extension that needs a newer engine is refused with a message saying to update the Microsoft Edge WebView2 Runtime, instead of installing and then not working.
 - The close confirmation is clearer and more compact: page downloads that would be lost are listed by file name, transfers that only pause are summed up in one short line, and **Don't ask again** sits next to the buttons and only appears when it actually applies.
 
 ## Fixes

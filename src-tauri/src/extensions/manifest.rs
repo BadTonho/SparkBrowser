@@ -198,6 +198,11 @@ pub fn parse_manifest(manifest_json: &str) -> Result<ExtensionManifest, String> 
         }
     }
 
+    let minimum_chrome_version = v
+        .get("minimum_chrome_version")
+        .and_then(|m| m.as_str())
+        .map(String::from);
+
     let options_page = v
         .get("options_ui")
         .and_then(|opt| opt.get("page"))
@@ -219,6 +224,7 @@ pub fn parse_manifest(manifest_json: &str) -> Result<ExtensionManifest, String> 
         action,
         options_page,
         icons,
+        minimum_chrome_version,
     })
 }
 

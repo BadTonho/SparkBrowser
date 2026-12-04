@@ -19,6 +19,7 @@ pub struct ExtensionManifest {
     pub action: Option<ExtensionAction>,
     pub options_page: Option<String>,
     pub icons: HashMap<String, String>,
+    pub minimum_chrome_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

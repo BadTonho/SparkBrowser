@@ -172,6 +172,10 @@ async fn install_directory(
         }
 
         let (manifest, manifest_raw) = manifest::read_manifest_from_directory(&source_dir)?;
+        crx::check_minimum_version(
+            manifest.minimum_chrome_version.as_deref(),
+            crx::engine_version().as_deref(),
+        )?;
 
         let extensions_base = storage::extensions_dir(&worker_app)?;
 
@@ -332,6 +336,7 @@ pub fn get_installed_extensions(app: &AppHandle) -> Result<Vec<ExtensionDetails>
                 action: None,
                 options_page: None,
                 icons: std::collections::HashMap::new(),
+                minimum_chrome_version: None,
             });
 
         let path = PathBuf::from(&rec.path);

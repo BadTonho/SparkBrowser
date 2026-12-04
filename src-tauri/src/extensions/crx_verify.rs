@@ -346,6 +346,9 @@ mod tests {
     #[test]
     #[ignore]
     fn a_real_web_store_package_verifies() {
+        // The store is asked with the engine's Chromium version, read from the WebView2 runtime.
+        #[cfg(windows)]
+        assert!(super::super::crx::engine_version().is_some());
         let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";
         let bytes = super::super::crx::download_webstore_crx(id).unwrap();
         assert_eq!(verify(&bytes, Some(id)).unwrap().id, id);
