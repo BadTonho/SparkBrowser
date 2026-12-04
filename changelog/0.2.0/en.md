@@ -16,6 +16,7 @@
 ## Fixes
 
 - Extensions whose name is translated now show their real name and description, in the interface language when the extension has it, instead of codes like `__MSG_extName__`.
+- Extension icons in JPEG, WebP, GIF, ICO or BMP, or in sizes such as 38 or 96 pixels, now show in the Extensions panel, sharp and at their largest size, instead of a broken image or the generic puzzle piece.
 - Turning an extension on or off, or removing it, now applies to every open profile (isolated workspaces, account containers and private tabs), not only to the tab you were on. New tabs no longer load extensions that were turned off or removed.
 - Extension popups now work: they open in their own window under the Extensions button, with access to the extension and its saved data, at the size of their content, and close when you click elsewhere. Before, the popup was loaded as a plain file without the extension features, so most popups showed nothing or did not work.
 - Extensions installed from the Chrome Web Store now keep their store id. Sites and sign-ins that talk to an extension, such as password managers and extensions that log in with Google, work as in Chrome. An extension installed before this change gets its store id when it is installed again, which may reset its settings once.

@@ -33,7 +33,10 @@ function writeExtension(origin) {
     // Right-click menu entries and shortcuts are not offered by Spark yet: the panel says so.
     permissions: ['storage', 'contextMenus'],
     commands: { run: { suggested_key: { default: 'Ctrl+Shift+Y' }, description: 'Run' } },
+    // A WebP icon under a .png name: the panel types it by its content.
+    icons: { 64: 'icon.png' },
   }));
+  writeFileSync(join(folder, 'icon.png'), Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64'));
   manifest('1.0.0');
   for (const [locale, name] of [['en', 'Spark test extension'], ['pt_BR', 'Extensão de teste do Spark']]) {
     mkdirSync(join(folder, '_locales', locale), { recursive: true });
@@ -76,9 +79,12 @@ export async function checkExtensions({ invoke, until, fixture, click, script })
     assert.equal(installed.popup_url, `chrome-extension://${id}/popup.html`);
     assert.equal(installed.options_url, `chrome-extension://${id}/options.html`);
     assert.deepEqual(installed.limitations, ['context_menus', 'commands']);
+    assert.ok(installed.icon_data_url?.startsWith('data:image/webp;base64,'), 'the icon is typed by its content');
     await click('[data-testid="open-extensions"]');
     await until(() => script(`return document.querySelector('[data-testid="extension-limitations"]')?.querySelectorAll('li').length === 2`),
       'the Extensions panel says what the extension asks for that Spark does not offer');
+    await until(() => script(`const icon = document.querySelector('.extension-icon'); return Boolean(icon?.complete && icon.naturalWidth > 0)`),
+      'the panel shows the extension icon');
     await script('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
 
     await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } });

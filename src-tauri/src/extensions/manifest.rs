@@ -166,20 +166,18 @@ pub fn parse_manifest(manifest_json: &str) -> Result<ExtensionManifest, String> 
             .and_then(|p| p.as_str())
             .map(String::from);
 
-        let default_icon = if let Some(icon_obj) = act.get("default_icon") {
-            if let Some(s) = icon_obj.as_str() {
-                Some(s.to_string())
-            } else if let Some(map) = icon_obj.as_object() {
-                ["128", "48", "32", "24", "19", "16"]
+        let default_icon = act.get("default_icon").and_then(|icon| match icon {
+            Value::String(path) => Some(path.clone()),
+            Value::Object(sizes) => by_size(
+                sizes
                     .iter()
-                    .find_map(|size| map.get(*size).and_then(|s| s.as_str()).map(String::from))
-                    .or_else(|| map.values().find_map(|s| s.as_str().map(String::from)))
-            } else {
-                None
-            }
-        } else {
-            None
-        };
+                    .filter_map(|(size, path)| Some((size.as_str(), path.as_str()?))),
+            )
+            .into_iter()
+            .next()
+            .map(String::from),
+            _ => None,
+        });
 
         ExtensionAction {
             default_title,
@@ -340,45 +338,79 @@ pub fn read_manifest_from_directory(dir: &Path) -> Result<(ExtensionManifest, St
     Ok((manifest, content))
 }
 
+/// Icon paths ordered from the largest size to the smallest; sizes that are not numbers go last.
+fn by_size<'a>(icons: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<&'a str> {
+    let mut icons: Vec<(Option<u32>, &str, &str)> = icons
+        .map(|(size, path)| (size.trim().parse().ok(), size, path))
+        .collect();
+    icons.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+    icons.into_iter().map(|(_, _, path)| path).collect()
+}
+
+/// Icons larger than this are not shown in the panel.
+const MAX_ICON_BYTES: u64 = 1024 * 1024;
+
+/// The image type of an icon, from its first bytes as Chromium decodes it, or from its name for SVG.
+fn icon_mime(bytes: &[u8], path: &Path) -> Option<&'static str> {
+    let named = |ext: &str| {
+        path.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+    };
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        Some("image/png")
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(&[0, 0, 1, 0]) {
+        Some("image/x-icon")
+    } else if bytes.starts_with(b"BM") {
+        Some("image/bmp")
+    } else if named("svg") {
+        Some("image/svg+xml")
+    } else {
+        None
+    }
+}
+
+/// An icon of the extension as a data URL. Only files inside the extension folder are read, and a
+/// file that is not an image the panel can show gives `None`.
 pub fn load_icon_as_data_url(extension_dir: &Path, icon_relative_path: &str) -> Option<String> {
-    let clean_rel = icon_relative_path.trim_start_matches(['/', '\\']);
-    let icon_path = extension_dir.join(clean_rel);
-    if !icon_path.exists() {
+    let relative = Path::new(icon_relative_path.trim().trim_start_matches(['/', '\\']));
+    if !relative
+        .components()
+        .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return None;
+    }
+    let icon_path = extension_dir.join(relative);
+    if fs::metadata(&icon_path).ok()?.len() > MAX_ICON_BYTES {
         return None;
     }
     let bytes = fs::read(&icon_path).ok()?;
-    let mime = if icon_path.extension().and_then(|e| e.to_str()) == Some("svg") {
-        "image/svg+xml"
-    } else {
-        "image/png"
-    };
-    Some(format!("data:{};base64,{}", mime, STANDARD.encode(bytes)))
+    let mime = icon_mime(&bytes, &icon_path)?;
+    Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 
+/// The panel icon: the largest of the manifest `icons` that loads, then the action icon.
 pub fn find_best_icon_url(extension_dir: &Path, manifest: &ExtensionManifest) -> Option<String> {
-    // Try manifest icons first (128 -> 48 -> 32 -> 16 -> any)
-    for size in &["128", "48", "32", "24", "16"] {
-        if let Some(rel_path) = manifest.icons.get(*size) {
-            if let Some(url) = load_icon_as_data_url(extension_dir, rel_path) {
-                return Some(url);
-            }
-        }
-    }
-    // Try any other manifest icon
-    for rel_path in manifest.icons.values() {
-        if let Some(url) = load_icon_as_data_url(extension_dir, rel_path) {
-            return Some(url);
-        }
-    }
-    // Try action icon
-    if let Some(action) = &manifest.action {
-        if let Some(rel_path) = &action.default_icon {
-            if let Some(url) = load_icon_as_data_url(extension_dir, rel_path) {
-                return Some(url);
-            }
-        }
-    }
-    None
+    by_size(
+        manifest
+            .icons
+            .iter()
+            .map(|(size, path)| (size.as_str(), path.as_str())),
+    )
+    .into_iter()
+    .chain(
+        manifest
+            .action
+            .as_ref()
+            .and_then(|action| action.default_icon.as_deref()),
+    )
+    .find_map(|path| load_icon_as_data_url(extension_dir, path))
 }
 
 /// What a manifest asks for that Spark does not offer yet, as codes the Extensions panel explains.
@@ -430,6 +462,52 @@ pub fn limitations(manifest_json: &str) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn icons_are_read_by_their_content_and_the_largest_size_wins() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("extension");
+        let write = |name: &str, bytes: &[u8]| {
+            let path = dir.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        };
+        write("icons/38.jpg", &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2]);
+        write(
+            "icons/96.png",
+            &[0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50],
+        );
+        write("icons/16.ico", &[0, 0, 1, 0, 1, 0]);
+        write("icons/notes.txt", b"not an image");
+
+        let json = r#"{"manifest_version":3,"name":"x","version":"1",
+            "icons":{"16":"icons/16.ico","38":"icons/38.jpg","96":"/icons/96.png","200":"icons/notes.txt"},
+            "action":{"default_icon":{"19":"a.png","64":"icons/38.jpg","38":"b.png"}}}"#;
+        let manifest = parse_manifest(json).unwrap();
+        assert_eq!(
+            manifest.action.unwrap().default_icon.as_deref(),
+            Some("icons/38.jpg"),
+            "the largest action icon"
+        );
+        let manifest = parse_manifest(json).unwrap();
+        // 200 is not an image, so 96 is shown, typed by its content (WebP) and not by its name.
+        assert!(find_best_icon_url(&dir, &manifest)
+            .unwrap()
+            .starts_with("data:image/webp;base64,"));
+        assert!(load_icon_as_data_url(&dir, "icons/16.ico")
+            .unwrap()
+            .starts_with("data:image/x-icon;"));
+        assert!(load_icon_as_data_url(&dir, "icons/38.jpg")
+            .unwrap()
+            .starts_with("data:image/jpeg;"));
+        // Nothing outside the extension folder is read.
+        write(
+            "../outside.png",
+            &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A],
+        );
+        assert_eq!(load_icon_as_data_url(&dir, "../outside.png"), None);
+        assert_eq!(load_icon_as_data_url(&dir, "icons/../../outside.png"), None);
+    }
 
     #[test]
     fn lists_what_spark_does_not_offer_yet() {
