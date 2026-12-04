@@ -149,7 +149,7 @@ fn write_hkcu_string(subkey: &str, name: Option<&str>, value: &str) -> Result<()
     Ok(())
 }
 
-fn read_hkcu_string(subkey: &str, value_name: &str) -> Option<String> {
+pub(crate) fn read_hkcu_string(subkey: &str, value_name: &str) -> Option<String> {
     let wide_subkey = to_wide_null(subkey);
     let wide_name = to_wide_null(value_name);
     let mut size: u32 = 0;

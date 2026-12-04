@@ -355,6 +355,10 @@ pub fn run() {
     let builder = builder.plugin(security::linux_shell_navigation_guard());
     builder
         .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol(
+            window::new_tab::system_wallpaper::protocol::SCHEME,
+            window::new_tab::system_wallpaper::protocol::handle,
+        )
         .manage(role)
         .manage(profile_role)
         .manage(app_lock::AppLockService::default())
@@ -367,6 +371,7 @@ pub fn run() {
         .manage(window::fullscreen::FullscreenState::default())
         .manage(webview_runtime::RuntimeService::default())
         .manage(window::new_tab::NewTabService::default())
+        .manage(window::new_tab::system_wallpaper::SystemWallpaper::default())
         .manage(window::settings_tab::SettingsTabSessions::default())
         .manage(window::history_overlay::tab::HistoryTabSessions::default())
         .manage(window::new_tab::widgets::Widgets::default())

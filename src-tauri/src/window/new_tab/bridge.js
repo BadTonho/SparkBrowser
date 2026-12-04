@@ -39,6 +39,11 @@
     audioGeneration = payload.generation; audioSequence = payload.sequence;
     window.dispatchEvent(new CustomEvent('spark-audio-frame', { detail: payload }));
   };
+  // Spark tells a page that follows the desktop wallpaper that it changed.
+  window.__sparkSystemWallpaper = (id, payload) => {
+    if (id !== documentId || location.href !== __NEW_TAB_URL__ || !payload || typeof payload !== 'object') return;
+    window.dispatchEvent(new CustomEvent('spark-system-wallpaper', { detail: payload }));
+  };
   window.__sparkWidgetsReply = (id, number, payload) => {
     if (id !== documentId || location.href !== __NEW_TAB_URL__ || ![...widgetRequests.values()].includes(number)) return;
     if (payload.version < widgetsVersion) return;

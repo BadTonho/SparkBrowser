@@ -12,6 +12,7 @@ import { checkNewTab } from './new-tab.mjs';
 import {checkNewTabWidgets} from './new-tab-widgets.mjs';
 import {newTabDriver} from './new-tab-driver.mjs';
 import {checkAudioBackground} from './audio-background.mjs';
+import {checkSystemWallpaper} from './system-wallpaper.mjs';
 import { checkSplitTabGroups } from './split-tab-groups.mjs';
 import { checkTabDividers } from './tab-dividers.mjs';
 import { checkPrivacy } from './privacy.mjs';
@@ -118,6 +119,7 @@ export const scenarios = {
   'new-tab': checkNewTab,
   'new-tab-widgets': context=>checkNewTabWidgets(context,newTabDriver(context)),
   'audio-background': checkAudioBackground,
+  'system-wallpaper': checkSystemWallpaper,
   'split-tab-groups': checkSplitTabGroups,
   'tab-docking': checkTabDocking,
   'privacy': checkPrivacy,

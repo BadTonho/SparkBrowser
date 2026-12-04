@@ -2,6 +2,7 @@
 
 ## New features
 
+- The new tab background can now follow the desktop: under *Customize new tab → Wallpaper → Background media*, **Follow system wallpaper** shows what the desktop shows (Wallpaper Engine when it is running, otherwise the Windows or Linux wallpaper) and updates by itself when it changes. **Wallpaper Engine** lists the wallpapers installed in it, with search, to pick one. Videos play as they are; scenes show their preview picture, in low resolution.
 - Extensions installed from the Chrome Web Store now update themselves, as in Chrome: Spark checks for new versions a minute after it opens and every five hours, and installs them keeping each extension's data and whether it is on or off.
 - Extensions with settings now have an **Options** button in the Extensions panel that opens their options page in a new tab. Pages of installed extensions (`chrome-extension://…`) can also be opened from the address bar and from links.
 - Added default browser support on Windows and Linux: Spark now registers for `http` and `https` links (via Windows NSIS hooks / `HKCU` registry and Linux `.desktop` / `xdg-settings`), opens external links passed on the command line in a new tab (including forwarding from the profile picker), and adds a **Default browser** control under *Settings → Search & Navigation*.

@@ -3,6 +3,7 @@ mod bridge;
 mod message;
 mod recent;
 mod suggest;
+pub(crate) mod system_wallpaper;
 pub mod widgets;
 
 use crate::state::browser_state::BrowserState;
@@ -68,6 +69,7 @@ impl Session {
 
 pub fn revoke(app: &AppHandle, label: &str) {
     crate::media::visualizer::unsubscribe(app, label);
+    system_wallpaper::unfollow(app, label);
     widgets::revoke(app, label);
     if let Ok(mut sessions) = app.state::<NewTabService>().sessions.lock() {
         sessions.remove(label);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'none'; object-src 'none'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: http://spark-wallpaper.localhost spark-wallpaper:; media-src 'self' blob: data: http://spark-wallpaper.localhost spark-wallpaper:; connect-src 'none'; object-src 'none'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
   <title>New tab</title>
   <link rel="stylesheet" href="/new-tab/palette.css">
   <link rel="stylesheet" href="/new-tab/page.css">
@@ -26,6 +26,8 @@
   <script src="/new-tab/nebula-background.js" defer></script>
   <script src="/new-tab/background-schedule.js" defer></script>
   <script src="/new-tab/wallpaper.js" defer></script>
+  <link rel="stylesheet" href="/new-tab/system-wallpaper.css">
+  <script src="/new-tab/system-wallpaper.js" defer></script>
   <script src="/new-tab/custom-background.js" defer></script>
   <link rel="stylesheet" href="/new-tab/audio-background.css">
   <script src="/new-tab/audio-styles.js" defer></script>
@@ -521,7 +523,20 @@
       <div id="wallpaper-media-panel" role="tabpanel" aria-labelledby="wallpaper-tab-media" hidden>
       <label class="toggle"><span data-label="showWallpaper"></span><input id="wallpaper-enabled" type="checkbox"></label>
       <div id="wallpaper-options" hidden>
-        <div class="wallpaper-actions">
+        <div id="wallpaper-source" role="radiogroup" aria-labelledby="wallpaper-source-label">
+          <span id="wallpaper-source-label" class="mc-sr" data-label="wallpaperSource"></span>
+          <label class="wallpaper-source-option"><input type="radio" name="wallpaper-source" value="file"><span data-label="wallpaperSourceFile"></span></label>
+          <label class="wallpaper-source-option"><input type="radio" name="wallpaper-source" value="system"><span data-label="wallpaperSourceSystem"></span></label>
+          <label class="wallpaper-source-option"><input type="radio" name="wallpaper-source" value="engine"><span data-label="wallpaperSourceEngine"></span></label>
+        </div>
+        <p id="wallpaper-source-status" role="status"></p>
+        <div id="wallpaper-engine-picker" hidden>
+          <label for="wallpaper-engine-search" class="mc-sr" data-label="wallpaperEngineSearch"></label>
+          <input id="wallpaper-engine-search" type="search" autocomplete="off">
+          <p id="wallpaper-engine-message" role="status"></p>
+          <div id="wallpaper-engine-items"></div>
+        </div>
+        <div id="wallpaper-file-actions" class="wallpaper-actions">
           <input id="wallpaper-file" type="file" accept="image/*,video/mp4,video/webm,video/ogg" hidden>
           <button id="wallpaper-choose" type="button" data-label="chooseWallpaper"></button>
           <button id="wallpaper-remove" type="button" data-label="removeWallpaper" hidden></button>

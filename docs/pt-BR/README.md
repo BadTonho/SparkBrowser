@@ -90,6 +90,7 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Abas Efêmeras e containers descartáveis](features/ephemeral-tabs.md)
 - [Menu da guia, divisões e grupos](features/tab-groups.md)
 - [Editor de plano de fundo personalizado](features/wallpaper-editor.md)
+- [Fundo da nova guia vindo da área de trabalho e do Wallpaper Engine](features/system-wallpaper.md)
 - [Fronteiras de segurança do aplicativo](security/application-boundaries.md)
 - [Privacidade de rede: modo somente HTTPS e DNS sobre HTTPS](features/network-privacy.md)
 - [Investigação de privacidade de rede](security/network-privacy-investigation.md)

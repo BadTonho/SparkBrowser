@@ -86,6 +86,11 @@ pub fn handle(
         source.reply(serde_json::json!({}));
         return;
     }
+    if operation == "system_wallpaper_unfollow" && source.valid() {
+        super::super::system_wallpaper::unfollow(app, label);
+        source.reply(serde_json::json!({}));
+        return;
+    }
     if !source.active() {
         return;
     }
@@ -160,6 +165,45 @@ async fn perform(
         "audio_unsubscribe" => {
             crate::media::visualizer::unsubscribe(app, &source.label);
             Ok(serde_json::json!({}))
+        }
+        // Reading the desktop wallpaper waits on files, COM and other programs: not on this task.
+        "system_wallpaper_follow" => {
+            let consumer = super::super::audio::Consumer {
+                id: source.id.clone(),
+                label: source.label.clone(),
+                token: source.token.clone(),
+                document: source.document.clone(),
+            };
+            let app = app.clone();
+            let value = tauri::async_runtime::spawn_blocking(move || {
+                super::super::system_wallpaper::follow(&app, consumer)
+            })
+            .await
+            .map_err(|_| "wallpaper_failed")?;
+            Ok(serde_json::json!({ "system_wallpaper": value }))
+        }
+        "wallpaper_engine_list" => {
+            let app = app.clone();
+            let value = tauri::async_runtime::spawn_blocking(move || {
+                super::super::system_wallpaper::list(&app)
+            })
+            .await
+            .map_err(|_| "wallpaper_failed")?;
+            Ok(serde_json::json!({ "wallpaper_engine": value }))
+        }
+        "wallpaper_engine_select" => {
+            let id = data["id"]
+                .as_str()
+                .filter(|id| super::super::system_wallpaper::valid_id(id))
+                .ok_or("invalid_action")?
+                .to_string();
+            let (app, chosen) = (app.clone(), id.clone());
+            let value = tauri::async_runtime::spawn_blocking(move || {
+                super::super::system_wallpaper::select(&app, &chosen)
+            })
+            .await
+            .map_err(|_| "wallpaper_failed")?;
+            Ok(serde_json::json!({ "system_wallpaper": value, "wallpaper_engine_id": id }))
         }
         "spotify_connect" => {
             spotify::connect(app, source.label.clone()).await?;

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {newTabDriver} from './new-tab-driver.mjs';
+
+// Reads the real desktop of the machine that runs it: it needs a wallpaper (or Wallpaper Engine running).
+const loaded = `const v=document.querySelector("#wallpaper-video"),i=document.querySelector("#wallpaper-image");
+  const n=!v.hidden?v:!i.hidden?i:null;if(!n)return null;
+  const ok=n.tagName==="VIDEO"?n.readyState>=2:(n.complete&&n.naturalWidth>0);
+  return ok?{tag:n.tagName,src:n.currentSrc||n.src}:null`;
+
+export async function checkSystemWallpaper(context){
+  const {invoke,until,fixture,script,withWebview,screenshot}=context;
+  const {inside,ready}=newTabDriver(context);
+  await invoke('create_tab');await ready();
+  const choose=value=>inside(()=>script(`const e=document.querySelector("#wallpaper-enabled");if(!e.checked){e.checked=true;e.dispatchEvent(new Event("change"))}
+    const r=document.querySelector('input[name="wallpaper-source"][value="'+arguments[0]+'"]');r.checked=true;r.dispatchEvent(new Event("change"))`,value));
+
+  await choose('system');
+  const shown=await inside(()=>until(()=>script(loaded),'the desktop wallpaper is drawn behind the new tab',20000));
+  assert.match(shown.src,/^(http:\/\/spark-wallpaper\.localhost|spark-wallpaper:\/\/localhost)\/[0-9a-f]{64}\/\d+$/);
+  assert.notEqual(await inside(()=>script('return document.querySelector("#wallpaper-source-status").textContent')),'');
+  await inside(()=>screenshot('system-wallpaper'));
+
+  // A website cannot load the same address.
+  await invoke('create_tab',{url:fixture.origin+'/page/link-target'});
+  const refused=await withWebview('/page/link-target',async()=>{
+    await script('window.__wallpaperProbe=null;const i=new Image();i.onload=()=>window.__wallpaperProbe="loaded";i.onerror=()=>window.__wallpaperProbe="refused";i.src=arguments[0]',shown.src);
+    return until(()=>script('return window.__wallpaperProbe'),'website probe settled');
+  });
+  assert.equal(refused,'refused','a website must not read the wallpaper');
+
+  // Wallpaper Engine's list, when it is installed: choosing one draws it.
+  await invoke('create_tab');await ready();
+  await choose('engine');
+  const listed=await inside(()=>until(()=>script('const m=document.querySelector("#wallpaper-engine-message").textContent;const n=document.querySelectorAll(".wallpaper-engine-item:not(:disabled)").length;return n||(/not found|não foi encontrado/i.test(m)?-1:0)'),'Wallpaper Engine list answered',30000));
+  if(listed>0){
+    // A video when there is one: it plays through ranges of the file.
+    await inside(()=>script('(document.querySelector(".wallpaper-engine-item[data-kind=video]")??document.querySelector(".wallpaper-engine-item:not(:disabled)")).click()'));
+    const chosen=await inside(()=>until(()=>script(loaded),'the chosen Wallpaper Engine wallpaper is drawn',20000));
+    if(await inside(()=>script('return Boolean(document.querySelector(".wallpaper-engine-item[data-kind=video]"))')))assert.equal(chosen.tag,'VIDEO');
+    await inside(()=>screenshot('wallpaper-engine-choice'));
+  }
+
+  // Back to a file: no file was chosen in this profile, so nothing is drawn.
+  await choose('file');
+  await inside(()=>until(()=>script('return document.querySelector("#wallpaper-container").hidden'),'the file source draws nothing without a file'));
+}

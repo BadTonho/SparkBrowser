@@ -25,6 +25,12 @@ struct DiscordItem {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct WallpaperItem {
+    id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Seek {
     seconds: f64,
 }
@@ -37,13 +43,39 @@ fn widget(operation: &str, data: &str) -> bool {
         }),
         "cities" => serde_json::from_str::<Cities>(data)
             .is_ok_and(|value| value.query.trim().chars().count() >= 2 && value.query.len() <= 200),
-        "read" | "panel" | "open_gmail" | "locate" | "refresh_weather" | "refresh_gmail"
-        | "connect" | "cancel_connect" | "disconnect" | "spotify_connect" | "spotify_cancel"
-        | "spotify_disconnect" | "spotify_open" | "spotify_play" | "spotify_pause"
-        | "spotify_next" | "spotify_previous" | "audio_subscribe" | "audio_unsubscribe"
-        | "youtube_toggle" | "youtube_next" | "youtube_previous" | "youtube_open"
-        | "discord_open" | "discord_mute" | "discord_deafen" | "discord_hangup"
-        | "wallpaper_editor" => serde_json::from_str::<Empty>(data).is_ok(),
+        "read"
+        | "panel"
+        | "open_gmail"
+        | "locate"
+        | "refresh_weather"
+        | "refresh_gmail"
+        | "connect"
+        | "cancel_connect"
+        | "disconnect"
+        | "spotify_connect"
+        | "spotify_cancel"
+        | "spotify_disconnect"
+        | "spotify_open"
+        | "spotify_play"
+        | "spotify_pause"
+        | "spotify_next"
+        | "spotify_previous"
+        | "audio_subscribe"
+        | "audio_unsubscribe"
+        | "youtube_toggle"
+        | "youtube_next"
+        | "youtube_previous"
+        | "youtube_open"
+        | "discord_open"
+        | "discord_mute"
+        | "discord_deafen"
+        | "discord_hangup"
+        | "wallpaper_editor"
+        | "system_wallpaper_follow"
+        | "system_wallpaper_unfollow"
+        | "wallpaper_engine_list" => serde_json::from_str::<Empty>(data).is_ok(),
+        "wallpaper_engine_select" => serde_json::from_str::<WallpaperItem>(data)
+            .is_ok_and(|value| super::system_wallpaper::valid_id(&value.id)),
         "discord_item" => serde_json::from_str::<DiscordItem>(data)
             .is_ok_and(|value| super::widgets::discord_key(&value.key)),
         "youtube_seek" => serde_json::from_str::<Seek>(data).is_ok_and(|value| {

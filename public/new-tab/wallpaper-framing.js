@@ -1,6 +1,10 @@
 (() => {
-  const POSITION_KEY = 'spark_wallpaper_pos';
-  const ZOOM_KEY = 'spark_wallpaper_zoom';
+  // A file keeps its own framing; the desktop and Wallpaper Engine (system-wallpaper.js) share
+  // another, which starts filling the page like the desktop does.
+  const external = () => Boolean(window.__sparkWallpaperExternal?.());
+  const positionKey = () => (external() ? 'spark_wallpaper_system_pos' : 'spark_wallpaper_pos');
+  const zoomKey = () => (external() ? 'spark_wallpaper_system_zoom' : 'spark_wallpaper_zoom');
+  const FRAMING_KEYS = ['spark_wallpaper_pos', 'spark_wallpaper_zoom', 'spark_wallpaper_system_pos', 'spark_wallpaper_system_zoom'];
   const CENTER = { x: 50, y: 50 };
   const ZOOM_STEP = 5;
   const WHEEL_STEP = 40;
@@ -49,12 +53,12 @@
     let wheelDelta = 0;
 
     function readPosition() {
-      const [x, y] = (getStorage(POSITION_KEY) ?? '50,50').split(',').map(Number);
+      const [x, y] = (getStorage(positionKey()) ?? '50,50').split(',').map(Number);
       return { x: clampPosition(x), y: clampPosition(y) };
     }
 
     function readZoom() {
-      const zoom = Number(getStorage(ZOOM_KEY) ?? 100);
+      const zoom = Number(getStorage(zoomKey()) ?? 100);
       return clamp(Number.isFinite(zoom) ? zoom : 100, 25, 300);
     }
 
@@ -86,7 +90,7 @@
     }
 
     function savePosition({ x, y }) {
-      setStorage(POSITION_KEY, `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`);
+      setStorage(positionKey(), `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`);
     }
 
     function stopWheel() {
@@ -101,7 +105,7 @@
     function commitZoom() {
       const zoom = stopWheel();
       if (zoom === null) return;
-      setStorage(ZOOM_KEY, String(zoom));
+      setStorage(zoomKey(), String(zoom));
       render();
     }
 
@@ -136,7 +140,7 @@
     function reset() {
       discardGesture();
       savePosition(CENTER);
-      setStorage(ZOOM_KEY, '100');
+      setStorage(zoomKey(), '100');
     }
 
     function init() {
@@ -233,7 +237,7 @@
         event.preventDefault();
         commitZoom();
         if (zoomDirection) {
-          setStorage(ZOOM_KEY, String(clamp(readZoom() + zoomDirection * ZOOM_STEP, 25, 300)));
+          setStorage(zoomKey(), String(clamp(readZoom() + zoomDirection * ZOOM_STEP, 25, 300)));
         } else {
           const position = readPosition();
           if (canMove(geometry.roomX)) position.x = clampPosition(position.x + direction[0] * Math.sign(geometry.roomX));
@@ -244,6 +248,6 @@
       });
     }
 
-    return { init, render, reset, discardGesture, handlesStorage: key => key === POSITION_KEY || key === ZOOM_KEY };
+    return { init, render, reset, discardGesture, handlesStorage: key => FRAMING_KEYS.includes(key) };
   };
 })();

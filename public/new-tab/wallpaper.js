@@ -336,6 +336,16 @@
   }
 
   async function loadMediaRecord() {
+    // The desktop wallpaper or a Wallpaper Engine one (system-wallpaper.js) takes the place of the file.
+    const external = window.__sparkWallpaperExternal?.() ?? null;
+    if (external) {
+      if (external === renderedRecord) return;
+      framing.discardGesture();
+      renderedRecord = external;
+      cleanupUrls();
+      currentMedia = external.media ? { mediaType: external.media.mediaType, url: external.media.url } : null;
+      return;
+    }
     const version = recordVersion;
     const record = await getStoredWallpaper();
     if (version !== recordVersion) return loadMediaRecord();
@@ -492,7 +502,8 @@
     if (editor && removeBtn) {
       if (currentMedia?.url) {
         editor.hidden = false;
-        removeBtn.hidden = false;
+        // Only a file chosen here can be removed here.
+        removeBtn.hidden = Boolean(window.__sparkWallpaperExternal?.());
         if (currentMedia.mediaType === 'video') {
           if (preview) {
             preview.hidden = true;
@@ -728,6 +739,7 @@
     // The custom background was chosen or removed in this same page.
     window.addEventListener('spark-custom-background', () => { applyWallpaper(); });
     window.addEventListener('spark-background-schedule', () => { applyWallpaper(); });
+    window.addEventListener('spark-wallpaper-source', () => { applyWallpaper(); });
 
     window.addEventListener('spark-new-tab', event => {
       labels = event.detail.labels || {};

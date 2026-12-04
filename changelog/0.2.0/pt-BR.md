@@ -2,6 +2,7 @@
 
 ## Novas funcionalidades
 
+- O fundo da nova guia agora pode seguir a área de trabalho: em *Personalizar nova guia → Plano de fundo → Mídia de fundo*, **Seguir papel de parede do sistema** mostra o que a área de trabalho mostra (o Wallpaper Engine quando ele está em execução, senão o papel de parede do Windows ou do Linux) e se atualiza sozinho quando ele muda. **Wallpaper Engine** lista os papéis de parede instalados nele, com pesquisa, para escolher um. Vídeos tocam como são; cenas mostram a imagem de prévia, em baixa resolução.
 - Extensões instaladas pela Chrome Web Store agora se atualizam sozinhas, como no Chrome: o Spark procura versões novas um minuto depois de abrir e a cada cinco horas, e as instala mantendo os dados de cada extensão e se ela estava ligada ou desligada.
 - Extensões com configurações agora têm um botão **Opções** no painel de Extensões, que abre a página de opções delas numa nova aba. Páginas de extensões instaladas (`chrome-extension://…`) também podem ser abertas pela barra de endereços e por links.
 - Adicionado suporte para definir o Spark como navegador padrão no Windows e no Linux: o Spark agora se registra para links `http` e `https` (via hooks NSIS / registro `HKCU` no Windows e `.desktop` / `xdg-settings` no Linux), abre links externos recebidos pela linha de comando em uma nova aba (inclusive encaminhando a partir do seletor de perfis) e adiciona o controle **Navegador padrão** em *Configurações → Pesquisa e Navegação*.

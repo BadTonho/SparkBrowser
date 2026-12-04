@@ -24,7 +24,9 @@ test('sanitizer is default-deny: scripts, frames, forms, styles, handlers and un
 
 test('reader images come from the tab cache as data: URLs because the shell CSP blocks remote images', () => {
   const csp = JSON.parse(read('src-tauri/tauri.conf.json')).app.security.csp;
-  assert.match(csp, /img-src 'self' data: blob:;/, 'the shell must keep refusing remote images');
+  // The only addition is spark-wallpaper, local and answered by Spark only for the new tab page
+  // (src-tauri/src/window/new_tab/system_wallpaper/protocol.rs): no website can be an image source.
+  assert.match(csp, /img-src 'self' data: blob: http:\/\/spark-wallpaper\.localhost spark-wallpaper:;/, 'the shell must keep refusing remote images');
   const images = read('src-tauri/src/window/reader/images.rs');
   assert.match(images, /"Page\.getResourceContent"/, 'images are read from the page cache, not downloaded again');
   assert.doesNotMatch(images, /reqwest/, 'the reader must not fetch article images itself');

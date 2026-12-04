@@ -90,6 +90,7 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Ephemeral Tabs and disposable containers](features/ephemeral-tabs.md)
 - [Tab menu, dividers and groups](features/tab-groups.md)
 - [Custom background editor](features/wallpaper-editor.md)
+- [New tab background from the desktop and Wallpaper Engine](features/system-wallpaper.md)
 - [Application security boundaries](security/application-boundaries.md)
 - [Network privacy: HTTPS-only mode and DNS over HTTPS](features/network-privacy.md)
 - [Network privacy investigation](security/network-privacy-investigation.md)
