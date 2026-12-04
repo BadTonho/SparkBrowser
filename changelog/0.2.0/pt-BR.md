@@ -20,6 +20,8 @@
 - Os popups das extensões agora funcionam: abrem numa janela própria abaixo do botão de Extensões, com acesso à extensão e aos dados salvos dela, no tamanho do conteúdo, e fecham quando você clica em outro lugar. Antes, o popup era carregado como um arquivo comum, sem os recursos da extensão, e a maioria não mostrava nada ou não funcionava.
 - Extensões instaladas pela Chrome Web Store agora mantêm o ID da loja. Sites e logins que conversam com uma extensão, como gerenciadores de senha e extensões que entram com a conta Google, funcionam como no Chrome. Uma extensão instalada antes desta mudança recebe o ID da loja quando é instalada de novo, o que pode zerar as configurações dela uma vez.
 - Instalar de novo um `.zip` ou uma pasta de extensão agora substitui a cópia e mantém os dados, em vez de criar uma segunda cópia.
+- Páginas de extensão agora podem abrir abas sozinhas, como no Chrome: páginas de boas-vindas depois da instalação, links que uma extensão abre com `chrome.tabs.create` ou `window.open` e afins não são mais barrados pelo bloqueador de pop-ups.
+- Uma aba numa página de extensão agora mostra o endereço da página da extensão, em vez do endereço da página anterior, e reabre nela depois de reiniciar.
 - Substituir uma extensão instalada (numa atualização ou ao instalar de novo) não corre mais o risco de deixá-la quebrada: os arquivos novos só entram no lugar quando estão completos, e a cópia antiga volta se a troca falhar.
 - Fechar o navegador não pergunta mais sobre downloads de páginas que sobraram de uma sessão anterior. Eles já tinham parado, então nada era perdido, mas faziam a confirmação ao fechar voltar mesmo com **Não perguntar de novo** ativado.
 

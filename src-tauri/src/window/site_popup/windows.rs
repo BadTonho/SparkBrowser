@@ -83,6 +83,12 @@ unsafe fn handle(
 
     let mut gesture = BOOL::default();
     args.IsUserInitiated(&mut gesture)?;
+    // As in Chrome, pages of extensions are not held back by the pop-up blocker: an extension's
+    // welcome or options page may open a tab without a click.
+    let mut source = PWSTR::null();
+    opener.webview.Source(&mut source)?;
+    let from_extension = Url::parse(&CoTaskMemPWSTR::from(source).to_string())
+        .is_ok_and(|opener| crate::extensions::pages::is_extension_page(&opener));
     let geometry = args.WindowFeatures()?;
     let (mut sized, mut positioned) = (BOOL::default(), BOOL::default());
     geometry.HasSize(&mut sized)?;
@@ -110,9 +116,15 @@ unsafe fn handle(
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let (owner, tab, token) = (app.clone(), tab.to_owned(), token.to_owned());
     let open = move || {
-        if let Some(window) =
-            super::open(&owner, &tab, &token, url, features, gesture.as_bool(), link)
-        {
+        if let Some(window) = super::open(
+            &owner,
+            &tab,
+            &token,
+            url,
+            features,
+            gesture.as_bool() || from_extension,
+            link,
+        ) {
             attach(id, request, window);
         }
     };

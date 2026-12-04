@@ -50,6 +50,16 @@ function writeExtension(origin) {
   ].join('\n'));
   writeFileSync(join(folder, 'options.html'), '<!doctype html><html><head><meta charset="utf-8"></head><body><p>Options</p><script src="options.js"></script></body></html>');
   writeFileSync(join(folder, 'options.js'), report('extension-options', '{ ready: chrome.runtime.id, url: location.href }'));
+  // Extension pages open tabs with chrome.tabs.create and window.open, as extensions do after install.
+  writeFileSync(join(folder, 'opener.html'), '<!doctype html><html><head><meta charset="utf-8"></head><body><script src="opener.js"></script></body></html>');
+  writeFileSync(join(folder, 'opener.js'), [
+    `chrome.tabs.create({ url: ${JSON.stringify(`${origin}/page/extension-tabs-create`)} }, tab => {`,
+    `  const error = chrome.runtime.lastError ? chrome.runtime.lastError.message : null;`,
+    `  ${report('extension-tabs-create', '{ error, tab: tab ? { id: tab.id, url: tab.pendingUrl || tab.url } : null }')}`,
+    '});',
+    `const opened = window.open(${JSON.stringify(`${origin}/page/extension-window-open`)});`,
+    report('extension-window-open', '{ opened: !!opened }'),
+  ].join('\n'));
   return { folder, id: idFromKey(der), manifest };
 }
 
@@ -82,6 +92,17 @@ export async function checkExtensions({ invoke, until, fixture }) {
     await invoke('navigate_to', { input: fixture.origin + '/page/a' });
     await invoke('navigate_to', { input: optionsUrl });
     await until(() => fixture.reports.get('extension-options')?.ready === id, 'typing an extension page address opens it');
+    await until(async () => (await invoke('get_tabs')).tabs.some(tab => tab.is_active && tab.url === optionsUrl),
+      'the tab shows the extension page address');
+    // An extension page opens tabs with chrome.tabs.create and window.open.
+    await invoke('navigate_to', { input: `chrome-extension://${id}/opener.html` });
+    await until(() => fixture.reports.has('extension-tabs-create') && fixture.reports.has('extension-window-open'), 'the opener page ran');
+    await until(async () => {
+      const urls = (await invoke('get_tabs')).tabs.map(tab => tab.url);
+      return urls.includes(`${fixture.origin}/page/extension-tabs-create`)
+        && urls.includes(`${fixture.origin}/page/extension-window-open`)
+        && urls.includes(`chrome-extension://${id}/opener.html`);
+    }, 'chrome.tabs.create and window.open without a click open tabs, and the tab keeps the extension page address');
     // Pages of extensions that are not installed stay closed.
     await invoke('navigate_to', { input: 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/options.html' });
     assert.ok(!(await invoke('get_tabs')).tabs.some(tab => tab.url.startsWith('chrome-extension://aaaa')));

@@ -90,7 +90,9 @@ pub fn logical_url(app: &AppHandle, url: &Url) -> Option<String> {
         Some(super::wallpaper_tab::URL.into())
     } else if super::history_overlay::tab::is_document(app, url) {
         Some(super::history_overlay::tab::URL.into())
-    } else if matches!(url.scheme(), "http" | "https") && url.host_str() != Some("tauri.localhost")
+    } else if (matches!(url.scheme(), "http" | "https")
+        && url.host_str() != Some("tauri.localhost"))
+        || crate::extensions::pages::is_extension_page(url)
     {
         Some(url.to_string())
     } else {
