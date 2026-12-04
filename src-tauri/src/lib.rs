@@ -408,9 +408,17 @@ pub fn run() {
         .manage(downloads::manager::DownloadManager::default())
         .manage(downloads::location::DownloadLocation::default())
         .manage(downloads::security::Policy::default())
+        .on_page_load(|webview, payload| {
+            crate::isolate::run(|| {
+                webview_runtime::interface_watch::page_load(webview.label(), payload.event());
+            });
+        })
         .on_window_event(|window, event| {
             crate::isolate::run(|| {
                 window::night_light::on_window_event(window, event);
+                if matches!(event, WindowEvent::Destroyed) {
+                    webview_runtime::interface_watch::forget(window.label());
+                }
                 if matches!(
                     event,
                     WindowEvent::Moved(_)

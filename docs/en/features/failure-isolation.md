@@ -26,7 +26,7 @@ It reads the source one function at a time, so a lock passed between functions i
 
 ## Frozen interface
 
-An interface can stop answering with all its processes alive, for instance on a script that never ends. Every 5 seconds the native side asks each window's interface a question ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); it does not rely on interface timers, which the engine slows down in minimized windows.
+An interface can stop answering with all its processes alive, for instance on a script that never ends. Every 5 seconds the native side asks each window's interface a question ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); it does not rely on interface timers, which the engine slows down in minimized windows. An interface is only watched after its page finishes loading: on Linux, the answer to a question sent before that is lost, so a slow start looked like a freeze.
 
 | Silence | What happens |
 | --- | --- |
