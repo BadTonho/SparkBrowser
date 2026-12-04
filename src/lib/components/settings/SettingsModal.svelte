@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reducedMotion } from "../../services/motion";
   import AppIcon from "../icons/AppIcon.svelte";
   import { t, labelText } from "../../i18n";
 import "./settings.css";
@@ -157,7 +158,7 @@ async function selectSearchResult(entry: SearchEntry): Promise<void> {
 
   const focusTarget =
     target.querySelector<HTMLElement>("button, input, select, [tabindex='0']") ?? target;
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduceMotion = reducedMotion();
   target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
   if (!native) focusTarget.focus({ preventScroll: true });
   highlightedTarget?.classList.remove("search-target-highlight");
@@ -215,14 +216,14 @@ function handleWindowMousedown(event: MouseEvent): void {
   <div
     class="settings-backdrop"
     class:settings-controller={native}
-    transition:fade={{ duration: native || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 130 }}
+    transition:fade={{ duration: native || reducedMotion() ? 0 : 130 }}
     onclick={() => closeSettingsModal()}
     role="presentation"
   >
     <div
       class="settings-modal"
-      in:fly={{ y: 12, duration: native || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180, easing: cubicOut }}
-      out:fly={{ y: 8, duration: native || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 130 }}
+      in:fly={{ y: 12, duration: native || reducedMotion() ? 0 : 180, easing: cubicOut }}
+      out:fly={{ y: 8, duration: native || reducedMotion() ? 0 : 130 }}
       onclick={(event) => event.stopPropagation()}
       onkeydown={handleDialogKeydown}
       use:host

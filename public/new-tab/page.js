@@ -59,7 +59,8 @@
       const root = document.documentElement;
       if (!root || typeof root.setAttribute !== 'function') return;
       const savedStyle = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_window_surface_style') : null;
-      const style = WINDOW_STYLES.includes(savedStyle) ? savedStyle : 'solid';
+      // The ultra performance level draws the surfaces solid; the saved style comes back after it.
+      const style = performanceLevel === 'ultra' ? 'solid' : WINDOW_STYLES.includes(savedStyle) ? savedStyle : 'solid';
       const savedVariant = typeof localStorage !== 'undefined' ? localStorage.getItem('spark_glass_variant') : null;
       const variant = savedVariant === 'liquid' ? 'liquid' : 'classic';
       const opacity = readInt('spark_window_surface_opacity', 70, 30, 100);
@@ -74,6 +75,43 @@
       }
     } catch (error) { window.__sparkLogIgnored?.(error); }
   };
+  // The performance level, chosen in the browser's Resources panel (raised to `performance` by game mode while a
+  // game is open): the page is marked so its CSS cuts animations and blur (`data-performance`) and, at `ultra`,
+  // hides the background (`data-performance-level`). The backgrounds and live widgets ask
+  // `window.__sparkPerformanceMode()` / `window.__sparkPerformanceLevel()` and listen for `spark-performance-mode`.
+  const PERFORMANCE_KEYS = new Set(['spark_performance_level', 'spark_performance_mode', 'spark_game_mode', 'spark_game_active']);
+  const LEVELS = ['off', 'performance', 'ultra'];
+  let performanceLevel = 'off';
+  const readPerformance = () => {
+    try {
+      if (typeof localStorage === 'undefined') return 'off';
+      const on = key => localStorage.getItem(key) === 'true';
+      const saved = localStorage.getItem('spark_performance_level');
+      // Before the levels there was one switch; `true` there is the `performance` level.
+      const level = saved !== null ? (LEVELS.includes(saved) ? saved : 'off') : on('spark_performance_mode') ? 'performance' : 'off';
+      return level === 'off' && on('spark_game_mode') && on('spark_game_active') ? 'performance' : level;
+    } catch (error) { window.__sparkLogIgnored?.(error); return 'off'; }
+  };
+  const markPerformance = () => {
+    const root = document.documentElement;
+    if (!root || typeof root.setAttribute !== 'function') return;
+    if (performanceLevel === 'off') root.removeAttribute?.('data-performance');
+    else root.setAttribute('data-performance', 'on');
+    if (performanceLevel === 'ultra') root.setAttribute('data-performance-level', 'ultra');
+    else root.removeAttribute?.('data-performance-level');
+  };
+  const applyPerformance = () => {
+    const next = readPerformance();
+    if (next === performanceLevel) return;
+    performanceLevel = next;
+    markPerformance();
+    applyWindowSurface();
+    window.dispatchEvent?.(new CustomEvent('spark-performance-mode', { detail: { level: next } }));
+  };
+  window.__sparkPerformanceMode = () => performanceLevel !== 'off';
+  window.__sparkPerformanceLevel = () => performanceLevel;
+  performanceLevel = readPerformance();
+  markPerformance();
   applyTheme();
   applyPalette();
   applyWindowSurface();
@@ -84,6 +122,7 @@
       if (event.key === 'spark_theme_mode') applyTheme();
       if (event.key === 'spark_color_palette' || event.key === 'spark_custom_palette_color') applyPalette();
       if (event.key === null || SURFACE_KEYS.has(event.key)) applyWindowSurface();
+      if (event.key === null || PERFORMANCE_KEYS.has(event.key)) applyPerformance();
     });
   }
   const input = document.querySelector('#search');

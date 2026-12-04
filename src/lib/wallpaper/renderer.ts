@@ -134,22 +134,28 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
     set("u_grainColor", grain.color); set("u_grainMid", grain.midtone); set("u_seed", grain.seed); set("u_grainAnimate", grain.animate ? 1 : 0);
     set("u_dither", p.effects.dither ? 1 : 0);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-    schedule();
+    // In performance mode one frame is drawn and the background stands still until the mode is turned off.
+    if (!still()) schedule();
   }
 
   function schedule() {
     if (!frame && !destroyed && !lost && !document.hidden) frame = requestAnimationFrame(draw);
   }
+  // Performance mode marks the page `data-performance="on"` (the browser's windows and the new tab alike).
+  const still = () => document.documentElement.dataset.performance === "on";
   // A hidden tab draws nothing, and starts again from where it was when it is shown.
   const onVisibility = () => { last = 0; schedule(); };
+  const performanceWatch = typeof MutationObserver === "function" ? new MutationObserver(onVisibility) : null;
   const onLost = (event: Event) => { event.preventDefault(); lost = true; cancelAnimationFrame(frame); frame = 0; report(new Error("Background editor: the WebGL context was lost")); };
   const onRestored = () => { lost = false; if (setup()) { last = 0; schedule(); } };
   document.addEventListener("visibilitychange", onVisibility);
+  performanceWatch?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-performance"] });
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
 
   if (!setup()) {
     document.removeEventListener("visibilitychange", onVisibility);
+    performanceWatch?.disconnect();
     canvas.removeEventListener("webglcontextlost", onLost);
     canvas.removeEventListener("webglcontextrestored", onRestored);
     return null;
@@ -165,6 +171,7 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
       destroyed = true;
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", onVisibility);
+      performanceWatch?.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       if (!lost) {

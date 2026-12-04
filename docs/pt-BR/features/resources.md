@@ -29,6 +29,33 @@ Cada limite é uma barra que você arrasta até o valor desejado, com o valor es
 - **Linux**: o limite do processador só **abaixa a prioridade** dos processos web, então faz diferença quando o computador está ocupado, e é desfeito ao reiniciar o navegador (voltar a prioridade exige privilégios). O motor não tem controle sobre a rede das páginas, então o limite de internet vale só para os **downloads do próprio navegador**, e a rede não é medida. O Linux ainda não foi testado.
 - Downloads iniciados por uma página (e não pela caixa de downloads do navegador) seguem o limite de internet no Windows só até onde a emulação de rede do motor os alcança.
 
+## Modo desempenho e Modo jogo
+
+No topo do painel: um controle deslizante **Modo desempenho** e um interruptor **Modo jogo**. Os dois vêm desligados e ficam salvos neste aparelho; uma mudança vale para todas as janelas e novas guias abertas. O nível em uso aparece à direita do controle.
+
+| Nível | O que faz |
+| --- | --- |
+| **Desligado** | Nada muda. |
+| **Desempenho** | As animações e transições da interface, dos painéis e da nova guia param (as coisas mudam na hora). O desfoque sai: as superfícies Vidro e Gelo mantêm a cor, mas não desfocam mais o que está atrás. O fundo da nova guia fica parado: um vídeo pausa no quadro que está mostrando, uma imagem animada (um GIF, como a prévia de uma cena do Wallpaper Engine) mostra um quadro, e um fundo **Personalizado** desenha um quadro. O efeito de som da nova guia (o fundo que reage ao áudio) para, e a captura de áudio por trás dele também. |
+| **Ultra desempenho** | Tudo do **Desempenho** e mais: todas as superfícies ficam **sólidas** (o estilo escolhido nas Configurações é mantido e volta depois); a nova guia fica **sem fundo**, só com a cor da página; o limite do processador fica em no máximo **25%** e o de memória em no máximo **1 GB**, como com um jogo aberto; e as partes ao vivo atualizam menos: o relógio perde os segundos e muda uma vez por minuto, as barras de progresso do Spotify e do YouTube só andam quando chega uma leitura nova (mais ou menos a cada 10 segundos), e este painel mede a cada 5 segundos em vez de 2. |
+
+Tudo volta quando o nível é baixado.
+
+**Modo jogo** confere, a cada 4 segundos, se um jogo está aberto. Enquanto um estiver:
+
+- O nível fica em pelo menos **Desempenho** (o painel avisa embaixo do controle; um nível mais alto que você escolheu continua).
+- O **limite do processador** fica em no máximo **25%**, e o **limite de memória** em no máximo **1 GB**. Um limite seu mais rígido continua valendo; os controles continuam mostrando os seus valores.
+- No Windows, o navegador e os processos web dele rodam com **prioridade abaixo do normal**, para o jogo usar o processador primeiro.
+
+A linha do modo jogo mostra *Jogo detectado* com o nome do jogo enquanto isso dura. Tudo volta quando o jogo fecha ou o modo jogo é desligado. A mudança vai para o log de erros como informação, para explicar um navegador mais lento.
+
+O que conta como jogo:
+
+| Sistema | Detectado |
+| --- | --- |
+| **Windows** | O programa na frente ocupa a tela (o estado "ocupado" ou "Direct3D em tela cheia" do próprio Windows, que ele usa para segurar notificações), ou roda de uma pasta de jogos: uma biblioteca da Steam (`steamapps\common`), Epic Games, GOG, Riot Games ou Xbox (`XboxGames`). O próprio navegador, o Wallpaper Engine e os launchers nunca contam. Um player de vídeo em tela cheia também conta, porque o Windows o informa do mesmo jeito. |
+| **Linux** | Um programa rodando da pasta de jogos de uma biblioteca da Steam, nativo ou pelo Proton. Um programa ocupando a tela não é detectado (o Wayland não diz a outros programas qual janela está na frente), e a prioridade não é baixada (subir de volta precisa de privilégios, então o navegador ficaria mais lento). Ainda não testado. |
+
 ## Limpeza
 
 Escolha o que limpar e aperte **Limpar selecionados**; o botão pede um segundo clique para confirmar, porque nada disso pode ser desfeito.

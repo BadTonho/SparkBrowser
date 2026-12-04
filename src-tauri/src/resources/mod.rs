@@ -10,12 +10,16 @@
 //!   browser's own downloads are limited.
 //!
 //! The numbers shown in the panel come from [`usage`]. They are measured only while the panel is open.
+//!
+//! Game mode ([`game`]) while a game is open, and the ultra performance level while it is chosen, make the
+//! processor limit stricter: the limit in effect is the strictest of the user's and theirs.
 use crate::sync::Mutex;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::time::Instant;
 use tauri::AppHandle;
 
+pub mod game;
 pub mod memory_level;
 
 #[cfg(windows)]
@@ -45,6 +49,19 @@ impl Limits {
     pub fn valid(self) -> bool {
         self.cpu_percent < 100 && self.network_kbps <= 1_000_000
     }
+
+    /// These limits with the processor capped at `cap` percent too, whichever is stricter (`0` is no cap).
+    pub fn with_cpu_cap(self, cap: u8) -> Self {
+        let cpu_percent = match (self.cpu_percent, cap) {
+            (0, cap) => cap,
+            (own, 0) => own,
+            (own, cap) => own.min(cap),
+        };
+        Self {
+            cpu_percent,
+            ..self
+        }
+    }
 }
 
 /// Live numbers for the panel.
@@ -63,6 +80,10 @@ pub struct Usage {
 pub struct Resources {
     limits: Mutex<Limits>,
     monitoring: AtomicBool,
+    /// The processor cap of game mode while a game is open; `0` is none.
+    game_cpu_cap: AtomicU8,
+    /// The processor cap of the ultra performance level while it is chosen; `0` is none.
+    mode_cpu_cap: AtomicU8,
     last: Mutex<Option<Reading>>,
 }
 
@@ -77,6 +98,8 @@ impl Default for Resources {
         Self {
             limits: Mutex::new(Limits::default()),
             monitoring: AtomicBool::new(false),
+            game_cpu_cap: AtomicU8::new(0),
+            mode_cpu_cap: AtomicU8::new(0),
             last: Mutex::new(None),
         }
     }
@@ -95,6 +118,13 @@ impl Resources {
     pub fn monitoring(&self) -> bool {
         self.monitoring.load(Ordering::Relaxed)
     }
+
+    /// The limits in effect: the user's, made stricter by game mode while a game is open.
+    pub fn effective(&self) -> Limits {
+        self.limits()
+            .with_cpu_cap(self.game_cpu_cap.load(Ordering::Relaxed))
+            .with_cpu_cap(self.mode_cpu_cap.load(Ordering::Relaxed))
+    }
 }
 
 /// Applies the limits now and keeps them for the pages that open later.
@@ -106,7 +136,28 @@ pub fn configure(app: &AppHandle, limits: Limits) -> Result<(), String> {
     let state = app.state::<Resources>();
     *state.limits.lock().map_err(|e| e.to_string())? = limits;
     DOWNLOAD_LIMIT.store(u64::from(limits.network_kbps) * 1000 / 8, Ordering::Relaxed);
-    platform::apply(app, limits, state.monitoring())
+    platform::apply(app, state.effective(), state.monitoring())
+}
+
+/// Sets the processor cap of game mode (`0` takes it away) and applies the limits again.
+pub fn set_game_cpu_cap(app: &AppHandle, cap: u8) -> Result<(), String> {
+    use tauri::Manager;
+    apply_cap(app, &app.state::<Resources>().game_cpu_cap, cap)
+}
+
+/// Sets the processor cap of the ultra performance level (`0` takes it away) and applies the limits again.
+pub fn set_mode_cpu_cap(app: &AppHandle, cap: u8) -> Result<(), String> {
+    use tauri::Manager;
+    apply_cap(app, &app.state::<Resources>().mode_cpu_cap, cap)
+}
+
+fn apply_cap(app: &AppHandle, slot: &AtomicU8, cap: u8) -> Result<(), String> {
+    use tauri::Manager;
+    if slot.swap(cap, Ordering::Relaxed) == cap {
+        return Ok(());
+    }
+    let state = app.state::<Resources>();
+    platform::apply(app, state.effective(), state.monitoring())
 }
 
 /// Starts or stops measuring the network. Measuring is only needed while the panel is open.
@@ -119,14 +170,14 @@ pub fn monitor(app: &AppHandle, on: bool) -> Result<(), String> {
             *last = None;
         }
     }
-    platform::apply(app, state.limits(), on)
+    platform::apply(app, state.effective(), on)
 }
 
 /// A page that was just created gets the limits and the monitor, like the ones that were already open.
 pub fn webview_created(app: &AppHandle, view: &tauri::Webview) {
     use tauri::Manager;
     let state = app.state::<Resources>();
-    platform::attach(view, state.limits(), state.monitoring());
+    platform::attach(view, state.effective(), state.monitoring());
 }
 
 /// Reads the live numbers. The first reading after the monitor starts has no earlier one to compare with
@@ -193,6 +244,37 @@ mod tests {
             network_kbps: 2_000_000
         }
         .valid());
+    }
+
+    #[test]
+    fn the_game_cap_only_makes_the_processor_limit_stricter() {
+        let limits = |cpu_percent| Limits {
+            cpu_percent,
+            network_kbps: 5_000,
+        };
+        assert_eq!(
+            limits(0).with_cpu_cap(25),
+            limits(25),
+            "no limit of its own"
+        );
+        assert_eq!(
+            limits(10).with_cpu_cap(25),
+            limits(10),
+            "the user's is stricter"
+        );
+        assert_eq!(limits(60).with_cpu_cap(25), limits(25));
+        assert_eq!(limits(60).with_cpu_cap(0), limits(60), "no game open");
+        assert_eq!(limits(0).with_cpu_cap(0), limits(0));
+        assert_eq!(
+            limits(60).with_cpu_cap(25).with_cpu_cap(0),
+            limits(25),
+            "a game open with ultra off"
+        );
+        assert_eq!(
+            limits(0).with_cpu_cap(0).with_cpu_cap(25),
+            limits(25),
+            "ultra alone"
+        );
     }
 
     #[test]

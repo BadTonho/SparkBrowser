@@ -1,3 +1,4 @@
+import { motionAllowed } from "../services/motion";
 import { get, writable } from "svelte/store";
 import { fetchHistorySuggestions } from "../services/bridge/persistence";
 import { buildSuggestions, looksLikeAddress, supportsWebSuggestions, type Suggestion } from "../services/address-suggestions.js";
@@ -39,7 +40,7 @@ export function endSuggestionsSession(animate = true): void {
   const session = get(suggestionsSession);
   if (!session) return;
   suggestionsSession.set(null);
-  const animateClose = animate && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  const animateClose = animate && motionAllowed();
   void setSuggestionsPopover(false, session.id, undefined, false, animateClose).catch(logIgnored);
 }
 

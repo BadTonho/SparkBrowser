@@ -25,6 +25,9 @@
     } catch (error) { window.__sparkLogIgnored?.(error); }
   };
 
+  // At the ultra performance level the clock drops its seconds and ticks once a minute; the setting is kept.
+  const showSeconds = config => config.seconds && window.__sparkPerformanceLevel?.() !== 'ultra';
+
   function getConfig() {
     const rawEnabled = getStorage('spark_clock_enabled', 'true');
     const enabled = rawEnabled === 'true' || rawEnabled === true;
@@ -92,7 +95,7 @@
 
   function drawDial(host, now, config, label) {
     try {
-      window.__sparkClockDial.render(host, { now, showSeconds: config.seconds, label });
+      window.__sparkClockDial.render(host, { now, showSeconds: showSeconds(config), label });
       return true;
     } catch (error) {
       window.__sparkLogIgnored?.(error);
@@ -106,7 +109,7 @@
     const dateEl = $(`${prefix}-date`);
     const greetingEl = $(`${prefix}-greeting`);
     const dialEl = $(`${prefix}-dial`);
-    const timeStr = formatTime(now, config.format, config.seconds);
+    const timeStr = formatTime(now, config.format, showSeconds(config));
 
     // If the dial cannot be drawn, the digital time takes its place.
     const medallion = config.style === 'medallion' && Boolean(dialEl) && drawDial(dialEl, now, config, timeStr);
@@ -185,7 +188,7 @@
     if (!config.enabled) return;
 
     const now = new Date();
-    if (config.seconds) {
+    if (showSeconds(config)) {
       const delay = 1000 - now.getMilliseconds();
       timerId = setTimeout(() => {
         scheduleNextTick();
@@ -301,6 +304,10 @@
         syncControls();
         scheduleNextTick();
       }
+    });
+
+    window.addEventListener('spark-performance-mode', () => {
+      scheduleNextTick();
     });
 
     window.addEventListener('spark_clock_updated', () => {

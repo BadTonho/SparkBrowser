@@ -37,6 +37,7 @@ function fixture({ url = 'https://example.test/page', failOverlay = false, motio
     },
     './browserStore': { currentUrl, isAddressEditing, tabs },
     '../services/new-tab': { isNewTab: value => value === 'spark://newtab' },
+    '../services/motion': { motionAllowed: () => Boolean(motion) },
   };
   const source = ts.transpileModule(read('src/lib/stores/addressLauncherStore.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const api = {};

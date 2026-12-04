@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reducedMotion } from "../../services/motion";
   import { t } from "../../i18n";
   import { slide } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
@@ -26,7 +27,6 @@
   }
   let node: HTMLElement;
   let grab = 0, lastY = 0, offset = 0, busy = false;
-  const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function down(event: PointerEvent) {
     if (event.button !== 0 || editing) return;
     dragging = true;

@@ -29,6 +29,33 @@ Each limit is a slider you drag to the value you want, with the chosen value sho
 - **Linux**: the processor limit only **lowers the priority** of the web processes, so it matters when the computer is busy, and it is undone when the browser restarts (lowering the priority back needs privileges). The engine has no control over the pages' network, so the internet limit applies only to the **browser's own downloads**, and the network is not measured. Linux has not been tested yet.
 - Downloads started by a page (not by the browser's download box) follow the internet limit on Windows only as far as the engine's network emulation reaches them.
 
+## Performance mode and Game mode
+
+At the top of the panel: a **Performance mode** slider and a **Game mode** switch. Both are off by default and saved on this device; a change applies to every open window and new tab. The level in effect is named on the right of the slider.
+
+| Level | What it does |
+| --- | --- |
+| **Off** | Nothing changes. |
+| **Performance** | Animations and transitions of the interface, its panels and the new tab stop (things change at once). Blur is removed: the Glass and Ice surfaces keep their color but no longer blur what is behind them. The new tab background stands still: a video pauses on the frame it shows, an animated picture (a GIF, such as a Wallpaper Engine scene preview) shows one frame, and a **Custom** background draws one frame. The new tab's sound effect (the audio-reactive background) stops, and so does the audio capture behind it. |
+| **Ultra performance** | Everything of **Performance**, and also: every surface is drawn **solid** (the style chosen in Settings is kept and comes back); the new tab shows **no background**, only the page color; the processor limit is at most **25%** and the memory limit at most **1 GB**, as with an open game; and the live parts update less: the clock drops its seconds and ticks once a minute, the Spotify and YouTube progress bars move only when a new reading arrives (about every 10 seconds), and this panel measures every 5 seconds instead of 2. |
+
+Everything comes back when the level is lowered.
+
+**Game mode** watches, every 4 seconds, whether a game is open. While one is:
+
+- The level is at least **Performance** (the panel says so under the slider; a higher level you chose stays).
+- The **processor limit** is at most **25%**, and the **memory limit** at most **1 GB**. A stricter limit of your own stays; the sliders keep showing your own values.
+- On Windows, the browser and its web processes run at **below normal priority**, so the game gets the processor first.
+
+The game mode row shows *Game detected* with the game's name while this lasts. Everything goes back when the game closes or game mode is turned off. The change is written to the error log as information, so a slower browser can be explained.
+
+What counts as a game:
+
+| System | Detected |
+| --- | --- |
+| **Windows** | The program in front fills the screen (Windows' own "busy" or "Direct3D full screen" state, which it uses to hold back notifications), or runs from a game folder: a Steam library (`steamapps\common`), Epic Games, GOG, Riot Games or Xbox (`XboxGames`). The browser itself, Wallpaper Engine and the launchers never count. A video player in full screen counts too, because Windows reports it the same way. |
+| **Linux** | A program running from a Steam library's game folder, native or under Proton. A program filling the screen is not detected (Wayland does not tell other programs which window is in front), and the priority is not lowered (raising it back needs privileges, so the browser would stay slower). Not tested yet. |
+
 ## Cleaning
 
 Choose what to clear and press **Clear selected**; the button asks for a second click to confirm, because none of this can be undone.

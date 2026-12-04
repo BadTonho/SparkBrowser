@@ -452,7 +452,9 @@
     const scheduled = window.__sparkBackgroundSchedule?.override() ?? null;
     // A custom background (Nebula, chosen in Personalizado) is drawn instead of the picture or video.
     const customOn = scheduled ? scheduled.kind === 'look' : getStorage('spark_custom_background') !== null;
-    const active = isEnabled && Boolean(currentMedia?.url) && !customOn && !scheduled;
+    // The ultra performance level shows no background at all, only the page color.
+    const bare = window.__sparkPerformanceLevel?.() === 'ultra';
+    const active = isEnabled && Boolean(currentMedia?.url) && !customOn && !scheduled && !bare;
 
     if (container) {
       if (active) {
@@ -487,7 +489,7 @@
         }
       } else {
         container.hidden = true;
-        if (document.body) document.body.classList.toggle('has-wallpaper', customOn || Boolean(scheduled));
+        if (document.body) document.body.classList.toggle('has-wallpaper', !bare && (customOn || Boolean(scheduled)));
         if (image) {
           image.hidden = true;
           image.removeAttribute('src');
@@ -740,6 +742,8 @@
     window.addEventListener('spark-custom-background', () => { applyWallpaper(); });
     window.addEventListener('spark-background-schedule', () => { applyWallpaper(); });
     window.addEventListener('spark-wallpaper-source', () => { applyWallpaper(); });
+    // Entering or leaving the ultra performance level shows or hides the background.
+    window.addEventListener('spark-performance-mode', () => { applyWallpaper(); });
 
     window.addEventListener('spark-new-tab', event => {
       labels = event.detail.labels || {};

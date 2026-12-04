@@ -13,7 +13,7 @@ interface HostOptions { id: "tools" | "downloads" | "settings-quick" | "settings
 
 export function observePanelTheme(onChange: () => void): () => void {
   const themeObserver = new MutationObserver(onChange);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-palette", "data-window-style", "data-glass-variant"] });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-palette", "data-window-style", "data-glass-variant", "data-performance"] });
   const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
   colorScheme.addEventListener("change", onChange);
   return () => { themeObserver.disconnect(); colorScheme.removeEventListener("change", onChange); };

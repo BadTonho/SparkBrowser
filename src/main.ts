@@ -1,5 +1,8 @@
 import { mount } from "svelte";
 import "./styles/theme.css";
+import "./styles/performance.css";
+// Marks every surface (windows, panels, popovers) with `data-performance` while performance mode is on.
+import "./lib/stores/performanceModeStore";
 import { invoke, isTauriRuntime } from "./lib/services/bridge/runtime";
 import { translationsReady } from "./lib/i18n";
 

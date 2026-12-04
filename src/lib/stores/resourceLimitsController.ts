@@ -2,6 +2,8 @@ import { get } from "svelte/store";
 import { tabs, suspendTab } from "./browserStore";
 import { tabsMemory, refreshTabsMemory } from "./tabMemoryStore";
 import { resourceLimits, applyNativeLimits } from "./resourceLimitsStore";
+import { performanceState } from "./performanceModeStore";
+import { effectiveRamMb } from "../services/performance-mode";
 import { hibernationCandidates, usedMegabytes, isOverLimit, backgroundTabIds } from "../services/resource-limits";
 import { invoke, isTauriRuntime } from "../services/bridge/runtime";
 import { logIgnored } from "../services/ignored-error";
@@ -12,6 +14,7 @@ const REFUSED_FOR_MS = 60_000;
 const refused = new Map<string, number>();
 /** The memory level last sent for each tab, so only the tabs that changed are sent again. */
 const levels = new Map<string, "low" | "normal">();
+const memoryLimit = () => effectiveRamMb(get(resourceLimits).ramMb, get(performanceState));
 let checking = false;
 
 /**
@@ -23,7 +26,8 @@ let checking = false;
  */
 export async function enforceMemoryLimit(): Promise<boolean> {
   if (!isTauriRuntime()) return false;
-  const limit = get(resourceLimits).ramMb;
+  // While a game is open with game mode on, the limit is the stricter of the user's and the game cap.
+  const limit = memoryLimit();
   if (!limit) { await restoreMemoryLevels(); return false; }
   if (checking) return false;
   checking = true;
@@ -88,12 +92,14 @@ export function startResourceLimits(): () => void {
   // and a new limit does not wait for the next check.
   let soon: ReturnType<typeof setTimeout> | undefined;
   const later = () => { clearTimeout(soon); soon = setTimeout(() => void enforceMemoryLimit().catch(logIgnored), 400); };
-  let lastLimit = get(resourceLimits).ramMb;
-  const stopLimit = resourceLimits.subscribe(value => { if (value.ramMb !== lastLimit) { lastLimit = value.ramMb; later(); } });
+  let lastLimit = memoryLimit();
+  const limitChanged = () => { const limit = memoryLimit(); if (limit !== lastLimit) { lastLimit = limit; later(); } };
+  const stopLimit = resourceLimits.subscribe(limitChanged);
+  const stopGame = performanceState.subscribe(limitChanged);
   let lastActive = "";
   const stopTabs = tabs.subscribe(list => {
     const active = list.filter(tab => tab.is_active || tab.is_visible).map(tab => tab.id).sort().join(",");
-    if (active !== lastActive) { lastActive = active; if (get(resourceLimits).ramMb) later(); }
+    if (active !== lastActive) { lastActive = active; if (memoryLimit()) later(); }
   });
-  return () => { clearInterval(timer); clearTimeout(soon); stopLimit(); stopTabs(); };
+  return () => { clearInterval(timer); clearTimeout(soon); stopLimit(); stopGame(); stopTabs(); };
 }

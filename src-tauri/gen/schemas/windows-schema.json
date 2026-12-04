@@ -1497,6 +1497,12 @@
           "markdownDescription": "Enables the set_forced_dark_mode command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_game_mode command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-game-mode",
+          "markdownDescription": "Enables the set_game_mode command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_github_backup_auto command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-github-backup-auto",
@@ -1591,6 +1597,12 @@
           "type": "string",
           "const": "allow-set-overlay-visibility",
           "markdownDescription": "Enables the set_overlay_visibility command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_performance_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-performance-level",
+          "markdownDescription": "Enables the set_performance_level command without any pre-configured scope."
         },
         {
           "description": "Enables the set_permission_popover command without any pre-configured scope.",
@@ -3369,6 +3381,12 @@
           "markdownDescription": "Denies the set_forced_dark_mode command without any pre-configured scope."
         },
         {
+          "description": "Denies the set_game_mode command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-game-mode",
+          "markdownDescription": "Denies the set_game_mode command without any pre-configured scope."
+        },
+        {
           "description": "Denies the set_github_backup_auto command without any pre-configured scope.",
           "type": "string",
           "const": "deny-set-github-backup-auto",
@@ -3463,6 +3481,12 @@
           "type": "string",
           "const": "deny-set-overlay-visibility",
           "markdownDescription": "Denies the set_overlay_visibility command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_performance_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-performance-level",
+          "markdownDescription": "Denies the set_performance_level command without any pre-configured scope."
         },
         {
           "description": "Denies the set_permission_popover command without any pre-configured scope.",

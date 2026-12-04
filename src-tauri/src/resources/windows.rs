@@ -54,7 +54,7 @@ fn job() -> Result<HANDLE, String> {
 }
 
 /// Every process that descends from this one: the web engine's browser, renderer, GPU and utility processes.
-fn descendants() -> Vec<u32> {
+pub(super) fn descendants() -> Vec<u32> {
     let mut parents: HashMap<u32, u32> = HashMap::new();
     unsafe {
         let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {

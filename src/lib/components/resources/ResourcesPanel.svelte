@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { get } from "svelte/store";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { focusDialog } from "../../actions/focusDialog";
   import { readPanelAnchor, samePanelAnchor, type PanelAnchor, panelPosition } from "../../services/panel-presentation";
@@ -19,6 +20,8 @@
   } from "../../stores/resourceLimitsStore";
   import { isResourcesOpen, resourcesSession, closeResourcesPanel } from "../../stores/resourcesPopoverStore";
   import { tabs } from "../../stores/browserStore";
+  import { performanceState, effectiveLevel, gameLimitsOn, gameTitle, setPerformanceLevel, setGameMode } from "../../stores/performanceModeStore";
+  import { LEVELS, type PerformanceLevel } from "../../services/performance-mode";
   import { tabsMemory, refreshTabsMemory } from "../../stores/tabMemoryStore";
   import "./resources.css";
 
@@ -34,6 +37,11 @@
   ];
 
   const native = isTauriRuntime();
+  const LEVEL_NAMES: Record<PerformanceLevel, MessageKey> = { off: "resources.performance_off", performance: "resources.performance_on", ultra: "resources.performance_ultra" };
+  function pickLevel(event: Event) {
+    const level = LEVELS[Number((event.currentTarget as HTMLInputElement).value)];
+    if (level && level !== $performanceState.level) setPerformanceLevel(level);
+  }
   let viewport = $state({ width: innerWidth, height: innerHeight });
   let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 340, maxHeight: 560 }));
@@ -78,7 +86,8 @@
     };
     if (inApp()) void invoke("set_resource_monitor", { on: true }).catch(logIgnored);
     read();
-    const timer = setInterval(read, 2000);
+    // The ultra performance level measures less often.
+    const timer = setInterval(read, get(effectiveLevel) === "ultra" ? 5000 : 2000);
     return () => {
       clearInterval(timer);
       if (inApp()) void invoke("set_resource_monitor", { on: false }).catch(logIgnored);
@@ -196,6 +205,43 @@
       <div class="resources-panel" data-testid="resources-panel" role="dialog" aria-modal="false" aria-label={$t("resources.title")} tabindex="-1" use:host>
         {#if view === "main"}
           <div class="resources-head"><h2>{$t("resources.title")}</h2></div>
+
+          <div class="resources-section resources-modes">
+            <div class="resources-level" data-testid="resources-performance">
+              <div class="resources-level-head">
+                <strong>{$t("resources.performance")}</strong>
+                <span class="resources-level-name">{$t(LEVEL_NAMES[$effectiveLevel])}</span>
+              </div>
+              <input
+                class="resources-slider"
+                type="range"
+                data-testid="resources-performance-slider"
+                aria-label={$t("resources.performance")}
+                aria-valuetext={$t(LEVEL_NAMES[$performanceState.level])}
+                min={0}
+                max={LEVELS.length - 1}
+                step={1}
+                value={LEVELS.indexOf($performanceState.level)}
+                oninput={pickLevel}
+                onchange={pickLevel}
+              />
+              <div class="resources-level-ends" aria-hidden="true">
+                {#each LEVELS as level (level)}<span>{$t(LEVEL_NAMES[level])}</span>{/each}
+              </div>
+              {#if $performanceState.level === "off" && $gameLimitsOn}<small class="resources-level-note">{$t("resources.performance_by_game")}</small>{/if}
+            </div>
+            <button
+              class="resources-row resources-auto"
+              class:resources-game-active={$gameLimitsOn}
+              data-testid="resources-game"
+              role="switch"
+              aria-checked={$performanceState.gameMode}
+              onclick={() => setGameMode(!$performanceState.gameMode)}
+            >
+              <span class="resources-row-text"><strong>{$t("resources.game")}</strong>{#if $gameLimitsOn}<small>{$gameTitle ? $t("resources.game_active_title", { title: $gameTitle }) : $t("resources.game_active")}</small>{/if}</span>
+              <span class="resources-switch" aria-hidden="true"></span>
+            </button>
+          </div>
 
           <div class="resources-section">
             <h3>{$t("resources.memory")}</h3>

@@ -1,3 +1,4 @@
+import { motionAllowed } from "../services/motion";
 /** The centered address bar of the "toolbar in the sidebar" mode. The page is a native view above the
  *  interface, so it is drawn by the same native layer as the command bar; only one of the two is open. */
 import { get, writable } from "svelte/store";
@@ -27,7 +28,6 @@ export const CLOSE_MOTION_MS = 220;
 
 let attempt = 0;
 let leaving: Promise<void> | null = null;
-const motionAllowed = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 
 /** `typed` is the character that opened it; without one the current address starts selected. */
 export async function openAddressLauncher(typed?: string): Promise<void> {

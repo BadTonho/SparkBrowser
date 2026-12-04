@@ -46,7 +46,7 @@ use commands::profiles::{
     get_picker_state, list_profiles, open_profile, rename_profile, set_ask_profile_at_startup,
 };
 use commands::resources::{
-    get_resource_usage, set_resource_limits, set_resource_monitor, set_tab_memory_levels,
+    get_resource_usage, set_game_mode, set_performance_level, set_resource_limits, set_resource_monitor, set_tab_memory_levels,
 };
 use commands::search_suggestions::fetch_search_suggestions;
 use commands::shutdown::{cancel_shutdown, confirm_shutdown, get_shutdown_state, prepare_shutdown};
@@ -1087,6 +1087,8 @@ pub fn run() {
             set_resource_monitor,
             get_resource_usage,
             set_tab_memory_levels,
+            set_game_mode,
+            set_performance_level,
             set_quick_settings_popover,
             set_settings_overlay,
             set_privacy_popover,

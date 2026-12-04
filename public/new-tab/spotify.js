@@ -34,11 +34,13 @@
     $('spotify-progress').value = elapsed;
     $('spotify-elapsed').textContent = card.clock(elapsed / 1000);
   }
+  // At the ultra performance level the bar does not tick between samples; it moves when a new one arrives.
   function schedule() {
-    const wanted = Boolean(sample?.playing);
+    const wanted = Boolean(sample?.playing) && window.__sparkPerformanceLevel?.() !== 'ultra';
     if (wanted && !timer && typeof window.setInterval === 'function') timer = window.setInterval(paintProgress, 1000);
     if (!wanted && timer) { window.clearInterval(timer); timer = 0; }
   }
+  window.addEventListener('spark-performance-mode', () => { paintProgress(); schedule(); });
   function render(config, state = {}, saving = false) {
     current = { config, state, saving };
     const enabled = Boolean(config.spotify_enabled) && !privateWindow;

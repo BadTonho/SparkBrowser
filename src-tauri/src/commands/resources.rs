@@ -22,6 +22,27 @@ pub fn get_resource_usage(app: AppHandle) -> Usage {
     resources::usage(&app)
 }
 
+/// Turns game mode on or off: while it is on, the browser saves resources whenever a game is open.
+#[tauri::command]
+pub fn set_game_mode(app: AppHandle, enabled: bool) {
+    resources::game::set_enabled(&app, enabled);
+}
+
+/// The ultra performance level caps the processor like an open game does; the other levels leave it alone.
+#[tauri::command]
+pub fn set_performance_level(app: AppHandle, ultra: bool) -> Result<(), String> {
+    let cap = if ultra {
+        resources::game::GAME_CPU_PERCENT
+    } else {
+        0
+    };
+    resources::set_mode_cpu_cap(&app, cap).inspect_err(|error| {
+        crate::error_log::warn(&format!(
+            "Could not apply the processor cap of the ultra performance level: {error}"
+        ));
+    })
+}
+
 /// Puts the pages of the tabs in `low` at the low memory level and the ones in `normal` back at the normal one.
 /// Used while a memory limit is on, for the tabs in the background that cannot be hibernated.
 #[tauri::command]

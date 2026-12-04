@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { motionAllowed } from "../../services/motion";
   import { onMount, tick } from "svelte";
   import PanelViewNode from "./PanelViewNode.svelte";
   import { focusDialog } from "../../actions/focusDialog";
@@ -83,7 +84,7 @@
         quickBackdrop = [];
         outbox.length = 0; inFlight = null;
         if (suggestions && value.animate && presentation?.sessionId === value.sessionId &&
-            matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+            motionAllowed()) {
           closing = true;
           suggestionsExiting = true;
         } else {

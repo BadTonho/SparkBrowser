@@ -88,7 +88,9 @@ test("the controller hibernates one candidate per check, tries the next when one
     resourceLimits: { value: () => state.limits },
     tabs: { value: () => state.tabs },
     tabsMemory: { value: () => state.memory },
+    performanceState: { value: () => state.performance },
   };
+  state.performance = { level: "off", gameMode: false, gameActive: false };
   const { hibernationCandidates, usedMegabytes, isOverLimit, backgroundTabIds } = load("src/lib/services/resource-limits.ts");
   const { enforceMemoryLimit } = load("src/lib/stores/resourceLimitsController.ts", {
     "svelte/store": { get },
@@ -96,6 +98,8 @@ test("the controller hibernates one candidate per check, tries the next when one
     "./tabMemoryStore": { tabsMemory: stores.tabsMemory, refreshTabsMemory: async () => {} },
     "./resourceLimitsStore": { resourceLimits: stores.resourceLimits, applyNativeLimits: async () => {} },
     "../services/resource-limits": { hibernationCandidates, usedMegabytes, isOverLimit, backgroundTabIds },
+    "./performanceModeStore": { performanceState: stores.performanceState },
+    "../services/performance-mode": load("src/lib/services/performance-mode.ts"),
     "../services/bridge/runtime": { isTauriRuntime: () => true, invoke: async () => {} },
     "../services/ignored-error": { logIgnored() {} },
   });
@@ -107,6 +111,13 @@ test("the controller hibernates one candidate per check, tries the next when one
   assert.deepEqual(calls, []);
   state.limits = { ramMb: 4096 };
   assert.equal(await enforceMemoryLimit(), false, "under the limit nothing is hibernated");
+  state.limits = { ramMb: 0 };
+  state.performance = { level: "off", gameMode: true, gameActive: true };
+  state.memory = { c: 2000 * 1024 * 1024 };
+  state.tabs = [tab("c", { last_active_epoch: 3 }), tab("d", { last_active_epoch: 4, is_active: true })];
+  calls.length = 0;
+  assert.equal(await enforceMemoryLimit(), true, "with no limit of its own, an open game caps memory at 1 GB");
+  assert.deepEqual(calls, ["c"]);
 });
 
 test("the limits are registered end to end and the processor cap leaves the interface outside", () => {

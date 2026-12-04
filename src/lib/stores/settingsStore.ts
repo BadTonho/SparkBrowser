@@ -1,3 +1,4 @@
+import { motionAllowed } from "../services/motion";
 import { setSidebarOpen } from "./browserStore";
 import { WEB_APPS, type WebAppId } from "../services/web-apps.js";
 import {
@@ -40,6 +41,7 @@ import {
 import { activeWorkspaceId } from "./workspaceSelectionStore";
 import { createSettingsDisplayController, findSettingsTab } from "../services/settings-display.js";
 import { logIgnored } from "../services/ignored-error";
+import { effectiveLevel as effectivePerformanceLevel } from "./performanceModeStore";
 
 export const isSettingsModalOpen = writable<boolean>(false);
 export const settingsOverlaySession = writable<PanelSession | null>(null);
@@ -377,9 +379,10 @@ function getInitialWindowSurfaceBlurPx(): number {
   }
 }
 
+/** The ultra performance level draws every surface solid; the saved style is kept and comes back after it. */
 function applyWindowSurfaceStyle(style: WindowSurfaceStyle): void {
   if (typeof document !== "undefined") {
-    document.documentElement.dataset.windowStyle = style;
+    document.documentElement.dataset.windowStyle = get(effectivePerformanceLevel) === "ultra" ? "solid" : style;
   }
 }
 
@@ -411,6 +414,16 @@ function repaintWindowSurfaces(): void {
   document.documentElement.style.setProperty("--modal-surface-blur", `${get(windowSurfaceBlurPx) + 0.01}px`);
   requestAnimationFrame(() => requestAnimationFrame(() => applyWindowSurfaceBlurPx(get(windowSurfaceBlurPx))));
 }
+
+// Entering or leaving the ultra level switches the drawn style without touching the saved one.
+let lastPerformanceLevel = get(effectivePerformanceLevel);
+effectivePerformanceLevel.subscribe(level => {
+  const changed = (level === "ultra") !== (lastPerformanceLevel === "ultra");
+  lastPerformanceLevel = level;
+  if (!changed) return;
+  applyWindowSurfaceStyle(get(windowSurfaceStyle));
+  repaintWindowSurfaces();
+});
 
 export function setWindowSurfaceStyle(style: WindowSurfaceStyle): void {
   const next: WindowSurfaceStyle = style === "solid" ? "solid" : style === "glass" ? "glass" : "frosted";
@@ -720,7 +733,7 @@ export async function closeSettingsModal(immediate = false): Promise<void> {
     clearTimeout(closingSettingsTimer);
     closingSettingsSession = immediate ? null : closingId;
     if (!immediate) closingSettingsTimer = setTimeout(() => { if (closingSettingsSession === closingId) closingSettingsSession = null; }, 250);
-    await setSettingsOverlay(false, closingId, undefined, !immediate, !immediate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    await setSettingsOverlay(false, closingId, undefined, !immediate, !immediate && motionAllowed());
   }
   await setOverlayVisibility(false, "settings");
 }

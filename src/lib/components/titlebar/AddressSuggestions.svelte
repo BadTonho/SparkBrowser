@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { motionAllowed } from "../../services/motion";
   import { onMount } from "svelte";
   import { t } from "../../i18n";
   import { suggestionState, suggestionsSession, beginSuggestionsSession, endSuggestionsSession, closeSuggestions, chooseSuggestion, type SuggestionState } from "../../stores/addressSuggestionsStore";
@@ -37,7 +38,7 @@
       if (visible) {
         inlineSnapshot = $suggestionState;
         measure();
-      } else if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      } else if (motionAllowed()) {
         const timer = window.setTimeout(() => { inlineSnapshot = null; }, 130);
         return () => window.clearTimeout(timer);
       } else {

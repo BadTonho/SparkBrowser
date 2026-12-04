@@ -1,0 +1,26 @@
+/* Performance mode on the new tab: page.js marks the page `data-performance="on"`. Movement stops and blur is
+   removed; the surfaces keep their color. Durations are 0.01ms, not 0, so the `transitionend` and `animationend`
+   events scripts wait for still arrive. Linked last, with `!important`, because each widget sets its own. */
+:root[data-performance="on"] {
+  --nt-surface-blur: 0px !important;
+  --nt-overlay-blur: 0px !important;
+}
+:root[data-performance="on"] *,
+:root[data-performance="on"] *::before,
+:root[data-performance="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* The still copy of a background picture (performance-media.js) sits where the picture is and is framed like it. */
+.performance-still { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; pointer-events:none; }
+
+/* The ultra level shows no background: wallpaper.js leaves the picture off, and the time-of-day and custom
+   backgrounds, drawn by their own scripts, are hidden here. */
+:root[data-performance-level="ultra"] :is(#wallpaper-container, #schedule-wallpaper, #custom-background) { display:none !important; }

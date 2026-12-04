@@ -229,6 +229,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "set_resource_monitor",
     "get_resource_usage",
     "set_tab_memory_levels",
+    "set_game_mode",
+    "set_performance_level",
     "set_quick_settings_popover",
     "set_settings_overlay",
     "set_media_popover",

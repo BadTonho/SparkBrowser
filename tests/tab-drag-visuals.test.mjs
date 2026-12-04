@@ -9,7 +9,10 @@ function load(path, globals = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  runInNewContext(source, { exports, ...globals });
+  const motion = {
+    reducedMotion: () => typeof globals.matchMedia === "function" && globals.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  };
+  runInNewContext(source, { exports, require: id => { if (id === "./motion") return motion; throw new Error(`Missing import: ${id}`); }, ...globals });
   return exports;
 }
 

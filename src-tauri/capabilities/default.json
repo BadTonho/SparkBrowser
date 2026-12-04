@@ -181,6 +181,8 @@
     "allow-set-resource-monitor",
     "allow-get-resource-usage",
     "allow-set-tab-memory-levels",
+    "allow-set-game-mode",
+    "allow-set-performance-level",
     "allow-set-media-popover",
     "allow-set-zoom-popover",
     "allow-set-workspace-switcher-overlay",

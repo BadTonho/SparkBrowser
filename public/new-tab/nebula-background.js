@@ -1064,15 +1064,17 @@ void main() {
       set("u_grainAnimate", grain.animate ? 1 : 0);
       set("u_dither", p.effects.dither ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      schedule();
+      if (!still()) schedule();
     }
     function schedule() {
       if (!frame && !destroyed && !lost && !document.hidden) frame = requestAnimationFrame(draw);
     }
+    const still = () => document.documentElement.dataset.performance === "on";
     const onVisibility = () => {
       last = 0;
       schedule();
     };
+    const performanceWatch = typeof MutationObserver === "function" ? new MutationObserver(onVisibility) : null;
     const onLost = (event) => {
       event.preventDefault();
       lost = true;
@@ -1088,10 +1090,12 @@ void main() {
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
+    performanceWatch?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-performance"] });
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
     if (!setup()) {
       document.removeEventListener("visibilitychange", onVisibility);
+      performanceWatch?.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       return null;
@@ -1110,6 +1114,7 @@ void main() {
         destroyed = true;
         cancelAnimationFrame(frame);
         document.removeEventListener("visibilitychange", onVisibility);
+        performanceWatch?.disconnect();
         canvas.removeEventListener("webglcontextlost", onLost);
         canvas.removeEventListener("webglcontextrestored", onRestored);
         if (!lost) {

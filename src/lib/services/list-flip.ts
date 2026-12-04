@@ -1,3 +1,4 @@
+import { reducedMotion } from "./motion";
 /**
  * Slides the items of a list to their new places when only their order changed, so a reordered tab
  * moves instead of jumping. Adding or removing items is left to the list's own transitions.
@@ -19,7 +20,7 @@ export function createListFlip(list: () => HTMLElement | undefined, itemSelector
   return {
     measure() { before = read(); },
     play() {
-      const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = reducedMotion();
       const root = list();
       if (!root || reduced || before.size === 0) { before = new Map(); return; }
       const after = read();

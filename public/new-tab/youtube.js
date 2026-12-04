@@ -101,11 +101,13 @@
     $('youtube-elapsed').textContent = card.clock(elapsed);
     $('youtube-total').textContent = card.clock(sample.duration);
   }
+  // At the ultra performance level the bar does not tick between samples; it moves when a new one arrives.
   function schedule() {
-    const wanted = Boolean(sample?.playing);
+    const wanted = Boolean(sample?.playing) && window.__sparkPerformanceLevel?.() !== 'ultra';
     if (wanted && !timer && typeof window.setInterval === 'function') timer = window.setInterval(paintProgress, 1000);
     if (!wanted && timer) { window.clearInterval(timer); timer = 0; }
   }
+  window.addEventListener('spark-performance-mode', () => { paintProgress(); schedule(); });
   // The embedded player is muted and follows the tab: same video, same play state, same position.
   const command = (func, args = []) => $('youtube-frame').contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), EMBED);
   function syncFrame(video, wanted) {

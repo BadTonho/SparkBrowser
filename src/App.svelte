@@ -26,6 +26,7 @@
   import { initializePrivateWindow } from "./lib/stores/privateWindowStore";
   import { initializeBrowserSession } from "./lib/stores/browser/lifecycle";
   import { onMount } from "svelte";
+  import { startGameMode, performanceOn } from "./lib/stores/performanceModeStore";
   import { initializeUpdates } from "./lib/stores/updatesStore";
   import UpdateNotice from "./lib/components/status/UpdateNotice.svelte";
   import PermissionPrompt from "./lib/components/permissions/PermissionPrompt.svelte";
@@ -237,6 +238,7 @@
     let stopResourceLimits: (() => void) | undefined;
     let stopAutoClean: (() => void) | undefined;
     let stopNightLight: (() => void) | undefined;
+    let stopGameMode: (() => void) | undefined;
     const stopWorkspaceShortcutBridge = initializeWorkspaceShortcutBridge();
 
     let disposed = false;
@@ -266,6 +268,8 @@
       void syncForcedDarkPages();
       // One clock drives every window; the main one lives as long as the browser.
       if (currentWindowId() === "main") stopNightLight = startNightLightClock();
+      // The native game watcher is one for the browser, and the main window reports what it sees to every page.
+      if (currentWindowId() === "main") stopGameMode = startGameMode();
       stopResourceLimits = startResourceLimits();
       stopAutoClean = startAutoClean();
       // The command bar opens with a shortcut, not a click on a button, so there is no pointer to warn us: its layer is prepared once the browser is up.
@@ -389,6 +393,7 @@
       stopResourceLimits?.();
       stopAutoClean?.();
       stopNightLight?.();
+      stopGameMode?.();
       session.stop();
       if (unlistenPrivacy) unlistenPrivacy();
       if (unlistenBrowserShortcut) unlistenBrowserShortcut();
@@ -496,7 +501,7 @@
     {#if $tabLayout === "horizontal" && !$isZenMode && $showBookmarksBar && ($bookmarks.length > 0 || $bookmarkFolders.length > 0)}
       <div
         class="bookmark-bar-transition"
-        transition:slide={{ duration: prefersReducedMotion ? 0 : 180, easing: cubicOut }}
+        transition:slide={{ duration: prefersReducedMotion || $performanceOn ? 0 : 180, easing: cubicOut }}
       >
         <BookmarkBar />
       </div>

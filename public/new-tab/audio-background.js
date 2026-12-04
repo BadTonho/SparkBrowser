@@ -10,7 +10,8 @@
   const text = key => labels[`newtab.widgets.${key}`] ?? key;
   const send = operation => window.dispatchEvent(new CustomEvent('spark-new-tab-action', { detail:{ action:'widgets', operation, data:{} } }));
   const change = detail => window.dispatchEvent(new CustomEvent('spark-audio-setting', { detail }));
-  const active = () => config.enabled && !privateWindow && !document.hidden && Boolean(context);
+  // Performance mode stops the effect and the audio capture behind it; they come back when it is turned off.
+  const active = () => config.enabled && !privateWindow && !document.hidden && Boolean(context) && !window.__sparkPerformanceMode?.();
   function clear() {
     if (raf) window.cancelAnimationFrame(raf); raf = 0;
     window.clearTimeout(expiry); expiry = 0; last = 0;
@@ -120,6 +121,7 @@
     animate();
   });
   document.addEventListener('visibilitychange',subscription);
+  window.addEventListener('spark-performance-mode',()=>{subscription();animate();});
   window.addEventListener('pagehide',()=>{if(subscribed)send('audio_unsubscribe');subscribed=false;clear();});
   window.addEventListener('pageshow',subscription);
   window.addEventListener('resize',()=>{resize();animate();});
