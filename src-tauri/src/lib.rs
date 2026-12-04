@@ -563,6 +563,7 @@ pub fn run() {
             database::preferences_repo::initialize_preferences_table(&conn)
                 .map_err(std::io::Error::other)?;
             state.load_protection_preferences(&conn);
+            extensions::updates::start(app.handle().clone());
             // Restored tabs may show extension pages; their guard needs the list before they load.
             if let Err(error) = extensions::pages::load(&conn) {
                 crate::error_log::report(

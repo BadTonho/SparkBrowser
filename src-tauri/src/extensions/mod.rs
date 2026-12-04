@@ -6,6 +6,7 @@ pub mod pages;
 pub mod popup;
 pub mod storage;
 pub mod types;
+pub mod updates;
 
 #[cfg(windows)]
 pub mod windows;
@@ -151,14 +152,17 @@ pub async fn load_unpacked_extension(
     source_dir: &Path,
 ) -> Result<ExtensionDetails, String> {
     let _operation = operation_lock().await;
-    install_directory(app, source_dir, Origin::Folder).await
+    install_directory(app, source_dir, Origin::Folder, true).await
 }
 
-/// Installs a folder; the caller holds `operation_lock`.
+/// Installs a folder; the caller holds `operation_lock`. The extension is copied to a work folder
+/// first and only then put in place of an installed copy, so a failed install or update keeps the
+/// copy that worked. `enabled` is the state it is recorded with: an update keeps the current one.
 async fn install_directory(
     app: &AppHandle,
     source_dir: &Path,
     origin: Origin,
+    enabled: bool,
 ) -> Result<ExtensionDetails, String> {
     ensure_supported()?;
     let source_dir = source_dir.to_path_buf();
@@ -178,29 +182,28 @@ async fn install_directory(
         )?;
 
         let extensions_base = storage::extensions_dir(&worker_app)?;
+        storage::clean_leftovers(&extensions_base);
 
-        // Store a persistent copy in app_data_dir/extensions/<folder> BEFORE registering with the
-        // browser engine, so WebView2 never points to a temporary directory that will be deleted.
-        let installed_path = if source_dir.starts_with(&extensions_base) {
-            source_dir.to_path_buf()
-        } else {
-            let folder = install_folder_name(origin, &source_dir, &manifest, &manifest_raw);
-            let target = extensions_base.join(folder);
-            if target.exists() {
-                std::fs::remove_dir_all(&target).map_err(|e| {
-                    format!("Could not replace the installed copy of the extension: {e}")
-                })?;
-            }
-            storage::copy_dir_all(&source_dir, &target)
-                .map_err(|e| format!("Could not create persistent copy of extension: {}", e))?;
-            target
-        };
-        Ok((manifest, manifest_raw, installed_path))
+        // A persistent copy in app_data_dir/extensions/<folder> is made BEFORE registering with the
+        // engine, so WebView2 never points to a temporary directory that will be deleted.
+        let folder = install_folder_name(origin, &source_dir, &manifest, &manifest_raw);
+        let target = extensions_base.join(folder);
+        let staging = storage::stage(&extensions_base, &source_dir)?;
+        if let Err(error) = storage::replace_dir(&staging, &target) {
+            crate::error_log::ignored(std::fs::remove_dir_all(&staging));
+            return Err(error);
+        }
+        Ok((manifest, manifest_raw, target))
     })
     .await?;
 
-    // Register persistent directory with browser engine (WebView2 on Windows, stub/bridge on Linux)
-    let engine_id = platform::add_browser_extension(app, &installed_path.to_string_lossy()).await?;
+    // Register persistent directory with browser engine (WebView2 on Windows, stub/bridge on Linux).
+    // An extension that stays off is not loaded at all: syncing the profiles records it as off.
+    let key_id = manifest::manifest_key_id(&manifest_raw);
+    let engine_id = match (&key_id, enabled) {
+        (Some(id), false) => id.clone(),
+        _ => platform::add_browser_extension(app, &installed_path.to_string_lossy()).await?,
+    };
     let extension_id = if engine_id.is_empty() {
         installed_path
             .file_name()
@@ -239,7 +242,7 @@ async fn install_directory(
         version: manifest.version.clone(),
         description: readable.description.unwrap_or_default(),
         path,
-        enabled: true,
+        enabled,
         manifest_json: manifest_raw,
         installed_at: now,
     };
@@ -275,27 +278,29 @@ pub async fn install_from_webstore(
     let id = crx::parse_webstore_id(url_or_id)
         .ok_or_else(|| "Invalid Chrome Web Store URL or Extension ID".to_string())?;
 
-    let download_id = id.clone();
-    let bytes = io::run(move || crx::download_webstore_crx(&download_id)).await?;
     let _operation = operation_lock().await;
+    store_install(app, &id, true).await
+}
 
-    // Extract directly into the permanent extension directory: app_data_dir/extensions/<id>
-    let worker_app = app.clone();
-    let dest_dir = io::run(move || {
-        // Check the package before touching the installed copy, so a refused download keeps it.
-        crx::verify_webstore_package(&bytes, &id)?;
-        let dest_dir = storage::extensions_dir(&worker_app)?.join(&id);
-        if dest_dir.exists() {
-            crate::error_log::ignored(std::fs::remove_dir_all(&dest_dir));
-        }
-        std::fs::create_dir_all(&dest_dir)
-            .map_err(|e| format!("Failed to create extension directory: {}", e))?;
-        crx::extract_crx_or_zip(&bytes, &dest_dir, Some(&id))?;
-        Ok(dest_dir)
+/// Downloads, verifies and installs store extension `id`; the caller holds `operation_lock`. The
+/// installed copy is only replaced once the new package has passed every check.
+async fn store_install(
+    app: &AppHandle,
+    id: &str,
+    enabled: bool,
+) -> Result<ExtensionDetails, String> {
+    let download_id = id.to_string();
+    let bytes = io::run(move || crx::download_webstore_crx(&download_id)).await?;
+    let expected = id.to_string();
+    let extracted = io::run(move || {
+        crx::verify_webstore_package(&bytes, &expected)?;
+        let temp_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+        crx::extract_crx_or_zip(&bytes, temp_dir.path(), Some(&expected))?;
+        Ok(temp_dir)
     })
     .await?;
-
-    install_directory(app, &dest_dir, Origin::Folder).await
+    // The manifest now has the package key, so the folder is named after the store id.
+    install_directory(app, extracted.path(), Origin::Archive, enabled).await
 }
 
 /// Installs an extension from a local `.crx` or `.zip` archive.
@@ -314,7 +319,7 @@ pub async fn install_from_archive(
     .await?;
 
     let _operation = operation_lock().await;
-    install_directory(app, temp_dir.path(), Origin::Archive).await
+    install_directory(app, temp_dir.path(), Origin::Archive, true).await
 }
 
 /// Retrieves all installed extensions from the database and constructs full details.

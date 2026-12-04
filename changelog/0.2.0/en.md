@@ -2,6 +2,7 @@
 
 ## New features
 
+- Extensions installed from the Chrome Web Store now update themselves, as in Chrome: Spark checks for new versions a minute after it opens and every five hours, and installs them keeping each extension's data and whether it is on or off.
 - Extensions with settings now have an **Options** button in the Extensions panel that opens their options page in a new tab. Pages of installed extensions (`chrome-extension://…`) can also be opened from the address bar and from links.
 - Added default browser support on Windows and Linux: Spark now registers for `http` and `https` links (via Windows NSIS hooks / `HKCU` registry and Linux `.desktop` / `xdg-settings`), opens external links passed on the command line in a new tab (including forwarding from the profile picker), and adds a **Default browser** control under *Settings → Search & Navigation*.
 - Errors can now be reported without a GitHub account: **Send error** offers an anonymous **Form** that goes to the developer, besides opening a public issue on **GitHub**. Either one opens with the report filled in for you to review before sending.
@@ -19,6 +20,7 @@
 - Extension popups now work: they open in their own window under the Extensions button, with access to the extension and its saved data, at the size of their content, and close when you click elsewhere. Before, the popup was loaded as a plain file without the extension features, so most popups showed nothing or did not work.
 - Extensions installed from the Chrome Web Store now keep their store id. Sites and sign-ins that talk to an extension, such as password managers and extensions that log in with Google, work as in Chrome. An extension installed before this change gets its store id when it is installed again, which may reset its settings once.
 - Installing a `.zip` or a folder of an extension again now replaces it and keeps its data, instead of adding a second copy.
+- Replacing an installed extension (an update or installing it again) no longer risks leaving it broken: the new files are put in place only once they are complete, and the old copy comes back if the swap fails.
 - Closing the browser no longer asks about page downloads left over from an earlier session. They had already stopped, so nothing was lost, but they kept the close confirmation coming back even with **Don't ask again** turned on.
 
 - The error notification card now appears over the page, in the bottom-right corner. Before, the page was drawn on top of it, so errors could go unnoticed.

@@ -2,6 +2,7 @@
 
 ## Novas funcionalidades
 
+- Extensões instaladas pela Chrome Web Store agora se atualizam sozinhas, como no Chrome: o Spark procura versões novas um minuto depois de abrir e a cada cinco horas, e as instala mantendo os dados de cada extensão e se ela estava ligada ou desligada.
 - Extensões com configurações agora têm um botão **Opções** no painel de Extensões, que abre a página de opções delas numa nova aba. Páginas de extensões instaladas (`chrome-extension://…`) também podem ser abertas pela barra de endereços e por links.
 - Adicionado suporte para definir o Spark como navegador padrão no Windows e no Linux: o Spark agora se registra para links `http` e `https` (via hooks NSIS / registro `HKCU` no Windows e `.desktop` / `xdg-settings` no Linux), abre links externos recebidos pela linha de comando em uma nova aba (inclusive encaminhando a partir do seletor de perfis) e adiciona o controle **Navegador padrão** em *Configurações → Pesquisa e Navegação*.
 - Agora é possível reportar erros sem conta no GitHub: **Enviar erro** oferece um **Formulário** anônimo que vai para o desenvolvedor, além de abrir uma issue pública no **GitHub**. Os dois abrem com o relato preenchido para você revisar antes de enviar.
@@ -19,6 +20,7 @@
 - Os popups das extensões agora funcionam: abrem numa janela própria abaixo do botão de Extensões, com acesso à extensão e aos dados salvos dela, no tamanho do conteúdo, e fecham quando você clica em outro lugar. Antes, o popup era carregado como um arquivo comum, sem os recursos da extensão, e a maioria não mostrava nada ou não funcionava.
 - Extensões instaladas pela Chrome Web Store agora mantêm o ID da loja. Sites e logins que conversam com uma extensão, como gerenciadores de senha e extensões que entram com a conta Google, funcionam como no Chrome. Uma extensão instalada antes desta mudança recebe o ID da loja quando é instalada de novo, o que pode zerar as configurações dela uma vez.
 - Instalar de novo um `.zip` ou uma pasta de extensão agora substitui a cópia e mantém os dados, em vez de criar uma segunda cópia.
+- Substituir uma extensão instalada (numa atualização ou ao instalar de novo) não corre mais o risco de deixá-la quebrada: os arquivos novos só entram no lugar quando estão completos, e a cópia antiga volta se a troca falhar.
 - Fechar o navegador não pergunta mais sobre downloads de páginas que sobraram de uma sessão anterior. Eles já tinham parado, então nada era perdido, mas faziam a confirmação ao fechar voltar mesmo com **Não perguntar de novo** ativado.
 
 - O cartão de aviso de erro agora aparece por cima da página, no canto inferior direito. Antes a página era desenhada sobre ele, e os erros podiam passar despercebidos.

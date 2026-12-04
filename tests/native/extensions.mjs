@@ -21,17 +21,18 @@ function writeExtension(origin) {
   const folder = mkdtempSync(join(tmpdir(), 'spark-extension-'));
   const report = (name, value) =>
     `fetch(${JSON.stringify(`${origin}/report/${name}`)}, { method: 'POST', mode: 'no-cors', body: JSON.stringify(${value}) });`;
-  writeFileSync(join(folder, 'manifest.json'), JSON.stringify({
+  const manifest = version => writeFileSync(join(folder, 'manifest.json'), JSON.stringify({
     manifest_version: 3,
     name: '__MSG_extName__',
     default_locale: 'en',
-    version: '1.0.0',
+    version,
     key: der.toString('base64'),
     action: { default_popup: 'popup.html', default_title: 'Spark test' },
     options_page: 'options.html',
     background: { service_worker: 'background.js' },
     permissions: ['storage'],
   }));
+  manifest('1.0.0');
   for (const [locale, name] of [['en', 'Spark test extension'], ['pt_BR', 'Extensão de teste do Spark']]) {
     mkdirSync(join(folder, '_locales', locale), { recursive: true });
     writeFileSync(join(folder, '_locales', locale, 'messages.json'), JSON.stringify({ extName: { message: name } }));
@@ -39,18 +40,21 @@ function writeExtension(origin) {
   writeFileSync(join(folder, 'background.js'), 'chrome.runtime.onInstalled.addListener(() => {});');
   writeFileSync(join(folder, 'popup.html'), '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;width:300px;height:220px}</style></head><body><p>Popup</p><script src="popup.js"></script></body></html>');
   writeFileSync(join(folder, 'popup.js'), [
-    "chrome.storage.local.set({ visits: 1 }, () => chrome.storage.local.get('visits', result => {",
-    "  const ready = chrome.runtime.id + ':' + result.visits;",
-    `  setInterval(() => { ${report('extension-popup', '{ ready, width: innerWidth, height: innerHeight }')} }, 200);`,
-    '}));',
+    // Each opening counts a visit in chrome.storage, so a kept count shows the data survived.
+    "chrome.storage.local.get('visits', saved => { const visits = (saved.visits || 0) + 1;",
+    "  chrome.storage.local.set({ visits }, () => {",
+    "    const ready = chrome.runtime.id, version = chrome.runtime.getManifest().version;",
+    `    setInterval(() => { ${report('extension-popup', '{ ready, visits, version, width: innerWidth, height: innerHeight }')} }, 200);`,
+    '  });',
+    '});',
   ].join('\n'));
   writeFileSync(join(folder, 'options.html'), '<!doctype html><html><head><meta charset="utf-8"></head><body><p>Options</p><script src="options.js"></script></body></html>');
   writeFileSync(join(folder, 'options.js'), report('extension-options', '{ ready: chrome.runtime.id, url: location.href }'));
-  return { folder, id: idFromKey(der) };
+  return { folder, id: idFromKey(der), manifest };
 }
 
 export async function checkExtensions({ invoke, until, fixture }) {
-  const { folder, id } = writeExtension(fixture.origin);
+  const { folder, id, manifest } = writeExtension(fixture.origin);
   const recentErrors = async () => (await invoke('get_recent_errors')).entries.slice(-8).map(entry => JSON.stringify(entry)).join('\n');
   try {
     const installed = await invoke('load_unpacked_extension', { path: folder });
@@ -61,7 +65,7 @@ export async function checkExtensions({ invoke, until, fixture }) {
     assert.equal(installed.options_url, `chrome-extension://${id}/options.html`);
 
     await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } });
-    await until(() => fixture.reports.get('extension-popup')?.ready === `${id}:1`,
+    await until(() => fixture.reports.get('extension-popup')?.ready === id && fixture.reports.get('extension-popup').visits === 1,
       'the popup runs with the extension APIs and its storage');
     // The window takes the size of the content (300 × 220 CSS pixels).
     await until(() => {
@@ -86,12 +90,25 @@ export async function checkExtensions({ invoke, until, fixture }) {
     const popupReady = async (what) => {
       fixture.reports.delete('extension-popup');
       await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } });
-      await until(() => fixture.reports.get('extension-popup')?.ready === `${id}:1`, what);
+      await until(() => fixture.reports.get('extension-popup')?.ready === id, what);
+      return fixture.reports.get('extension-popup');
     };
     await invoke('toggle_extension', { id, enabled: false });
     await assert.rejects(invoke('open_extension_popup', { id, anchor: { x: 0, y: 0, width: 1, height: 1 } }));
     await invoke('toggle_extension', { id, enabled: true });
     await popupReady('the popup works again after turning the extension back on');
+
+    // A new version installed over the running one replaces its files and keeps its data.
+    const before = await popupReady('the popup works before the update');
+    manifest('2.0.0');
+    const updated = await invoke('load_unpacked_extension', { path: folder });
+    assert.equal(updated.id, id);
+    assert.equal(updated.version, '2.0.0');
+    assert.equal((await invoke('get_installed_extensions')).filter(item => item.id === id).length, 1, 'listed once');
+    await until(async () => {
+      const after = await popupReady('the popup works after the update');
+      return after.version === '2.0.0' && after.visits > before.visits;
+    }, 'the new version runs with the data of the old one');
 
     // An account container is another WebView2 profile: its first tab brings the extension there,
     // and the popup opens in that profile.
