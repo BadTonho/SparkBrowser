@@ -7,7 +7,7 @@ export async function checkMinimumFontProbe(context) {
   const script = (...args) => withWebview('/minimum-font-probe', () => context.script(...args));
   const url = new URL('/minimum-font-probe', fixture.origin).toString();
   await invoke('create_tab', { url, searchEngine: 'google' });
-  await until(() => script('return window.minimumFontProbeReady && document.querySelector("iframe")?.contentDocument?.readyState === "complete"'), 'font samples and iframe ready');
+  await until(() => script('return window.minimumFontProbeReady && document.querySelector("iframe")?.contentDocument?.readyState === "complete" && Boolean(document.querySelector("iframe").contentDocument.querySelector("p"))'), 'font samples and iframe ready');
 
   const snapshots = [];
   for (const factor of [1, 1.5]) {

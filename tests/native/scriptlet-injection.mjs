@@ -17,7 +17,9 @@ export async function checkScriptletInjection({ invoke, until, fixture, script, 
       return seen;
     });
   }
-  // A same-origin frame is reached through its first, blank document, which is already complete.
+  // WebView2 reaches a same-origin frame through its first, blank document, which is already complete.
+  // WebKitGTK runs the script in the frame's own document as it starts, so it is still loading.
+  const sameOriginFrameState = process.platform === 'linux' ? 'loading' : 'complete';
   function assertRanBeforePage(seen, step, readyState = 'loading') {
     assert.equal(seen.constant, 'from-scriptlet', `${step}: constant set before the first page script`);
     assert.equal(seen.pruned, true, `${step}: JSON.parse wrapped before the first page script`);
@@ -32,7 +34,7 @@ export async function checkScriptletInjection({ invoke, until, fixture, script, 
   }
   function assertMatchedPage(seen, step) {
     assertRanBeforePage(seen.top, step);
-    assertRanBeforePage(seen.frames.same, `${step}, same-origin frame`, 'complete');
+    assertRanBeforePage(seen.frames.same, `${step}, same-origin frame`, sameOriginFrameState);
     assertDidNotRun(seen.frames.cross, `${step}, frame of another site`);
   }
 

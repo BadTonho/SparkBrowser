@@ -66,7 +66,8 @@ export async function checkWebviewRuntime(context) {
     } catch (error) {
       // Newer drivers end the session with the process instead of listing no windows. Only here, where
       // the exit is what is expected, does that answer count.
-      if (/invalid session id[\s\S]*browser has closed the connection/.test(error.message)) return true;
+      // WebKitWebDriver says the session ended without a reply.
+      if (/invalid session id[\s\S]*browser has closed the connection|Session terminated without a reply/.test(error.message)) return true;
       throw error;
     }
   }, 'runtime process exits');

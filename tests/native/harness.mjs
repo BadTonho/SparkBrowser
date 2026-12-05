@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createFixture } from './fixture.mjs';
 import { cleanRunData, createRunDirectory } from './run-directory.mjs';
 import { nativeDriverPath } from './driver-path.mjs';
-import { stopDriverProcess } from './driver-cleanup.mjs';
+import { stopDriverProcess, stopRunProcesses, waitForAppExit } from './driver-cleanup.mjs';
 
 export async function runScenario(name, scenario) {
   if (!['win32', 'linux'].includes(process.platform)) throw new Error('This direct tauri-driver suite supports Windows/Linux. Use an embedded WebDriver service on macOS.');
@@ -38,11 +38,37 @@ export async function runScenario(name, scenario) {
     }
     throw new Error(`Timed out: ${message}`);
   }
+  // Linux: WebKitWebDriver gives keyboard focus to the view it switches to, so switching to the shell
+  // and back (as every helper does) blurs the page, and a page closes its menus and lists on blur. The
+  // switch the scenario asks for is therefore only recorded, and made when a command needs that view.
+  const lazySwitching = process.platform === 'linux';
+  let wantedHandle; let actualHandle; let frameSelected = false; let switchAsked = false;
   async function request(method, path, body) {
+    if (lazySwitching && session && path.startsWith(`/session/${session}/`)) {
+      const command = path.slice(`/session/${session}`.length);
+      if (command === '/window' && method === 'GET' && wantedHandle) return wantedHandle;
+      if (command === '/window' && method === 'POST') {
+        wantedHandle = body.handle; switchAsked = true;
+        return null;
+      }
+      const global = command === '/window/handles' || command === '/timeouts' || command === '';
+      // Switching to a view also leaves any frame chosen in it, as a real switch would.
+      if (!global && wantedHandle && (wantedHandle !== actualHandle || (switchAsked && frameSelected))) {
+        await send('POST', `/session/${session}/window`, { handle: wantedHandle });
+        actualHandle = wantedHandle; frameSelected = false;
+      }
+      if (!global) switchAsked = false;
+      const result = await send(method, path, body);
+      if (command === '/frame') frameSelected = body?.id !== null;
+      return result;
+    }
+    return send(method, path, body);
+  }
+  async function send(method, path, body) {
     const result = await fetch(endpoint + path, { method, headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
     const payload = await result.json();
-    if (!result.ok || (typeof payload.value?.error === 'string' && typeof payload.value?.message === 'string')) throw new Error(`WebDriver ${path}: ${payload.value?.message ?? result.status}`);
+    if (!result.ok || (typeof payload.value?.error === 'string' && typeof payload.value?.message === 'string')) throw new Error(`WebDriver ${path}: ${payload.value?.message || payload.value?.error || result.status}`);
     return payload.value;
   }
   async function script(code, ...args) { return request('POST', `/session/${session}/execute/sync`, { script: code, args }); }
@@ -51,11 +77,18 @@ export async function runScenario(name, scenario) {
     const projected = await script('const node=document.querySelector(arguments[0]);return node?.closest(".tools-controller")?"tools":node?.closest(".downloads-controller")?"downloads":node?.closest(".settings-controller")?"settings":null', selector);
     if (projected) return withWebview(`/index.html?surface=${projected}`, async () => {
       await until(() => script('return Boolean(document.querySelector(arguments[0]))', selector), 'projected panel control');
+      await reveal(selector);
       const element = await request('POST', `/session/${session}/element`, { using: 'css selector', value: selector });
       await request('POST', `/session/${session}/element/${element['element-6066-11e4-a52e-4f735466cecf']}/click`, {});
     });
+    await reveal(selector);
     const element = await request('POST', `/session/${session}/element`, { using: 'css selector', value: selector });
     await request('POST', `/session/${session}/element/${element['element-6066-11e4-a52e-4f735466cecf']}/click`, {});
+  }
+  // WebKitWebDriver scrolls only the page to reach an element, not a panel that scrolls inside it,
+  // and then calls an element below that panel's edge not interactable.
+  async function reveal(selector) {
+    if (process.platform === 'linux') await script('document.querySelector(arguments[0])?.scrollIntoView({ block: "nearest", inline: "nearest" })', selector);
   }
   const webviewHandles = new Map();
   async function withWebview(path, operation) {
@@ -71,8 +104,9 @@ export async function runScenario(name, scenario) {
         for (const handle of ordered) {
           try {
             await request('POST', `/session/${session}/window`, { handle });
-            const candidateUrl = new URL(await request('GET', `/session/${session}/url`));
-            if ((path.includes('?') ? candidateUrl.pathname + candidateUrl.search : candidateUrl.pathname) === path) {
+            // A view that has not loaded anything yet reports an empty address: it is not the one sought.
+            const candidateUrl = URL.parse(await request('GET', `/session/${session}/url`));
+            if (candidateUrl && ((path.includes('?') ? candidateUrl.pathname + candidateUrl.search : candidateUrl.pathname) === path)) {
               webviewHandles.set(path, handle);
               return true;
             }
@@ -200,7 +234,7 @@ export async function runScenario(name, scenario) {
     const webviewFolder = launcher ? resolve(directory, 'profile', 'launcher', 'profile') : resolve(profileRoot, 'profile');
     if (process.platform === 'win32') options.webviewOptions = { userDataFolder: webviewFolder, additionalBrowserArguments: ['--use-fake-device-for-media-stream', ...(name.startsWith('media') ? ['--autoplay-policy=no-user-gesture-required'] : [])] };
     const result = await request('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': options } } });
-    session = result.sessionId;
+    session = result.sessionId; wantedHandle = undefined; actualHandle = undefined; frameSelected = false; switchAsked = false;
     // A local new-tab child can become WebDriver's initial target. Select the shell explicitly.
     await until(async () => {
       const handles = await request('GET', `/session/${session}/window/handles`);
@@ -270,6 +304,7 @@ export async function runScenario(name, scenario) {
     driver = undefined;
     if (currentDriver?.pid) {
       await stopDriverProcess(currentDriver);
+      await stopRunProcesses(directory);
       // Windows can retain WebView profile/WAL handles briefly after process termination.
       await wait(250);
     }
@@ -286,6 +321,7 @@ export async function runScenario(name, scenario) {
           return !(await request('GET', `/session/${session}/window/handles`)).length;
         } catch (error) { if (String(error).includes('Protected shutdown failed:')) throw error; return true; }
       }, 'normal native exit');
+      await waitForAppExit(directory, binary);
       if (process.platform === 'win32' && name === 'account-containers') {
         await new Promise((resolveExit, reject) => {
           const helper = spawn('powershell.exe', ['-NoProfile', '-File', resolve('tests/native/wait-profile-exit.ps1'), '-Executable', binary, '-RunDirectory', directory], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
