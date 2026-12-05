@@ -21,6 +21,7 @@
 | [Troca da chave do cofre](#troca-da-chave-do-cofre) | 🟡 0.2.0 | ⬜ |
 | [Exportação de senhas sem fórmulas de planilha](#exportação-de-senhas-sem-fórmulas-de-planilha) | 🟡 0.2.0 | ⬜ |
 | [Cofre bloqueia com o computador](#cofre-bloqueia-com-o-computador) | 🟡 0.2.0 | ⬜ |
+| [Cópias do cofre fora do histórico da área de transferência no Linux](#cópias-do-cofre-fora-do-histórico-da-área-de-transferência-no-linux) | ➖ | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -125,3 +126,11 @@ Enquanto o cofre está aberto, a cada 5 segundos o Spark lê se a sessão está 
 - **Como testar:** testes unitários Rust `vault::system_lock::tests` (o do Windows é ignorado por padrão: `cargo test --lib vault::system_lock -- --include-ignored` numa sessão desbloqueada). À mão: abra o cofre, bloqueie o computador por 10 segundos, desbloqueie: as Configurações pedem o cofre de novo. No Linux, teste GNOME e KDE Plasma.
 - **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `6241c97`, W-native. A suíte Rust da biblioteca e o teste ignorado passaram: uma sessão aberta é lida como não bloqueada. **Não testado:** bloquear o computador com o cofre aberto (à mão).
 - **Linux:** não testado, e não compilado: o caminho do Linux (`loginctl`, `gdbus`) só foi compilado nas partes comuns.
+
+## Cópias do cofre fora do histórico da área de transferência no Linux
+
+No Linux, uma cópia do cofre é oferecida com os alvos de texto do GTK mais `x-kde-passwordManagerHint` = `secret` (`vault/clipboard/platform_linux.rs`), para os gerenciadores de área de transferência que respeitam essa marca pularem o histórico. O Windows já deixa as cópias do cofre fora do histórico.
+
+- **Como testar:** no KDE Plasma, copie uma senha do cofre e abra o Klipper: ela não pode aparecer; cole num campo de texto (cola normalmente); depois de 30 segundos a área de transferência está vazia. `wl-paste --list-types` (Wayland) ou `xclip -selection clipboard -t TARGETS -o` (X11) lista a marca.
+- **Windows:** não se aplica (uma mudança só do Linux, feita sobre `494a38d`).
+- **Linux:** não testado, e ainda não compilado.

@@ -40,8 +40,51 @@ pub async fn run<T: Send + 'static>(
         .map_err(|_| "the main thread dropped the clipboard task".to_string())
 }
 
+/// The target KDE's Klipper (and other clipboard managers that follow it) reads to leave a copy out of
+/// their history: its value `secret` marks the copy as a password.
+const PASSWORD_HINT: &str = "x-kde-passwordManagerHint";
+/// The text targets GTK's own `set_text` offers, so every program can still paste the copy.
+const TEXT_TARGETS: [&str; 6] = [
+    "UTF8_STRING",
+    "text/plain;charset=utf-8",
+    "text/plain",
+    "STRING",
+    "TEXT",
+    "COMPOUND_TEXT",
+];
+const TEXT_INFO: u32 = 0;
+const HINT_INFO: u32 = 1;
+
+/// Offers the text together with the password-manager hint, so clipboard managers that honour it do not
+/// keep the copy in their history. The text stays in this process (wiped when it is replaced) and is
+/// served to whoever pastes, like GTK's `set_text`.
 pub fn write(text: &str) -> Result<Mark, String> {
-    clipboard().set_text(text);
+    use gtk::{TargetEntry, TargetFlags};
+    let mut targets: Vec<TargetEntry> = TEXT_TARGETS
+        .iter()
+        .map(|target| TargetEntry::new(target, TargetFlags::empty(), TEXT_INFO))
+        .collect();
+    targets.push(TargetEntry::new(
+        PASSWORD_HINT,
+        TargetFlags::empty(),
+        HINT_INFO,
+    ));
+    let held = zeroize::Zeroizing::new(text.to_owned());
+    let served = clipboard().set_with_data(&targets, move |_, selection, info| {
+        if info == HINT_INFO {
+            selection.set(&gtk::gdk::Atom::intern(PASSWORD_HINT), 8, b"secret");
+        } else if !selection.set_text(held.as_str()) {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "vault",
+                "GTK could not hand the copied vault text to the program pasting it",
+                "",
+            );
+        }
+    });
+    if !served {
+        return Err("GTK refused to take ownership of the clipboard for the vault copy".into());
+    }
     Ok(digest(text))
 }
 

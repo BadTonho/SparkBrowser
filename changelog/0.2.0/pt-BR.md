@@ -15,6 +15,7 @@
 
 ## Melhorias
 
+- No Linux, uma senha ou nome de usuário copiado do cofre agora é marcado como senha, então o histórico da área de transferência do KDE (e de outros gerenciadores que seguem essa marca) não o guarda mais.
 - **O cofre de senhas agora bloqueia quando você bloqueia o computador** (a tela de bloqueio do Windows, ou um bloqueador ou protetor de tela no Linux), em poucos segundos, além de bloquear após o tempo sem uso escolhido.
 - **Trocar a chave do cofre** (*Configurações → Senhas → Opções do cofre*) se a sua senha mestra ou a chave de recuperação podem ter vazado: cada login, cartão e contato salvo é criptografado de novo com uma chave nova, com senha mestra e chave de recuperação novas, e as antigas deixam de abri-lo. A sincronização leva a chave nova aos seus outros computadores e nunca deixa uma cópia mais antiga voltar.
 - **Uma nova senha mestra precisa de pelo menos 12 caracteres**, e um medidor embaixo do campo mostra o quanto ela é difícil de adivinhar enquanto você digita. Um cofre criado com uma senha mais curta continua abrindo; as Configurações avisam que a senha é fraca e sugerem trocá-la.

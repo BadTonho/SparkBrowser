@@ -15,6 +15,7 @@
 
 ## Improvements
 
+- On Linux, a password or user name copied from the vault is now marked as a password, so KDE's clipboard history (and other clipboard managers that follow that mark) no longer keeps it.
 - **The password vault now locks when you lock the computer** (the Windows lock screen, or a Linux screen locker or screen saver), within a few seconds, besides locking after the idle time you chose.
 - **Replace the vault key** (*Settings → Passwords → Vault options*) if your master password or recovery key may have leaked: every saved login, card and contact is encrypted again with a new key, with a new master password and a new recovery key, and the old ones stop opening it. Sync brings the new key to your other computers and never lets an older copy come back.
 - **A new master password needs at least 12 characters**, and a meter under the field shows how hard it is to guess while you type. A vault made with a shorter password still opens; Settings says the password is weak and suggests changing it.

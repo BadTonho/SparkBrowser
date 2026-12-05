@@ -21,6 +21,7 @@
 | [Replacing the vault key](#replacing-the-vault-key) | 🟡 0.2.0 | ⬜ |
 | [Password export without spreadsheet formulas](#password-export-without-spreadsheet-formulas) | 🟡 0.2.0 | ⬜ |
 | [Vault locks with the computer](#vault-locks-with-the-computer) | 🟡 0.2.0 | ⬜ |
+| [Vault copies kept out of Linux clipboard history](#vault-copies-kept-out-of-linux-clipboard-history) | ➖ | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -125,3 +126,11 @@ While the vault is open, every 5 seconds Spark reads whether the session is lock
 - **How to test:** Rust unit tests `vault::system_lock::tests` (the Windows one is ignored by default: `cargo test --lib vault::system_lock -- --include-ignored` in an unlocked session). By hand: open the vault, lock the computer for 10 seconds, unlock it: Settings asks for the vault again. On Linux, try GNOME and KDE Plasma.
 - **Windows:** 2026-12-05, 0.2.0 in development, working tree on `6241c97`, W-native. The Rust library suite and the ignored test passed: an open session reads as not locked. **Not tested:** locking the computer with the vault open (by hand).
 - **Linux:** not tested, and not built: the Linux code path (`loginctl`, `gdbus`) has only been compiled in its shared parts.
+
+## Vault copies kept out of Linux clipboard history
+
+On Linux, a vault copy is offered with GTK's text targets plus `x-kde-passwordManagerHint` = `secret` (`vault/clipboard/platform_linux.rs`), so clipboard managers that honour it skip their history. Windows already keeps vault copies out of the clipboard history.
+
+- **How to test:** on KDE Plasma, copy a password from the vault and open Klipper: it must not be listed; paste it into a text field (it pastes); after 30 seconds the clipboard is empty. `wl-paste --list-types` (Wayland) or `xclip -selection clipboard -t TARGETS -o` (X11) lists the hint.
+- **Windows:** not applicable (a Linux-only change, made on `494a38d`).
+- **Linux:** not tested, and not built yet.

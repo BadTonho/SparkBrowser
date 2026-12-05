@@ -39,6 +39,7 @@ Noted on 2026-12-04, with 0.2.0 in development, on the `fix/linux` branch (commi
 - [ ] History: page titles after a visit.
 - [ ] Address bar: the suggestion list does not replay its animation while typing (`address-suggestions-motion`).
 - [ ] X11 and desktops other than GNOME on Wayland.
+- [ ] Password vault, written on Windows and **not yet compiled on Linux**: copies marked `x-kde-passwordManagerHint` (Klipper skips them, pasting still works) and the vault locking when the screen locks (`loginctl` `LockedHint`, `org.freedesktop.ScreenSaver`) on GNOME and KDE Plasma. See [passwords and autofill](password-autofill-security.md).
 - [ ] On Windows: the hover card (position and shadow), download names and history titles, since shared code changed.
 
 ### Native scenarios that failed

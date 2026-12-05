@@ -39,6 +39,7 @@ Anotado em 04/12/2026, com a 0.2.0 em desenvolvimento, na branch `fix/linux` (co
 - [ ] Histórico: títulos das páginas depois de uma visita.
 - [ ] Barra de endereço: a lista de sugestões não repete a animação enquanto se digita (`address-suggestions-motion`).
 - [ ] X11 e outros ambientes além do GNOME no Wayland.
+- [ ] Cofre de senhas, escrito no Windows e **ainda não compilado no Linux**: cópias marcadas com `x-kde-passwordManagerHint` (o Klipper as pula, colar continua funcionando) e o cofre bloqueando quando a tela bloqueia (`LockedHint` do `loginctl`, `org.freedesktop.ScreenSaver`) no GNOME e no KDE Plasma. Veja [senhas e autofill](password-autofill-security.md).
 - [ ] No Windows: cartão de prévia (posição e sombra), nomes de download e títulos no histórico, já que o código compartilhado mudou.
 
 ### Cenários nativos que falharam
