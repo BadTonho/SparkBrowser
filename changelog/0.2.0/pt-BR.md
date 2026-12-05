@@ -15,6 +15,7 @@
 
 ## Melhorias
 
+- **Uma nova senha mestra precisa de pelo menos 12 caracteres**, e um medidor embaixo do campo mostra o quanto ela é difícil de adivinhar enquanto você digita. Um cofre criado com uma senha mais curta continua abrindo; as Configurações avisam que a senha é fraca e sugerem trocá-la.
 - Um download cancelado agora aparece em Downloads com um **X vermelho**, em vez de um X cinza igual ao do botão de cancelar.
 - As barras de rolagem de *Personalizar nova guia* agora são finas e arredondadas, sem botões de seta, e acompanham os temas claro e escuro.
 - Extensões da Chrome Web Store agora vêm na versão mais nova que funciona com o motor do Spark, em vez de uma versão feita para um Chrome mais antigo. Uma extensão que exige um motor mais novo é recusada com uma mensagem pedindo para atualizar o Microsoft Edge WebView2 Runtime, em vez de instalar e não funcionar.
@@ -22,6 +23,7 @@
 
 ## Correções
 
+- **Suas senhas não saem mais do computador em backups e na sincronização sem você escolher.** Arquivos de backup, backups no GitHub e a sincronização levavam o cofre de senhas por padrão. Agora arquivos de backup e o GitHub só o levam com **Incluir senhas, cartões e contatos** ligado, e a sincronização só com o grupo **Senhas e cofre** ligado, e os dois só enquanto os backups estão protegidos com uma senha de backup, então uma cópia fora do computador fica trancada duas vezes. Se você já sincronizava o cofre, essa escolha continua, mas nada é enviado até a criptografia dos backups ser ligada, e as configurações de sincronização avisam.
 - **Senhas salvas para um endereço de um site não são mais oferecidas como se fossem dos outros endereços dele.** Em `login.example.com`, um login salvo para `example.com` agora aparece à parte, no fim da lista, sob *Salvos para outros endereços deste site* e marcado com o endereço para o qual foi salvo, para que um subdomínio tomado por outra pessoa não consiga pegá-lo sem você perceber. Uma senha trocada num endereço é oferecida como um login novo lá, em vez de sobrescrever a salva para outro endereço do site.
 - **O preenchimento automático agora só preenche campos que você vê.** Além do campo em que você clicou, um cartão ou dados de contato só vão para campos do formulário que estão na tela e não estão escondidos, transparentes nem cobertos por outra coisa, então um site não consegue mais recolher seu telefone, endereço ou o nome do titular do cartão por campos invisíveis. A página também não consegue mais enganar essa verificação trocando as próprias funções.
 - **O preenchimento automático ficou mais seguro contra páginas enganosas.** A lista de sugestões e a pergunta "Salvar a senha?" agora são desenhadas pelo Spark por cima da página, e não dentro dela, então um site não consegue mais cobri-las com outra coisa, deixá-las invisíveis nem movê-las para baixo do ponteiro para fazer você preencher um cartão, dados de contato ou uma senha, ou salvar uma. Um clique nelas só vale depois que ficaram visíveis, no mesmo lugar, por meio segundo.

@@ -14,8 +14,8 @@ use commands::backup::{
     finish_backup_preferences, get_backup_pending_preferences, get_backup_sync_state,
     get_local_backup_state, list_backup_sync_versions, preview_backup_import, pull_backup_sync,
     push_backup_sync, restore_local_backup, review_backup_sync_version, set_backup_encryption,
-    set_backup_sync_config, set_backup_sync_options, set_local_backup_schedule,
-    sync_backup_on_start, unlock_backup_file,
+    set_backup_include_vault, set_backup_sync_config, set_backup_sync_options,
+    set_local_backup_schedule, sync_backup_on_start, unlock_backup_file,
 };
 use commands::backup_github::{
     connect_github_backup, disconnect_github_backup, get_github_backup_state,
@@ -952,6 +952,7 @@ pub fn run() {
             get_local_backup_state,
             set_local_backup_schedule,
             set_backup_encryption,
+            set_backup_include_vault,
             create_local_backup,
             delete_local_backup,
             restore_local_backup,

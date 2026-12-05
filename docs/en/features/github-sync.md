@@ -6,7 +6,7 @@
 
 ## Setting it up
 
-1. Turn on **backup encryption** (Automatic backups → Encryption). GitHub backups refuse to connect or send without it, and the card says so.
+1. Turn on **backup encryption** (Automatic backups → Encryption). GitHub backups refuse to connect or send without it, and the card says so. The password vault goes along only with **Include passwords, cards and contacts** on in the same card ([details](backup-automation.md#the-password-vault-in-backups)).
 2. On GitHub, create a **private** repository with a README (an empty repository cannot receive files through the API).
 3. Create a token in **Settings → Developer settings → Personal access tokens → Fine-grained tokens** with access to **this repository only** and the **Contents** permission set to **Read and write**.
 4. Open the **GitHub** card, type the repository as `owner/name` (or paste its address), keep the branch `spark-sync` or type another one, paste the token and select **Connect**.

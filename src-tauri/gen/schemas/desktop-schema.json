@@ -1419,6 +1419,12 @@
           "markdownDescription": "Enables the set_backup_encryption command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_backup_include_vault command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-backup-include-vault",
+          "markdownDescription": "Enables the set_backup_include_vault command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_backup_sync_config command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-backup-sync-config",
@@ -3301,6 +3307,12 @@
           "type": "string",
           "const": "deny-set-backup-encryption",
           "markdownDescription": "Denies the set_backup_encryption command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_backup_include_vault command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-backup-include-vault",
+          "markdownDescription": "Denies the set_backup_include_vault command without any pre-configured scope."
         },
         {
           "description": "Denies the set_backup_sync_config command without any pre-configured scope.",

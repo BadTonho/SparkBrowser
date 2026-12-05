@@ -15,6 +15,7 @@
 
 ## Improvements
 
+- **A new master password needs at least 12 characters**, and a meter under the field shows how hard it is to guess while you type. A vault made with a shorter password still opens; Settings says the password is weak and suggests changing it.
 - A cancelled download now shows a **red X** in Downloads, instead of a gray X that looked like the cancel button.
 - The scroll bars of *Customize new tab* are now slim and rounded, without arrow buttons, and follow the light and dark themes.
 - Extensions from the Chrome Web Store now come in the newest version that works with Spark's engine, instead of a version made for an older Chrome. An extension that needs a newer engine is refused with a message saying to update the Microsoft Edge WebView2 Runtime, instead of installing and then not working.
@@ -22,6 +23,7 @@
 
 ## Fixes
 
+- **Your passwords no longer leave the computer in backups and sync unless you choose it.** Backup files, GitHub backups and sync used to carry the password vault by default. Now backup files and GitHub carry it only with **Include passwords, cards and contacts** on, and sync only with its **Passwords and vault** group on, and both only while backups are protected with a backup password, so a copy outside the computer is locked twice. If you already synced the vault, that choice is kept but nothing is sent until backup encryption is on, and the sync settings say so.
 - **Passwords saved for one address of a site are no longer offered as if they belonged to its other addresses.** On `login.example.com`, a login saved for `example.com` now appears apart, at the end of the list, under *Saved for other addresses of this site* and marked with the address it was saved for, so a subdomain taken over by someone else cannot get it unnoticed. A password changed on one address is offered as a new login there instead of overwriting the one saved for another address of the site.
 - **Autofill now fills only fields you can see.** Besides the field you clicked, a card or contact details go only into fields of the form that are on screen and not hidden, transparent or covered by something else, so a site can no longer collect your phone, address or card holder through invisible fields. The page can no longer fool this check by replacing its own functions.
 - **Autofill is safer against deceptive pages.** The suggestion list and the "Save the password?" question are now drawn by Spark over the page instead of inside it, so a site can no longer cover them with something else, make them invisible or move them under the pointer to trick you into filling a card, contact details or a password, or into saving one. A click on them only counts once they have been visible, in place, for half a second.

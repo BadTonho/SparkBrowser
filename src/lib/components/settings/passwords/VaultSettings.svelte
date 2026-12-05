@@ -7,6 +7,8 @@
     turnPasswordOff, turnPasswordOn, turnRequireHello, vaultBusy, vaultFailure, vaultInfo, vaultNotice, vaultStatus,
   } from "../../../stores/vaultStore";
   import VaultDialog from "./VaultDialog.svelte";
+  import PasswordStrengthMeter from "./PasswordStrengthMeter.svelte";
+  import { MIN_MASTER_PASSWORD_CHARS } from "../../../services/vault/password-strength";
 
   /** The dialog that is open, if any. Only one at a time. */
   let panel = $state<"password_on" | "password_off" | "change" | "export" | "delete" | null>(null);
@@ -187,6 +189,7 @@
   </div>
 </div>
 
+{#if $vaultStatus?.weak_password}<p class="vault-note" role="alert" data-testid="vault-weak-password">{$t("passwords.weak_password_warning")}</p>{/if}
 {#if $vaultInfo}<p class="vault-ok" role="status" data-testid="vault-info">{$t($vaultInfo.key, $vaultInfo.values)}</p>{/if}
 {#if $vaultNotice === "hello_on"}<p class="vault-ok" role="status">{$t("passwords.notice_hello_on")}</p>{/if}
 {#if $vaultNotice === "hello_off"}<p class="vault-ok" role="status">{$t("passwords.notice_hello_off")}</p>{/if}
@@ -200,10 +203,11 @@
       <label class="vault-field">
         <span>{$t(panel === "password_on" ? "passwords.new_password" : "passwords.current_password")}</span>
         <input type="password" bind:value={formSecret} autocomplete={panel === "password_on" ? "new-password" : "current-password"}
-          minlength={panel === "password_on" ? 8 : undefined} maxlength="256"
+          minlength={panel === "password_on" ? MIN_MASTER_PASSWORD_CHARS : undefined} maxlength="256"
           placeholder={panel === "password_on" ? $t("passwords.password_hint") : undefined} disabled={$vaultBusy} required />
       </label>
       {#if panel === "password_on"}
+        <PasswordStrengthMeter password={formSecret} />
         <label class="vault-field">
           <span>{$t("passwords.confirm_password")}</span>
           <input type="password" bind:value={confirmNext} autocomplete="new-password" maxlength="256" aria-invalid={mismatch} disabled={$vaultBusy} required />
@@ -212,7 +216,7 @@
       {#if mismatch}<p class="vault-error" role="alert">{$t("passwords.passwords_differ")}</p>{/if}
       {#if $vaultFailure}<p class="vault-error" role="alert">{$t($vaultFailure.key, $vaultFailure.values)}</p>{/if}
       <div class="vault-actions">
-        <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !formSecret || (panel === "password_on" && formSecret.length < 8)}>{$t(panel === "password_on" ? "passwords.password_confirm_on" : "passwords.password_confirm_off")}</button>
+        <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !formSecret || (panel === "password_on" && [...formSecret].length < MIN_MASTER_PASSWORD_CHARS)}>{$t(panel === "password_on" ? "passwords.password_confirm_on" : "passwords.password_confirm_off")}</button>
         <button class="pill-action" type="button" onclick={closePanel}>{$t("passwords.cancel")}</button>
       </div>
     </form>
@@ -226,8 +230,9 @@
       </label>
       <label class="vault-field">
         <span>{$t("passwords.new_password")}</span>
-        <input type="password" bind:value={next} autocomplete="new-password" minlength="8" maxlength="256" placeholder={$t("passwords.password_hint")} disabled={$vaultBusy} required />
+        <input type="password" bind:value={next} autocomplete="new-password" minlength={MIN_MASTER_PASSWORD_CHARS} maxlength="256" placeholder={$t("passwords.password_hint")} disabled={$vaultBusy} required />
       </label>
+      <PasswordStrengthMeter password={next} />
       <label class="vault-field">
         <span>{$t("passwords.confirm_password")}</span>
         <input type="password" bind:value={confirmNext} autocomplete="new-password" maxlength="256" aria-invalid={mismatch} disabled={$vaultBusy} required />
@@ -235,7 +240,7 @@
       {#if mismatch}<p class="vault-error" role="alert">{$t("passwords.passwords_differ")}</p>{/if}
       {#if $vaultFailure}<p class="vault-error" role="alert">{$t($vaultFailure.key, $vaultFailure.values)}</p>{/if}
       <div class="vault-actions">
-        <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !current || next.length < 8}>{$t("passwords.change_password")}</button>
+        <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !current || [...next].length < MIN_MASTER_PASSWORD_CHARS}>{$t("passwords.change_password")}</button>
         <button class="pill-action" type="button" onclick={closePanel}>{$t("passwords.cancel")}</button>
       </div>
     </form>

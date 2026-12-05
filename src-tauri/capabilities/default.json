@@ -278,6 +278,7 @@
     "allow-get-local-backup-state",
     "allow-set-local-backup-schedule",
     "allow-set-backup-encryption",
+    "allow-set-backup-include-vault",
     "allow-create-local-backup",
     "allow-delete-local-backup",
     "allow-restore-local-backup",

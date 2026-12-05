@@ -6,12 +6,15 @@ use crate::{
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-/// Password for encrypted writes; `None` when encryption is off.
-async fn stored_write_password(app: &AppHandle) -> Result<Option<String>, String> {
+/// Password for encrypted writes (`None` when encryption is off) and whether the vault goes in.
+async fn stored_write_password(app: &AppHandle) -> Result<(Option<String>, bool), String> {
     let worker = app.clone();
     crate::database::executor::run(app.clone(), move |conn| {
         let service = worker.state::<backup::service::BackupService>();
-        backup::encryption::write_password(conn, &service.sync.credentials)
+        Ok((
+            backup::encryption::write_password(conn, &service.sync.credentials)?,
+            backup::vault_policy::files_carry_vault(conn)?,
+        ))
     })
     .await
 }
@@ -20,8 +23,11 @@ async fn stored_write_password(app: &AppHandle) -> Result<Option<String>, String
 pub async fn export_backup(app: AppHandle, preferences: BackupPreferences) -> Result<bool, String> {
     let service = app.state::<backup::service::BackupService>();
     let _operation = service.operation.lock().await;
-    let document = backup::service::capture(&app, preferences).await?;
-    let password = stored_write_password(&app).await?;
+    let mut document = backup::service::capture(&app, preferences).await?;
+    let (password, with_vault) = stored_write_password(&app).await?;
+    if !with_vault {
+        document.data.vault = None;
+    }
     let dialog_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = dialog_app
@@ -359,6 +365,15 @@ pub async fn set_backup_encryption(
     password: Option<String>,
 ) -> Result<backup::local::LocalState, String> {
     backup::local::set_encryption(&app, enabled, password).await
+}
+
+/// Whether backup files and GitHub backups carry the password vault (needs backup encryption).
+#[tauri::command]
+pub async fn set_backup_include_vault(
+    app: AppHandle,
+    include: bool,
+) -> Result<backup::local::LocalState, String> {
+    backup::local::set_include_vault(&app, include).await
 }
 
 #[tauri::command]

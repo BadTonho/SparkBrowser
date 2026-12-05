@@ -6,7 +6,7 @@
 
 ## Configurar
 
-1. Ligue a **criptografia dos backups** (Backups automáticos → Criptografia). O backup no GitHub se recusa a conectar ou enviar sem ela, e o cartão avisa.
+1. Ligue a **criptografia dos backups** (Backups automáticos → Criptografia). O backup no GitHub se recusa a conectar ou enviar sem ela, e o cartão avisa. O cofre de senhas só vai junto com **Incluir senhas, cartões e contatos** ligado no mesmo cartão ([detalhes](backup-automation.md#o-cofre-de-senhas-nos-backups)).
 2. No GitHub, crie um repositório **privado** com um README (um repositório vazio não recebe arquivos pela API).
 3. Crie um token em **Settings → Developer settings → Personal access tokens → Fine-grained tokens** com acesso **só a este repositório** e a permissão **Contents** em **Read and write**.
 4. Abra o cartão **GitHub**, digite o repositório como `dono/nome` (ou cole o endereço dele), mantenha a branch `spark-sync` ou digite outra, cole o token e clique em **Conectar**.

@@ -180,6 +180,8 @@ fn load_failure(conn: &Connection) -> Option<Failure> {
 pub struct LocalState {
     pub schedule: Schedule,
     pub encryption_enabled: bool,
+    /// Backup files and GitHub backups carry the password vault (only while encryption is on).
+    pub include_vault: bool,
     pub last_run_at: Option<i64>,
     /// Set while the latest attempt failed; cleared by the next success.
     pub last_failure: Option<Failure>,
@@ -356,6 +358,7 @@ fn build_state(conn: &Connection, dir: &Path) -> Result<LocalState, String> {
     Ok(LocalState {
         schedule,
         encryption_enabled: encryption::enabled(conn)?,
+        include_vault: super::vault_policy::include_in_files(conn)?,
         last_run_at,
         last_failure: load_failure(conn),
         next_due_at,
@@ -398,6 +401,15 @@ pub async fn set_encryption(
     crate::database::executor::run(app.clone(), move |conn| {
         let service = worker.state::<service::BackupService>();
         encryption::configure(conn, &service.sync.credentials, enable, password)?;
+        build_state(conn, &dir)
+    })
+    .await
+}
+
+pub async fn set_include_vault(app: &AppHandle, include: bool) -> Result<LocalState, String> {
+    let dir = directory(app)?;
+    crate::database::executor::run(app.clone(), move |conn| {
+        super::vault_policy::set_include_in_files(conn, include)?;
         build_state(conn, &dir)
     })
     .await

@@ -6,7 +6,7 @@ Settings → Data & Backup includes an **Automatic backups** panel built on top 
 
 - **Back up automatically** keeps a rolling history in the application data directory (`backups/`). Frequency is every 6 hours, daily or weekly. It is **on by default**, daily, so a new profile gets its first backup shortly after the first start. Turning it off is remembered; only a profile that never touched the schedule gets the default.
 - While Spark is open, persistent edits automatically update the newest scheduled snapshot in the background after 5 seconds of quiet without overwriting older interval checkpoints, so closing the browser never needs to build a snapshot or wait.
-- Local backups are not encrypted unless you turn on encryption below. They contain bookmarks, notes, sessions, tabs and preferences, but never cookies, passwords or site permissions.
+- Local backups are not encrypted unless you turn on encryption below. They contain bookmarks, notes, sessions, tabs, preferences and the password vault (still encrypted with its master password, since these files stay in Spark's own data folder), but never cookies or site permissions.
 - **Back up now** creates a snapshot on demand and always writes one.
 - The interface checks the schedule once a minute and shortly after startup, so a backup that came due while the browser was closed is taken on the next launch. Scheduled snapshots compare the streamed SHA-256 fingerprint of data and preferences with the previous snapshot and skip identical content, only refreshing the schedule clock. Initial database hydration and blank New Tabs are ignored so opening Spark without editing anything never triggers unnecessary writes. After a failure the next attempt is delayed by 15 minutes.
 - Snapshots are captured through the same flush, session lock and consistency rules as manual export.
@@ -34,6 +34,15 @@ Settings → Data & Backup includes an **Automatic backups** panel built on top 
 - **Choose backup…**, **Restore…** and sync pulls try the stored password first. When it is missing or does not match (for example an older backup created with a previous password), the interface asks for the password; a wrong attempt keeps the file selected so the user can retry, and **Cancel** releases it. Plaintext backups remain readable with or without a password.
 - Changing the password only affects new backups: older ones keep the password they were created with. **Losing the password makes encrypted backups unrecoverable.**
 - Encrypted files may be about a third larger than the 32 MiB plaintext limit because of base64; the plaintext limit itself is unchanged.
+
+## The password vault in backups
+
+The vault is encrypted with its master password, but a copy that leaves the computer can be attacked offline for as long as anyone likes. So it leaves only when you choose it, and only inside a backup encrypted with the backup password, which locks it a second time:
+
+- **Include passwords, cards and contacts** (in the **Encryption** card, off by default) puts the vault in backups you save as a file and in [GitHub backups](github-sync.md). It can only be turned on while encryption is on; turning encryption off leaves the vault out again (the choice is kept for when encryption comes back).
+- **Sync** (Google Drive, folder, Nextcloud or WebDAV) sends and accepts the vault only while the **Passwords and vault** group is on under **What syncs** (off by default) and encryption is on. A choice saved before 0.2.0, when the vault synced by default, is kept but sends nothing until encryption is on, and the row says so. With a weak master password the row also warns to change it.
+- **Local backups** in this history keep the vault: they never leave the computer, and the copy made before a restore must be able to bring the vault back.
+- Copies made before the vault was left out (older versions in the cloud, earlier files) still contain it until they are deleted.
 
 ## Verification
 

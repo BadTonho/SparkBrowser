@@ -12,6 +12,8 @@ export interface VaultStatus {
   entry_count: number;
   auto_lock_minutes: number;
   retry_after_seconds: number;
+  /** The master password typed in this session is weak (shorter than 12 characters or easy to guess). */
+  weak_password: boolean;
 }
 
 export interface VaultEntryData {

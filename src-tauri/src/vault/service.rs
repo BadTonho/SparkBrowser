@@ -13,6 +13,9 @@ struct Inner {
     auto_lock: Duration,
     failures: u32,
     blocked_until: Option<Instant>,
+    /// The master password last typed to create, open or change the vault was weak (see `strength`).
+    /// Only known once it was typed in this session; a vault opened with Windows Hello says nothing.
+    weak_password: bool,
 }
 
 #[derive(Clone)]
@@ -27,6 +30,7 @@ impl Default for VaultService {
             auto_lock: minutes(DEFAULT_AUTO_LOCK_MINUTES),
             failures: 0,
             blocked_until: None,
+            weak_password: false,
         })))
     }
 }
@@ -64,6 +68,15 @@ impl VaultService {
         inner.last_wall_activity = SystemTime::now();
         inner.failures = 0;
         inner.blocked_until = None;
+    }
+
+    /// Remembers whether the master password just typed is weak; `None` when the vault has none.
+    pub fn note_password(&self, password: Option<&str>) {
+        self.inner().weak_password = password.is_some_and(super::strength::is_weak);
+    }
+
+    pub fn weak_password(&self) -> bool {
+        self.inner().weak_password
     }
 
     /// Returns true when the vault was open.

@@ -191,17 +191,21 @@ pub async fn push(
 ) -> Result<GitHubPushResult, String> {
     let service = app.state::<service::BackupService>();
     let _serial = service.operation.lock().await;
-    let document = service::capture(app, preferences).await?;
-    let fingerprint = sync::fingerprint_hex(&document)?;
-    let (previous, password) = with_db(app, |conn| {
+    let mut document = service::capture(app, preferences).await?;
+    let (previous, password, with_vault) = with_db(app, |conn| {
         if load_target(conn)?.is_none() {
             return Err("backup.github_not_connected".to_string());
         }
         Ok((
             preferences_repo::load(conn, FINGERPRINT_KEY)?,
             encryption::write_password(conn, &service.sync.credentials)?,
+            super::vault_policy::files_carry_vault(conn)?,
         ))
     })?;
+    if !with_vault {
+        document.data.vault = None;
+    }
+    let fingerprint = sync::fingerprint_hex(&document)?;
     if only_if_changed && previous.as_deref() == Some(fingerprint.as_str()) {
         let state = with_db(app, |conn| state(app, conn))?;
         return Ok(GitHubPushResult {

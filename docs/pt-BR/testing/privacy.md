@@ -17,6 +17,7 @@
 | [Lista de preenchimento e pergunta de salvar desenhadas pelo navegador](#lista-de-preenchimento-e-pergunta-de-salvar-desenhadas-pelo-navegador) | 🟡 0.2.0 | ⬜ |
 | [Preenchimento só em campos visíveis](#preenchimento-só-em-campos-visíveis) | 🟡 0.2.0 | ⬜ |
 | [Logins pelo host exato](#logins-pelo-host-exato) | 🟡 0.2.0 | ⬜ |
+| [Cofre em backups e na sincronização, força da senha mestra](#cofre-em-backups-e-na-sincronização-força-da-senha-mestra) | 🟡 0.2.0 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -88,4 +89,12 @@ Um login salvo para o host exato da página (ou o alias `www.`) aparece primeiro
 
 - **Como testar:** testes unitários Rust `autofill::matching::tests::only_the_exact_host_and_its_www_alias_count_as_the_same_host`, `autofill::login_items_tests` e `autofill::save::tests::a_changed_password_updates_only_a_login_of_the_exact_host`; `node --test tests/autofill-hardening.test.mjs` monta a superfície da lista com um DOM mínimo e confere o título e a marca do host. À mão: salve um login para um site, abra um subdomínio dele, confira o grupo e a marca, e troque a senha lá.
 - **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `a7c33e9`, W-native. Os testes Rust de `autofill` (30), os testes JavaScript de endurecimento e o cenário nativo `autofill` (que usa um só host de loopback, então não chega ao grupo) passaram. **Não testado:** o grupo visto na superfície real num subdomínio e a pergunta de salvar num subdomínio, à mão.
+- **Linux:** não testado.
+
+## Cofre em backups e na sincronização, força da senha mestra
+
+Arquivos de backup e backups no GitHub só levam o cofre com **Incluir senhas, cartões e contatos** ligado e a criptografia dos backups ligada; a sincronização só com o grupo `vault` escolhido (desligado por padrão) e a criptografia ligada. Senhas mestras novas precisam de 12 caracteres; um medidor estima a força delas e uma senha fraca digitada na sessão é avisada onde o cofre pode ser sincronizado.
+
+- **Como testar:** testes unitários Rust `backup::vault_policy::tests`, `backup::sync_options::tests::the_vault_is_not_synced_by_default_and_a_saved_choice_needs_encryption`, `vault::strength::tests` e `vault::ops::tests::a_new_master_password_needs_twelve_characters_and_a_weak_one_is_reported`; `node --test tests/backup-sync-groups.test.mjs tests/password-strength.test.mjs`; o cenário nativo `backup` confere os padrões e que incluir o cofre sem criptografia é recusado. À mão: ligue a criptografia, inclua o cofre, salve um arquivo de backup e procure `"vault"` numa cópia descriptografada; sincronize com e sem criptografia; digite senhas nas janelas de criar e trocar e observe o medidor.
+- **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `612a1bc`, W-native. A suíte Rust da biblioteca, a suíte JavaScript, as checagens do Svelte e os cenários nativos `backup`, `autofill` e `vault-totp` passaram. **Não testado:** um arquivo salvo ou uma sincronização com o cofre incluído (à mão), o medidor e os avisos vistos nas Configurações.
 - **Linux:** não testado.

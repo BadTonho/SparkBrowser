@@ -260,6 +260,20 @@ impl RestoreGroup {
         Self::Extensions,
         Self::Vault,
     ];
+    /// What sync sends when nothing was chosen: everything but the password vault, which leaves the
+    /// computer only when the person chooses it (see `vault_policy`).
+    pub const SYNC_DEFAULT: [Self; 10] = [
+        Self::Workspaces,
+        Self::Bookmarks,
+        Self::Sessions,
+        Self::Notes,
+        Self::SiteSearch,
+        Self::Privacy,
+        Self::History,
+        Self::Extensions,
+        Self::Settings,
+        Self::Shortcuts,
+    ];
     /// Workspaces stay merge-only: replacing them would tear down live tabs and webviews.
     pub const REPLACEABLE: [Self; 8] = [
         Self::Bookmarks,

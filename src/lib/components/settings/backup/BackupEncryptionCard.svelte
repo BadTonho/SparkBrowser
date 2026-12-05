@@ -7,6 +7,7 @@
     localBackupNotice,
     localBackupState,
     saveEncryption,
+    saveIncludeVault,
   } from "../../../stores/backupStore";
   import BackupCard from "./BackupCard.svelte";
   import BackupSwitch from "./BackupSwitch.svelte";
@@ -60,11 +61,18 @@
       {#if enabled}<p class="hint">{$t("backup.encrypt_older_note")}</p>{/if}
     {/if}
   </form>
+  <!-- The vault leaves the computer only when asked for, and only inside an encrypted backup. -->
+  <div class="vault" data-testid="backup-include-vault">
+    <BackupSwitch label={$t("backup.include_vault")} hint={$t("backup.include_vault_desc")} checked={$localBackupState.include_vault && enabled}
+      disabled={busy || !enabled} testid="backup-include-vault-switch" onchange={(checked) => void saveIncludeVault(checked)} />
+    {#if !enabled}<p class="hint">{$t("backup.include_vault_needs_encryption")}</p>{/if}
+  </div>
 </BackupCard>
 
 <style>
   form { display: flex; flex-direction: column; gap: 12px; }
   form button { align-self: flex-start; }
+  .vault { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
   .notice { margin: 0; color: #86efac; font-size: 11.5px; }
   .hint { margin: 0; color: var(--text-secondary); font-size: 11.5px; line-height: 1.55; }
 </style>

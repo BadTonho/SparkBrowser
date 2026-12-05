@@ -108,6 +108,7 @@ const messages: Record<string, MessageKey> = {
   "backup.password_required": "backup.error_password_required",
   "backup.password_wrong": "backup.error_password_wrong",
   "backup.password_invalid": "backup.error_password_invalid",
+  "backup.vault_needs_encryption": "backup.error_vault_needs_encryption",
   "backup.password_missing": "backup.error_password_missing",
   "backup.crypto_failed": "backup.error_crypto_failed",
   "backup.history_not_found": "backup.error_history_not_found",

@@ -26,7 +26,8 @@ pub struct SyncOptions {
     pub paused_until: Option<i64>,
     /// When Spark opens, download the file in the cloud and apply it if it is newer.
     pub pull_on_start: bool,
-    /// What this computer sends and accepts (every group by default).
+    /// What this computer chose to send and accept (every group but the vault by default). The vault
+    /// is only really synced while backups are encrypted: see [`groups`].
     pub groups: Vec<RestoreGroup>,
 }
 
@@ -36,14 +37,15 @@ impl Default for SyncOptions {
             interval: SyncInterval::default(),
             paused_until: None,
             pull_on_start: false,
-            groups: RestoreGroup::ALL.to_vec(),
+            groups: RestoreGroup::SYNC_DEFAULT.to_vec(),
         }
     }
 }
 
-/// The options to use: what was saved, or the defaults when nothing valid was.
+/// The groups sync really sends and accepts: the chosen ones (or the defaults), without the vault
+/// while backup encryption is off.
 pub fn groups(conn: &Connection) -> Vec<RestoreGroup> {
-    load(conn).groups
+    super::vault_policy::sync_groups(conn, load(conn).groups)
 }
 
 pub fn load(conn: &Connection) -> SyncOptions {
@@ -166,6 +168,26 @@ mod tests {
         )
         .unwrap();
         assert_eq!(load(&conn).interval, SyncInterval::Auto);
+    }
+
+    #[test]
+    fn the_vault_is_not_synced_by_default_and_a_saved_choice_needs_encryption() {
+        let conn = db();
+        assert!(!SyncOptions::default().groups.contains(&RestoreGroup::Vault));
+        assert!(!groups(&conn).contains(&RestoreGroup::Vault));
+        // A choice saved when the vault was synced by default is kept, but only applies encrypted.
+        save(
+            &conn,
+            &SyncOptions {
+                groups: RestoreGroup::ALL.to_vec(),
+                ..SyncOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(load(&conn).groups.contains(&RestoreGroup::Vault));
+        assert!(!groups(&conn).contains(&RestoreGroup::Vault));
+        preferences_repo::store(&conn, preferences_repo::BACKUP_ENCRYPTION_KEY, "true").unwrap();
+        assert!(groups(&conn).contains(&RestoreGroup::Vault));
     }
 
     #[test]

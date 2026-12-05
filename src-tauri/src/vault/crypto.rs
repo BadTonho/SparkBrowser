@@ -24,6 +24,10 @@ const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 12;
 const RECOVERY_BYTES: usize = 20;
 pub const MIN_PASSWORD_CHARS: usize = 8;
+/// The shortest master password a vault accepts when one is set or changed. A copy of the vault that
+/// leaves the computer can be attacked offline, so it rose from 8 to 12; vaults made before still open
+/// with their shorter password (unlocking never checks the length), and are told it is weak.
+pub const MIN_MASTER_PASSWORD_CHARS: usize = 12;
 pub const MAX_PASSWORD_CHARS: usize = 256;
 
 // Debug and test builds are unoptimized, so the work factor is small there. The parameters travel in
@@ -131,6 +135,15 @@ pub fn validate_password(password: &str) -> Result<(), CryptoError> {
     } else {
         Err(CryptoError::InvalidPassword)
     }
+}
+
+/// A new master password: [`validate_password`], and at least [`MIN_MASTER_PASSWORD_CHARS`].
+pub fn validate_master_password(password: &str) -> Result<(), CryptoError> {
+    validate_password(password)?;
+    if password.chars().count() < MIN_MASTER_PASSWORD_CHARS {
+        return Err(CryptoError::InvalidPassword);
+    }
+    Ok(())
 }
 
 fn random<const N: usize>() -> Result<[u8; N], CryptoError> {
@@ -351,7 +364,7 @@ pub fn create(
         return Err(CryptoError::LastMethod);
     }
     if let Some(password) = master_password {
-        validate_password(password)?;
+        validate_master_password(password)?;
     }
     let dek = Key(Zeroizing::new(random::<KEY_LEN>()?));
     let recovery = Zeroizing::new(random::<RECOVERY_BYTES>()?);
@@ -425,7 +438,7 @@ pub fn change_password(
     new_password: &str,
 ) -> Result<Header, CryptoError> {
     check(header)?;
-    validate_password(new_password)?;
+    validate_master_password(new_password)?;
     let mut updated = header.clone();
     updated.password = Some(wrap("password", new_password.as_bytes(), dek, &header.kdf)?);
     Ok(updated)

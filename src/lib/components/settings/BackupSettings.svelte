@@ -58,6 +58,8 @@
   import { summarizeSyncRing } from "../../services/backup/sync-ring";
   import { pauseUntil } from "../../services/backup/sync-schedule";
   import type { RestoreGroup, SyncInterval } from "../../types/backup";
+  import { getVaultStatus } from "../../services/bridge/vault";
+  import { logIgnored } from "../../services/ignored-error";
   import { cancelNextcloudSignIn, nextcloudLogin, signInToNextcloud } from "../../stores/nextcloudLoginStore";
 
   const INTERVALS: SyncInterval[] = ["auto", "five_minutes", "fifteen_minutes"];
@@ -129,6 +131,15 @@
   let rememberSecret = $state(true);
   let autoSave = $state(true);
   let directApplyPrefs = $state(false);
+  // The vault's master password, as typed in this session, is weak: said where the vault would be
+  // synced. Read once when these settings open.
+  let weakVaultPassword = $state(false);
+  $effect(() => {
+    if (!isTauriRuntime()) return;
+    getVaultStatus()
+      .then((status) => { weakVaultPassword = status.weak_password; })
+      .catch((error) => logIgnored(new Error(`could not read the vault status for the sync warning: ${String(error)}`)));
+  });
 
   $effect(() => {
     const cfg = $backupSyncState.config;
@@ -565,9 +576,17 @@
             {#each SYNC_GROUPS as group}
               {@const on = $backupSyncState.options.groups.includes(group)}
               <label class="sync-row">
-                <span class="sync-row-text"><span class="sync-row-label">{$t(`backup.group_${group}` as MessageKey)}</span></span>
+                <span class="sync-row-text"><span class="sync-row-label">{$t(`backup.group_${group}` as MessageKey)}</span>
+                  {#if group === "vault"}
+                    <!-- The vault only leaves the computer inside an encrypted backup. -->
+                    <span class="sync-row-desc" data-testid="backup-sync-vault-note">{$t(on && !$localBackupState.encryption_enabled ? "backup.sync_vault_not_sent" : "backup.sync_vault_hint")}</span>
+                    {#if on && $localBackupState.encryption_enabled && weakVaultPassword}
+                      <span class="sync-row-desc sync-vault-weak" role="alert" data-testid="backup-sync-vault-weak">{$t("backup.vault_weak_password")}</span>
+                    {/if}
+                  {/if}
+                </span>
                 <input type="checkbox" role="switch" data-testid={"backup-sync-group-" + group} checked={on}
-                  disabled={$backupBusy || (on && $backupSyncState.options.groups.length === 1)} onchange={(event) => toggleSyncGroup(group, event.currentTarget.checked)} />
+                  disabled={$backupBusy || (on && $backupSyncState.options.groups.length === 1) || (group === "vault" && !on && !$localBackupState.encryption_enabled)} onchange={(event) => toggleSyncGroup(group, event.currentTarget.checked)} />
               </label>
             {/each}
           </div>
@@ -907,6 +926,7 @@
   .sync-row-text { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
   .sync-row-label { color: var(--text-primary); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
   .sync-row-desc { color: var(--text-secondary); font-size: 11.5px; line-height: 1.5; }
+  .sync-vault-weak { color: #f59e0b; }
   .sync-row > button { flex: 0 0 auto; min-width: 96px; }
   .sync-row-buttons { display: flex; flex: 0 0 auto; gap: 6px; }
   .sync-row-select { flex: 0 0 auto; max-width: 52%; padding: 6px 9px; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--bg-glass-elevated); color: var(--text-primary); font-size: 12px; }

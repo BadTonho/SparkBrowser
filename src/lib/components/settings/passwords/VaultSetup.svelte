@@ -1,6 +1,8 @@
 <script lang="ts">
   import { t } from "../../../i18n";
   import { createNewVault, vaultBusy, vaultStatus } from "../../../stores/vaultStore";
+  import { MIN_MASTER_PASSWORD_CHARS } from "../../../services/vault/password-strength";
+  import PasswordStrengthMeter from "./PasswordStrengthMeter.svelte";
 
   let usePassword = $state(true);
   let useHello = $state(false);
@@ -10,7 +12,7 @@
 
   const helloAvailable = $derived($vaultStatus?.hello_available === true);
   const noMethod = $derived(!usePassword && !(useHello && helloAvailable));
-  const passwordOk = $derived(!usePassword || password.length >= 8);
+  const passwordOk = $derived(!usePassword || [...password].length >= MIN_MASTER_PASSWORD_CHARS);
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -43,9 +45,10 @@
   {#if usePassword}
     <label class="vault-field">
       <span>{$t("passwords.master_password")}</span>
-      <input type="password" bind:value={password} autocomplete="new-password" minlength="8" maxlength="256"
+      <input type="password" bind:value={password} autocomplete="new-password" minlength={MIN_MASTER_PASSWORD_CHARS} maxlength="256"
         placeholder={$t("passwords.password_hint")} disabled={$vaultBusy} required data-testid="vault-setup-password" />
     </label>
+    <PasswordStrengthMeter {password} />
     <label class="vault-field">
       <span>{$t("passwords.confirm_password")}</span>
       <input type="password" bind:value={confirmation} autocomplete="new-password" maxlength="256"

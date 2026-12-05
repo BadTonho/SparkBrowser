@@ -34,6 +34,8 @@ export const saveLocalBackupSchedule = (schedule: LocalBackupSchedule) =>
   invoke<LocalBackupState>("set_local_backup_schedule", { schedule });
 export const saveBackupEncryption = (enabled: boolean, password: string | null) =>
   invoke<LocalBackupState>("set_backup_encryption", { enabled, password });
+export const saveBackupIncludeVault = (include: boolean) =>
+  invoke<LocalBackupState>("set_backup_include_vault", { include });
 export const createLocalBackup = (preferences: BackupPreferences, reason: LocalBackupReason, onlyIfChanged: boolean) =>
   invoke<LocalBackupOutcome>("create_local_backup", { preferences, reason, onlyIfChanged });
 export const deleteLocalBackup = (id: string) => invoke<LocalBackupState>("delete_local_backup", { id });

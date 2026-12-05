@@ -24,6 +24,7 @@ import {
   pushBackupSync,
   restoreLocalBackup,
   saveBackupEncryption,
+  saveBackupIncludeVault,
   saveBackupSyncConfig,
   saveBackupSyncOptions,
   syncBackupOnStart,
@@ -166,6 +167,7 @@ export const backupLocked = writable<{ wrong: boolean } | null>(null);
 export const localBackupState = writable<LocalBackupState>({
   schedule: { enabled: true, interval: "daily", max_backups: 10, max_age_days: null },
   encryption_enabled: false,
+  include_vault: false,
   last_run_at: null,
   last_failure: null,
   next_due_at: null,
@@ -595,6 +597,12 @@ export const saveEncryption = (enabled: boolean, password: string | null = null)
   localAction(async () => {
     localBackupState.set(await saveBackupEncryption(enabled, password));
     localBackupNotice.set("encryption_saved");
+  });
+
+/** Puts the password vault in backup files and GitHub backups, or leaves it out (needs encryption). */
+export const saveIncludeVault = (include: boolean) =>
+  localAction(async () => {
+    localBackupState.set(await saveBackupIncludeVault(include));
   });
 
 async function createLocal(reason: LocalBackupReason, onlyIfChanged: boolean): Promise<boolean> {

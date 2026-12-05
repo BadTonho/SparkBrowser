@@ -136,6 +136,8 @@ export interface LocalBackupFailure { at: number; reason: LocalBackupReason; cod
 export interface LocalBackupState {
   schedule: LocalBackupSchedule;
   encryption_enabled: boolean;
+  /** Backup files and GitHub backups carry the password vault (only while encryption is on). */
+  include_vault: boolean;
   last_run_at: number | null;
   /** The latest attempt failed and no attempt has succeeded since; null otherwise. */
   last_failure: LocalBackupFailure | null;

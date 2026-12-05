@@ -71,6 +71,9 @@ pub fn status(conn: &Connection, service: &VaultService, now: Instant) -> Result
         entry_count: if initialized { repo::count(conn)? } else { 0 },
         auto_lock_minutes: repo::auto_lock_minutes(conn)?.unwrap_or(DEFAULT_AUTO_LOCK_MINUTES),
         retry_after_seconds: service.retry_after_seconds(now),
+        weak_password: initialized
+            && header.as_ref().is_some_and(|h| h.password.is_some())
+            && service.weak_password(),
     })
 }
 
@@ -91,6 +94,7 @@ pub fn create(
     repo::create(conn, &header, DEFAULT_AUTO_LOCK_MINUTES)?;
     service.set_auto_lock_minutes(DEFAULT_AUTO_LOCK_MINUTES);
     service.unlock(key, now);
+    service.note_password(master_password);
     error_log::report(Level::Info, "vault", "the password vault was created", "");
     Ok(Zeroizing::new(recovery))
 }
@@ -129,7 +133,9 @@ pub fn unlock(
 ) -> Result<(), String> {
     unlock_with(conn, service, now, "the password", |h| {
         crypto::unlock_with_password(h, password)
-    })
+    })?;
+    service.note_password(Some(password));
+    Ok(())
 }
 
 /// Opens the vault with the secret Windows Hello produced. The operating system already made the person
@@ -471,6 +477,7 @@ pub fn change_password(
     let updated = crypto::change_password(&header, &key, new_password)
         .map_err(|e| fail(e, "changing the vault password"))?;
     repo::update_header(conn, &updated)?;
+    service.note_password(Some(new_password));
     error_log::report(
         Level::Info,
         "vault",
@@ -536,6 +543,7 @@ pub fn enable_password(
     let updated = crypto::change_password(&header, &key, new_password)
         .map_err(|e| fail(e, "turning on the vault master password"))?;
     repo::update_header(conn, &updated)?;
+    service.note_password(Some(new_password));
     error_log::report(
         Level::Info,
         "vault",
@@ -747,6 +755,30 @@ mod tests {
             notes: "private note".into(),
             totp: String::new(),
         }
+    }
+
+    #[test]
+    fn a_new_master_password_needs_twelve_characters_and_a_weak_one_is_reported() {
+        let (conn, service, now) = setup();
+        assert_eq!(
+            create(&conn, &service, Some("elevenchars"), None, now).unwrap_err(),
+            "vault.password_invalid"
+        );
+        create(&conn, &service, Some("aaaaaaaaaaaa"), None, now).unwrap();
+        assert!(
+            status(&conn, &service, now).unwrap().weak_password,
+            "long enough but easy to guess"
+        );
+        assert_eq!(
+            change_password(&conn, &service, "aaaaaaaaaaaa", "elevenchars", now).unwrap_err(),
+            "vault.password_invalid"
+        );
+        change_password(&conn, &service, "aaaaaaaaaaaa", PASSWORD, now).unwrap();
+        assert!(!status(&conn, &service, now).unwrap().weak_password);
+        service.lock();
+        let fresh = VaultService::default();
+        unlock(&conn, &fresh, PASSWORD, now).unwrap();
+        assert!(!status(&conn, &fresh, now).unwrap().weak_password);
     }
 
     #[test]

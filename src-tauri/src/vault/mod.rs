@@ -11,4 +11,5 @@ pub mod ops;
 pub mod qr;
 pub mod records;
 pub mod service;
+pub mod strength;
 pub mod totp;

@@ -8,7 +8,7 @@ Open **Settings → Autofill & Passwords → Password manager** to keep (the sam
 
 ## What it does
 
-- **Create a vault** and choose how it opens: a **master password** (8 to 256 characters), **Windows Hello** (Windows only) or both. Spark cannot recover a master password for you.
+- **Create a vault** and choose how it opens: a **master password** (12 to 256 characters; a meter under the field estimates how hard it is to guess), **Windows Hello** (Windows only) or both. Spark cannot recover a master password for you.
 - **Ways to unlock are independent.** You can use only the master password, only Windows Hello, or both and pick one each time you unlock. Under **Vault options → Ways to unlock** you can turn each one on or off later (turning the master password off asks for it once more). At least one must stay on: the recovery key does not count as one.
 - **Windows Hello** asks Windows to confirm it is you (PIN, fingerprint or face) every time. It only works on this computer and this Windows account. If a vault opens with Windows Hello only, a PIN reset, a new Windows account or a reinstall can lock you out of that method: use the recovery key.
 - **Recovery key:** when the vault is created you get a recovery key, shown **once**. Spark does not keep a copy. It opens the vault if you forget the master password or Windows Hello stops working. Losing every way in, the recovery key included, makes the saved passwords unreadable. Next to **Copy key** there is **Download key**, which saves the key to a text file you choose (it only accepts text shaped like a recovery key). The file is **not encrypted**: keep it away from this computer, for example on a USB drive.
@@ -38,7 +38,8 @@ Logins are [filled into pages](./autofill.md#filling-in-pages) when you click a 
 - The key lives in memory only while the vault is unlocked and is wiped when it locks. It is never written to disk.
 - After 3 wrong guesses every further attempt has to wait, with the delay doubling up to 60 seconds.
 - Only the browser's own interface can talk to the vault; web pages cannot reach it. **Private windows** refuse every vault command.
-- The vault tables are **not** part of backups, WebDAV or Drive sync, or private-window profiles.
+- The vault leaves the computer only when you choose it and only inside an encrypted backup: backup files and GitHub backups carry it with **Include passwords, cards and contacts** on (off by default), and sync only while its **Passwords and vault** group is on (off by default); both need backup encryption with its own password, so a copy outside the computer is locked twice. Local backups in Spark's own data folder keep it, still encrypted with the master password. See [automatic backups](backup-automation.md#the-password-vault-in-backups).
+- A vault created before 0.2.0 may have a master password of 8 to 11 characters: it still opens, and Settings says it is weak once it has been typed. Change it to a longer one, above all if the vault is synced.
 - Failures are written to the [error log](error-log.md) with what failed and where. The log never receives passwords, recovery keys, entry contents or keys.
 
 ## Limits

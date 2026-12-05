@@ -79,6 +79,9 @@ pub struct Status {
     pub auto_lock_minutes: u32,
     /// Seconds to wait before another unlock attempt is accepted (0 when none).
     pub retry_after_seconds: u64,
+    /// The master password typed in this session is weak (shorter than 12 characters or easy to
+    /// guess). Settings warn about it where the vault can leave the computer.
+    pub weak_password: bool,
 }
 
 pub const AUTO_LOCK_CHOICES: [u32; 5] = [1, 5, 15, 30, 60];

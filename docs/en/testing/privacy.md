@@ -17,6 +17,7 @@
 | [Autofill list and save question drawn by the browser](#autofill-list-and-save-question-drawn-by-the-browser) | 🟡 0.2.0 | ⬜ |
 | [Autofill fills only visible fields](#autofill-fills-only-visible-fields) | 🟡 0.2.0 | ⬜ |
 | [Logins by exact host](#logins-by-exact-host) | 🟡 0.2.0 | ⬜ |
+| [Vault in backups and sync, master password strength](#vault-in-backups-and-sync-master-password-strength) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -88,4 +89,12 @@ A login saved for the page's exact host (or its `www.` alias) is listed first; o
 
 - **How to test:** Rust unit tests `autofill::matching::tests::only_the_exact_host_and_its_www_alias_count_as_the_same_host`, `autofill::login_items_tests` and `autofill::save::tests::a_changed_password_updates_only_a_login_of_the_exact_host`; `node --test tests/autofill-hardening.test.mjs` builds the list surface with a minimal DOM and checks the heading and the host mark. By hand: save a login for a site, open a subdomain of it, check the group and the mark, and change the password there.
 - **Windows:** 2026-12-05, 0.2.0 in development, working tree on `a7c33e9`, W-native. The `autofill` Rust tests (30), the JavaScript hardening tests and the native `autofill` scenario (which uses one loopback host, so it does not reach the group) passed. **Not tested:** the group seen in the real surface on a subdomain, and the save question on a subdomain, by hand.
+- **Linux:** not tested.
+
+## Vault in backups and sync, master password strength
+
+Backup files and GitHub backups carry the vault only with **Include passwords, cards and contacts** on and backup encryption on; sync only with the `vault` group chosen (off by default) and encryption on. New master passwords need 12 characters; a meter estimates their strength and a weak password typed in the session is reported where the vault can be synced.
+
+- **How to test:** Rust unit tests `backup::vault_policy::tests`, `backup::sync_options::tests::the_vault_is_not_synced_by_default_and_a_saved_choice_needs_encryption`, `vault::strength::tests` and `vault::ops::tests::a_new_master_password_needs_twelve_characters_and_a_weak_one_is_reported`; `node --test tests/backup-sync-groups.test.mjs tests/password-strength.test.mjs`; the native `backup` scenario checks the defaults and that including the vault without encryption is refused. By hand: turn encryption on, include the vault, save a backup file and look for `"vault"` in a decrypted copy; sync with and without encryption; type passwords in the create and change dialogs and watch the meter.
+- **Windows:** 2026-12-05, 0.2.0 in development, working tree on `612a1bc`, W-native. The Rust library suite, the JavaScript suite, Svelte checks and the native `backup`, `autofill` and `vault-totp` scenarios passed. **Not tested:** a saved file or a sync run with the vault included (by hand), the meter and the warnings seen in Settings.
 - **Linux:** not tested.

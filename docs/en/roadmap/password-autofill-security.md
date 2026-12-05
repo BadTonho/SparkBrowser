@@ -20,15 +20,12 @@ Noted on 2026-12-04, with 0.2.0 in development, after a security review of the p
   - [ ] **By hand:** the group in the real surface on a subdomain, and the save question there. The native scenario uses one loopback host and cannot reach it.
   - [ ] **Linux:** not tested.
 
+- [x] **4. The vault left the computer by default, and the documentation said it did not.** Decision (2026-12-05): the vault leaves only when chosen and only inside a backup encrypted with the backup password; sync choices saved before keep the vault group but send nothing until encryption is on, with a notice. Backup files and GitHub carry it with **Include passwords, cards and contacts** (off by default); sync with the `vault` group (off by default); local backups in Spark's data folder keep it (`backup/vault_policy.rs`). New master passwords need 12 characters, a meter estimates their strength (`vault/strength.rs`, mirrored in `services/vault/password-strength.ts`), and a weak password typed in the session is reported in the vault settings and next to the sync group. The security review, password manager, autofill Storage, backup, automatic backups and GitHub pages were corrected ([automatic backups](../features/backup-automation.md#the-password-vault-in-backups)).
+  - Tested on Windows: Rust and JavaScript suites and the native `backup` scenario ([test record](../testing/privacy.md#vault-in-backups-and-sync-master-password-strength)).
+  - [ ] **By hand:** a saved file and a sync run with the vault included; the meter and the warnings in Settings.
+  - [ ] **Linux:** not tested.
+
 ## Open, in the order to do them
-
-### 4. The vault leaves the computer by default, and the documentation says it does not
-
-Backups, WebDAV/Nextcloud, GitHub and Drive sync include the vault group by default (`RestoreGroup::ALL`). The vault is encrypted, but then its safety depends only on the strength of the master password against an offline attack on a copy that is outside the computer. The minimum is 8 characters (`MIN_PASSWORD_CHARS` in `vault/crypto.rs`).
-
-- [ ] Leave the vault out of sync and backups by default, or include it only when the backup itself is encrypted with a separate key; say so where the groups are chosen.
-- [ ] Raise the master password minimum (for example to 12) and show a strength estimate when it is created or changed; warn when the vault is synced with a weak password.
-- [ ] Fix the stale documentation: the [security review](../security/account-containers-vault-review.md) says the vault is excluded from backups, sync and private windows and that there is "no page integration", and the Storage section of [autofill](../features/autofill.md#storage) says cards and contacts are not part of backups or sync. Both are no longer true (EN and pt-BR).
 
 ### 5. Changing the master password does not change the vault key
 

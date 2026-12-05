@@ -11,6 +11,11 @@ export function backupPreferences() {
 }
 export async function checkBackup(context) {
   const { invoke, restart, fixture, script, until, withWebview, click } = context;
+  // The password vault leaves the computer only when chosen, and only in an encrypted backup.
+  assert.equal((await invoke('get_local_backup_state')).include_vault, false, 'backup files leave the vault out by default');
+  await assert.rejects(invoke('set_backup_include_vault', { include: true }), /backup\.vault_needs_encryption/);
+  assert.equal((await invoke('get_local_backup_state')).include_vault, false);
+  assert.ok(!(await invoke('get_backup_sync_state')).options.groups.includes('vault'), 'sync leaves the vault out by default');
   const before = await invoke('get_tabs');
   const resident = (await invoke('get_diagnostics')).resident_webviews;
   const prefs = backupPreferences();

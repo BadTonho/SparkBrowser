@@ -20,15 +20,12 @@ Anotado em 2026-12-04, com a 0.2.0 em desenvolvimento, depois de uma revisão de
   - [ ] **À mão:** o grupo na superfície real num subdomínio, e a pergunta de salvar lá. O cenário nativo usa um só host de loopback e não chega nisso.
   - [ ] **Linux:** não testado.
 
+- [x] **4. O cofre saía do computador por padrão, e a documentação dizia que não.** Decisão (2026-12-05): o cofre só sai quando escolhido e só dentro de um backup criptografado com a senha de backup; escolhas de sincronização salvas antes mantêm o grupo do cofre, mas não enviam nada até a criptografia ser ligada, com um aviso. Arquivos de backup e o GitHub o levam com **Incluir senhas, cartões e contatos** (desligado por padrão); a sincronização com o grupo `vault` (desligado por padrão); os backups locais na pasta de dados do Spark o mantêm (`backup/vault_policy.rs`). Senhas mestras novas precisam de 12 caracteres, um medidor estima a força delas (`vault/strength.rs`, espelhado em `services/vault/password-strength.ts`) e uma senha fraca digitada na sessão é avisada nas configurações do cofre e ao lado do grupo de sincronização. As páginas da revisão de segurança, do gerenciador de senhas, do Armazenamento do preenchimento automático, de backup, de backups automáticos e do GitHub foram corrigidas ([backups automáticos](../features/backup-automation.md#o-cofre-de-senhas-nos-backups)).
+  - Testado no Windows: suítes Rust e JavaScript e o cenário nativo `backup` ([registro de testes](../testing/privacy.md#cofre-em-backups-e-na-sincronização-força-da-senha-mestra)).
+  - [ ] **À mão:** um arquivo salvo e uma sincronização com o cofre incluído; o medidor e os avisos nas Configurações.
+  - [ ] **Linux:** não testado.
+
 ## Em aberto, na ordem de fazer
-
-### 4. O cofre sai do computador por padrão, e a documentação diz que não
-
-Backups e a sincronização com WebDAV/Nextcloud, GitHub e Drive incluem o grupo do cofre por padrão (`RestoreGroup::ALL`). O cofre é criptografado, mas aí a segurança dele depende só da força da senha mestra contra um ataque offline a uma cópia que está fora do computador. O mínimo é 8 caracteres (`MIN_PASSWORD_CHARS` em `vault/crypto.rs`).
-
-- [ ] Deixar o cofre fora da sincronização e dos backups por padrão, ou incluí-lo só quando o próprio backup é criptografado com uma chave separada; dizer isso onde os grupos são escolhidos.
-- [ ] Aumentar o mínimo da senha mestra (por exemplo para 12) e mostrar uma estimativa de força ao criá-la ou trocá-la; avisar quando o cofre é sincronizado com uma senha fraca.
-- [ ] Corrigir a documentação desatualizada: a [revisão de segurança](../security/account-containers-vault-review.md) diz que o cofre fica fora de backups, sincronização e janelas privadas e que "não há integração com páginas", e a seção Armazenamento do [preenchimento automático](../features/autofill.md#armazenamento) diz que cartões e contatos não entram em backups nem na sincronização. Nada disso vale mais (EN e pt-BR).
 
 ### 5. Trocar a senha mestra não troca a chave do cofre
 

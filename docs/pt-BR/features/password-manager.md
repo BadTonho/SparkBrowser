@@ -8,7 +8,7 @@ Abra **Configurações → Preenchimento automático e senhas → Gerenciador de
 
 ## O que ele faz
 
-- **Criar um cofre** e escolher como ele abre: uma **senha mestra** (de 8 a 256 caracteres), o **Windows Hello** (só no Windows) ou os dois. O Spark não consegue recuperar uma senha mestra por você.
+- **Criar um cofre** e escolher como ele abre: uma **senha mestra** (de 12 a 256 caracteres; um medidor embaixo do campo estima o quanto ela é difícil de adivinhar), o **Windows Hello** (só no Windows) ou os dois. O Spark não consegue recuperar uma senha mestra por você.
 - **As formas de desbloquear são independentes.** Você pode usar só a senha mestra, só o Windows Hello, ou os dois e escolher um a cada desbloqueio. Em **Opções do cofre → Formas de desbloquear** você liga ou desliga cada um depois (desligar a senha mestra pede a senha mais uma vez). Pelo menos uma precisa ficar ligada: a chave de recuperação não conta como uma delas.
 - **Windows Hello** pede ao Windows para confirmar que é você (PIN, digital ou rosto) a cada vez. Só funciona neste computador e nesta conta do Windows. Se o cofre abre só com o Windows Hello, redefinir o PIN, trocar de conta do Windows ou reinstalar o sistema pode bloquear essa forma: use a chave de recuperação.
 - **Chave de recuperação:** ao criar o cofre você recebe uma chave de recuperação, mostrada **uma única vez**. O Spark não guarda cópia. Ela abre o cofre se você esquecer a senha mestra ou se o Windows Hello deixar de funcionar. Perder todas as formas de entrar, inclusive a chave de recuperação, deixa as senhas salvas ilegíveis. Ao lado de **Copiar chave** há **Baixar chave**, que salva a chave em um arquivo de texto à sua escolha (ele só aceita texto no formato de uma chave de recuperação). O arquivo **não é criptografado**: guarde-o longe deste computador, por exemplo em um pendrive.
@@ -38,7 +38,8 @@ Os logins são [preenchidos nas páginas](./autofill.md#preenchendo-nas-páginas
 - A chave fica na memória só enquanto o cofre está desbloqueado e é apagada quando ele bloqueia. Ela nunca é gravada em disco.
 - Após 3 tentativas erradas, cada nova tentativa precisa esperar, com o atraso dobrando até 60 segundos.
 - Só a própria interface do navegador conversa com o cofre; páginas da web não o alcançam. **Janelas privadas** recusam todos os comandos do cofre.
-- As tabelas do cofre **não** entram em backups, na sincronização por WebDAV ou Drive, nem em perfis de janelas privadas.
+- O cofre só sai do computador quando você escolhe e só dentro de um backup criptografado: arquivos de backup e backups no GitHub o levam com **Incluir senhas, cartões e contatos** ligado (desligado por padrão), e a sincronização só enquanto o grupo **Senhas e cofre** está ligado (desligado por padrão); os dois exigem a criptografia dos backups com uma senha própria, então uma cópia fora do computador fica trancada duas vezes. Os backups locais na pasta de dados do próprio Spark o mantêm, ainda criptografado pela senha mestra. Veja [backups automáticos](backup-automation.md#o-cofre-de-senhas-nos-backups).
+- Um cofre criado antes da 0.2.0 pode ter uma senha mestra de 8 a 11 caracteres: ele continua abrindo, e as Configurações avisam que ela é fraca depois que ela é digitada. Troque por uma mais longa, principalmente se o cofre é sincronizado.
 - As falhas são escritas no [log de erros](error-log.md) com o que falhou e onde. O log nunca recebe senhas, chaves de recuperação, conteúdo de entradas nem chaves.
 
 ## Limites

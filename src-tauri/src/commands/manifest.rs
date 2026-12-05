@@ -106,6 +106,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "get_local_backup_state",
     "set_local_backup_schedule",
     "set_backup_encryption",
+    "set_backup_include_vault",
     "create_local_backup",
     "delete_local_backup",
     "restore_local_backup",

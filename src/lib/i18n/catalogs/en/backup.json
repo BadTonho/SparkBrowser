@@ -331,5 +331,12 @@
   "backup.github_disconnect": "Disconnect",
   "backup.github_push_desc": "Sends a backup to the repository now, even if nothing changed.",
   "backup.github_review_desc": "Reads the backup in the repository and shows what would change before anything is applied.",
-  "backup.error_github_not_connected": "No GitHub repository is connected. Connect one in the GitHub card first."
+  "backup.error_github_not_connected": "No GitHub repository is connected. Connect one in the GitHub card first.",
+  "backup.include_vault": "Include passwords, cards and contacts",
+  "backup.include_vault_desc": "Backups you save as a file and GitHub backups carry the password vault, locked twice: by its master password and by this backup password. Off by default. Local backups in Spark's own folder always keep it, since they do not leave the computer.",
+  "backup.include_vault_needs_encryption": "Turn on backup encryption to include the vault.",
+  "backup.error_vault_needs_encryption": "Turn on backup encryption before including the password vault.",
+  "backup.sync_vault_hint": "Only sent while backups are encrypted with a backup password.",
+  "backup.sync_vault_not_sent": "Not sent now: turn on backup encryption (Automatic backups → Encryption).",
+  "backup.vault_weak_password": "Your master password is weak. A copy of the vault outside this computer can be attacked offline: change it to a longer one in Passwords."
 }

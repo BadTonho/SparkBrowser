@@ -331,5 +331,12 @@
   "backup.github_disconnect": "Desconectar",
   "backup.github_push_desc": "Envia um backup para o repositório agora, mesmo que nada tenha mudado.",
   "backup.github_review_desc": "Lê o backup do repositório e mostra o que mudaria antes de aplicar qualquer coisa.",
-  "backup.error_github_not_connected": "Nenhum repositório do GitHub está conectado. Conecte um no cartão do GitHub primeiro."
+  "backup.error_github_not_connected": "Nenhum repositório do GitHub está conectado. Conecte um no cartão do GitHub primeiro.",
+  "backup.include_vault": "Incluir senhas, cartões e contatos",
+  "backup.include_vault_desc": "Backups salvos como arquivo e os backups no GitHub levam o cofre de senhas, trancado duas vezes: pela senha mestra e por esta senha de backup. Desligado por padrão. Os backups locais na pasta do próprio Spark sempre o mantêm, porque não saem do computador.",
+  "backup.include_vault_needs_encryption": "Ative a criptografia dos backups para incluir o cofre.",
+  "backup.error_vault_needs_encryption": "Ative a criptografia dos backups antes de incluir o cofre de senhas.",
+  "backup.sync_vault_hint": "Só é enviado enquanto os backups são criptografados com uma senha de backup.",
+  "backup.sync_vault_not_sent": "Não é enviado agora: ative a criptografia dos backups (Backups automáticos → Criptografia).",
+  "backup.vault_weak_password": "Sua senha mestra é fraca. Uma cópia do cofre fora deste computador pode ser atacada offline: troque por uma mais longa em Senhas."
 }

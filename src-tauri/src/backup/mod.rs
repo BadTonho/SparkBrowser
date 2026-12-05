@@ -20,6 +20,7 @@ pub mod sync_filter;
 pub mod sync_options;
 pub mod sync_versions;
 pub mod validation;
+pub mod vault_policy;
 
 #[cfg(test)]
 mod integrity_tests;

@@ -28,6 +28,8 @@ pub const BACKUP_SYNC_OPTIONS_KEY: &str = "backup_sync_options_v1";
 pub const BACKUP_SYNC_LAST_DEVICE_KEY: &str = "backup_sync_last_device_v1";
 // The `backup_sync` prefix keeps these out of private-profile copies.
 pub const BACKUP_ENCRYPTION_KEY: &str = "backup_sync_encryption_v1";
+/// The person chose to put the password vault in backup files and GitHub backups.
+pub const BACKUP_INCLUDE_VAULT_KEY: &str = "backup_sync_include_vault_v1";
 pub const BACKUP_LOCAL_SCHEDULE_KEY: &str = "backup_sync_local_schedule_v1";
 pub const BACKUP_LOCAL_LAST_RUN_KEY: &str = "backup_sync_local_last_run_v1";
 pub const BACKUP_LOCAL_FINGERPRINT_KEY: &str = "backup_sync_local_fingerprint_v1";

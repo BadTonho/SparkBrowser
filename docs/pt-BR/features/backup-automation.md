@@ -6,7 +6,7 @@ Configurações → Dados e backup inclui um painel de **Backups automáticos** 
 
 - **Fazer backup automaticamente** mantém um histórico rotativo no diretório de dados do aplicativo (`backups/`). A frequência é a cada 6 horas, diária ou semanal. Vem **ligado por padrão**, diário, então um perfil novo recebe o primeiro backup logo depois da primeira inicialização. Desligar fica registrado; só um perfil que nunca mexeu no agendamento recebe o padrão.
 - Enquanto o Spark está aberto, alterações persistentes atualizam automaticamente em segundo plano o snapshot agendado mais recente após 5 segundos de inatividade sem sobrescrever os pontos históricos anteriores do intervalo, de modo que fechar o navegador nunca precisa montar snapshot nem esperar.
-- Os backups locais não são criptografados, a menos que você ligue a criptografia abaixo. Eles contêm favoritos, notas, sessões, abas e preferências, mas nunca cookies, senhas nem permissões de sites.
+- Os backups locais não são criptografados, a menos que você ligue a criptografia abaixo. Eles contêm favoritos, notas, sessões, abas, preferências e o cofre de senhas (ainda criptografado pela senha mestra, porque esses arquivos ficam na pasta de dados do próprio Spark), mas nunca cookies nem permissões de sites.
 - **Fazer backup agora** cria um snapshot sob demanda e sempre grava um.
 - A interface verifica o agendamento uma vez por minuto e logo após a inicialização; assim, um backup que venceu com o navegador fechado é feito na próxima abertura. Snapshots agendados comparam a impressão SHA-256 em fluxo dos dados e preferências com o snapshot anterior e ignoram conteúdo idêntico, apenas renovando o relógio do agendamento. A hidratação inicial do banco de dados e novas guias em branco são ignoradas para que abrir o Spark sem editar nada nunca dispare gravações desnecessárias. Após uma falha, a próxima tentativa é adiada em 15 minutos.
 - Os snapshots são capturados com as mesmas regras de descarga, bloqueio de sessão e consistência da exportação manual.
@@ -34,6 +34,15 @@ Configurações → Dados e backup inclui um painel de **Backups automáticos** 
 - **Escolher backup…**, **Restaurar…** e as buscas de sincronização tentam primeiro a senha armazenada. Quando ela não existe ou não confere (por exemplo, um backup antigo criado com outra senha), a interface pede a senha; uma tentativa errada mantém o arquivo selecionado para nova tentativa, e **Cancelar** o libera. Backups sem criptografia continuam legíveis com ou sem senha.
 - Alterar a senha afeta apenas novos backups: os antigos mantêm a senha com que foram criados. **Perder a senha torna os backups criptografados irrecuperáveis.**
 - Arquivos criptografados podem ser cerca de um terço maiores que o limite de 32 MiB em texto puro por causa do base64; o limite do conteúdo em si não muda.
+
+## O cofre de senhas nos backups
+
+O cofre é criptografado pela senha mestra, mas uma cópia que sai do computador pode ser atacada offline pelo tempo que alguém quiser. Por isso ele só sai quando você escolhe, e só dentro de um backup criptografado com a senha de backup, que o tranca uma segunda vez:
+
+- **Incluir senhas, cartões e contatos** (no cartão **Criptografia**, desligado por padrão) coloca o cofre nos backups salvos como arquivo e nos [backups no GitHub](github-sync.md). Só dá para ligar com a criptografia ligada; desligar a criptografia deixa o cofre de fora de novo (a escolha fica guardada para quando a criptografia voltar).
+- A **sincronização** (Google Drive, pasta, Nextcloud ou WebDAV) só envia e aceita o cofre enquanto o grupo **Senhas e cofre** está ligado em **O que sincroniza** (desligado por padrão) e a criptografia está ligada. Uma escolha salva antes da 0.2.0, quando o cofre sincronizava por padrão, continua, mas não envia nada até a criptografia ser ligada, e a linha avisa. Com uma senha mestra fraca, a linha também avisa para trocá-la.
+- Os **backups locais** deste histórico mantêm o cofre: eles nunca saem do computador, e a cópia feita antes de uma restauração precisa conseguir trazer o cofre de volta.
+- Cópias feitas antes de o cofre ficar de fora (versões antigas na nuvem, arquivos anteriores) continuam com ele até serem apagadas.
 
 ## Verificação
 
