@@ -380,6 +380,7 @@ mod tests {
                     intensity: 1.5,
                     opacity: 0.6,
                     style: "radial".into(),
+                    ..Default::default()
                 },
                 ..Default::default()
             },

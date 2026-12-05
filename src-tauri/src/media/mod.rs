@@ -5,6 +5,7 @@ pub mod linux;
 pub mod pip;
 #[cfg(any(windows, target_os = "linux"))]
 pub mod pip_window;
+pub mod playback;
 #[cfg(windows)]
 pub mod protocol;
 #[cfg(target_os = "linux")]

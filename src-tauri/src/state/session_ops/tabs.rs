@@ -126,6 +126,76 @@ pub fn open_user_link(app: AppHandle, source_tab: String, generation: String, ur
     });
 }
 
+/// Opens an address beside `source_tab` without switching to it and loads it (the new tab's
+/// background music). Returns the new tab's id. The page is checked by the privacy shield first.
+pub(crate) async fn open_background_tab(
+    app: &AppHandle,
+    source_tab: &str,
+    url: &tauri::Url,
+) -> Result<String, String> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("invalid_link".into());
+    }
+    let state = app.state::<BrowserState>();
+    let id = {
+        let _operation = state.session().operation().await;
+        let source = state
+            .session()
+            .edit_tabs()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .find(|tab| tab.id == source_tab)
+            .cloned()
+            .ok_or("Tab not found")?;
+        let shield = state
+            .policies()
+            .shield_enabled()
+            .lock()
+            .map(|v| *v)
+            .unwrap_or(true);
+        if crate::privacy::adblock_engine::site_is_protected(&state, url.as_str())
+            && crate::privacy::adblock_engine::should_block_url(url.as_str(), shield)
+        {
+            return Err("Navigation blocked by the privacy shield".into());
+        }
+        let id = {
+            let mut next = state
+                .session()
+                .edit_next_tab_counter()
+                .lock()
+                .map_err(|e| e.to_string())?;
+            let id = format!("tab-{}", *next);
+            *next += 1;
+            id
+        };
+        TabCheckpoint::commit(&state, || {
+            let mut tab = TabInfo::new(
+                id.clone(),
+                url.to_string(),
+                source.workspace_id.clone(),
+                false,
+            );
+            tab.container_id = source.container_id.clone();
+            // Created asleep and woken below, so it loads without ever becoming the active tab.
+            tab.is_hibernated = true;
+            tab.window_id.clone_from(&source.window_id);
+            state
+                .session()
+                .edit_tabs()
+                .lock()
+                .map_err(|e| e.to_string())?
+                .push(tab);
+            Ok(())
+        })?;
+        reconcile_committed(app, &state);
+        crate::state::publish::publish_tabs(app, &state, &source.window_id);
+        id
+    };
+    wake_tab(app, &id).await?;
+    Ok(id)
+}
+
 /// Normal new-tab links (`<a target="_blank">`, with no explicit popup size or position) open as
 /// tabs while still respecting the ad/tracker shield; sized/positioned pop-up windows also require
 /// the `allow_popups` setting. Internal PiP windows are handled separately.

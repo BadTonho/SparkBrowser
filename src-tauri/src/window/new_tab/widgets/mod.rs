@@ -4,6 +4,7 @@ mod cookies;
 mod discord;
 mod gmail;
 mod http;
+mod music;
 mod oauth;
 mod platform;
 mod spotify;
@@ -18,6 +19,10 @@ use crate::{
     state::browser_state::BrowserState,
 };
 pub use actions::handle;
+/// An address the new tab may open as its background music.
+pub(crate) fn music_link(raw: &str) -> bool {
+    music::parse_link(raw).is_ok()
+}
 pub(crate) use discord::{
     control as discord_control, sidebar_snapshot as discord_sidebar, valid_key as discord_key,
     Card as DiscordCard,

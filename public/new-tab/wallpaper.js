@@ -177,13 +177,14 @@
   // Videos go to a file of their own when the engine allows it; `key` and `fileName` name one saved background.
   async function writeRecord(media, key, fileName) {
     let record = media;
-    if (media?.mediaType === 'video' && media.blob) {
+    if ((media?.mediaType === 'video' || media?.mediaType === 'audio') && media.blob) {
       if (await writeOpfsFile(media.blob, fileName)) {
         record = {
-          mediaType: 'video',
-          mime: media.mime || media.blob.type || 'video/mp4',
+          mediaType: media.mediaType,
+          mime: media.mime || media.blob.type || (media.mediaType === 'audio' ? 'audio/mpeg' : 'video/mp4'),
           storage: 'opfs',
-          fileName
+          fileName,
+          ...(media.name ? { name: media.name } : {})
         };
       } else {
         await deleteOpfsFile(fileName);
@@ -271,21 +272,22 @@
   // Other backgrounds kept beside the current one (the ones of the time of day) are named by `slot`.
   const slotFile = slot => `${OPFS_FILE}-${slot.replace(/[^a-z0-9]+/gi, '-')}`;
   window.__sparkWallpaperMedia = {
-    async save(slot, file) {
-      const mediaType = isVideoFile(file) ? 'video' : 'image';
+    // `audio` keeps the file as it is (the background music); otherwise it is an image or a video.
+    async save(slot, file, { audio = false } = {}) {
+      const mediaType = audio ? 'audio' : isVideoFile(file) ? 'video' : 'image';
       if (file.size > MAX_MEDIA_SIZE) {
-        const code = mediaType === 'video' ? 'wallpaperVideoTooLarge' : 'wallpaperImageTooLarge';
+        const code = mediaType === 'audio' ? 'musicFileTooLarge' : mediaType === 'video' ? 'wallpaperVideoTooLarge' : 'wallpaperImageTooLarge';
         throw Object.assign(new Error('The file is over 1 GB'), { code });
       }
       const blob = mediaType === 'image' ? await decodeImage(file) : file;
-      await writeRecord({ mediaType, mime: blob.type || file.type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg'), blob }, slot, slotFile(slot));
+      await writeRecord({ mediaType, mime: blob.type || file.type || (mediaType === 'audio' ? 'audio/mpeg' : mediaType === 'video' ? 'video/mp4' : 'image/jpeg'), blob, name: audio ? String(file.name || '').slice(0, 200) : undefined }, slot, slotFile(slot));
       return { mediaType };
     },
     async load(slot) {
       const record = await readStoredWallpaper(slot);
       if (!record) return null;
       const blob = record.storage === 'opfs' ? await readOpfsFile(record.fileName, record.mime) : record.blob;
-      return blob ? { mediaType: record.mediaType, blob } : null;
+      return blob ? { mediaType: record.mediaType, blob, name: record.name ?? '' } : null;
     },
     remove: slot => deleteRecord(slot, slotFile(slot)),
   };

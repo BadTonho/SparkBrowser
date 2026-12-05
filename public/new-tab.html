@@ -34,6 +34,7 @@
   <script src="/new-tab/audio-styles.js" defer></script>
   <script src="/new-tab/audio-background.js" defer></script>
   <script src="/new-tab/audio-style-picker.js" defer></script>
+  <script src="/new-tab/background-music.js" defer></script>
   <link rel="stylesheet" href="/new-tab/settings-layout.css">
   <link rel="stylesheet" href="/new-tab/clock.css">
   <link rel="stylesheet" href="/new-tab/calendar.css">
@@ -59,6 +60,7 @@
 <link rel="stylesheet" href="/new-tab/performance.css">
 </head>
 <body>
+  <audio id="background-music" loop preload="auto" hidden></audio>
   <div id="wallpaper-container" aria-hidden="true" hidden>
     <img id="wallpaper-image" alt="" hidden>
     <video id="wallpaper-video" autoplay loop muted playsinline hidden></video>
@@ -560,6 +562,47 @@
           <output id="audio-background-opacity-value" class="audio-value" for="audio-background-opacity">100%</output>
           <p data-label="audioBackgroundHint"></p>
           <p id="audio-background-status" role="status"></p>
+        </div>
+      </fieldset>
+      <fieldset id="music-settings">
+        <legend data-label="music"></legend>
+        <div class="music-choices" role="radiogroup" aria-labelledby="music-source-label">
+          <span id="music-source-label" data-label="musicSource"></span>
+          <label><input type="radio" name="music-source" value="none"><span data-label="musicSourceNone"></span></label>
+          <label><input type="radio" name="music-source" value="file"><span data-label="musicSourceFile"></span></label>
+          <label><input type="radio" name="music-source" value="tab"><span data-label="musicSourceTab"></span></label>
+          <label><input type="radio" name="music-source" value="video"><span data-label="musicSourceVideo"></span></label>
+        </div>
+        <div id="music-options" hidden>
+          <div id="music-file" hidden>
+            <input id="music-file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.oga,.opus" hidden>
+            <p id="music-file-name"></p>
+            <div class="music-actions">
+              <button id="music-file-choose" type="button" data-label="musicFileChoose"></button>
+              <button id="music-file-remove" type="button" data-label="musicFileRemove"></button>
+            </div>
+          </div>
+          <div id="music-tab" hidden>
+            <label for="music-link" data-label="musicLink"></label>
+            <div class="music-link-row">
+              <input id="music-link" type="url" maxlength="2048" spellcheck="false" autocomplete="off">
+              <button id="music-link-open" type="button" data-label="musicLinkOpen"></button>
+            </div>
+            <button id="music-tabs-refresh" type="button" data-label="musicTabsPick"></button>
+            <div id="music-tabs" role="listbox" aria-labelledby="music-tabs-refresh"></div>
+          </div>
+          <p id="music-video-hint" data-label="musicVideoHint" hidden></p>
+          <div class="music-choices" role="radiogroup" aria-labelledby="music-playback-label">
+            <span id="music-playback-label" data-label="musicPlayback"></span>
+            <label><input type="radio" name="music-playback" value="new_tab"><span data-label="musicPlaybackNewTab"></span></label>
+            <label><input type="radio" name="music-playback" value="continuous"><span data-label="musicPlaybackContinuous"></span></label>
+          </div>
+          <p id="music-continuous-hint" data-label="musicContinuousHint" hidden></p>
+          <label for="music-volume" data-label="musicVolume"></label>
+          <input id="music-volume" type="range" min="0" max="100" step="1" value="70">
+          <output id="music-volume-value" class="audio-value" for="music-volume">70%</output>
+          <button id="music-toggle" type="button"></button>
+          <p id="music-status" role="status"></p>
         </div>
       </fieldset>
       </div>

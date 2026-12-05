@@ -144,7 +144,8 @@ async fn perform(
     let app = &source.app;
     if (operation.starts_with("spotify_")
         || operation.starts_with("youtube_")
-        || operation.starts_with("discord_"))
+        || operation.starts_with("discord_")
+        || operation.starts_with("music_"))
         && spotify::private(app)
     {
         return Err("cancelled".into());
@@ -250,6 +251,14 @@ async fn perform(
             discord::control(app, "item", key)?;
             Ok(serde_json::json!({}))
         }
+        "music_tabs" => Ok(music::tabs(app)),
+        "music_open" => {
+            let url = data["url"].as_str().ok_or("invalid_action")?;
+            music::open(app, &source.id, url).await
+        }
+        "music_play" | "music_pause" => {
+            music::control(app, &source.id, operation == "music_play").await
+        }
         "wallpaper_editor" => {
             // The shell of this window opens the editor in a tab of its own.
             crate::error_log::ignored(crate::security::emit_shell_for_tab(
@@ -317,6 +326,7 @@ async fn perform(
             drop(state);
             spotify::configure(app, &settings);
             crate::media::visualizer::configure(app, &settings.audio_background);
+            music::watch(app);
             broadcast(app);
             schedule(app);
             Ok(serde_json::json!({}))

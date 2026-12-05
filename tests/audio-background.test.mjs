@@ -20,7 +20,7 @@ function fixture(reduced=false){
   const render=value=>window.__sparkAudioRender({enabled:true,color:'#1db954',intensity:1,...value});
   const tick=now=>{const pending=[...frames.values()];frames.clear();for(const fn of pending)fn(now);};
   emit('spark-new-tab',{labels:JSON.parse(readFileSync('src/lib/i18n/catalogs/en/newtab.json','utf8')),private:false});
-  return {nodes,actions,document,render,emit,tick,frames,timers,rects};
+  return {nodes,actions,document,window,render,emit,tick,frames,timers,rects};
 }
 test('audio bars use real spectral values, expire to silence and never intercept page controls',()=>{
   const f=fixture();f.render();assert.equal(f.actions.at(-1).operation,'audio_subscribe');
@@ -38,6 +38,17 @@ test('disabled, hidden and private new tabs stop drawing and unsubscribe',()=>{
   f.document.hidden=false;f.emit('visibilitychange');assert.equal(f.actions.at(-1).operation,'audio_subscribe');
   f.emit('spark-new-tab',{private:true,labels:{}});assert.equal(f.actions.at(-1).operation,'audio_unsubscribe');
   f.emit('spark-audio-frame',{status:'ready',bands:Array(32).fill(1)});assert.equal(f.frames.size,0);assert.equal(f.nodes.get('audio-background-settings').hidden,true);
+});
+test('music measured on the page replaces native capture, and native frames are ignored meanwhile',()=>{
+  const f=fixture();f.render();assert.equal(f.actions.at(-1).operation,'audio_subscribe');
+  f.window.__sparkAudioLocal=true;f.emit('spark-audio-local',{active:true});
+  assert.equal(f.actions.at(-1).operation,'audio_unsubscribe');
+  f.emit('spark-audio-frame',{status:'ready',bands:Array(32).fill(0.8)});f.tick(100);
+  assert.equal(f.rects.length,0,'a native frame does not draw');
+  f.emit('spark-audio-frame',{status:'ready',bands:Array(32).fill(0.8),local:true});f.tick(200);
+  assert.equal(f.rects.length,32,'a frame measured on the page draws');
+  f.window.__sparkAudioLocal=false;f.emit('spark-audio-local',{active:false});
+  assert.equal(f.actions.at(-1).operation,'audio_subscribe');
 });
 test('reduced motion uses discrete frames and invalid spectra cannot drive the canvas',()=>{
   const f=fixture(true);f.render();f.tick(100);

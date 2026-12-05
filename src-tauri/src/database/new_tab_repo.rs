@@ -60,6 +60,64 @@ pub struct AudioBackground {
     /// How visible the whole effect is: 1.0 opaque, lower is more transparent.
     pub opacity: f64,
     pub style: String,
+    /// The user's own background music; the equalizer follows it when one is chosen.
+    pub music: Music,
+}
+/// Background music for the new tab: where it comes from and when it plays.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Music {
+    /// `none`, `file` (a file kept by the page), `tab` (a page in a tab) or `video` (the background video).
+    pub source: String,
+    /// `new_tab`: only while a new tab is visible. `continuous`: keeps playing once started.
+    pub playback: String,
+    /// 0–100.
+    pub volume: u8,
+    /// The page that plays the music for `tab`: pasted by the user or taken from the chosen tab.
+    pub link: Option<String>,
+    /// The tab that plays it during this session.
+    pub tab_id: Option<String>,
+}
+pub const MUSIC_SOURCES: [&str; 4] = ["none", "file", "tab", "video"];
+pub const MUSIC_PLAYBACK: [&str; 2] = ["new_tab", "continuous"];
+pub const MUSIC_LINK_MAX: usize = 2048;
+impl Default for Music {
+    fn default() -> Self {
+        Self {
+            source: "none".into(),
+            playback: "new_tab".into(),
+            volume: 70,
+            link: None,
+            tab_id: None,
+        }
+    }
+}
+impl Music {
+    pub fn validate(&self) -> Result<(), String> {
+        let link_ok = self.link.as_deref().is_none_or(|link| {
+            link.len() <= MUSIC_LINK_MAX
+                && tauri::Url::parse(link).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
+        });
+        let tab_ok = self
+            .tab_id
+            .as_deref()
+            .is_none_or(|id| !id.is_empty() && id.len() <= 128);
+        if !MUSIC_SOURCES.contains(&self.source.as_str())
+            || !MUSIC_PLAYBACK.contains(&self.playback.as_str())
+            || self.volume > 100
+            || !link_ok
+            || !tab_ok
+        {
+            return Err("invalid_settings".into());
+        }
+        Ok(())
+    }
+    /// The music comes from a tab that the visualizer should follow alone.
+    pub fn followed_tab(&self) -> Option<&str> {
+        (self.source == "tab")
+            .then_some(self.tab_id.as_deref())
+            .flatten()
+    }
 }
 /// Visual styles the new-tab canvas knows how to draw (see `public/new-tab/audio-styles.js`).
 pub const AUDIO_STYLES: [&str; 20] = [
@@ -92,6 +150,7 @@ impl Default for AudioBackground {
             intensity: 1.0,
             opacity: 1.0,
             style: "bars".into(),
+            music: Music::default(),
         }
     }
 }
@@ -108,7 +167,7 @@ impl AudioBackground {
         {
             return Err("invalid_settings".into());
         }
-        Ok(())
+        self.music.validate()
     }
 }
 impl Settings {
@@ -236,6 +295,52 @@ mod tests {
             assert!(s.validate().is_ok());
         }
         s.audio_background.style = "radial".into();
+        let db = Connection::open_in_memory().unwrap();
+        migrate(&db).unwrap();
+        save(&db, &s).unwrap();
+        assert_eq!(load(&db).unwrap(), s);
+    }
+    #[test]
+    fn music_is_off_by_default_bounded_and_old_settings_still_load() {
+        let old: Settings =
+            serde_json::from_str(r##"{"audio_background":{"enabled":true,"color":"#112233","intensity":1,"opacity":1,"style":"bars"}}"##)
+                .unwrap();
+        assert_eq!(old.audio_background.music, Music::default());
+        assert_eq!(old.audio_background.music.source, "none");
+        assert!(old.audio_background.music.followed_tab().is_none());
+        let mut s = old.clone();
+        for source in ["", "File", "spotify"] {
+            s.audio_background.music.source = source.into();
+            assert!(s.validate().is_err());
+        }
+        for source in MUSIC_SOURCES {
+            s.audio_background.music.source = source.into();
+            assert!(s.validate().is_ok());
+        }
+        s.audio_background.music.playback = "always".into();
+        assert!(s.validate().is_err());
+        s.audio_background.music.playback = "continuous".into();
+        s.audio_background.music.volume = 101;
+        assert!(s.validate().is_err());
+        s.audio_background.music.volume = 100;
+        for link in [
+            "javascript:alert(1)",
+            "file:///C:/music.mp3",
+            "not a link",
+            &format!("https://a.b/{}", "x".repeat(MUSIC_LINK_MAX)),
+        ] {
+            s.audio_background.music.link = Some(link.into());
+            assert!(s.validate().is_err(), "{link}");
+        }
+        s.audio_background.music.link = Some("https://music.example/radio".into());
+        s.audio_background.music.tab_id = Some(String::new());
+        assert!(s.validate().is_err());
+        s.audio_background.music.tab_id = Some("tab-1".into());
+        s.audio_background.music.source = "tab".into();
+        assert!(s.validate().is_ok());
+        assert_eq!(s.audio_background.music.followed_tab(), Some("tab-1"));
+        s.audio_background.music.source = "file".into();
+        assert!(s.audio_background.music.followed_tab().is_none());
         let db = Connection::open_in_memory().unwrap();
         migrate(&db).unwrap();
         save(&db, &s).unwrap();

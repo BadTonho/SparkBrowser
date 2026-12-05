@@ -20,6 +20,25 @@ Todos os estilos são desenhados a partir dos mesmos 32 níveis reais de frequê
 
 Barras, Onda, Área / montanha, Linhas empilhadas, Linha de batimento, Pontos de LED e Espectrograma usam o quarto inferior da página. Todos os outros estilos usam a página inteira. O código de desenho fica em `public/new-tab/audio-styles.js`; Barras faz parte de `audio-background.js`. Os nomes de estilo aceitos são validados pelo backend, e um nome desconhecido é rejeitado.
 
+## Música de fundo
+
+Abaixo do equalizador, **Música de fundo** toca a sua própria música na nova guia. Escolha o que toca:
+
+- **Um arquivo deste computador:** um arquivo de áudio (MP3, M4A, AAC, FLAC, WAV, OGG, Opus; até 1 GB). Ele fica guardado pela própria página da nova guia, como um vídeo de fundo, e nunca é copiado para outro lugar. Todas as novas guias normais o compartilham.
+- **Uma página em uma guia:** cole um link (YouTube, uma rádio, qualquer página) e **Abrir em uma guia** o abre em uma guia em segundo plano, sem trocar para ela, e começa a tocar. **Ou escolha uma guia aberta** lista as páginas abertas para escolher uma. Se essa guia for fechada, o link salvo é aberto de novo na próxima vez que a música for necessária.
+- **O som do vídeo de fundo:** o vídeo mostrado como fundo (escolhido em *Mídia de fundo*, vindo da área de trabalho ou por horário) toca com som. Todos os outros vídeos continuam sem som.
+
+**Quando** define por quanto tempo ela toca:
+
+- **Só enquanto uma nova guia estiver aparecendo** (padrão): pausa quando você troca de guia, minimiza ou fecha a nova guia, e continua de onde parou. Para uma página em uma guia, o próprio Spark pausa e retoma essa página.
+- **Continuar tocando:** depois de começar, continua tocando. Um arquivo ou o vídeo de fundo toca enquanto aquela nova guia ficar aberta, mesmo atrás de outras guias, e para quando ela é fechada; uma página em uma guia toca até você pausar.
+
+**Volume da música** vai de 0 a 100% e **Tocar**/**Pausar** para ou retoma. Se o motor recusar começar o som sem um clique, o painel pede um clique na página.
+
+Com uma música escolhida, o equalizador a segue. Um arquivo ou um vídeo de fundo da própria página é medido na página com Web Audio (32 faixas, a mesma divisão do analisador nativo), então nenhuma captura nativa roda. Para uma página em uma guia, a captura nativa só roda enquanto essa guia está tocando. No Windows, a captura ainda cobre todo o processo do navegador do perfil, então outras guias tocando ao mesmo tempo também mexem o equalizador. No Linux, todos os fluxos do Spark continuam sendo medidos como antes. Um vídeo servido pela área de trabalho ou pelo Wallpaper Engine não pode ser medido na página, então volta para a captura nativa.
+
+As configurações da música são salvas com as do equalizador, só neste dispositivo. Janelas privadas as escondem e não tocam nada.
+
 ## Plataformas e captura
 
 - **Windows:** requer build 20348 ou posterior e um runtime WebView2 compatível. O WASAPI Application Loopback captura apenas as árvores dos processos WebView2 normais relevantes, sem duplicação entre guias. Ele nunca monitora a área de trabalho inteira ou a árvore completa de processos do aplicativo Spark.

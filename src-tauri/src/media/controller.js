@@ -14,6 +14,8 @@
   // media element source can never be released, so its graph outlives the volume setting.
   const graphs = new WeakMap();
   let graphCount = 0;
+  // Players paused for the new tab's background music, so resuming starts only these again.
+  const sparkPaused = new Set();
   const videoIds = new WeakMap();
   let videoCounter=0;
   let floating=null;
@@ -294,6 +296,21 @@
         await el.requestPictureInPicture();signal();return {ok:true,custom:false};
       }
       catch(e){return {error:e.name==='SecurityError'||e.name==='NotAllowedError'?'media.pip_blocked':'media.pip_failed'};}
+    }
+    // The new tab's background music: pause what plays, and later resume only what Spark paused.
+    if (action.kind==='playback') {
+      const all=media();
+      if(!action.play) {
+        let changed=false;
+        for(const el of all) if(!el.paused&&!el.ended) {sparkPaused.add(el);el.pause();changed=true;}
+        signal();return {document:documentId,changed};
+      }
+      let chosen=all.filter(el=>sparkPaused.has(el)&&el.isConnected);
+      sparkPaused.clear();
+      if(!chosen.length&&!all.some(el=>!el.paused&&!el.ended)&&all[0])chosen=[all[0]];
+      let changed=false,blocked=false;
+      for(const el of chosen) {try{await el.play();changed=true;}catch(e){if(e.name==='NotAllowedError')blocked=true;}}
+      signal();return {document:documentId,changed,blocked};
     }
     if (action.kind==='volume') {
       if (!Number.isInteger(action.value)||action.value<0||action.value>200) return {error:'media.invalid_volume'};

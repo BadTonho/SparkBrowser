@@ -31,6 +31,12 @@ struct WallpaperItem {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct MusicLink {
+    url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Seek {
     seconds: f64,
 }
@@ -74,7 +80,12 @@ fn widget(operation: &str, data: &str) -> bool {
         | "system_wallpaper_follow"
         | "system_wallpaper_unfollow"
         | "wallpaper_engine_list"
-        | "system_usage_read" => serde_json::from_str::<Empty>(data).is_ok(),
+        | "system_usage_read"
+        | "music_tabs"
+        | "music_play"
+        | "music_pause" => serde_json::from_str::<Empty>(data).is_ok(),
+        "music_open" => serde_json::from_str::<MusicLink>(data)
+            .is_ok_and(|value| super::widgets::music_link(&value.url)),
         "wallpaper_engine_select" => serde_json::from_str::<WallpaperItem>(data)
             .is_ok_and(|value| super::system_wallpaper::valid_id(&value.id)),
         "discord_item" => serde_json::from_str::<DiscordItem>(data)

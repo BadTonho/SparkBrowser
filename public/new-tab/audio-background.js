@@ -75,10 +75,13 @@
   function animate() {
     if (!raf && active() && (target.some(v=>v>0) || displayed.some(v=>v>0))) raf = window.requestAnimationFrame(paint);
   }
+  // The background music (a file or the background video) is measured on the page itself
+  // (background-music.js): native capture is not needed while it is.
+  const measuredHere = () => Boolean(window.__sparkAudioLocal);
   function subscription() {
-    const wanted = active();
+    const wanted = active() && !measuredHere();
     if (wanted !== subscribed) { subscribed = wanted; send(wanted?'audio_subscribe':'audio_unsubscribe'); }
-    if (!wanted) clear();
+    if (!active()) clear();
   }
   $('audio-background-enabled').addEventListener('change',event=>change({enabled:event.target.checked}));
   $('audio-background-color').addEventListener('change',event=>change({color:event.target.value}));
@@ -111,8 +114,8 @@
     window.__sparkAudioRender(config);
   });
   window.addEventListener('spark-audio-frame',event=>{
-    if (!subscribed || !active()) return;
     const frame=event.detail;
+    if (!active() || (measuredHere() ? !frame?.local : !subscribed || frame?.local)) return;
     if (!Array.isArray(frame.bands) || frame.bands.length!==32 || frame.bands.some(v=>!Number.isFinite(v)||v<0||v>1)) return;
     status=frame.status; statusText();
     target=frame.status==='ready'?[...frame.bands]:Array(32).fill(0);
@@ -121,6 +124,7 @@
     animate();
   });
   document.addEventListener('visibilitychange',subscription);
+  window.addEventListener('spark-audio-local',()=>{target.fill(0);subscription();animate();});
   window.addEventListener('spark-performance-mode',()=>{subscription();animate();});
   window.addEventListener('pagehide',()=>{if(subscribed)send('audio_unsubscribe');subscribed=false;clear();});
   window.addEventListener('pageshow',subscription);

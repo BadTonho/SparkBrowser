@@ -99,9 +99,23 @@ pub fn start(app: &AppHandle) {
     }
 }
 fn audible(app: &AppHandle) -> bool {
+    // Music from a tab: the equalizer follows only that tab.
+    let followed = app
+        .state::<Visualizer>()
+        .state
+        .lock()
+        .ok()
+        .and_then(|s| s.preferences.music.followed_tab().map(str::to_owned));
     app.state::<super::MediaService>()
         .snapshot(app)
-        .is_ok_and(|s| s.tabs.iter().any(|t| t.audible && !t.muted && t.volume > 0))
+        .is_ok_and(|s| {
+            s.tabs.iter().any(|t| {
+                followed.as_deref().is_none_or(|id| t.tab_id == id)
+                    && t.audible
+                    && !t.muted
+                    && t.volume > 0
+            })
+        })
 }
 #[cfg(any(windows, target_os = "linux"))]
 fn run(app: AppHandle) {

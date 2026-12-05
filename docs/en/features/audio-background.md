@@ -20,6 +20,25 @@ All styles are drawn from the same 32 real frequency levels and use the chosen c
 
 Bars, Wave, Mountain area, Stacked lines, Heartbeat line, LED dots and Spectrogram use the lower quarter of the page. Every other style uses the full page. The drawing code lives in `public/new-tab/audio-styles.js`; Bars is built into `audio-background.js`. The accepted style names are validated by the backend, and an unknown name is rejected.
 
+## Background music
+
+Below the equalizer, **Background music** plays your own music on the new tab. Choose what plays:
+
+- **A file on this computer:** an audio file (MP3, M4A, AAC, FLAC, WAV, OGG, Opus; up to 1 GB). It is kept by the new tab page itself, like a background video, and never copied anywhere else. All normal new tabs share it.
+- **A page in a tab:** paste a link (YouTube, a radio, any page) and **Open in a tab** opens it in a background tab, without switching to it, and starts it. **Or choose an open tab** lists the open pages to pick one. If that tab is closed, the saved link is opened again the next time the music is needed.
+- **The background video's sound:** the video shown as the background (chosen in *Background media*, from the desktop or by time of day) plays with sound. Every other video stays muted.
+
+**When** sets how long it plays:
+
+- **Only while a new tab is showing** (default): it pauses when you switch tabs, minimize or close the new tab, and resumes where it stopped. For a page in a tab, Spark pauses and resumes that page itself.
+- **Keep playing:** once started it keeps playing. A file or the background video plays while that new tab stays open, also behind other tabs, and stops when it is closed; a page in a tab plays until you pause it.
+
+**Music volume** goes from 0 to 100% and **Play**/**Pause** stops or resumes it. If the engine refuses to start sound without a click, the panel asks for one click on the page.
+
+With music chosen, the equalizer follows it. A file or a background video from the page is measured on the page itself with Web Audio (32 bands, the same layout as the native analyzer), so no native capture runs. For a page in a tab, native capture runs only while that tab is playing. On Windows, capture still covers the whole browser process of the profile, so other tabs playing at the same time also move the equalizer. On Linux, every Spark stream is still measured as before. A video served from the desktop or Wallpaper Engine cannot be measured on the page, so it falls back to native capture.
+
+The music settings are saved with the equalizer's, on this device only. Private windows hide them and play nothing.
+
 ## Platforms and capture
 
 - **Windows:** requires build 20348 or later and a compatible WebView2 runtime. WASAPI Application Loopback captures only the relevant normal WebView2 browser-process trees, deduplicated across tabs. It never monitors the entire desktop or the Spark application's full process tree.

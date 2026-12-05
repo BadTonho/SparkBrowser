@@ -245,7 +245,7 @@ fn script(operation: &str, source: &str) -> Option<&'static str> {
     })
 }
 /// Waits (bounded) until the woken tab finishes loading its page.
-async fn wait_for_load(app: &AppHandle, tab_id: &str) {
+pub(super) async fn wait_for_load(app: &AppHandle, tab_id: &str) {
     tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
     for _ in 0..40 {
         let loading = app
