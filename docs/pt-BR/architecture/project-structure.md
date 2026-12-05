@@ -66,7 +66,11 @@ src-tauri/
 │   └── default.json                   # Permissões de segurança granulares do Tauri v2
 └── src/
     ├── main.rs                        # Ponto de entrada do binário
-    ├── lib.rs                         # Inicialização do Tauri, SQLite, restauração de sessão e comandos
+    ├── lib.rs                         # Argumentos de abertura, builder do Tauri, eventos de janela e lista de comandos
+    ├── startup/                       # Hook de setup: shell, banco do perfil, configurações salvas, sessão, filtros
+    │   ├── mod.rs                     # Fases da abertura, em ordem, cada uma registrada na trilha do log de erros
+    │   ├── settings.rs                # Configurações salvas aplicadas uma vez na abertura
+    │   └── vault_lock.rs              # Tranca o cofre de senhas quando ocioso ou quando o computador é bloqueado
     ├── database/
     │   ├── mod.rs
     │   ├── connection.rs              # Inicialização do SQLite no app_data_dir do SO (modo WAL)

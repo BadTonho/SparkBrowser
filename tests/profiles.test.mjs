@@ -42,7 +42,7 @@ test('the profile picker has no profile: it answers before start-up is ready and
   assert.match(gate, /import\("\.\/App\.svelte"\)/, 'the browser is only loaded once the mode is known');
   assert.doesNotMatch(gate.replace(/import\("\.\/App\.svelte"\)/, ''), /App\.svelte/, 'the browser is not imported statically');
   const lib = read('src-tauri/src/lib.rs');
-  assert.match(lib, /if app\.state::<profile::ProfileRole>\(\)\.is_picker\(\) \{[^}]*return Ok\(\(\)\);/, 'setup stops before the database in the picker');
+  assert.match(read('src-tauri/src/startup/mod.rs'), /if app\.state::<profile::ProfileRole>\(\)\.is_picker\(\) \{[^}]*return Ok\(\(\)\);/, 'setup stops before the database in the picker');
   assert.match(lib, /profile::configure_launcher\(&mut context, &local_root\)/);
 });
 

@@ -49,13 +49,16 @@ test('while locked only the unlock commands answer, and each of them checks that
 
 test('a locked profile shows nothing of itself: the rest of start-up waits for the unlock', () => {
   const lib = read('src-tauri/src/lib.rs');
-  assert.match(lib, /if app_lock::ops::is_enabled\(&conn\)[^{]*\{\s*app\.state::<app_lock::AppLockService>\(\)\.set_locked\(true\);/);
-  assert.match(lib, /if app\.state::<app_lock::AppLockService>\(\)\.is_locked\(\) \{[\s\S]*?\} else \{\s*session_start::start\(app\.handle\(\)\)\?;/);
+  const startup = read('src-tauri/src/startup/mod.rs');
+  assert.match(startup, /if app_lock::ops::is_enabled\(&conn\)[^{]*\{\s*app\.state::<app_lock::AppLockService>\(\)\.set_locked\(true\);/);
+  assert.match(startup, /if app\.state::<app_lock::AppLockService>\(\)\.is_locked\(\) \{[\s\S]*?\} else \{\s*session_start::start\(app\.handle\(\)\)\?;/);
   // The pieces that load pages live in one place, run only by start-up and by the unlock.
   const start = read('src-tauri/src/session_start.rs');
   for (const piece of ['spawn_content_webview(app)', 'restore_saved', 'startup_ready()', 'feeds::start']) assert.ok(start.includes(piece), piece);
-  assert.doesNotMatch(lib, /spawn_content_webview\(/, 'lib.rs no longer starts the content view itself');
-  assert.doesNotMatch(lib, /restore_saved\(/);
+  for (const file of [lib, startup]) {
+    assert.doesNotMatch(file, /spawn_content_webview\(/, 'start-up no longer starts the content view itself');
+    assert.doesNotMatch(file, /restore_saved\(/);
+  }
   const commands = read('src-tauri/src/commands/app_lock.rs');
   assert.match(commands, /crate::session_start::start\(app\)/);
   assert.match(commands, /if !service\.open\(\) \{\s*return Ok\(\(\)\);/, 'simultaneous right answers start the profile once');

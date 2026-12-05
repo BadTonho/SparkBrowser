@@ -66,7 +66,11 @@ src-tauri/
 │   └── default.json                   # Fine-grained Tauri v2 security permissions
 └── src/
     ├── main.rs                        # Binary entry point
-    ├── lib.rs                         # Tauri builder setup, SQLite init, session restore & commands
+    ├── lib.rs                         # Launch arguments, Tauri builder, window events & command list
+    ├── startup/                       # Setup hook: shell, profile database, saved settings, session, filters
+    │   ├── mod.rs                     # Start-up phases, in order, each written to the error log trail
+    │   ├── settings.rs                # Saved settings applied once at start-up
+    │   └── vault_lock.rs              # Locks the password vault when idle or when the computer locks
     ├── database/
     │   ├── mod.rs
     │   ├── connection.rs              # SQLite DB init inside OS app_data_dir (WAL mode)

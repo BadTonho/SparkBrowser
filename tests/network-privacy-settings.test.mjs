@@ -50,7 +50,7 @@ test('every new command is declared once and has its permission', () => {
     assert.ok(capability.permissions.includes(`allow-${command.replaceAll('_', '-')}`), command);
   }
   assert.match(lib, /network::apply_environment\(/);
-  assert.match(lib, /network::start\(\)/);
+  assert.match(read('src-tauri/src/startup/mod.rs'), /network::start\(\)/);
 });
 
 test('the engines are pointed at the proxy before any WebView exists', () => {

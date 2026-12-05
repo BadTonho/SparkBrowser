@@ -52,7 +52,8 @@ test('the backend downloads in the background, keeps the verified installer for 
   const install = staged.slice(staged.indexOf('pub fn install_pending'));
   assert.ok(install.indexOf('clear(&dir);') < install.indexOf('update.install('), 'one attempt only: files are removed before the installer runs');
   assert.ok(install.indexOf('update.verify(&installer)') < install.indexOf('update.install('), 'the signature is checked again at start');
-  const lib = read('src-tauri/src/lib.rs');
-  assert.ok(lib.indexOf('updates::install_staged_at_startup(app.handle(), &conn)') < lib.indexOf('recovery::startup::restore(&state, conn)'), 'before the run marker is touched');
+  const startup = read('src-tauri/src/startup/mod.rs');
+  const installAt = startup.indexOf('updates::install_staged_at_startup(app.handle(), &conn)');
+  assert.ok(installAt !== -1 && installAt < startup.indexOf('recovery::startup::restore(&state, conn)'), 'before the run marker is touched');
   assert.match(read('src-tauri/src/updates/mod.rs'), /is_private\(\)/, 'private sessions never install');
 });
