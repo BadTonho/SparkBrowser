@@ -13,6 +13,10 @@ When you push a tag matching `v*`, the `.github/workflows/release.yml` workflow 
    - **`portable.tar.gz` (Standalone Archive):** Standalone portable binary tarball ideal for Arch Linux (AUR packaging) and custom environments.
 3. **Publication (Draft Mode):** Creates the GitHub Release as a **Draft**, attaches all compiled installers, signatures, and manifests, and automatically marks `-beta.*` tags as **Pre-release**. Being created in draft mode allows you to review the generated release notes and inspect all attached packages privately before publishing them to the public.
 
+### Linux software centers
+
+`src-tauri/resources/linux/org.spark.browser.metainfo.xml` (AppStream) is what GNOME Software and KDE Discover show about Spark: name, summary, description, category and links, in English and Portuguese. The three Linux packages install it in `/usr/share/metainfo`. `npm run release:version` moves its `<release>` entry to the new version, `tests/linux-metainfo.test.mjs` keeps it tied to the app, and the Linux CI jobs check it with `appstreamcli validate`.
+
 ### Linux Installation Commands
 
 - **Universal AppImage:**

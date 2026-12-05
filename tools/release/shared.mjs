@@ -44,6 +44,14 @@ export function synchronizeVersion(root, tag, write = true) {
     if (!match) throw new Error(`Could not find the application version in ${path}`);
     files.push({ path, previous: match[2], text: text.replace(pattern, (_, before, _old, after) => before + version + after) });
   }
+  // What software centers show as the newest release (AppStream). The date is the day the version was set.
+  const metainfo = 'src-tauri/resources/linux/org.spark.browser.metainfo.xml';
+  const releasePattern = /(<release version=")([^"]+)(" date=")(\d{4}-\d{2}-\d{2})("\s*\/>)/;
+  const metainfoText = readFileSync(resolve(root, metainfo), 'utf8');
+  const release = metainfoText.match(releasePattern);
+  if (!release) throw new Error(`Could not find the release entry in ${metainfo}`);
+  const today = new Date().toISOString().slice(0, 10);
+  files.push({ path: metainfo, previous: release[2], text: metainfoText.replace(releasePattern, (_, a, _old, b, _date, c) => a + version + b + today + c) });
   if (!write && files.some(file => file.previous !== version)) throw new Error('Version files do not match the tag. Run release:version before committing and tagging.');
   if (write) for (const file of files) writeFileSync(resolve(root, file.path), file.text);
   return version;

@@ -13,6 +13,10 @@ Quando você envia uma tag iniciada em `v*`, o workflow `.github/workflows/relea
    - **`portable.tar.gz` (Arquivo Portátil):** Tarball contendo o binário compilado portátil, ideal para empacotadores do Arch Linux (AUR) e ambientes customizados.
 3. **Publicação (Modo Rascunho / Draft):** Cria a Release no GitHub como **Draft (Rascunho)**, anexa todos os instaladores compilados, assinaturas e manifestos, e marca automaticamente tags `-beta.*` como **Pre-release**. O modo rascunho permite revisar as notas da versão geradas e inspecionar todos os arquivos anexados privadamente antes de liberar a release para o público.
 
+### Centrais de programas no Linux
+
+`src-tauri/resources/linux/org.spark.browser.metainfo.xml` (AppStream) é o que o GNOME Software e o KDE Discover mostram sobre o Spark: nome, resumo, descrição, categoria e links, em inglês e português. Os três pacotes Linux o instalam em `/usr/share/metainfo`. O `npm run release:version` passa a entrada `<release>` dele para a versão nova, `tests/linux-metainfo.test.mjs` o mantém ligado ao app e os jobs de Linux do CI o conferem com `appstreamcli validate`.
+
 ### Comandos de Instalação no Linux
 
 - **AppImage Universal:**

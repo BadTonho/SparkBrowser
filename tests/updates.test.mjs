@@ -37,16 +37,18 @@ test('updater note flush waits for every URL and prevents installation after sav
 test('release tooling synchronizes version files and requires a version-bound manifest signature', () => {
   const root = mkdtempSync(join(tmpdir(), 'spark-release-tools-'));
   try {
-    mkdirSync(join(root, 'src-tauri'));
+    mkdirSync(join(root, 'src-tauri', 'resources', 'linux'), { recursive: true });
     for (const [path, contents] of [
       ['package.json', '{"version":"0.1.0"}'], ['package-lock.json', '{"version":"0.1.0","packages":{"":{"version":"0.1.0"}}}'],
       ['src-tauri/tauri.conf.json', '{"version":"0.1.0"}'], ['src-tauri/Cargo.toml', '[package]\nname = "spark-browser"\nversion = "0.1.0"\n'],
       ['src-tauri/Cargo.lock', '[[package]]\nname = "spark-browser"\nversion = "0.1.0"\n'],
+      ['src-tauri/resources/linux/org.spark.browser.metainfo.xml', '<releases>\n    <release version="0.1.0" date="2026-01-01"/>\n  </releases>\n'],
     ]) writeFileSync(join(root, path), contents);
     const tag = 'v1.1.0-beta.10';
     assert.throws(() => synchronizeVersion(root, tag, false), /do not match/);
     synchronizeVersion(root, tag); synchronizeVersion(root, tag, false);
     assert.equal(JSON.parse(readFileSync(join(root, 'package-lock.json'))).packages[''].version, '1.1.0-beta.10');
+    assert.match(readFileSync(join(root, 'src-tauri/resources/linux/org.spark.browser.metainfo.xml'), 'utf8'), /<release version="1\.1\.0-beta\.10" date="\d{4}-\d{2}-\d{2}"\/>/, 'software centers see the new version');
     for (const invalid of ['1.0.0', 'v1.0.0\n', 'v1.0.0-beta.01', 'v1.0.0-beta.0', 'v1.0.0-rc.1', 'v1.0.0+test']) assert.throws(() => parseTag(invalid));
     const signature = Buffer.from('untrusted comment: fixture\nabc\ntrusted comment: timestamp:1\tfile:fixture.exe\tversion:1.1.0-beta.10\nxyz').toString('base64');
     const manifest = createManifest(tag, 'SparkBrowser_1.1.0-beta.10_x64-setup.exe', signature, '<script>plain text</script>');

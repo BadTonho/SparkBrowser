@@ -42,17 +42,22 @@
       "icons/icon.ico"
     ],
     "linux": {
+      "appimage": {
+        "files": { "/usr/share/metainfo/org.spark.browser.metainfo.xml": "resources/linux/org.spark.browser.metainfo.xml" }
+      },
       "deb": {
         "desktopTemplate": "resources/linux/spark.desktop",
         "recommends": [
           "libpulse0"
-        ]
+        ],
+        "files": { "/usr/share/metainfo/org.spark.browser.metainfo.xml": "resources/linux/org.spark.browser.metainfo.xml" }
       },
       "rpm": {
         "desktopTemplate": "resources/linux/spark.desktop",
         "recommends": [
           "pulseaudio-libs"
-        ]
+        ],
+        "files": { "/usr/share/metainfo/org.spark.browser.metainfo.xml": "resources/linux/org.spark.browser.metainfo.xml" }
       }
     },
     "windows": {

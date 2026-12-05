@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What software centers (GNOME Software, KDE Discover) show about Spark. Installed in
+     /usr/share/metainfo by the .deb, .rpm and AppImage bundles (see bundle.linux in tauri.conf.json).
+     The <release> entry is kept in step with the version by tools/release/shared.mjs. -->
+<component type="desktop-application">
+  <id>org.spark.browser</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+
+  <name>Spark</name>
+  <name xml:lang="pt_BR">Spark</name>
+  <summary>Fast, private web browser built with Rust and Tauri</summary>
+  <summary xml:lang="pt_BR">Navegador rápido e privado feito com Rust e Tauri</summary>
+
+  <description>
+    <p>Spark is an open-source desktop web browser that keeps your data on your computer.</p>
+    <p xml:lang="pt_BR">O Spark é um navegador desktop de código aberto que mantém os seus dados no seu computador.</p>
+    <ul>
+      <li>Built-in blocking of ads and trackers, and fingerprinting protection</li>
+      <li xml:lang="pt_BR">Bloqueio de anúncios e rastreadores e proteção contra impressão digital, já embutidos</li>
+      <li>Workspaces, split view, vertical tabs and private windows</li>
+      <li xml:lang="pt_BR">Espaços de trabalho, tela dividida, abas verticais e janelas privadas</li>
+      <li>An encrypted password vault with autofill</li>
+      <li xml:lang="pt_BR">Um cofre de senhas criptografado com preenchimento automático</li>
+      <li>Extensions from the Chrome Web Store</li>
+      <li xml:lang="pt_BR">Extensões da Chrome Web Store</li>
+      <li>Encrypted backups and sync on your own storage</li>
+      <li xml:lang="pt_BR">Backups criptografados e sincronização no seu próprio armazenamento</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">Spark.desktop</launchable>
+  <provides>
+    <binary>spark-browser</binary>
+  </provides>
+
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <keywords>
+    <keyword>browser</keyword>
+    <keyword>web</keyword>
+    <keyword>internet</keyword>
+    <keyword>privacy</keyword>
+    <keyword xml:lang="pt_BR">navegador</keyword>
+    <keyword xml:lang="pt_BR">privacidade</keyword>
+  </keywords>
+
+  <url type="homepage">https://github.com/BadTonho/SparkBrowser</url>
+  <url type="bugtracker">https://github.com/BadTonho/SparkBrowser/issues</url>
+  <url type="vcs-browser">https://github.com/BadTonho/SparkBrowser</url>
+
+  <developer id="io.github.badtonho">
+    <name>Tonho</name>
+  </developer>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.9" date="2026-12-05"/>
+  </releases>
+</component>
