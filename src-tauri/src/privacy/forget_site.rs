@@ -1,4 +1,5 @@
 //! Clears cookies and site storage for a specific host when its last tab closes ("Forget me on close").
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 use tauri::AppHandle;
 #[cfg(windows)]

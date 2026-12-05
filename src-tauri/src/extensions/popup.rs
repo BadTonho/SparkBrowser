@@ -26,7 +26,9 @@ pub(super) fn current_label() -> Option<String> {
 /// Size used until the content is measured, in CSS pixels.
 const INITIAL: (f64, f64) = (360.0, 480.0);
 /// Chrome's limits for an action popup.
+#[cfg_attr(not(windows), allow(dead_code))]
 const MIN: (f64, f64) = (25.0, 25.0);
+#[cfg_attr(not(windows), allow(dead_code))]
 const MAX: (f64, f64) = (800.0, 600.0);
 const GAP: f64 = 4.0;
 const EDGE: f64 = 8.0;
@@ -76,6 +78,7 @@ fn place(anchor: Anchor, size: (f64, f64), view: (f64, f64)) -> (f64, f64) {
 }
 
 /// A measured content size, limited as Chrome limits popups.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn clamp_size(width: f64, height: f64) -> Option<(f64, f64)> {
     (width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0)
         .then(|| (width.clamp(MIN.0, MAX.0), height.clamp(MIN.1, MAX.1)))
@@ -220,6 +223,7 @@ pub async fn open(
 
 /// What the popup needs to move itself once it knows the size of its content.
 #[derive(Clone)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Placement {
     anchor: Anchor,
     view: tauri::Webview,
@@ -229,6 +233,7 @@ pub struct Placement {
     scale: f64,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 impl Placement {
     pub(super) fn view(&self) -> &tauri::Webview {
         &self.view

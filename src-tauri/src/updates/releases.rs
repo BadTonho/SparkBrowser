@@ -10,6 +10,7 @@ pub struct Installer {
     pub target: &'static str,
     pub suffix: &'static str,
 }
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const WINDOWS_INSTALLER: Installer = Installer {
     target: "windows-x86_64",
     suffix: "-setup.exe",

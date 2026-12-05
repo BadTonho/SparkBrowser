@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 pub mod browser_windows;
 #[cfg(any(windows, target_os = "linux"))]

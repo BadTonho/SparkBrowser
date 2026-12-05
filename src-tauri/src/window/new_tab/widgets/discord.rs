@@ -7,6 +7,7 @@
 //! counters, profile pictures (fetched here, only from Discord's picture hosts) and one picture a
 //! second of a shared screen being watched are kept in memory, never logged or saved. While the widget
 //! is on, the panel is loaded hidden so it stays connected. Windows only.
+#![cfg_attr(not(windows), allow(dead_code))]
 use super::*;
 use crate::error_log::{self, Level};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -542,6 +543,8 @@ fn accept_frame(app: &AppHandle, raw: &str) {
 }
 
 /// One step of the background loop.
+// Without the Windows block below, the early return is the last statement.
+#[cfg_attr(not(windows), allow(clippy::needless_return))]
 fn tick(app: &AppHandle) {
     let on = enabled(app) && !crate::app_lock::is_locked(app);
     let service = app.state::<Widgets>();

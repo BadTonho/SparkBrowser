@@ -68,12 +68,20 @@ On 2026-12-02, for 0.1.9 in development at commit `51d15cc`, `npm run test:nativ
 
 On 2026-12-02, the `fast` test build from the working tree on `51d15cc` ran on the same Windows and WebView2 versions. The full rerun passed 76 Windows scenarios, including `autofill` and `tab-docking`. Two scenarios apply only to Linux. `downloads-popover` hit a foreground focus error after minimization. The final version of that scenario checked the native minimize and restore states and waited for both split panes to report visibility. It passed in two consecutive isolated runs on the same build. The working tree passed 659 JavaScript and 623 standard Rust tests.
 
+## Validation on Linux for 0.2.0
+
+2026-12-05, 0.2.0 in development, Fedora 45 KDE Plasma on Wayland (the version in the files is still 0.1.9).
+
+- `npm run validate` passed on local changes over `6c23732` (the Clippy fixes): 711 JavaScript and 689 Rust tests (6 ignored), Svelte checks, rustfmt, Clippy, frontend build and repository security check.
+- On `6c23732`, before those fixes (which only add `cfg` attributes and narrow one visibility), `npm run test:native:build` and `npm run test:native:critical` passed all seven critical scenarios with WebKitWebDriver. The rest of the native suite was not run.
+- **Missing:** the Clippy fixes have not been compiled on Windows.
+
 ## Pending for a whole platform
 
 ### Linux
 
-- [ ] In `src-tauri`, `cargo clippy --all-targets` without errors or warnings. Code Windows does not compile that changed or depends on the changes: `commands/privacy.rs` (the refusal and page rebuild in `set_site_protection`), `window/content_factory.rs` (registration of the shield and fingerprinting scripts), `window/shield_policy.rs` (an empty module outside Windows) and `privacy/filter_lists.rs` (an import used only on Linux, the WebKit rules and the hook after a list update).
-- [ ] Build the test application with `npm run test:native:build`. Running the [native suite on Linux](../contributing/native-tests.md) has not been validated yet. The scenarios of each feature are in the areas; run one with `npm run test:native -- --case <name>`. If one fails only because the script assumes how one engine behaves, record that before concluding that the feature failed.
+- [x] `cargo clippy --all-targets` without errors or warnings (2026-12-05, see [Validation on Linux for 0.2.0](#validation-on-linux-for-020)).
+- [ ] Run the whole [native suite on Linux](../contributing/native-tests.md). The build and the critical scenarios passed on 2026-12-05. The scenarios of each feature are in the areas; run one with `npm run test:native -- --case <name>`. If one fails only because the script assumes how one engine behaves, record that before concluding that the feature failed.
 - [ ] Before releasing 0.1.9, check the fixes the changelog does not limit to Windows (fingerprinting in frames and other tabs kept). If they do not hold on Linux, fix them or name the platform in the text.
 
 ### Windows

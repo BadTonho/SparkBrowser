@@ -117,6 +117,7 @@ pub(crate) fn nvidia_line(output: &str) -> Option<(String, f64, u64, u64)> {
 /// How busy the video card is from the `GPU Engine` counter instances (one per process and engine, named like
 /// `pid_1234_luid_0x0_0xC2A8_phys_0_eng_0_engtype_3D`). Processes are added up per engine and the busiest engine
 /// is the card's use, which is how Task Manager shows it.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn gpu_engines_percent<'a>(instances: impl IntoIterator<Item = (&'a str, f64)>) -> f64 {
     let mut engines: HashMap<&str, f64> = HashMap::new();
     for (name, value) in instances {

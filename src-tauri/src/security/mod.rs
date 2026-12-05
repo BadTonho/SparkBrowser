@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 pub mod bridge;
 pub mod documents;

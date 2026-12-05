@@ -68,12 +68,20 @@ Em 2026-12-02, para a 0.1.9 em desenvolvimento no commit `51d15cc`, `npm run tes
 
 Em 2026-12-02, o build de teste `fast` das alterações locais sobre `51d15cc` rodou nas mesmas versões do Windows e do WebView2. Na reexecução completa, passaram 76 cenários de Windows, incluindo `autofill` e `tab-docking`. Dois cenários são exclusivos do Linux. O `downloads-popover` encontrou uma falha de foco em primeiro plano após minimizar. A versão final desse cenário verificou os estados nativos de minimização e restauração e aguardou os dois painéis indicarem que estavam visíveis. Ela passou em duas execuções isoladas consecutivas no mesmo build. Com as alterações, passaram 659 testes JavaScript e 623 testes Rust da suíte padrão.
 
+## Validação no Linux para a 0.2.0
+
+2026-12-05, 0.2.0 em desenvolvimento, Fedora 45 KDE Plasma no Wayland (a versão nos arquivos ainda é 0.1.9).
+
+- `npm run validate` passou em alterações locais sobre `6c23732` (as correções do Clippy): 711 testes JavaScript e 689 Rust (6 ignorados), checagens do Svelte, rustfmt, Clippy, build da interface e checagem de segurança do repositório.
+- No `6c23732`, antes dessas correções (que só adicionam atributos `cfg` e restringem uma visibilidade), `npm run test:native:build` e `npm run test:native:critical` passaram nos sete cenários críticos com o WebKitWebDriver. O resto do conjunto nativo não foi executado.
+- **Falta:** as correções do Clippy não foram compiladas no Windows.
+
 ## Pendências da plataforma inteira
 
 ### Linux
 
-- [ ] Em `src-tauri`, `cargo clippy --all-targets` sem erros nem avisos. Código que o Windows não compila e que mudou ou depende do que mudou: `commands/privacy.rs` (recusa e recriação das páginas em `set_site_protection`), `window/content_factory.rs` (registro dos scripts do escudo e de impressão digital), `window/shield_policy.rs` (módulo vazio fora do Windows) e `privacy/filter_lists.rs` (`import` usado só no Linux, regras do WebKit e aviso após atualizar as listas).
-- [ ] Compilar o app de testes com `npm run test:native:build`. A execução do [conjunto nativo no Linux](../contributing/native-tests.md) ainda não foi validada. Os cenários de cada funcionalidade estão nas áreas; rodar com `npm run test:native -- --case <nome>`. Se um falhar só porque o roteiro supõe o comportamento de um motor, registrar isso antes de concluir que a funcionalidade falhou.
+- [x] `cargo clippy --all-targets` sem erros nem avisos (2026-12-05, veja [Validação no Linux para a 0.2.0](#validação-no-linux-para-a-020)).
+- [ ] Executar todo o [conjunto nativo no Linux](../contributing/native-tests.md). O build e os cenários críticos passaram em 2026-12-05. Os cenários de cada funcionalidade estão nas áreas; execute um com `npm run test:native -- --case <nome>`. Se um falhar apenas porque o script presume o comportamento de um motor, registre isso antes de concluir que a funcionalidade falhou.
 - [ ] Antes de lançar a 0.1.9, conferir as correções que o changelog não restringe ao Windows (impressão digital em quadros e outras abas preservadas). Se não valerem no Linux, corrigir ou indicar a plataforma no texto.
 
 ### Windows

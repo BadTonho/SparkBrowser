@@ -5,6 +5,7 @@
 //! is the engine's own "memory usage target level" (`Low` trims what a hidden page can give back; `Normal` is
 //! the default). The engine has no such control on Linux, so there it does nothing and hibernation is the only
 //! lever.
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 use tauri::{AppHandle, Manager};
 

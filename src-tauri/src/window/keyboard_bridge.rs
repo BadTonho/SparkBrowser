@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager};

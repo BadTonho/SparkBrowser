@@ -6,6 +6,7 @@
 //! again, no request leaves the browser outside the page's network stack, and an image the page
 //! never loaded is simply left out. Reader extraction exists on Windows only.
 #![cfg_attr(not(windows), allow(dead_code))]
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 

@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 mod bridge;
 mod focus;

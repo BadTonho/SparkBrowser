@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::isolate::MainThread as _;
 use tauri::{AppHandle, Manager};
 

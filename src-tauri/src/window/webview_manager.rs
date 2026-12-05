@@ -1,6 +1,7 @@
 use super::internal_overlays::{
     spawn_bookmark_context_menu_webview, spawn_workspace_switcher_webview,
 };
+#[cfg(windows)]
 use crate::isolate::PlatformAccess as _;
 use crate::privacy::adblock_engine::should_block_url;
 use crate::state::browser_state::{BrowserState, ViewportBounds};

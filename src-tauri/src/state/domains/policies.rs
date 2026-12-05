@@ -188,6 +188,7 @@ impl Policies {
             *count = count.saturating_add(1);
         }
     }
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn record_site_blocked_request(&self, host: &str) {
         self.record_blocked_request();
         if let Some(canonical) = crate::privacy::site_protections::normalize_site_host(host) {

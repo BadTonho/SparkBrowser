@@ -13,7 +13,10 @@ pub async fn add_browser_extension(
 }
 
 /// Applies the installed extensions to the open profiles on Linux.
-pub async fn reconcile_all(_app: &AppHandle, _desired: &super::Desired) -> Result<(), String> {
+pub(super) async fn reconcile_all(
+    _app: &AppHandle,
+    _desired: &super::Desired,
+) -> Result<(), String> {
     Err("Browser extensions are not supported on Linux yet".into())
 }
 

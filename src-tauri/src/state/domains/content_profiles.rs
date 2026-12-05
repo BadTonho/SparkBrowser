@@ -16,6 +16,7 @@ impl ContentProfiles {
         Ok(())
     }
     /// One document label for each distinct profile, with that profile, in a stable order.
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn one_label_per_profile(&self) -> Result<Vec<(String, Option<PathBuf>)>, String> {
         let mut by_profile: HashMap<Option<PathBuf>, String> = HashMap::new();
         for (label, profile) in self.0.lock().map_err(|e| e.to_string())?.iter() {

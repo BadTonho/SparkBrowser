@@ -1,6 +1,7 @@
 use crate::isolate::PlatformAccess as _;
 use tauri::AppHandle;
 
+#[cfg(windows)]
 use crate::sync::Mutex;
 #[cfg(windows)]
 use std::sync::Arc;

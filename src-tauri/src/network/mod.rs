@@ -109,6 +109,7 @@ pub fn save(directory: &Path, provider: Option<Provider>) -> Result<(), String> 
         .map_err(|_| "network.write_failed".into())
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn proxy_flag(address: &str) -> String {
     format!("--proxy-server=http://{address}")
 }
