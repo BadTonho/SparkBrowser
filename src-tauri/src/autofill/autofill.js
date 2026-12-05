@@ -9,7 +9,10 @@
   // method. Everything that touches the channel token or decides what the browser is told is
   // therefore taken now, before any page script runs, and called through `apply`: a page that later
   // replaces `URLSearchParams`, `addEventListener` or an event getter gains nothing (it can neither
-  // read the token nor call a handler itself).
+  // read the token nor call a handler itself). The same goes for what decides whether a field is
+  // visible and how a value is written into it: a page that later replaces `getBoundingClientRect`,
+  // `getComputedStyle`, `elementFromPoint` or the `value` setter cannot make a hidden field look
+  // visible, nor see a value before it reaches the field.
   if (window.top !== window) return;
   const token = __AUTOFILL_TOKEN__;
   const entry = __AUTOFILL_FN__;
@@ -29,9 +32,27 @@
   const preventDefault = Event.prototype.preventDefault;
   const activeElement = getter(Document.prototype, 'activeElement');
   const isConnected = getter(Node.prototype, 'isConnected');
+  const parentOf = getter(Node.prototype, 'parentElement');
   const rectOf = Element.prototype.getBoundingClientRect;
-  const ratioProperty = describe(window, 'devicePixelRatio') || describe(Window.prototype, 'devicePixelRatio');
-  const pixelRatio = ratioProperty && typeof ratioProperty.get === 'function' ? ratioProperty.get : () => 1;
+  const rectLeft = getter(DOMRectReadOnly.prototype, 'left');
+  const rectTop = getter(DOMRectReadOnly.prototype, 'top');
+  const rectWidth = getter(DOMRectReadOnly.prototype, 'width');
+  const rectHeight = getter(DOMRectReadOnly.prototype, 'height');
+  const computedStyle = window.getComputedStyle;
+  const styleValue = CSSStyleDeclaration.prototype.getPropertyValue;
+  const pointHit = Document.prototype.elementFromPoint;
+  const setInputValue = describe(HTMLInputElement.prototype, 'value').set;
+  const setSelectValue = describe(HTMLSelectElement.prototype, 'value').set;
+  const dispatch = EventTarget.prototype.dispatchEvent;
+  const PageEvent = Event;
+  /** A getter of the window itself, taken now; `fallback` if the engine has none. */
+  function windowGetter(name, fallback) {
+    const property = describe(window, name) || describe(Window.prototype, name);
+    return property && typeof property.get === 'function' ? property.get : fallback;
+  }
+  const pixelRatio = windowGetter('devicePixelRatio', () => 1);
+  const viewWidth = windowGetter('innerWidth', () => document.documentElement.clientWidth);
+  const viewHeight = windowGetter('innerHeight', () => document.documentElement.clientHeight);
 
   const on = (target, type, handler, options) => apply(listen, target, [type, handler, options]);
   /** Only an event the browser created for a real action of the person. */
@@ -60,16 +81,43 @@
     send('spark-internal://autofill/' + path + '?' + query);
   }
 
+  /** Where an element is, in CSS pixels of the viewport, read only through captured functions. */
+  function box(el) {
+    const rect = apply(rectOf, el, []);
+    const left = apply(rectLeft, rect, []), top = apply(rectTop, rect, []);
+    const width = apply(rectWidth, rect, []), height = apply(rectHeight, rect, []);
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+  const styleOf = (node, name) => apply(styleValue, apply(computedStyle, window, [node]), [name]);
+  /** A field of a kind autofill handles that the person can see: big enough, inside the window, shown and opaque. */
   function usable(el) {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || el.disabled || el.readOnly) return false;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 8 || rect.height < 8) return false;
-    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight) return false;
-    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) <= 0.1) return false;
+    const rect = box(el);
+    if (!(rect.width >= 8 && rect.height >= 8)) return false;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= apply(viewWidth, window, []) || rect.top >= apply(viewHeight, window, [])) return false;
+    if (styleOf(el, 'visibility') !== 'visible') return false;
+    // Opacity multiplies down the tree: several half-transparent parents hide a field as well as one.
+    let opacity = 1;
+    for (let node = el; node && node.nodeType === 1; node = apply(parentOf, node, [])) {
+      if (styleOf(node, 'display') === 'none') return false;
+      const own = Number(styleOf(node, 'opacity'));
+      opacity *= own >= 0 ? own : 1;
+      if (opacity <= 0.1) return false;
     }
     return true;
+  }
+  /**
+   * Whether the field itself is what shows at the middle of its visible part. Another element over
+   * it (a cover, a field moved behind a picture) or a clip that cuts it away means the person does
+   * not see it, so it must not receive data.
+   */
+  function uncovered(el) {
+    const rect = box(el);
+    const left = rect.left > 0 ? rect.left : 0, top = rect.top > 0 ? rect.top : 0;
+    const width = apply(viewWidth, window, []), height = apply(viewHeight, window, []);
+    const right = rect.right < width ? rect.right : width, bottom = rect.bottom < height ? rect.bottom : height;
+    if (right <= left || bottom <= top) return false;
+    return apply(pointHit, document, [(left + right) / 2, (top + bottom) / 2]) === el;
   }
   function info(el) {
     const label = el.labels && el.labels[0] ? el.labels[0].textContent : '';
@@ -112,7 +160,7 @@
   /** Where the field is (CSS pixels) and the page's pixel ratio, so the browser can place its list. */
   function request() {
     if (!focused()) return;
-    const rect = apply(rectOf, current.el, []);
+    const rect = box(current.el);
     post('request', {
       kind: current.kind, role: current.role,
       x: rect.left, y: rect.top, w: rect.width, h: rect.height, ratio: apply(pixelRatio, window, []),
@@ -158,21 +206,27 @@
   on(window, 'resize', hide);
   on(window, 'scroll', hide, true);
 
+  /** Writes through the setter taken at start: a `value` setter the page put on the field never runs. */
   function setValue(el, value) {
-    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+    apply(el instanceof HTMLSelectElement ? setSelectValue : setInputValue, el, [value]);
+    apply(dispatch, el, [new PageEvent('input', { bubbles: true })]);
+    apply(dispatch, el, [new PageEvent('change', { bubbles: true })]);
   }
   function choose(select, wanted) {
     const options = [...select.options];
     const match = options.find(o => wanted.includes(o.value.trim())) || options.find(o => wanted.includes(o.textContent.trim()));
     if (match) setValue(select, match.value);
   }
+  /**
+   * Fills the focused field and the other fields of its form that the person can see. A field that is
+   * hidden, outside the window or covered by something else gets nothing: a page could otherwise add
+   * invisible fields named like an address or a phone and receive data no one saw being filled.
+   */
   function fill(kind, values) {
     if (!current || !apply(isConnected, current.el, [])) return;
     const root = container(current.el);
     for (const el of root.querySelectorAll('input,select')) {
+      if (el !== current.el && !uncovered(el)) continue;
       const found = analyze(el);
       if (!found || found.kind !== kind) continue;
       const role = found.role;

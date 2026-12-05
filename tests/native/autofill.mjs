@@ -64,14 +64,41 @@ export async function checkAutofill(context) {
   assert.equal(await value('#ccname'), 'Ana Souza');
   assert.equal(await value('#ccmonth'), '07');
   assert.equal(await value('#ccyear'), '2031');
+  assert.equal(await value('#hide-ccname'), '', 'a covered card field gets nothing');
 
-  // Contact details.
+  // Contact details go only into the fields the person can see. Before the pick, the page replaces
+  // the functions that tell what is visible and puts its own setter on a field: autofill took its
+  // own copies before any page script ran, so none of that changes what is filled or who sees it.
   await click('#cmail');
   await until(listed, 'contact suggestion shown');
+  await page(`
+    const covered = document.querySelector('#hide-covered');
+    const realPoint = Document.prototype.elementFromPoint, realStyle = window.getComputedStyle;
+    window.__probeRestore = () => { delete document.elementFromPoint; window.getComputedStyle = realStyle; };
+    document.elementFromPoint = function (x, y) {
+      const r = covered.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? covered : realPoint.call(document, x, y);
+    };
+    window.getComputedStyle = (el, pseudo) => el && el.id === 'hide-faded'
+      ? { getPropertyValue: name => ({ display: 'inline-block', visibility: 'visible', opacity: '1' })[name] || '' }
+      : realStyle(el, pseudo);
+    const phone = document.querySelector('#cphone');
+    const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    Object.defineProperty(phone, 'value', {
+      configurable: true,
+      get() { return proto.get.call(this); },
+      set(v) { window.__probeSeen = v; proto.set.call(this, v); },
+    });
+    return true`);
   await pick(0);
   await until(async () => await value('#cname') === 'Ana Souza', 'contact filled in');
   assert.equal(await value('#cphone'), '+55 81 99999-0000');
   assert.equal(await value('#ccity'), 'Recife');
+  assert.equal(await page('return window.__probeSeen === undefined'), true, 'a setter put on the field by the page never saw the value');
+  for (const hidden of ['#hide-offscreen', '#hide-faded', '#hide-covered', '#hide-clipped', '#hide-dim']) {
+    assert.equal(await value(hidden), '', `${hidden} is not visible and gets nothing`);
+  }
+  await page('window.__probeRestore(); delete document.querySelector("#cphone").value; return true');
 
   // A search box is not a form field autofill touches.
   await click('#search');

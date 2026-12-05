@@ -11,16 +11,11 @@ Anotado em 2026-12-04, com a 0.2.0 em desenvolvimento, depois de uma revisão de
   - [ ] **Linux:** rodar o cenário nativo `autofill` no WebKitGTK. As superfícies usam `linux_layout` como as outras sobreposições, mas o posicionamento delas sobre uma página nunca foi visto lá.
   - [ ] **À mão, Windows:** uma página que cobre o campo com uma isca e põe `pointer-events: none` sobre a lista não pode receber um preenchimento; Windows Hello pela lista; tela dividida; zoom da página; tela com escala acima de 100%.
 
+- [x] **6. O preenchimento escrevia em campos que a pessoa não via.** Além do campo com o foco, um preenchimento agora só escreve em campos do formulário que são grandes o bastante, ficam dentro da janela, estão à mostra, não são transparentes (a opacidade multiplicada ao longo da árvore) e não estão cobertos no meio da parte visível deles (`elementFromPoint`). Essas verificações e o setter de `value` usam funções capturadas antes de qualquer script da página rodar ([preenchimento automático](../features/autofill.md#preenchendo-nas-páginas)).
+  - Testado no Windows: suíte JavaScript e o cenário nativo `autofill`, com campos escondidos, cobertos, recortados e apagados e uma página que falsifica `elementFromPoint`, `getComputedStyle` e o setter de `value` do campo ([registro de testes](../testing/privacy.md#preenchimento-só-em-campos-visíveis)).
+  - [ ] **Linux:** rodar o cenário nativo `autofill` no WebKitGTK.
+
 ## Em aberto, na ordem de fazer
-
-### 6. Preencher só campos que a pessoa vê
-
-O preenchimento escreve em todos os campos do formulário que têm um papel, visíveis ou não. Uma página pode adicionar campos escondidos (`display: none`, tamanho zero, fora da tela, `opacity: 0`, atrás de outro elemento) com nome de endereço ou telefone e receber dados que a pessoa nunca viu sendo preenchidos. Isso pesa mais em dados de contato e cartões.
-
-- [ ] Em `src-tauri/src/autofill/autofill.js`, preencher só o campo com foco e os campos visíveis: tamanho maior que zero, dentro da página, sem `visibility: hidden`/`display: none`, não transparentes e não cobertos no centro (`elementFromPoint`).
-- [ ] Capturar `Element.prototype.getBoundingClientRect`, `getComputedStyle` e `document.elementFromPoint` quando o script começa, como as outras primitivas, para a página não poder trocá-las e fingir visibilidade.
-- [ ] Capturar o setter de `value` de `HTMLInputElement`/`HTMLSelectElement` nos protótipos no início e usá-lo para preencher, para que um setter definido depois pela página não veja o valor antes.
-- [ ] Testes: uma página com campos de contato e cartão escondidos em `tests/native/autofill.mjs` (nada preenchido neles) e uma checagem estática em `tests/autofill-hardening.test.mjs` de que as primitivas capturadas são usadas.
 
 ### 2. Logins oferecidos em subdomínios
 

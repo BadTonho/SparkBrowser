@@ -11,16 +11,11 @@ Noted on 2026-12-04, with 0.2.0 in development, after a security review of the p
   - [ ] **Linux:** run the native `autofill` scenario on WebKitGTK. The surfaces use `linux_layout` like the other overlays, but their placement over a page has never been seen there.
   - [ ] **By hand, Windows:** a page that covers the field with a decoy and puts `pointer-events: none` over the list must not get a fill; Windows Hello from the list; split view; page zoom; a screen scaled above 100%.
 
+- [x] **6. The fill wrote into fields the person could not see.** Besides the focused field, a fill now writes only into fields of the form that are big enough, inside the window, shown, not transparent (opacity multiplied down the tree) and not covered at the middle of their visible part (`elementFromPoint`). These checks and the `value` setter use functions captured before any page script runs ([autofill](../features/autofill.md#filling-in-pages)).
+  - Tested on Windows: JavaScript suite and the native `autofill` scenario, with hidden, covered, clipped and faded fields and a page that fakes `elementFromPoint`, `getComputedStyle` and the field's `value` setter ([test record](../testing/privacy.md#autofill-fills-only-visible-fields)).
+  - [ ] **Linux:** run the native `autofill` scenario on WebKitGTK.
+
 ## Open, in the order to do them
-
-### 6. Fill only fields the person can see
-
-The fill writes into every field of the form that has a role, visible or not. A page can add hidden fields (`display: none`, zero size, off screen, `opacity: 0`, behind another element) named like an address or a phone, and receive data the person never saw being filled. This matters most for contact info and cards.
-
-- [ ] In `src-tauri/src/autofill/autofill.js`, fill only the focused field and fields that are visible: non-zero size, inside the page, not `visibility: hidden`/`display: none`, not transparent, and not covered at their centre (`elementFromPoint`).
-- [ ] Capture `Element.prototype.getBoundingClientRect`, `getComputedStyle` and `document.elementFromPoint` when the script starts, like the other primitives, so the page cannot replace them to fake visibility.
-- [ ] Capture the `value` setter of `HTMLInputElement`/`HTMLSelectElement` from their prototypes at start and use it to fill, so a setter defined later by the page does not see the value first.
-- [ ] Tests: a page with hidden contact and card fields in `tests/native/autofill.mjs` (nothing filled there) and a static check in `tests/autofill-hardening.test.mjs` that the captured primitives are used.
 
 ### 2. Logins offered on subdomains
 

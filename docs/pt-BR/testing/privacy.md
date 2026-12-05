@@ -15,6 +15,7 @@
 | [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Lista de preenchimento e pergunta de salvar desenhadas pelo navegador](#lista-de-preenchimento-e-pergunta-de-salvar-desenhadas-pelo-navegador) | 🟡 0.2.0 | ⬜ |
+| [Preenchimento só em campos visíveis](#preenchimento-só-em-campos-visíveis) | 🟡 0.2.0 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -71,3 +72,11 @@ A lista de sugestões e a pergunta "salvar?" são web views do próprio Spark po
 - **Como testar:** testes unitários Rust (`autofill::popup::`: posicionamento, teclas, ações aceitas, cliques recusados antes de 500 ms), `node --test tests/autofill-hardening.test.mjs` e o cenário nativo `autofill`, que clica na lista e na pergunta nas web views delas. À mão: uma página que cobre o campo com uma isca, com `pointer-events: none` por cima da lista, não pode receber um preenchimento por um clique na isca.
 - **Windows:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `cd26d6e`, W-native. As suítes Rust (687) e JavaScript (699) passaram, e o cenário nativo `autofill` passou: login, cartão e contato preenchidos clicando na lista do Spark, nada desenhado dentro da página, cofre bloqueado, Esc, interruptor desligado e as perguntas de salvar, já salvo e Agora não. **Não testado:** a página com isca à mão, o Windows Hello pela lista, a tela dividida, o zoom da página e uma tela com escala acima de 100%.
 - **Linux:** não testado. As superfícies são posicionadas com `linux_layout`, como as outras sobreposições; rode o cenário nativo `autofill` no WebKitGTK.
+
+## Preenchimento só em campos visíveis
+
+Além do campo com o foco, um preenchimento só escreve em campos do formulário que são grandes o bastante, ficam dentro da janela, estão à mostra, não são transparentes (a opacidade multiplicada ao longo da árvore) e são o elemento encontrado no meio da parte visível deles. Essas verificações e o setter de `value` usam funções capturadas antes de qualquer script da página rodar.
+
+- **Como testar:** `node --test tests/autofill-hardening.test.mjs` (primitivas capturadas, o preenchimento pula campos cobertos) e o cenário nativo `autofill`: a página de teste tem campos de cartão e de contato fora da tela, transparentes, apagados por dois pais semitransparentes, cobertos e recortados, e antes da escolha ela troca `document.elementFromPoint` e `getComputedStyle` para fazer dois deles parecerem visíveis e põe o próprio setter de `value` no campo de telefone. Todo campo escondido deve ficar vazio, os visíveis preenchidos, e o setter da página não pode rodar.
+- **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `304da19`, W-native. A suíte JavaScript (701) e o cenário nativo `autofill` passaram. **Não testado:** sites reais com formulários longos (campos fora da janela ficam vazios de propósito), campos dentro de uma shadow root.
+- **Linux:** não testado. Rode o cenário nativo `autofill` no WebKitGTK; `elementFromPoint` e os getters capturados não foram verificados lá.

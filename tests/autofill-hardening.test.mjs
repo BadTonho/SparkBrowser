@@ -57,3 +57,28 @@ test('the browser surface accepts clicks only after it stayed visible in place',
   const page = readFileSync('public/overlays/autofill-popup.js', 'utf8');
   assert.doesNotMatch(page, /innerHTML/, 'saved titles only enter the surface as text');
 });
+
+test('visibility is judged and values are written only through functions captured at start', () => {
+  for (const capture of [
+    'const rectOf = Element.prototype.getBoundingClientRect;',
+    'const computedStyle = window.getComputedStyle;',
+    'const styleValue = CSSStyleDeclaration.prototype.getPropertyValue;',
+    'const pointHit = Document.prototype.elementFromPoint;',
+    "const setInputValue = describe(HTMLInputElement.prototype, 'value').set;",
+    "const setSelectValue = describe(HTMLSelectElement.prototype, 'value').set;",
+    'const dispatch = EventTarget.prototype.dispatchEvent;',
+  ]) assert.ok(source.includes(capture), `missing capture: ${capture}`);
+  // A page that replaces these later must not be able to make a hidden field look visible.
+  assert.doesNotMatch(source, /\.getBoundingClientRect\(|[^.\w]getComputedStyle\(|\.elementFromPoint\(|\.dispatchEvent\(/);
+  assert.doesNotMatch(source, /\.(display|visibility|opacity)\b/, 'styles are read with the captured getPropertyValue');
+  assert.doesNotMatch(source, /\.parentElement\b|\binnerWidth\b(?!')|\binnerHeight\b(?!')/);
+  assert.doesNotMatch(source, /getOwnPropertyDescriptor\([^)]*\)\.set\.call/, 'the value setter is not looked up at fill time');
+});
+
+test('the fill writes only into the focused field and fields that are not covered', () => {
+  const fill = source.slice(source.indexOf('function fill('), source.indexOf('// --- Saving'));
+  assert.match(fill, /if \(el !== current\.el && !uncovered\(el\)\) continue;/);
+  const uncovered = source.slice(source.indexOf('function uncovered('), source.indexOf('const container ='));
+  assert.match(uncovered, /apply\(pointHit, document, \[/);
+  assert.match(uncovered, /=== el;/);
+});

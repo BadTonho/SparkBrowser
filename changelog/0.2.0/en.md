@@ -22,6 +22,7 @@
 
 ## Fixes
 
+- **Autofill now fills only fields you can see.** Besides the field you clicked, a card or contact details go only into fields of the form that are on screen and not hidden, transparent or covered by something else, so a site can no longer collect your phone, address or card holder through invisible fields. The page can no longer fool this check by replacing its own functions.
 - **Autofill is safer against deceptive pages.** The suggestion list and the "Save the password?" question are now drawn by Spark over the page instead of inside it, so a site can no longer cover them with something else, make them invisible or move them under the pointer to trick you into filling a card, contact details or a password, or into saving one. A click on them only counts once they have been visible, in place, for half a second.
 - On Linux, a setting changed just before closing Spark is no longer lost. Spark now hides its windows and waits a second for the pages to finish saving before it ends.
 - History now shows the real title of the pages you visit. On Linux it often showed "New tab", because the title arrived after the visit had been recorded.

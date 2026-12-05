@@ -194,8 +194,15 @@ export async function createFixture() {
           <input id="ccname" autocomplete="cc-name"><input id="ccnum" autocomplete="cc-number">
           <select id="ccmonth" autocomplete="cc-exp-month">${months}</select>
           <select id="ccyear" autocomplete="cc-exp-year">${years}</select>
+          <span style="position:relative;display:inline-block"><input id="hide-ccname" autocomplete="cc-name"><span style="position:absolute;inset:0;background:#fff"></span></span>
         </form>
-        <form id="contact" onsubmit="return false"><input id="cname" autocomplete="name"><input id="cmail" autocomplete="email"><input id="cphone" autocomplete="tel"><input id="ccity" autocomplete="address-level2"></form>
+        <form id="contact" onsubmit="return false"><input id="cname" autocomplete="name"><input id="cmail" autocomplete="email"><input id="cphone" autocomplete="tel"><input id="ccity" autocomplete="address-level2">
+          <input id="hide-offscreen" autocomplete="tel" style="position:absolute;left:-9999px">
+          <input id="hide-faded" autocomplete="email" style="opacity:0">
+          <span style="position:relative;display:inline-block"><input id="hide-covered" autocomplete="name"><span style="position:absolute;inset:0;background:#fff"></span></span>
+          <input id="hide-clipped" autocomplete="address-level2" style="clip-path:inset(50%)">
+          <span style="opacity:.3"><span style="opacity:.3"><input id="hide-dim" autocomplete="tel"></span></span>
+        </form>
         <form id="signup" onsubmit="return false"><input id="nuser" autocomplete="username"><input id="npass" type="password" autocomplete="new-password"><button id="go" type="submit">Sign up</button></form>
         <input id="search" name="q"></body></html>`);
       return;

@@ -15,6 +15,7 @@
 | [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Autofill list and save question drawn by the browser](#autofill-list-and-save-question-drawn-by-the-browser) | 🟡 0.2.0 | ⬜ |
+| [Autofill fills only visible fields](#autofill-fills-only-visible-fields) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -71,3 +72,11 @@ The suggestion list and the "save this?" question are Spark's own web views over
 - **How to test:** Rust unit tests (`autofill::popup::`: placement, keys, accepted actions, clicks refused before 500 ms), `node --test tests/autofill-hardening.test.mjs`, and the native `autofill` scenario, which clicks the list and the question in their own web views. By hand: a page that covers the field with a decoy, with `pointer-events: none` over the list, must not get a fill from a click on the decoy.
 - **Windows:** 2026-12-04, 0.2.0 in development, working tree on `cd26d6e`, W-native. The Rust (687) and JavaScript (699) suites passed, and the native `autofill` scenario passed: login, card and contact filled by clicking Spark's list, nothing drawn inside the page, locked vault, Escape, switch off, and the save, already-saved and Not now questions. **Not tested:** the decoy page by hand, Windows Hello from the list, a split view, page zoom and a screen scaled above 100%.
 - **Linux:** not tested. The surfaces are placed with `linux_layout` like the other overlays; run the native `autofill` scenario on WebKitGTK.
+
+## Autofill fills only visible fields
+
+Besides the focused field, a fill writes only into fields of the form that are big enough, inside the window, shown, not transparent (opacity multiplied down the tree) and the element found at the middle of their visible part. These checks and the `value` setter use functions captured before any page script runs.
+
+- **How to test:** `node --test tests/autofill-hardening.test.mjs` (captured primitives, the fill skips covered fields) and the native `autofill` scenario: the probe page has card and contact fields that are off screen, transparent, faded by two half-transparent parents, covered and clipped, and before the pick it replaces `document.elementFromPoint` and `getComputedStyle` to make two of them look visible and puts its own `value` setter on the phone field. Every hidden field must stay empty, the visible ones filled, and the page setter must not run.
+- **Windows:** 2026-12-05, 0.2.0 in development, working tree on `304da19`, W-native. The JavaScript suite (701) and the native `autofill` scenario passed. **Not tested:** real sites with long forms (fields outside the window stay empty by design), fields inside a shadow root.
+- **Linux:** not tested. Run the native `autofill` scenario on WebKitGTK; `elementFromPoint` and the captured getters have not been checked there.
