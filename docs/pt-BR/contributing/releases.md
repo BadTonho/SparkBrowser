@@ -9,7 +9,7 @@ Quando você envia uma tag iniciada em `v*`, o workflow `.github/workflows/relea
 2. **Build Linux x64:** Compila o aplicativo com WebKitGTK e gera pacotes para múltiplas distribuições:
    - **`.AppImage` (Universal):** Roda em praticamente todas as distribuições Linux (Fedora, Arch Linux, Manjaro, openSUSE, Pop!_OS, Linux Mint, Debian, Ubuntu, Void, etc.) sem necessitar de root ou instalação.
    - **`.deb` (Debian / Ubuntu):** Pacote nativo para Debian, Ubuntu, Pop!_OS, Linux Mint, Elementary OS e Zorin OS.
-   - **`.rpm` (Red Hat / SUSE):** Pacote nativo para Fedora, openSUSE, RHEL, CentOS Stream, AlmaLinux e Rocky Linux.
+   - **`.rpm` (Red Hat / SUSE):** Pacote nativo para Fedora, openSUSE, RHEL, CentOS Stream, AlmaLinux e Rocky Linux. É publicado como `SparkBrowser_<versão>_x86_64.rpm`, o nome que o workflow do Copr baixa (veja [Fedora: Copr](#fedora-copr)).
    - **`portable.tar.gz` (Arquivo Portátil):** Tarball contendo o binário compilado portátil, ideal para empacotadores do Arch Linux (AUR) e ambientes customizados.
 3. **Publicação (Modo Rascunho / Draft):** Cria a Release no GitHub como **Draft (Rascunho)**, anexa todos os instaladores compilados, assinaturas e manifestos, e marca automaticamente tags `-beta.*` como **Pre-release**. O modo rascunho permite revisar as notas da versão geradas e inspecionar todos os arquivos anexados privadamente antes de liberar a release para o público.
 
@@ -19,23 +19,38 @@ Quando você envia uma tag iniciada em `v*`, o workflow `.github/workflows/relea
 
 ### Comandos de Instalação no Linux
 
-- **AppImage Universal:**
+- **AppImage Universal** (se atualiza sozinho; deixe-o numa pasta em que você possa escrever):
   ```bash
-  chmod +x spark-browser_*.AppImage
-  ./spark-browser_*.AppImage
+  chmod +x SparkBrowser_*_amd64.AppImage
+  ./SparkBrowser_*_amd64.AppImage
+  ```
+- **Fedora (repositório Copr, atualizado pelo `dnf upgrade`):**
+  ```bash
+  sudo dnf copr enable tonho/SparkBrowser
+  sudo dnf install spark-browser
   ```
 - **Debian / Ubuntu / Pop!_OS / Mint (`.deb`):**
   ```bash
-  sudo apt install ./spark-browser_*_amd64.deb
+  sudo apt install ./Spark_*_amd64.deb
   ```
-- **Fedora / RHEL (`.rpm`):**
+- **RHEL e outras distribuições rpm (`.rpm`):**
   ```bash
-  sudo dnf install ./spark-browser-*.rpm
+  sudo dnf install ./SparkBrowser_*_x86_64.rpm
   ```
 - **openSUSE (`.rpm`):**
   ```bash
-  sudo zypper install ./spark-browser-*.rpm
+  sudo zypper install ./SparkBrowser_*_x86_64.rpm
   ```
+
+### Fedora: Copr
+
+Quem usa Fedora recebe o Spark do projeto Copr [`tonho/SparkBrowser`](https://copr.fedorainfracloud.org/coprs/tonho/SparkBrowser/), então o `dnf upgrade` e o GNOME Software trazem cada versão nova. O Copr compila para as versões do Fedora ativadas no projeto (só x86_64) e assina os pacotes com a chave dele.
+
+- **Quando:** `.github/workflows/copr.yml` roda quando uma release é **publicada** (rascunhos não contam) e ignora pre-releases, então betas nunca chegam ao Copr.
+- **O quê:** ele não compila o Spark. Baixa o `SparkBrowser_<versão>_x86_64.rpm` da release, o embrulha com `tools/release/copr/spark-browser.spec` num pacote fonte e o envia com o `copr-cli`. Assim o pacote `spark-browser` tem exatamente os arquivos publicados, e ele substitui o pacote `spark` do `.rpm` do GitHub, então quem instalou esse à mão passa para o repositório no próximo `dnf upgrade`.
+- **Resultado:** o job espera as compilações do Copr e falha se alguma falhar. Confira em **Actions → Fedora (Copr)** depois de publicar uma release.
+- **Rodar de novo:** **Actions → Fedora (Copr) → Run workflow** com a tag (por exemplo `v0.2.0`). Releases anteriores à 0.2.0 são encontradas pelo nome antigo do rpm, `Spark-<versão>-1.x86_64.rpm`.
+- **Token:** o secret `COPR_CONFIG` do repositório guarda o bloco `[copr-cli]` inteiro de <https://copr.fedorainfracloud.org/api/>. Ele expira a cada 180 dias, mais ou menos; quando o job disser que o token é inválido ou expirou, gere um bloco novo nessa página e substitua o secret. Nunca o cole em outro lugar.
 
 ### Antes de criar a tag
 
@@ -64,10 +79,11 @@ git push origin main --tags
 
 O GitHub Actions compila e assina os pacotes e cria a release como **rascunho**. Nada fica público até você publicar:
 
-1. Abra o rascunho em **Releases** e confira se ele tem o instalador do Windows (`.exe`, `.sig`, `updater.json`) e todos os pacotes Linux (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`). O AppImage é publicado como `SparkBrowser_<versão>_amd64.AppImage` com o seu `.sig`, e o `updater.json` o lista como `linux-x86_64-appimage` ao lado de `windows-x86_64`: o job de publicação o acrescenta com `tools/release/add-appimage.mjs` e falha se faltar o AppImage ou a assinatura dele.
+1. Abra o rascunho em **Releases** e confira se ele tem o instalador do Windows (`.exe`, `.sig`, `updater.json`) e todos os pacotes Linux (`.AppImage`, `.deb`, `SparkBrowser_<versão>_x86_64.rpm`, `.tar.gz`). O AppImage é publicado como `SparkBrowser_<versão>_amd64.AppImage` com o seu `.sig`, e o `updater.json` o lista como `linux-x86_64-appimage` ao lado de `windows-x86_64`: o job de publicação o acrescenta com `tools/release/add-appimage.mjs` e falha se faltar o AppImage ou a assinatura dele.
 2. Revise as notas da versão geradas e edite se precisar.
 3. Baixe e teste pelo menos o instalador do Windows e um pacote Linux.
 4. Clique em **Publish release**. Tags beta (`-beta.N`) já saem marcadas como **Pre-release**.
+5. Numa release estável, confira se **Actions → Fedora (Copr)** terminou (veja [Fedora: Copr](#fedora-copr)).
 
 ## 2. Identidade de assinatura
 

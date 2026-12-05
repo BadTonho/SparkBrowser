@@ -28,4 +28,15 @@ Instalar grava o AppImage novo por cima do arquivo antigo (o antigo fica guardad
 
 Um `.deb` ou `.rpm` pertence ao gerenciador de pacotes do sistema, então o Spark não o substitui: atualize por esse gerenciador ou baixe o pacote novo na página de releases. O arquivo portátil também não se atualiza sozinho.
 
+## Linux: Fedora pelo Copr
+
+No Fedora, instale o Spark pelo repositório Copr dele e o sistema o mantém atualizado:
+
+```bash
+sudo dnf copr enable tonho/SparkBrowser
+sudo dnf install spark-browser
+```
+
+Cada release estável chega ao repositório pouco depois de ser publicada (as betas não), e vem com o `dnf upgrade` ou pelo GNOME Software como qualquer outro programa. O pacote tem os mesmos arquivos do `.rpm` da release e o substitui se ele foi instalado à mão. Dentro do Spark essa cópia continua sendo um pacote do sistema, então **Verificar atualizações** diz que ela não se atualiza sozinha. Veja [Fedora: Copr](../contributing/releases.md#fedora-copr).
+
 Consulte [releases assinadas localmente](../contributing/releases.md). Versões sem esse atualizador precisam de uma instalação manual inicial; no Linux, isso vale para todas as versões antes da 0.2.0.

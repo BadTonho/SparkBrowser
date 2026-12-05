@@ -9,7 +9,7 @@ When you push a tag matching `v*`, the `.github/workflows/release.yml` workflow 
 2. **Linux x64 Build:** Compiles the app with WebKitGTK and generates multi-distro packages:
    - **`.AppImage` (Universal):** Runs on virtually all Linux distributions (Fedora, Arch Linux, Manjaro, openSUSE, Pop!_OS, Linux Mint, Debian, Ubuntu, Void, etc.) without requiring root or installation.
    - **`.deb` (Debian / Ubuntu):** Native package for Debian, Ubuntu, Pop!_OS, Linux Mint, Elementary OS, and Zorin OS.
-   - **`.rpm` (Red Hat / SUSE):** Native package for Fedora, openSUSE, RHEL, CentOS Stream, AlmaLinux, and Rocky Linux.
+   - **`.rpm` (Red Hat / SUSE):** Native package for Fedora, openSUSE, RHEL, CentOS Stream, AlmaLinux, and Rocky Linux. It is published as `SparkBrowser_<version>_x86_64.rpm`, the name the Copr workflow downloads (see [Fedora: Copr](#fedora-copr)).
    - **`portable.tar.gz` (Standalone Archive):** Standalone portable binary tarball ideal for Arch Linux (AUR packaging) and custom environments.
 3. **Publication (Draft Mode):** Creates the GitHub Release as a **Draft**, attaches all compiled installers, signatures, and manifests, and automatically marks `-beta.*` tags as **Pre-release**. Being created in draft mode allows you to review the generated release notes and inspect all attached packages privately before publishing them to the public.
 
@@ -19,23 +19,38 @@ When you push a tag matching `v*`, the `.github/workflows/release.yml` workflow 
 
 ### Linux Installation Commands
 
-- **Universal AppImage:**
+- **Universal AppImage** (updates itself; keep it in a folder you can write to):
   ```bash
-  chmod +x spark-browser_*.AppImage
-  ./spark-browser_*.AppImage
+  chmod +x SparkBrowser_*_amd64.AppImage
+  ./SparkBrowser_*_amd64.AppImage
+  ```
+- **Fedora (Copr repository, updated by `dnf upgrade`):**
+  ```bash
+  sudo dnf copr enable tonho/SparkBrowser
+  sudo dnf install spark-browser
   ```
 - **Debian / Ubuntu / Pop!_OS / Mint (`.deb`):**
   ```bash
-  sudo apt install ./spark-browser_*_amd64.deb
+  sudo apt install ./Spark_*_amd64.deb
   ```
-- **Fedora / RHEL (`.rpm`):**
+- **RHEL and other rpm distributions (`.rpm`):**
   ```bash
-  sudo dnf install ./spark-browser-*.rpm
+  sudo dnf install ./SparkBrowser_*_x86_64.rpm
   ```
 - **openSUSE (`.rpm`):**
   ```bash
-  sudo zypper install ./spark-browser-*.rpm
+  sudo zypper install ./SparkBrowser_*_x86_64.rpm
   ```
+
+### Fedora: Copr
+
+Fedora users get Spark from the Copr project [`tonho/SparkBrowser`](https://copr.fedorainfracloud.org/coprs/tonho/SparkBrowser/), so `dnf upgrade` and GNOME Software bring each new version. Copr builds for the Fedora versions enabled in the project (x86_64 only) and signs the packages with its own key.
+
+- **When:** `.github/workflows/copr.yml` runs when a release is **published** (drafts do not count) and skips pre-releases, so betas never reach Copr.
+- **What:** it does not compile Spark. It downloads `SparkBrowser_<version>_x86_64.rpm` from the release, wraps it with `tools/release/copr/spark-browser.spec` in a source package and sends it with `copr-cli`. The `spark-browser` package therefore holds exactly the published files, and it replaces the `spark` package of the GitHub `.rpm`, so whoever installed that by hand moves to the repository at the next `dnf upgrade`.
+- **Result:** the job waits for the Copr builds and fails if any fails. Check it in **Actions → Fedora (Copr)** after publishing a release.
+- **Run again:** **Actions → Fedora (Copr) → Run workflow** with the tag (for example `v0.2.0`). Releases before 0.2.0 are found by the old rpm name, `Spark-<version>-1.x86_64.rpm`.
+- **Token:** the `COPR_CONFIG` repository secret holds the whole `[copr-cli]` block of <https://copr.fedorainfracloud.org/api/>. It expires about every 180 days; when the job says the token is invalid or expired, generate a new block on that page and replace the secret. Never paste it anywhere else.
 
 ### Before creating the tag
 
@@ -64,10 +79,11 @@ git push origin main --tags
 
 GitHub Actions will build and sign the packages and create the release as a **draft**. Nothing is public until you publish it:
 
-1. Open the draft in **Releases** and check that it has the Windows installer (`.exe`, `.sig`, `updater.json`) and every Linux package (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`). The AppImage is published as `SparkBrowser_<version>_amd64.AppImage` with its `.sig`, and `updater.json` lists it under `linux-x86_64-appimage` next to `windows-x86_64`: the publish job adds it with `tools/release/add-appimage.mjs` and fails if the AppImage or its signature is missing.
+1. Open the draft in **Releases** and check that it has the Windows installer (`.exe`, `.sig`, `updater.json`) and every Linux package (`.AppImage`, `.deb`, `SparkBrowser_<version>_x86_64.rpm`, `.tar.gz`). The AppImage is published as `SparkBrowser_<version>_amd64.AppImage` with its `.sig`, and `updater.json` lists it under `linux-x86_64-appimage` next to `windows-x86_64`: the publish job adds it with `tools/release/add-appimage.mjs` and fails if the AppImage or its signature is missing.
 2. Review the generated release notes and edit them if needed.
 3. Download and try at least the Windows installer and one Linux package.
 4. Click **Publish release**. Beta tags (`-beta.N`) are already marked **Pre-release**.
+5. For a stable release, check that **Actions → Fedora (Copr)** finished (see [Fedora: Copr](#fedora-copr)).
 
 ## 2. Signing identity
 
