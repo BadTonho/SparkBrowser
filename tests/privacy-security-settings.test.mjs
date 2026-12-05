@@ -39,7 +39,7 @@ test('history cleanup deletes history, derived icons and closed tabs, and expiry
 });
 
 test('pop-ups accept only enabled web destinations and keep the PiP path separate', () => {
-  const tabs = read('src-tauri/src/state/session_ops/tabs.rs');
+  const tabs = read('src-tauri/src/state/session_ops/tabs/links.rs');
   const windows = read('src-tauri/src/window/content_factory.rs');
   const popups = read('src-tauri/src/window/site_popup/mod.rs');
   const pip = read('src-tauri/src/media/pip_window.rs');
