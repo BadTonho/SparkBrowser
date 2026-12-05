@@ -98,6 +98,7 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Isolamento de conteúdo por workspace](features/workspace-isolation.md)
 - [Isolamento AppContainer (planejado)](security/app-container-isolation.md)
 - [Proteção planejada contra sites e downloads suspeitos](roadmap/security-protections.md)
+- [Senhas e preenchimento automático: trabalho de segurança restante](roadmap/password-autofill-security.md)
 - [Baixar vídeo: limitações em aberto](roadmap/video-download-limitations.md)
 - [Sincronizar com o Nextcloud](features/nextcloud-sync.md)
 - [Backup no GitHub (repositório privado)](features/github-sync.md)

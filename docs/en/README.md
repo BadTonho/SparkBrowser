@@ -98,6 +98,7 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Workspace content isolation](features/workspace-isolation.md)
 - [AppContainer isolation (planned)](security/app-container-isolation.md)
 - [Planned protection against suspicious sites and downloads](roadmap/security-protections.md)
+- [Passwords and autofill: remaining security work](roadmap/password-autofill-security.md)
 - [Video download: open limitations](roadmap/video-download-limitations.md)
 - [Sync with Nextcloud](features/nextcloud-sync.md)
 - [GitHub backup (private repository)](features/github-sync.md)
