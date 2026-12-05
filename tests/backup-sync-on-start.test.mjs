@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+// The sync code: every file of `backup/sync/` together.
+const readSync = () => readdirSync(new URL('../src-tauri/src/backup/sync/', import.meta.url)).sort().map(f => read(`src-tauri/src/backup/sync/${f}`)).join('\n');
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -13,7 +15,7 @@ test('"Download when Spark opens" reads the cloud before the first automatic sen
 });
 
 test('the backend decides from fingerprints and the command is registered end to end', () => {
-  const sync = read('src-tauri/src/backup/sync.rs');
+  const sync = readSync();
   assert.match(sync, /pub fn decide_on_start\(remote: &str, local: &str, last_synced: Option<&str>\) -> StartDecision/);
   assert.match(sync, /Err\(error\) if error == "backup\.sync_file_not_found"/, 'an empty cloud is not a failure');
   assert.match(read('src-tauri/src/backup/sync_options.rs'), /pub pull_on_start: bool,/);

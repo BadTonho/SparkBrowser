@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+// The sync code: every file of `backup/sync/` together.
+const readSync = () => readdirSync(new URL('../src-tauri/src/backup/sync/', import.meta.url)).sort().map(f => read(`src-tauri/src/backup/sync/${f}`)).join('\n');
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -16,10 +18,10 @@ test('"What syncs" offers every group and keeps at least one on', () => {
 });
 
 test('every sync path filters by the groups of this computer', () => {
-  const sync = read('src-tauri/src/backup/sync.rs');
+  const sync = readSync();
   assert.doesNotMatch(sync, /fingerprint_hex\((&?document|&remote|&local|&synced_doc)\)/, 'no sync path fingerprints unfiltered data');
   assert.equal(sync.match(/sync_restore_options\(&groups\)/g).length, 3, 'the direct pull, the start-up apply and the version review only accept the synced groups');
-  assert.match(sync, /super::sync_filter::filter\(&mut document, &groups\);/, 'only the synced groups leave this computer');
+  assert.match(sync, /crate::backup::sync_filter::filter\(&mut document, &groups\);/, 'only the synced groups leave this computer');
   assert.match(read('src-tauri/src/backup/sync_options.rs'), /groups: RestoreGroup::ALL\.to_vec\(\),/, 'everything syncs by default');
 });
 

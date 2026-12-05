@@ -27,7 +27,7 @@ Sites that sit inside another converted statement (a closure inside `ignored(...
 Line numbers are from commit `b1c365f`. The list is every remaining `let _ = call(...)` outside tests; some of them compile on Windows and were left because they are not a `Result` or have no `Debug` error, so expect to put a few back.
 
 - [`backup/credentials.rs`](../../../src-tauri/src/backup/credentials.rs): 75, 179, 180, 192, 193
-- [`backup/sync.rs`](../../../src-tauri/src/backup/sync.rs): 297, 308
+- [`backup/sync.rs`](../../../src-tauri/src/backup/sync/config.rs) (now `backup/sync/config.rs`, in `save_config`): 297, 308
 - [`commands/capture_probe.rs`](../../../src-tauri/src/commands/capture_probe.rs): 172
 - [`commands/dark_mode_probe.rs`](../../../src-tauri/src/commands/dark_mode_probe.rs): 73
 - [`commands/media.rs`](../../../src-tauri/src/commands/media.rs): 16, 66

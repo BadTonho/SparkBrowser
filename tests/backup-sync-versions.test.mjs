@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+// The sync code: every file of `backup/sync/` together.
+const readSync = () => readdirSync(new URL('../src-tauri/src/backup/sync/', import.meta.url)).sort().map(f => read(`src-tauri/src/backup/sync/${f}`)).join('\n');
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -33,7 +35,7 @@ test('the Drive bridge checks revision ids and every command is registered', () 
 });
 
 test('a send keeps the replaced file only when the content changed, and never fails because of it', () => {
-  const sync = read('src-tauri/src/backup/sync.rs');
+  const sync = readSync();
   assert.match(sync, /let keep_version = previous_fp\.as_deref\(\) != Some\(current_fp\.as_str\(\)\);/);
   assert.equal(sync.match(/report_version_failure\(/g).length, 3, 'definition plus folder and WebDAV');
 });

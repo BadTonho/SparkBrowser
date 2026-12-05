@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
@@ -31,7 +31,7 @@ test('GitHub is its own card, next to the sync target, not one of its modes', ()
   assert.doesNotMatch(page, /<option value="github">/);
   assert.match(page, /class="sync-slot secondary"/);
   assert.match(page, /<GitHubIcon size=\{30\} \/>/);
-  assert.doesNotMatch(read('src-tauri/src/backup/sync.rs'), /GitHub/, 'the sync target is untouched');
+  for (const file of readdirSync('src-tauri/src/backup/sync')) assert.doesNotMatch(read(`src-tauri/src/backup/sync/${file}`), /GitHub/, 'the sync target is untouched');
 });
 
 test('an hourly send, counted from the last send on disk or the last attempt', () => {

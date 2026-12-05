@@ -27,7 +27,7 @@ Pontos dentro de outra instrução já convertida (um closure dentro de `ignored
 Os números de linha são do commit `b1c365f`. A lista traz todo `let _ = chamada(...)` restante fora dos testes; alguns compilam no Windows e foram deixados porque não são um `Result` ou o erro não tem `Debug`, então espere ter que voltar alguns.
 
 - [`backup/credentials.rs`](../../../src-tauri/src/backup/credentials.rs): 75, 179, 180, 192, 193
-- [`backup/sync.rs`](../../../src-tauri/src/backup/sync.rs): 297, 308
+- [`backup/sync.rs`](../../../src-tauri/src/backup/sync/config.rs) (agora `backup/sync/config.rs`, em `save_config`): 297, 308
 - [`commands/capture_probe.rs`](../../../src-tauri/src/commands/capture_probe.rs): 172
 - [`commands/dark_mode_probe.rs`](../../../src-tauri/src/commands/dark_mode_probe.rs): 73
 - [`commands/media.rs`](../../../src-tauri/src/commands/media.rs): 16, 66
