@@ -184,6 +184,10 @@ jobs:
       - name: Add the AppImage to the update manifest
         run: node tools/release/add-appimage.mjs ${{ github.ref_name }} dist-release
 
+      # apt-ftparchive, which indexes the repository, is not on the runner image.
+      - name: Install APT repository tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils
+
       # The .deb adds this release's files as an APT repository. A release without a signed index
       # would break "apt update" for everyone who has it, so a missing key fails the job.
       - name: Sign the APT repository
