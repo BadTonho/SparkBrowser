@@ -52,6 +52,21 @@ Quem usa Fedora recebe o Spark do projeto Copr [`tonho/SparkBrowser`](https://co
 - **Rodar de novo:** **Actions → Fedora (Copr) → Run workflow** com a tag (por exemplo `v0.2.0`). Releases anteriores à 0.2.0 são encontradas pelo nome antigo do rpm, `Spark-<versão>-1.x86_64.rpm`.
 - **Token:** o secret `COPR_CONFIG` do repositório guarda o bloco `[copr-cli]` inteiro de <https://copr.fedorainfracloud.org/api/>. Ele expira a cada 180 dias, mais ou menos; quando o job disser que o token é inválido ou expirou, gere um bloco novo nessa página e substitua o secret. Nunca o cole em outro lugar.
 
+### Debian e Ubuntu: repositório APT
+
+A própria release é um repositório APT plano que o `.deb` adiciona na máquina do usuário (veja [atualizações](../features/updates.md#linux-debian-e-ubuntu-pelo-apt)). No job de publicação, `tools/release/apt-repo.sh` cria `Packages`, `Packages.gz`, `Release`, `InRelease` e `Release.gpg` e os assina. **Toda release estável precisa manter esses arquivos**, senão o `apt update` falha para quem tem o repositório.
+
+A chave de assinatura é criada uma vez, fora do repositório, sem senha:
+
+```bash
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-gen-key "Spark Browser APT repository" rsa4096 sign never
+gpg --armor --export-secret-keys "Spark Browser APT repository" | gh secret set APT_GPG_PRIVATE_KEY -R BadTonho/SparkBrowser
+gpg --armor --export "Spark Browser APT repository" > src-tauri/resources/linux/spark-archive-keyring.asc
+```
+
+Guarde uma cópia da chave privada em local seguro e nunca a envie ao Git. Só a chave pública vai para o repositório. As cópias instaladas confiam apenas nela, então perder ou trocar a chave privada interrompe as atualizações até a pessoa instalar um `.deb` novo à mão. O job falha se o secret faltar ou não corresponder à chave pública.
+
 ### Antes de criar a tag
 
 O workflow de release compila e publica; ele não executa a suíte de regressões nativas (essa suíte é um workflow separado e manual, o `native.yml`, e ainda não passou nos runners do GitHub). Valide primeiro na sua máquina:

@@ -50,7 +50,12 @@
         "recommends": [
           "libpulse0"
         ],
-        "files": { "/usr/share/metainfo/org.spark.browser.metainfo.xml": "resources/linux/org.spark.browser.metainfo.xml" }
+        "files": {
+          "/usr/share/metainfo/org.spark.browser.metainfo.xml": "resources/linux/org.spark.browser.metainfo.xml",
+          "/usr/share/keyrings/spark-archive-keyring.asc": "resources/linux/spark-archive-keyring.asc"
+        },
+        "postInstallScript": "resources/linux/deb-postinst.sh",
+        "postRemoveScript": "resources/linux/deb-postrm.sh"
       },
       "rpm": {
         "desktopTemplate": "resources/linux/spark.desktop",

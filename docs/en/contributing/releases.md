@@ -52,6 +52,21 @@ Fedora users get Spark from the Copr project [`tonho/SparkBrowser`](https://copr
 - **Run again:** **Actions → Fedora (Copr) → Run workflow** with the tag (for example `v0.2.0`). Releases before 0.2.0 are found by the old rpm name, `Spark-<version>-1.x86_64.rpm`.
 - **Token:** the `COPR_CONFIG` repository secret holds the whole `[copr-cli]` block of <https://copr.fedorainfracloud.org/api/>. It expires about every 180 days; when the job says the token is invalid or expired, generate a new block on that page and replace the secret. Never paste it anywhere else.
 
+### Debian and Ubuntu: APT repository
+
+The release itself is a flat APT repository that the `.deb` adds on users' machines (see [updates](../features/updates.md#linux-debian-and-ubuntu-through-apt)). In the publish job, `tools/release/apt-repo.sh` creates `Packages`, `Packages.gz`, `Release`, `InRelease` and `Release.gpg` and signs them. **Every stable release must keep these files**, or `apt update` fails for everyone who has the repository.
+
+The signing key is made once, outside the repository, without a passphrase:
+
+```bash
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-gen-key "Spark Browser APT repository" rsa4096 sign never
+gpg --armor --export-secret-keys "Spark Browser APT repository" | gh secret set APT_GPG_PRIVATE_KEY -R BadTonho/SparkBrowser
+gpg --armor --export "Spark Browser APT repository" > src-tauri/resources/linux/spark-archive-keyring.asc
+```
+
+Keep a backup of the private key somewhere safe and never commit it. Only the public key goes into the repository. Installed copies trust only that key, so losing or replacing the private key stops their updates until they install a new `.deb` by hand. The job fails if the secret is missing or does not match the public key.
+
 ### Before creating the tag
 
 The release workflow builds and publishes; it does not run the native regression suite (that suite is a separate, manual workflow, `native.yml`, and has not run successfully on GitHub runners). Validate on your own machine first:

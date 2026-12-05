@@ -13,6 +13,7 @@
 - Adicionado suporte para definir o Spark como navegador padrão no Windows e no Linux: o Spark agora se registra para links `http` e `https` (via hooks NSIS / registro `HKCU` no Windows e `.desktop` / `xdg-settings` no Linux), abre links externos recebidos pela linha de comando em uma nova aba (inclusive encaminhando a partir do seletor de perfis) e adiciona o controle **Navegador padrão** em *Configurações → Pesquisa e Navegação*.
 - Agora é possível reportar erros sem conta no GitHub: **Enviar erro** oferece um **Formulário** anônimo que vai para o desenvolvedor, além de abrir uma issue pública no **GitHub**. Os dois abrem com o relato preenchido para você revisar antes de enviar.
 - Envio automático de erros opcional, desligado por padrão: ative pelo convite mostrado junto do primeiro erro ou em *Configurações → Privacidade e segurança → Diagnóstico*. Endereços e e-mails são removidos antes do envio, e janelas privadas nunca enviam.
+- No Debian e no Ubuntu, instalar o `.deb` agora adiciona o repositório APT assinado do Spark, então as releases estáveis seguintes chegam com `apt upgrade` ou pelo atualizador do sistema. Para desligar, acrescente `Enabled: no` em `/etc/apt/sources.list.d/spark-browser.sources`.
 - No Fedora, o Spark pode ser instalado pelo repositório Copr `tonho/SparkBrowser` (`sudo dnf copr enable tonho/SparkBrowser` e depois `sudo dnf install spark-browser`), e cada release estável passa a chegar pelo `dnf upgrade` e pelo GNOME Software.
 
 ## Melhorias

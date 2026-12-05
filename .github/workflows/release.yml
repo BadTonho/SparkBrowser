@@ -176,6 +176,13 @@ jobs:
       - name: Add the AppImage to the update manifest
         run: node tools/release/add-appimage.mjs ${{ github.ref_name }} dist-release
 
+      # The .deb adds this release's files as an APT repository. A release without a signed index
+      # would break "apt update" for everyone who has it, so a missing key fails the job.
+      - name: Sign the APT repository
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: bash tools/release/apt-repo.sh dist-release
+
       - name: List files to be published
         run: ls -la dist-release/
 

@@ -13,6 +13,7 @@
 - Added default browser support on Windows and Linux: Spark now registers for `http` and `https` links (via Windows NSIS hooks / `HKCU` registry and Linux `.desktop` / `xdg-settings`), opens external links passed on the command line in a new tab (including forwarding from the profile picker), and adds a **Default browser** control under *Settings → Search & Navigation*.
 - Errors can now be reported without a GitHub account: **Send error** offers an anonymous **Form** that goes to the developer, besides opening a public issue on **GitHub**. Either one opens with the report filled in for you to review before sending.
 - Optional automatic error reports, off by default: turn them on from the invitation shown with the first error or in *Settings → Privacy and security → Diagnostics*. Addresses and e-mails are removed before sending, and private windows never send.
+- On Debian and Ubuntu, installing the `.deb` now adds Spark's signed APT repository, so later stable releases arrive with `apt upgrade` or the system's software updater. To turn it off, add `Enabled: no` to `/etc/apt/sources.list.d/spark-browser.sources`.
 - On Fedora, Spark can be installed from the `tonho/SparkBrowser` Copr repository (`sudo dnf copr enable tonho/SparkBrowser`, then `sudo dnf install spark-browser`), and every stable release then arrives with `dnf upgrade` and GNOME Software.
 
 ## Improvements

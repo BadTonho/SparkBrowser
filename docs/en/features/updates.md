@@ -26,7 +26,23 @@ On Linux only the **AppImage** updates itself, with the same flow as on Windows:
 
 Installing writes the new AppImage over the old file (the old one is kept aside until the new one is written, and put back if writing fails). The file must therefore be in a folder you can write to, such as `~/Applications`; an AppImage in a system folder fails to update and says so. Replacing the file neither closes nor reopens Spark, as the Windows installer does, so Spark does it: it runs the same exit clean-up, starts the AppImage file again and ends. The new process waits until the old one has ended before it opens the profile.
 
-A `.deb` or `.rpm` belongs to the system's package manager, so Spark does not replace it: update it with that manager or download the new package from the releases page. The portable archive does not update itself either.
+A `.deb` or `.rpm` belongs to the system's package manager, so Spark does not replace it: the manager updates it (see the sections below), or download the new package from the releases page. The portable archive does not update itself either.
+
+## Linux: Debian and Ubuntu through APT
+
+Installing the `.deb` (from 0.2.0 on) also adds Spark's APT repository, so later stable releases arrive with `sudo apt update && sudo apt upgrade` or the system's software updater. The repository is the files of the latest GitHub release, signed with a key the package installs:
+
+- `/etc/apt/sources.list.d/spark-browser.sources`
+- `/usr/share/keyrings/spark-archive-keyring.asc`
+
+To turn it off, add the line `Enabled: no` to the first file; upgrades keep it. Do not just delete the file, because the next upgrade creates it again. Removing Spark removes it.
+
+Limitations:
+
+- A `.deb` older than 0.2.0 does not add the repository: install a newer one by hand once.
+- Betas do not arrive through APT. A beta `.deb` installed by hand may not move to the stable release of the same version, because APT considers `0.2.0-beta.1` newer than `0.2.0`; it moves at the next version.
+- Until a stable release carries the repository files (0.2.0 is the first), `apt update` reports an error for this repository. This affects whoever installs a 0.2.0 beta before the stable release.
+- An `apt update` made while a release is being published may fail once.
 
 ## Linux: Fedora through Copr
 

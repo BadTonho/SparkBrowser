@@ -26,7 +26,23 @@ No Linux só o **AppImage** se atualiza sozinho, com o mesmo fluxo do Windows: c
 
 Instalar grava o AppImage novo por cima do arquivo antigo (o antigo fica guardado até o novo ser gravado e volta se a gravação falhar). Por isso o arquivo precisa estar numa pasta em que você possa escrever, como `~/Applications`; um AppImage numa pasta do sistema não consegue se atualizar e avisa. Substituir o arquivo não fecha nem reabre o Spark, como o instalador do Windows faz, então o Spark faz isso: roda a mesma limpeza de saída, abre o arquivo AppImage de novo e encerra. O processo novo espera o antigo terminar antes de abrir o perfil.
 
-Um `.deb` ou `.rpm` pertence ao gerenciador de pacotes do sistema, então o Spark não o substitui: atualize por esse gerenciador ou baixe o pacote novo na página de releases. O arquivo portátil também não se atualiza sozinho.
+Um `.deb` ou `.rpm` pertence ao gerenciador de pacotes do sistema, então o Spark não o substitui: quem atualiza é o gerenciador (veja as seções abaixo), ou baixe o pacote novo na página de releases. O arquivo portátil também não se atualiza sozinho.
+
+## Linux: Debian e Ubuntu pelo APT
+
+Instalar o `.deb` (a partir da 0.2.0) também adiciona o repositório APT do Spark, então as releases estáveis seguintes chegam com `sudo apt update && sudo apt upgrade` ou pelo atualizador do sistema. O repositório são os arquivos da última release do GitHub, assinados com uma chave que o pacote instala:
+
+- `/etc/apt/sources.list.d/spark-browser.sources`
+- `/usr/share/keyrings/spark-archive-keyring.asc`
+
+Para desligar, acrescente a linha `Enabled: no` ao primeiro arquivo; as atualizações a mantêm. Não apague só o arquivo, porque a próxima atualização o cria de novo. Remover o Spark o remove.
+
+Limitações:
+
+- Um `.deb` anterior à 0.2.0 não adiciona o repositório: instale um mais novo à mão uma vez.
+- Betas não chegam pelo APT. Um `.deb` beta instalado à mão pode não passar para a release estável da mesma versão, porque o APT considera `0.2.0-beta.1` mais nova que `0.2.0`; ele passa na versão seguinte.
+- Até uma release estável levar os arquivos do repositório (a 0.2.0 é a primeira), o `apt update` mostra um erro para esse repositório. Isso afeta quem instalar uma beta da 0.2.0 antes da estável.
+- Um `apt update` feito durante a publicação de uma release pode falhar uma vez.
 
 ## Linux: Fedora pelo Copr
 
