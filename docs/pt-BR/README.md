@@ -105,4 +105,5 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Sincronizar com armazenamento compatível com S3 (planejado)](roadmap/s3-sync.md)
 - [Atualizações do bloqueador independentes das versões do app (planejado)](roadmap/independent-adblock-updates.md)
 - [Estudo: scriptlets das listas de filtros](roadmap/scriptlet-feasibility.md)
+- [Publicação no Flathub (planejada)](roadmap/flathub.md)
 - [Registro de testes por plataforma (Windows e Linux)](testing/README.md)
