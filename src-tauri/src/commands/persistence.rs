@@ -14,7 +14,7 @@ pub async fn get_history(
     grouped: Option<bool>,
 ) -> Result<Vec<HistoryEntry>, String> {
     flush_navigation(app.clone()).await?;
-    executor::run(app, move |conn| {
+    executor::read(app, move |conn| {
         let limit = limit.unwrap_or(50).clamp(1, 200);
         let query = query.unwrap_or_default();
         // Suggestion lists want one row per address with its visit count; it has no pages.
@@ -86,7 +86,7 @@ pub async fn delete_history_entries(app: AppHandle, ids: Vec<i64>) -> Result<usi
 
 #[tauri::command]
 pub async fn get_bookmark_data(app: AppHandle) -> Result<BookmarkData, String> {
-    executor::run(app, bookmarks_repo::get_bookmark_data).await
+    executor::read(app, bookmarks_repo::get_bookmark_data).await
 }
 #[tauri::command]
 pub async fn save_bookmark(

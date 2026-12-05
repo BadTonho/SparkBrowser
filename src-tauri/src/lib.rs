@@ -816,6 +816,10 @@ pub fn run() {
             let recovery_status =
                 recovery::startup::restore(&state, conn).map_err(std::io::Error::other)?;
             app.manage(recovery::RecoveryService::new(recovery_status));
+            // The schema is migrated by now, so reads may get connections of their own.
+            state
+                .infrastructure()
+                .open_read_pool(database::connection::database_path(&data_directory));
             error_log::trail("start-up: starting downloads, history, updates and zoom");
             app.state::<downloads::manager::DownloadManager>()
                 .initialize(app.handle())

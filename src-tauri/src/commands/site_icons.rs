@@ -12,7 +12,7 @@ pub async fn site_icons(
     urls: Vec<String>,
 ) -> Result<HashMap<String, String>, String> {
     let urls: Vec<String> = urls.into_iter().take(MAX_URLS).collect();
-    crate::database::executor::run(app, move |conn| {
+    crate::database::executor::read(app, move |conn| {
         let mut icons = HashMap::new();
         for url in urls {
             let Some(key) = crate::database::site_icons_repo::site_key(&url) else {

@@ -2,6 +2,7 @@
 
 ## Improvements
 
+- The history, bookmarks, address and new tab suggestions, notes and feeds no longer wait for a long save to finish, such as a backup or clearing the history: they are read alongside it.
 - The tab hover card and the video download panel no longer retry right away a picture that has just failed: hovering a busy tab again no longer waits for it, and broken poster pictures are no longer downloaded each time the panel opens.
 - Spark's own connections (updates, sync, extensions, filter lists, feeds and widgets) now trust the certificates installed in the operating system, as pages do, so they also work on networks whose certificates were added by an organization.
 - On Windows, when the browser interface freezes for a second or more, the error log now names the code that was running, which makes freezes possible to track down.

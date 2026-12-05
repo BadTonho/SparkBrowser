@@ -22,7 +22,7 @@ async fn resolve_path(app: &AppHandle, source: VisualSource) -> Result<PathBuf, 
                 return Err("downloads.not_found".into());
             }
             Some(
-                crate::database::executor::run(app.clone(), move |conn| {
+                crate::database::executor::read(app.clone(), move |conn| {
                     downloads_repo::find_path(conn, id)?.ok_or("downloads.not_found".into())
                 })
                 .await?,

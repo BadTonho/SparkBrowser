@@ -148,6 +148,12 @@ pub fn favorites(conn: &Connection) -> Result<Vec<RecentSite>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn favorites_read_only() {
+        let (_dir, _writer, conn) = crate::database::read_pool::test_reader();
+        favorites(&conn).unwrap();
+    }
     #[test]
     fn excludes_only_known_search_results_and_internal_pages() {
         for raw in [

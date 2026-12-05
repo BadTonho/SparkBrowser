@@ -127,7 +127,7 @@ pub(super) fn handle(
                 }
             }
         } else {
-            match executor::run(app.clone(), move |conn| local(conn, &query)).await {
+            match executor::read(app.clone(), move |conn| local(conn, &query)).await {
                 Ok(found) => serde_json::json!({"request": request, "local": found}),
                 Err(error) => {
                     crate::error_log::warn(&format!(
@@ -156,6 +156,13 @@ pub(super) fn handle(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_suggestions_read_only() {
+        let (_dir, _writer, conn) = crate::database::read_pool::test_reader();
+        local(&conn, "caf").unwrap();
+        local(&conn, "").unwrap();
+    }
 
     fn database() -> Connection {
         let db = Connection::open_in_memory().unwrap();

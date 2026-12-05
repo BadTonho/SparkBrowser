@@ -60,7 +60,7 @@ pub async fn get(app: AppHandle, source: VisualSource) -> Result<DownloadVisual,
                 return Err("downloads.not_found".into());
             }
             Some(
-                crate::database::executor::run(app.clone(), move |conn| {
+                crate::database::executor::read(app.clone(), move |conn| {
                     downloads_repo::find_path(conn, id)?.ok_or("downloads.not_found".into())
                 })
                 .await?,

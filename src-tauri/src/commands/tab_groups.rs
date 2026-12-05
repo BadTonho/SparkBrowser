@@ -5,7 +5,7 @@ use crate::database::{
 use tauri::AppHandle;
 #[tauri::command]
 pub async fn get_tab_groups(app: AppHandle) -> Result<TabGroups, String> {
-    executor::run(app, repo::load).await
+    executor::read(app, repo::load).await
 }
 #[tauri::command]
 pub async fn set_tab_groups(app: AppHandle, groups: TabGroups) -> Result<(), String> {

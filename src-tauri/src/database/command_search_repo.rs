@@ -10,6 +10,13 @@ pub fn fold(value: &str) -> String {
         .collect()
 }
 pub fn register(conn: &Connection) -> Result<(), String> {
+    register_functions(conn)?;
+    super::search_index::migrate(conn)
+}
+
+/// The SQL functions the searches and the search triggers call. Every connection needs them,
+/// including the read-only ones, which must not migrate anything.
+pub fn register_functions(conn: &Connection) -> Result<(), String> {
     // Triggers created before the rename call the old function name and live in the database file,
     // so both names stay registered. New schemas only use the first.
     for name in ["spark_search_fold", "veloce_search_fold"] {
@@ -21,7 +28,7 @@ pub fn register(conn: &Connection) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
-    super::search_index::migrate(conn)
+    Ok(())
 }
 #[derive(Serialize)]
 pub struct NoteSearchHit {

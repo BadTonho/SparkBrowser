@@ -8,6 +8,7 @@ pub mod migrations;
 pub mod navigation_writer;
 pub mod new_tab_repo;
 pub mod notes_repo;
+pub mod read_pool;
 pub mod saved_sessions_repo;
 pub mod session_repo;
 pub mod session_windows_repo;

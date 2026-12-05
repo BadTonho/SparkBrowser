@@ -18,6 +18,8 @@ Tab creation, selection, ordering, pinning, moves and resident-limit changes res
 
 Bookmark, note, history and command-search database commands use a blocking executor with two worker permits and the existing connection mutex. Lock wait and SQL execution have separate diagnostic spans. The permit bounds active blocking tasks; it does not add connections or guarantee FIFO ordering for concurrent requests. Navigation writes retain their separate bounded worker and flushing rules.
 
+Reads that write nothing use `executor::read` instead: history and its suggestions, bookmarks, command search and saved sessions, notes, feeds, tab dividers and groups, site icons, new tab suggestions and favorites, the clean-up estimate and the path of a download. They run on read-only connections of their own (`database/read_pool.rs`, two kept open, with their own two permits and a `database.read` span), opened with `SQLITE_OPEN_READ_ONLY` and `query_only`, so in WAL mode they do not wait for a write on the shared connection, and a query that tried to write fails instead of writing outside the lock that orders writes. Before the database is open, a read runs as `executor::run` does. A Rust test runs every one of these reads on a read-only connection, so a read that starts writing is caught there.
+
 
 ## Navigation and dialogs
 

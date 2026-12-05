@@ -4,11 +4,11 @@ use tauri::AppHandle;
 
 #[tauri::command]
 pub async fn get_feeds(app: AppHandle) -> Result<Vec<Feed>, String> {
-    executor::run(app, feeds::list).await
+    executor::read(app, feeds::list).await
 }
 #[tauri::command]
 pub async fn get_feed_entries(app: AppHandle, id: i64) -> Result<Vec<Entry>, String> {
-    executor::run(app, move |db| feeds::entries(db, id)).await
+    executor::read(app, move |db| feeds::entries(db, id)).await
 }
 #[tauri::command]
 pub async fn save_feed(

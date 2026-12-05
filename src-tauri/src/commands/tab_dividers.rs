@@ -8,7 +8,7 @@ use crate::{
 use tauri::{AppHandle, State};
 #[tauri::command]
 pub async fn get_tab_dividers(app: AppHandle) -> Result<Vec<TabDivider>, String> {
-    executor::run(app, repo::load).await
+    executor::read(app, repo::load).await
 }
 #[tauri::command]
 pub async fn set_tab_dividers(

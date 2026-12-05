@@ -68,7 +68,7 @@ pub async fn estimate_cleanup(
 ) -> Result<CleanupEstimate, String> {
     let cutoff = older_than_days.map(crate::database::history_repo::days_ago);
     let (history_bytes, downloads_bytes) =
-        crate::database::executor::run(app.clone(), move |conn| {
+        crate::database::executor::read(app.clone(), move |conn| {
             Ok((
                 crate::database::history_repo::estimate_history_bytes(conn, cutoff)?,
                 crate::database::downloads_repo::estimate_list_bytes(conn, cutoff)?,
