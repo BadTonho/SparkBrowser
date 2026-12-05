@@ -22,6 +22,7 @@ fn record(root: &std::path::Path) -> DownloadRecord {
             expected_sha256: None,
             actual_sha256: None,
             verification_received: 0,
+            created_at: 0,
         },
         tab_id: "tab-1".into(),
         directory: root.into(),

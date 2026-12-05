@@ -40,11 +40,12 @@ pub struct SinkInput {
     pub volume_writable: c_int,
     pub format: Ptr,
 }
-// Prefix of pa_sink_info. Only the fields through monitor_source_name are accessed.
+// Prefix of pa_sink_info. Only the fields through monitor_source_name are accessed. Unlike
+// pa_sink_input_info, it starts with the name and only then the index.
 #[repr(C)]
 pub struct Sink {
-    pub index: u32,
     pub name: *const c_char,
+    pub index: u32,
     pub description: *const c_char,
     pub sample_spec: SampleSpec,
     pub channel_map: ChannelMap,

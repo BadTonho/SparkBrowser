@@ -446,6 +446,20 @@ impl BrowserState {
         )
     }
 
+    /// Gives the latest recorded visit of `url` the title the page reported.
+    pub fn retitle_history_visit(&self, title: &str, url: &str) -> Result<(), String> {
+        let db = self
+            .infrastructure()
+            .db()
+            .lock()
+            .map_err(|e| e.to_string())?;
+        crate::database::history_repo::retitle_latest_visit(
+            db.as_ref().ok_or("History database is not ready")?,
+            url,
+            title,
+        )
+    }
+
     /// Computes a snapshot of current privacy & RAM hibernation metrics.
     pub fn snapshot_privacy_stats(&self) -> PrivacyStats {
         let shield_enabled = self

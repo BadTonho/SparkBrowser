@@ -46,7 +46,8 @@ use commands::profiles::{
     get_picker_state, list_profiles, open_profile, rename_profile, set_ask_profile_at_startup,
 };
 use commands::resources::{
-    get_resource_usage, set_game_mode, set_performance_level, set_resource_limits, set_resource_monitor, set_tab_memory_levels,
+    get_resource_usage, set_game_mode, set_performance_level, set_resource_limits,
+    set_resource_monitor, set_tab_memory_levels,
 };
 use commands::search_suggestions::fetch_search_suggestions;
 use commands::shutdown::{cancel_shutdown, confirm_shutdown, get_shutdown_state, prepare_shutdown};
@@ -95,12 +96,12 @@ pub mod recovery;
 pub mod resources;
 pub mod search_engines;
 pub mod security;
-pub mod system_usage;
 pub mod session_start;
 pub mod shutdown;
 pub mod site_permissions;
 pub mod state;
 pub mod sync;
+pub mod system_usage;
 pub mod taskbar;
 pub mod updates;
 pub mod vault;

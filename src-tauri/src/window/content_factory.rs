@@ -313,6 +313,12 @@ pub(super) fn create_tab_webview(
             if crate::extensions::pages::is_extension_page(nav_url) {
                 return true;
             }
+            // WebKitGTK asks here for the frames of the page too, without saying which frame it is.
+            // A frame's own document (`srcdoc`) and an empty one cannot harm the page, so they load.
+            #[cfg(target_os = "linux")]
+            if matches!(nav_url.as_str(), "about:srcdoc" | "about:blank") {
+                return true;
+            }
             if !matches!(nav_url.scheme(), "http" | "https")
                 || nav_url.host_str() == Some("tauri.localhost")
                 || nav_url.origin()

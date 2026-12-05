@@ -18,11 +18,13 @@ pub(super) fn wallpaper(index: usize) -> Result<Option<PathBuf>, String> {
             .join("plasma-org.kde.plasma.desktop-appletsrc");
         let text = std::fs::read_to_string(&config)
             .map_err(|e| format!("KDE Plasma wallpaper {}: {e}", config.display()))?;
-        return Ok(kde_images(&text)
+        let chosen = kde_images(&text)
             .into_iter()
             .nth(index)
             .or_else(|| kde_images(&text).into_iter().next())
-            .and_then(|image| package_image(&image)));
+            .and_then(|image| package_image(&image));
+        // The default wallpaper is not written to that file: it comes from the global theme.
+        return Ok(chosen.or_else(kde_default_image));
     }
     if has("XFCE") {
         let listing = run("xfconf-query", &["-c", "xfce4-desktop", "-lv"])?;
@@ -158,6 +160,70 @@ pub(super) fn kde_images(text: &str) -> Vec<PathBuf> {
         }
     }
     images
+}
+
+/// The value of `key` in the `section` (such as `[KDE]`) of a KDE configuration file.
+pub(super) fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
+    let mut inside = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            inside = line == section;
+        } else if inside {
+            if let Some((name, value)) = line.split_once('=') {
+                if name.trim() == key && !value.trim().is_empty() {
+                    return Some(value.trim().to_owned());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The wallpaper of the global theme (Settings › Colors & Themes), used while the person has not
+/// picked one: `Image=` in `plasma/look-and-feel/<theme>/contents/defaults`, a name under
+/// `wallpapers/` in the data folders.
+#[cfg(target_os = "linux")]
+fn kde_default_image() -> Option<PathBuf> {
+    let globals = dirs::config_dir()
+        .and_then(|config| std::fs::read_to_string(config.join("kdeglobals")).ok())
+        .unwrap_or_default();
+    let theme = ini_value(&globals, "[KDE]", "LookAndFeelPackage")
+        .unwrap_or_else(|| "org.kde.breeze.desktop".into());
+    if theme.contains(['/', '\\']) || theme.starts_with('.') {
+        return None;
+    }
+    let data = dirs::data_dir().into_iter().chain(
+        std::env::var("XDG_DATA_DIRS")
+            .ok()
+            .filter(|dirs| !dirs.is_empty())
+            .unwrap_or_else(|| "/usr/local/share:/usr/share".into())
+            .split(':')
+            .filter(|dir| dir.starts_with('/'))
+            .map(PathBuf::from)
+            .collect::<Vec<_>>(),
+    );
+    let data: Vec<PathBuf> = data.collect();
+    let name = data.iter().find_map(|dir| {
+        let defaults = dir
+            .join("plasma/look-and-feel")
+            .join(&theme)
+            .join("contents/defaults");
+        ini_value(
+            &std::fs::read_to_string(defaults).ok()?,
+            "[Wallpaper]",
+            "Image",
+        )
+    })?;
+    if let Some(path) = file_path(&name) {
+        return package_image(&path);
+    }
+    if name.contains(['/', '\\']) || name.starts_with('.') {
+        return None;
+    }
+    data.iter()
+        .map(|dir| dir.join("wallpapers").join(&name))
+        .find(|path| path.exists())
+        .and_then(|path| package_image(&path))
 }
 
 /// A KDE wallpaper may be a package folder: its largest picture in `contents/images`.

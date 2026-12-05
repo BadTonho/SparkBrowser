@@ -7,7 +7,7 @@ export interface ShutdownReview {
 export interface ShutdownState {
   purpose: "exit" | "install_update" | "restart_runtime";
   revision: number;
-  phase: "idle" | "flushing" | "review" | "committing" | "error";
+  phase: "idle" | "flushing" | "review" | "committing" | "closing" | "error";
   attempt: string | null;
   update_version: string | null;
   review: ShutdownReview | null;

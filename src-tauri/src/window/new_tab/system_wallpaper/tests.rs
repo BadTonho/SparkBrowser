@@ -188,6 +188,18 @@ fn reads_linux_desktop_settings() {
         ]
     );
 
+    let defaults = "[kdeglobals][KDE]\nwidgetStyle=Breeze\n\n[Wallpaper]\nImage=Next\n";
+    assert_eq!(
+        linux::ini_value(defaults, "[Wallpaper]", "Image").as_deref(),
+        Some("Next")
+    );
+    assert_eq!(linux::ini_value(defaults, "[KDE]", "Image"), None);
+    let globals = "[General]\nLookAndFeelPackage=wrong\n[KDE]\nLookAndFeelPackage = org.kde.breezedark.desktop\n";
+    assert_eq!(
+        linux::ini_value(globals, "[KDE]", "LookAndFeelPackage").as_deref(),
+        Some("org.kde.breezedark.desktop")
+    );
+
     let xfce = "/backdrop/screen0/monitorHDMI-1/workspace0/last-image   /home/a/2.jpg\n\
         /backdrop/screen0/monitorDP-1/workspace0/color-style  0\n\
         /backdrop/screen0/monitorDP-1/workspace0/last-image   /home/a/1.jpg\n";

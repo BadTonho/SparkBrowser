@@ -103,6 +103,7 @@ export interface DownloadTask {
   received: number; total: number | null; error: string | null; cancellable: boolean;
   can_pause: boolean; can_resume: boolean; can_restart: boolean; can_verify: boolean;
   save_path: string | null; expected_sha256: string | null; actual_sha256: string | null; verification_received: number;
+  created_at: number;
 }
 
 export interface PrivacyStats {

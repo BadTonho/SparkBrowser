@@ -55,11 +55,18 @@ pub fn suggested_name(suggested: &str, url: &Url) -> String {
     safe_name(base).unwrap_or_else(|| file_name(url))
 }
 
+/// Keeps the name the server or the address gave: letters (any alphabet), digits, spaces and
+/// `. - _ ( ) [ ] + ,`; anything else, such as path separators, becomes `_`.
 fn safe_name(raw: &str) -> Option<String> {
     let sanitized: String = raw
         .chars()
         .map(|ch| {
-            if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_') {
+            if ch.is_alphanumeric()
+                || matches!(
+                    ch,
+                    '.' | '-' | '_' | ' ' | '(' | ')' | '[' | ']' | '+' | ','
+                )
+            {
                 ch
             } else {
                 '_'
@@ -67,9 +74,29 @@ fn safe_name(raw: &str) -> Option<String> {
         })
         .take(160)
         .collect();
-    // A prefix also avoids Windows device names such as CON and NUL.
-    (!sanitized.is_empty() && !sanitized.trim_matches('.').is_empty())
-        .then(|| format!("download-{sanitized}"))
+    // A leading dot hides the file, and Windows drops trailing dots and spaces.
+    let trimmed = sanitized
+        .trim_start_matches(['.', ' '])
+        .trim_end_matches(['.', ' ']);
+    if trimmed.is_empty() || trimmed.chars().all(|ch| ch == '_') {
+        return None;
+    }
+    // Windows refuses device names such as CON and NUL, with any extension.
+    let stem = trimmed
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.as_bytes()[3].is_ascii_digit());
+    Some(if reserved {
+        format!("download-{trimmed}")
+    } else {
+        trimmed.to_owned()
+    })
 }
 
 fn shared_client(shield_enabled: bool) -> Result<&'static reqwest::blocking::Client, String> {
@@ -310,11 +337,21 @@ mod name_tests {
     #[test]
     fn the_server_suggestion_names_the_file_and_the_address_is_the_fallback() {
         let url = tauri::Url::parse("https://example.com/asset/53fdf12a").unwrap();
+        assert_eq!(super::suggested_name("app v1.rpm", &url), "app v1.rpm");
         assert_eq!(
-            super::suggested_name("app v1.rpm", &url),
-            "download-app_v1.rpm"
+            super::suggested_name("graphite-v0.1.0-linux-fedora44-x64.rpm", &url),
+            "graphite-v0.1.0-linux-fedora44-x64.rpm"
         );
-        assert_eq!(super::suggested_name("../..", &url), "download-53fdf12a");
-        assert_eq!(super::suggested_name("", &url), "download-53fdf12a");
+        assert_eq!(
+            super::suggested_name("relatório.pdf", &url),
+            "relatório.pdf"
+        );
+        assert_eq!(super::suggested_name("../..", &url), "53fdf12a");
+        assert_eq!(super::suggested_name("", &url), "53fdf12a");
+        assert_eq!(super::suggested_name(".bashrc", &url), "bashrc");
+        assert_eq!(super::suggested_name("a<b>:c?.txt", &url), "a_b__c_.txt");
+        assert_eq!(super::suggested_name("nul.txt", &url), "download-nul.txt");
+        assert_eq!(super::suggested_name("COM1", &url), "download-COM1");
+        assert_eq!(super::suggested_name("console.log", &url), "console.log");
     }
 }

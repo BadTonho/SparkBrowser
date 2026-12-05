@@ -91,7 +91,11 @@ impl DownloadManager {
             conn.execute("DELETE FROM download_jobs WHERE json_extract(document,'$.task.status') IN('Completed','Cancelled') AND id NOT IN(SELECT id FROM download_jobs ORDER BY rowid DESC LIMIT 100)",[]).map_err(|e|e.to_string())?;
             repo::load(conn)?
         };
-        for mut record in records {
+        for (position, mut record) in records.into_iter().enumerate() {
+            // Saved before the date existed: the load order is the order they were started in.
+            if record.task.created_at == 0 {
+                record.task.created_at = position as u64 + 1;
+            }
             if record.task.status == security::AWAITING {
                 safety::discard_record(&mut record, security::DISCARDED);
                 safety::clean_partial(&record);
@@ -161,7 +165,7 @@ impl DownloadManager {
             .values()
             .map(|v| v.record.task.clone())
             .collect();
-        out.sort_by(|a, b| b.id.cmp(&a.id));
+        out.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
         Ok(out)
     }
     /// What closing would interrupt: transfers that pause and can resume, and page downloads that
@@ -260,8 +264,14 @@ impl DownloadManager {
             (directory, target, file_name)
         } else {
             let directory = files::directory(app)?;
-            let target = directory.join(format!("{id}-{name}"));
-            (directory, target, name)
+            // The partial file carries the id; the final one keeps the name, numbered if taken.
+            let target = files::available_target(&directory.join(&name))?;
+            let file_name = target
+                .file_name()
+                .ok_or("downloads.invalid_target")?
+                .to_string_lossy()
+                .to_string();
+            (directory, target, file_name)
         };
         let page = app
             .state::<BrowserState>()
@@ -296,6 +306,9 @@ impl DownloadManager {
             expected_sha256: expected,
             actual_sha256: None,
             verification_received: 0,
+            created_at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_millis() as u64),
         };
         let mut record = DownloadRecord {
             task,

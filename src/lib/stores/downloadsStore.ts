@@ -42,6 +42,8 @@ const clearedTasks = new Set<string>();
 let taskSequence = 0;
 const changedAt = new Map<string, number>();
 
+const newestFirst = (a: DownloadTask, b: DownloadTask) => b.created_at - a.created_at || b.id.localeCompare(a.id);
+
 function applyTask(task: DownloadTask): void {
   if (clearedTasks.has(task.id)) return;
   changedAt.set(task.id, ++taskSequence);
@@ -52,7 +54,7 @@ function applyTask(task: DownloadTask): void {
     // Only a download seen running that now says Completed counts: reloading old ones must not pop the panel.
     justFinished = Boolean(previous) && previous!.status !== "Completed" && task.status === "Completed";
     observeDownloadNotices([task], "event");
-    return [task, ...tasks.filter(item => item.id !== task.id)].sort((a, b) => b.id.localeCompare(a.id)).slice(0, 164);
+    return [task, ...tasks.filter(item => item.id !== task.id)].sort(newestFirst).slice(0, 164);
   });
   // Only in the window the person is using, so a second window does not open its own panel too.
   if (justFinished && isShowingDownloadsWhenDone() && !get(isDownloadsDrawerOpen) && document.hasFocus()) void openDownloadsDrawer().catch(logIgnored);
@@ -86,7 +88,7 @@ export async function loadDownloads(active = () => true): Promise<void> {
     });
     const newer = current.filter(task =>
       !ids.has(task.id) && (changedAt.get(task.id) ?? 0) > startedAt);
-    const merged = [...fetched, ...newer].filter(task => !clearedTasks.has(task.id));
+    const merged = [...fetched, ...newer].filter(task => !clearedTasks.has(task.id)).sort(newestFirst);
     observeDownloadNotices(merged, "snapshot");
     return merged;
   });

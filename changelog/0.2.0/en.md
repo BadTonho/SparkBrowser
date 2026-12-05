@@ -13,12 +13,20 @@
 
 ## Improvements
 
+- A cancelled download now shows a **red X** in Downloads, instead of a gray X that looked like the cancel button.
 - The scroll bars of *Customize new tab* are now slim and rounded, without arrow buttons, and follow the light and dark themes.
 - Extensions from the Chrome Web Store now come in the newest version that works with Spark's engine, instead of a version made for an older Chrome. An extension that needs a newer engine is refused with a message saying to update the Microsoft Edge WebView2 Runtime, instead of installing and then not working.
 - The close confirmation is clearer and more compact: page downloads that would be lost are listed by file name, transfers that only pause are summed up in one short line, and **Don't ask again** sits next to the buttons and only appears when it actually applies.
 
 ## Fixes
 
+- On Linux, a setting changed just before closing Spark is no longer lost. Spark now hides its windows and waits a second for the pages to finish saving before it ends.
+- History now shows the real title of the pages you visit. On Linux it often showed "New tab", because the title arrived after the visit had been recorded.
+- On Linux, the new tab's **Audio equalizer** now reacts to the sound playing in a tab. Before, it stayed blank.
+- On Linux with KDE, **Follow system wallpaper** now shows the theme's default wallpaper when no wallpaper was ever chosen, instead of nothing.
+- On Linux, frames that pages build from their own content (`srcdoc`) or leave blank are no longer blocked, so pages that use them for comments, players or embedded content load whole.
+- Downloaded files keep the name the site gave them, spaces and accented letters included, with a number added when a file of that name already exists. Before, they were saved with names like `download-<long code>-download-file.rpm`.
+- A new download now appears at the top of the Downloads list, instead of at a random position in the middle.
 - On Linux, files downloaded from a page now appear in Downloads and follow the download settings and safety checks, including **Ask where to save each download**. Before, they were saved straight into the Downloads folder, unrecorded and unchecked.
 - Extensions whose name is translated now show their real name and description, in the interface language when the extension has it, instead of codes like `__MSG_extName__`.
 - Extension icons in JPEG, WebP, GIF, ICO or BMP, or in sizes such as 38 or 96 pixels, now show in the Extensions panel, sharp and at their largest size, instead of a broken image or the generic puzzle piece.

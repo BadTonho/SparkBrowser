@@ -11,7 +11,8 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Encaixe de aba em segundo plano no próprio painel | ✅ 0.1.9 | ⬜ | `tab-docking`, `tab-drag-lifecycle.test.mjs` | Alterações locais sobre `51d15cc` |
 | Persistência da tela dividida | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | Persistência do escudo | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
-| Encerramento protegido | 🟡 0.1.9 | ⬜ | `shutdown` | `4e2394b` |
+| Encerramento protegido | 🟡 0.1.9 | 🟡 0.2.0 | `shutdown` | `4e2394b`; Linux: `b17ee2c0` + alterações locais |
+| Linux: configurações mudadas pouco antes de fechar são mantidas | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + alterações locais |
 | Revisão ao fechar: downloads de páginas perdidos pelo nome, downloads antigos ignorados, "Não perguntar de novo" só quando vale | ⬜ | ⬜ | — | — |
 | Recuperação de sessão | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
 | Várias janelas | 🟡 0.1.9 | ⬜ | `browser-windows` | `6ff76d5` |
@@ -25,11 +26,16 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Backup v8: cofre de senhas criptografado (exportação opcional, mesclagem e substituição) | ⬜ | ⬜ | — | — |
 | Prévia da guia seguindo o tema ativo e o modo Vidro Líquido | ⬜ | ⬜ | — | — |
 | Linux: prévia ao lado da guia, e prévias da guia e de arraste sem fechar o Spark | ➖ | 🟡 0.2.0 | `tab-preview-surfaces.test.mjs` | Linux: alterações locais sobre `f63ddfa9` |
+| Linux: reordenar guias arrastando | ➖ | ✅ 0.2.0 | Teste manual | Linux: `b17ee2c0` + alterações locais |
+| Linux: cancelar o arraste de uma guia com Esc | ➖ | ✅ 0.2.0 | Teste manual | Linux: `b17ee2c0` + alterações locais |
 
 - **Encaixe de aba em segundo plano no Windows** passou em 2026-12-02 para a 0.1.9 em desenvolvimento, com alterações locais sobre `51d15cc`, no Windows 11 build 26300 com WebView2 158.0.4370.45. O build isolado `fast` permitiu arrastar uma aba em segundo plano para o próprio painel e confirmou que a página anterior ficou no mesmo grupo e que a proporção da divisão foi preservada. A regressão JavaScript também passou. A verificação nativa no Linux está pendente.
 
 - **Listas de abas na tela dividida no Windows** passaram em 2026-12-02 para a 0.1.9 em desenvolvimento, com alterações locais sobre `a8a2305`, no Windows 11 build 26300 com WebView2 158.0.4370.45. O build isolado `fast` passou em `split-tab-groups` com várias larguras e proporções. A regressão `downloads-popover` reproduziu o erro do observador de tamanho em 780 × 620 no build anterior e passou no build corrigido, com os dois painéis visíveis após a restauração. A verificação nativa no Linux está pendente.
 
+- **Encerramento protegido e configurações mantidas ao fechar (Linux):** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `b17ee2c0`, Fedora 45, KDE no Wayland, WebKitGTK 2.54.3, build de testes nativos `fast`. Antes da correção, o `shutdown` falhava sempre: um valor gravado no `localStorage` logo antes de fechar sumia ao reabrir; passava com 1 s de espera no script e falhava com 0,3 s. Depois da correção (janelas escondidas, espera de 1 s, nova fase `closing` que não mostra nada) o `shutdown` passou três vezes seguidas sem espera no script, e o `shutdown-skip.test.mjs` passou. Não testado: fechar à mão e ver que uma configuração mudada fica, e quanto o fechamento parece demorar. O Windows só recebe a fase `closing` (sem espera) e não foi testado depois desta mudança.
 - **Prévia da guia no Linux:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `f63ddfa9`, Fedora 45, GNOME no Wayland, WebKitGTK 2.54.3, teste manual de um build `debug` feito pelo usuário. O cartão foi visto abaixo da guia em vez de no meio da tela; depois da correção da sombra, o usuário informou que funcionou. O fechamento de guias e a prévia de arraste para dividir não foram relatados item a item, e as guias verticais, o X11 e outros ambientes não foram testados. A posição e a sombra do cartão não foram testadas no Windows.
 
 - **Dividir arrastando uma guia no Linux:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `b609d823`, Fedora 45, GNOME no Wayland, teste manual de um build `debug` feito pelo usuário: depois que a prévia passou para dentro da janela do navegador, arrastar uma guia criou a divisão. A reordenação, o cancelamento com Esc e o cartão de prévia depois desta mudança não foram relatados.
+- **Reordenar guias no Linux:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `b17ee2c0`, Fedora 45, GNOME no Wayland, teste manual de um build `debug` feito pelo usuário: as guias foram reordenadas arrastando. As guias verticais, o cancelamento com Esc e o X11 não foram relatados.
+- **Esc, cartão de prévia e fechar guias no Linux:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `b17ee2c0`, Fedora 45, GNOME no Wayland, teste manual de um build `debug` feito pelo usuário: o Esc cancelou o arraste de uma guia, o cartão de prévia que deixa o mouse atravessar funcionou e guias foram fechadas várias vezes sem problema. A linha do cartão de prévia continua 🟡: faltam as guias verticais e o X11.

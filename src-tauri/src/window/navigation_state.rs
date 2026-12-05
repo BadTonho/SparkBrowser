@@ -452,9 +452,28 @@ pub(super) fn with_page_events(
                     tab.title = title.chars().take(512).collect();
                 }
             });
+            // Copied out so no lock is held while the writer is asked.
+            let page = title_app
+                .state::<BrowserState>()
+                .session()
+                .tabs()
+                .lock()
+                .ok()
+                .and_then(|tabs| {
+                    tabs.iter()
+                        .find(|tab| tab.id == title_tab)
+                        .map(|tab| (tab.url.clone(), tab.title.clone(), tab.is_ephemeral))
+                });
             if let Some(writer) =
                 title_app.try_state::<crate::database::navigation_writer::NavigationWriter>()
             {
+                // The page may have finished loading before its title arrived (WebKitGTK), so the
+                // visit already in the history takes the title too.
+                if let Some((url, page_title, false)) = page {
+                    if url.starts_with("http://") || url.starts_with("https://") {
+                        crate::error_log::ignored(writer.title(page_title, url));
+                    }
+                }
                 if writer.session().is_err() {
                     crate::error_log::ignored(crate::security::emit_shell(
                         &title_app,

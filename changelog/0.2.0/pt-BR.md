@@ -13,12 +13,20 @@
 
 ## Melhorias
 
+- Um download cancelado agora aparece em Downloads com um **X vermelho**, em vez de um X cinza igual ao do botão de cancelar.
 - As barras de rolagem de *Personalizar nova guia* agora são finas e arredondadas, sem botões de seta, e acompanham os temas claro e escuro.
 - Extensões da Chrome Web Store agora vêm na versão mais nova que funciona com o motor do Spark, em vez de uma versão feita para um Chrome mais antigo. Uma extensão que exige um motor mais novo é recusada com uma mensagem pedindo para atualizar o Microsoft Edge WebView2 Runtime, em vez de instalar e não funcionar.
 - A confirmação ao fechar ficou mais clara e compacta: os downloads de páginas que seriam perdidos aparecem pelo nome do arquivo, as transferências que só pausam são resumidas em uma linha curta, e **Não perguntar de novo** fica ao lado dos botões e só aparece quando realmente vale.
 
 ## Correções
 
+- No Linux, uma configuração mudada logo antes de fechar o Spark não se perde mais. O Spark agora esconde as janelas e espera um segundo para as páginas terminarem de salvar antes de encerrar.
+- O histórico agora mostra o título real das páginas visitadas. No Linux ele mostrava muitas vezes "Nova guia", porque o título chegava depois que a visita já tinha sido gravada.
+- No Linux, o **Equalizador de áudio** da nova guia agora reage ao som que toca numa guia. Antes, ele ficava vazio.
+- No Linux com KDE, **Seguir papel de parede do sistema** agora mostra o papel de parede padrão do tema quando nenhum papel de parede foi escolhido, em vez de nada.
+- No Linux, frames que as páginas montam com o próprio conteúdo (`srcdoc`) ou deixam em branco não são mais bloqueados, então páginas que os usam para comentários, players ou conteúdo incorporado carregam inteiras.
+- Arquivos baixados ficam com o nome que o site deu, inclusive espaços e letras acentuadas, com um número quando já existe um arquivo com esse nome. Antes, eram salvos com nomes como `download-<código longo>-download-arquivo.rpm`.
+- Um download novo agora aparece no topo da lista de Downloads, em vez de em uma posição aleatória no meio.
 - No Linux, arquivos baixados de uma página agora aparecem em Downloads e seguem as configurações e as verificações de segurança, inclusive **Perguntar onde salvar cada download**. Antes, eram salvos direto na pasta Downloads, sem registro e sem verificação.
 - Extensões com nome traduzido agora mostram o nome e a descrição de verdade, no idioma da interface quando a extensão o tem, em vez de códigos como `__MSG_extName__`.
 - Ícones de extensão em JPEG, WebP, GIF, ICO ou BMP, ou em tamanhos como 38 ou 96 pixels, agora aparecem no painel de Extensões, nítidos e no maior tamanho, em vez de uma imagem quebrada ou da peça de quebra-cabeça genérica.
