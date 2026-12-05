@@ -276,3 +276,47 @@ mod tests {
         ));
     }
 }
+
+/// Times what start-up does with the filter lists, and the cached alternative, so the cost can be
+/// measured again: `cargo test --release --lib filter_startup_timing -- --ignored --nocapture`.
+/// The figures of the last measurement are in `docs/en/contributing/performance.md`.
+#[cfg(test)]
+mod timing {
+    #[test]
+    #[ignore = "a measurement, run on demand in release mode"]
+    fn filter_startup_timing() {
+        use std::time::Instant;
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("last-valid.json");
+        std::fs::write(
+            &cache,
+            serde_json::to_vec(&super::Snapshots::bundled()).unwrap(),
+        )
+        .unwrap();
+        for round in 1..=3 {
+            let start = Instant::now();
+            let snapshots = super::Snapshots::load(&cache);
+            let load = start.elapsed();
+            let start = Instant::now();
+            let _hide = super::super::cosmetic::GenericHide::new(
+                super::super::cosmetic::generic_selectors(&snapshots.lists),
+            );
+            let hide = start.elapsed();
+            let start = Instant::now();
+            let engine = snapshots.compile();
+            let compile = start.elapsed();
+            let bytes = engine.serialize();
+            let start = Instant::now();
+            let mut cached = adblock::Engine::default();
+            cached.deserialize(&bytes).unwrap();
+            let reload = start.elapsed();
+            let start = Instant::now();
+            let _lists = super::FilterLists::new(cache.clone());
+            let total = start.elapsed();
+            eprintln!(
+                "round {round}: read and check {load:?}, hiding selectors {hide:?}, compile {compile:?},                  reload a serialized engine ({} KB) {reload:?}, FilterLists::new {total:?}",
+                bytes.len() / 1024
+            );
+        }
+    }
+}
