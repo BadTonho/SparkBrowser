@@ -146,7 +146,9 @@ test('vault backups carry only encrypted blobs and private windows stay isolated
 });
 
 test('nothing in the vault code logs or prints a secret', () => {
-  for (const file of ['src-tauri/src/vault/crypto.rs', 'src-tauri/src/vault/ops.rs', 'src-tauri/src/vault/service.rs', 'src-tauri/src/commands/vault.rs', 'src-tauri/src/vault/clipboard/mod.rs', 'src-tauri/src/vault/clipboard/platform_windows.rs', 'src-tauri/src/vault/clipboard/platform_linux.rs']) {
+  const ops = readdirSync(new URL('../src-tauri/src/vault/ops/', import.meta.url)).filter(f => f !== 'tests.rs').map(f => `src-tauri/src/vault/ops/${f}`);
+  assert.ok(ops.length >= 5, 'the vault operations are all checked');
+  for (const file of [...ops, 'src-tauri/src/vault/crypto.rs', 'src-tauri/src/vault/service.rs', 'src-tauri/src/commands/vault.rs', 'src-tauri/src/vault/clipboard/mod.rs', 'src-tauri/src/vault/clipboard/platform_windows.rs', 'src-tauri/src/vault/clipboard/platform_linux.rs']) {
     const code = read(file).split('#[cfg(test)]')[0];
     assert.ok(!/println!|eprintln!|dbg!/.test(code), `${file} prints nothing`);
     for (const [line] of code.matchAll(/error_log::[a-z_]+\([^;]*;/gs)) {
@@ -177,8 +179,9 @@ test('Windows Hello is Windows-only, asks Windows off the database thread and ke
   const commands = read('src-tauri/src/commands/vault.rs');
   assert.match(commands, /spawn_blocking\(work\)/);
   // A failed Windows Hello unlock is not a wrong guess: it must not feed the brake.
-  const ops = read('src-tauri/src/vault/ops.rs').split('#[cfg(test)]')[0];
-  const helloUnlock = ops.slice(ops.indexOf('pub fn unlock_with_hello'), ops.indexOf('pub fn requires_hello'));
+  const helloOps = read('src-tauri/src/vault/ops/hello.rs');
+  const helloUnlock = helloOps.slice(helloOps.indexOf('pub fn unlock_with_hello'), helloOps.indexOf('pub fn requires_hello'));
+  assert.ok(helloUnlock.includes('crypto::unlock_with_hello'), 'the Windows Hello unlock is the part checked');
   assert.ok(!/service\.failure/.test(helloUnlock));
 });
 

@@ -101,10 +101,10 @@ test('the brake is shared with the vault and survives a restart; the lock has it
 });
 
 test('the vault cannot be changed in a way that would lock the person out of the app', () => {
-  const vault = read('src-tauri/src/vault/ops.rs');
-  assert.match(vault, /pub fn matches_master_password/);
-  assert.match(vault, /refuse_if_app_lock_needs_the_password\(conn\)\?;[\s\S]*?crypto::remove_password/);
-  assert.match(vault, /pub fn reset[\s\S]*?refuse_if_app_lock_needs_the_password\(conn\)\?;/);
+  const masterPassword = read('src-tauri/src/vault/ops/master_password.rs');
+  assert.match(masterPassword, /pub fn matches_master_password/);
+  assert.match(masterPassword, /refuse_if_app_lock_needs_the_password\(conn\)\?;[\s\S]*?crypto::remove_password/);
+  assert.match(read('src-tauri/src/vault/ops/mod.rs'), /pub fn reset[\s\S]*?refuse_if_app_lock_needs_the_password\(conn\)\?;/);
   assert.equal(vaultError('vault.required_by_app_lock').key, 'passwords.error_required_by_app_lock');
 });
 
