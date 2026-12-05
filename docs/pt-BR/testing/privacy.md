@@ -14,6 +14,7 @@
 | [Permissões de sites](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | 🟡 0.1.9 |
+| [Lista de preenchimento e pergunta de salvar desenhadas pelo navegador](#lista-de-preenchimento-e-pergunta-de-salvar-desenhadas-pelo-navegador) | 🟡 0.2.0 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -62,3 +63,11 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45. As suítes Rust e JavaScript, as checagens do Svelte e o cenário `vault-totp` passaram. O cenário `autofill` atingiu o tempo limite em duas execuções e passou em uma execução diagnóstica com espera antes dos cliques. [Resultados da regressão nativa](README.md#regressão-nativa-no-windows)
 - **Reexecução no Windows:** Na mesma data e ambiente, o cenário `autofill` passou depois que o teste passou a respeitar o intervalo de proteção do clique. O build isolado `fast` usou as alterações locais sobre `51d15cc`. O Windows Hello continua sendo uma verificação à parte.
 - **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. As suítes Rust e JavaScript e as checagens do Svelte passaram, incluindo os testes de regressão do cofre e do autofill. Os cenários nativos no WebKitGTK estão pendentes. [Resultados do CI](README.md#validação-automatizada-da-019)
+
+## Lista de preenchimento e pergunta de salvar desenhadas pelo navegador
+
+A lista de sugestões e a pergunta "salvar?" são web views do próprio Spark por cima da página, então a página não consegue cobri-las, escondê-las, movê-las nem clicar nelas; um clique só vale depois de 500 ms no mesmo lugar.
+
+- **Como testar:** testes unitários Rust (`autofill::popup::`: posicionamento, teclas, ações aceitas, cliques recusados antes de 500 ms), `node --test tests/autofill-hardening.test.mjs` e o cenário nativo `autofill`, que clica na lista e na pergunta nas web views delas. À mão: uma página que cobre o campo com uma isca, com `pointer-events: none` por cima da lista, não pode receber um preenchimento por um clique na isca.
+- **Windows:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `cd26d6e`, W-native. As suítes Rust (687) e JavaScript (699) passaram, e o cenário nativo `autofill` passou: login, cartão e contato preenchidos clicando na lista do Spark, nada desenhado dentro da página, cofre bloqueado, Esc, interruptor desligado e as perguntas de salvar, já salvo e Agora não. **Não testado:** a página com isca à mão, o Windows Hello pela lista, a tela dividida, o zoom da página e uma tela com escala acima de 100%.
+- **Linux:** não testado. As superfícies são posicionadas com `linux_layout`, como as outras sobreposições; rode o cenário nativo `autofill` no WebKitGTK.

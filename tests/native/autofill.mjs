@@ -26,16 +26,22 @@ export async function checkAutofill(context) {
     const element = await request('POST', `/session/${context.sessionId()}/element`, { using: 'css selector', value: selector });
     await clickElement(element);
   });
-  const find = 'const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector(".list"));';
-  const listed = () => page(`${find}return host?[...host.shadowRoot.querySelectorAll("button,p")].map(e=>e.textContent):null;`);
-  const listButton = index => script(`${find}return host.shadowRoot.querySelectorAll("button")[arguments[0]]`, index);
-  const clickProtectedButton = locate => withWebview(path, async () => {
-    // The list and save prompt reject clicks in their first 120 ms.
-    await wait(120);
-    await clickElement(await locate());
+  // The list and the save question are the browser's own web views over the page, not part of it.
+  const LIST = '/autofill-popup.html?surface=list';
+  const PROMPT = '/autofill-popup.html?surface=prompt';
+  const inSurface = (surface, code) => withWebview(surface, () => script(code));
+  const shownIn = surface => inSurface(surface, `return document.visibilityState === 'visible' && document.querySelector('#root').children.length > 0
+    ? [...document.querySelectorAll('#root .bar > div:first-child, #root button, #root p')].map(e => e.textContent) : null`);
+  const listed = () => shownIn(LIST).catch(() => null);
+  const surfaceClick = (surface, selector) => withWebview(surface, async () => {
+    // A click only counts once the surface has stayed visible, in place, for 500 ms.
+    await wait(650);
+    const element = await request('POST', `/session/${context.sessionId()}/element`, { using: 'css selector', value: selector });
+    await clickElement(element);
   });
-  const pick = index => clickProtectedButton(() => listButton(index));
+  const pick = index => surfaceClick(LIST, `#root button:nth-of-type(${index + 1})`);
   const value = selector => page(`return document.querySelector(${JSON.stringify(selector)}).value`);
+  const pageHasOverlay = () => page('return [...document.documentElement.children].some(e => e.shadowRoot !== null || e.tagName === "DIV" && !e.id && !e.className)');
 
   // A login for this site is offered under the username field; the one for another site is not.
   await click('#user');
@@ -43,6 +49,7 @@ export async function checkAutofill(context) {
   assert.equal(logins.length, 1, 'only the login of this site is offered');
   assert.match(logins[0], /ana@example\.test/);
   assert.ok(!logins.join(' ').includes('secret-pass'), 'the list never carries the password');
+  assert.equal(await pageHasOverlay(), false, 'nothing is drawn inside the page');
   await pick(0);
   await until(async () => await value('#pass') === 'secret-pass-1', 'login filled in');
   assert.equal(await value('#user'), 'ana@example.test');
@@ -72,9 +79,11 @@ export async function checkAutofill(context) {
   assert.equal(await listed(), null, 'no suggestions under a search box');
 
   // Saving: a sign-up submitted with a new login asks to save it, and asks again only when it changes.
-  const bar = () => page(`const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector('.bar'));
-    return host?{text:host.shadowRoot.querySelector('.bar div').textContent,buttons:[...host.shadowRoot.querySelectorAll('button')].map(b=>b.textContent)}:null;`);
-  const press = index => clickProtectedButton(() => script(`const host=[...document.documentElement.children].find(e=>e.shadowRoot&&e.shadowRoot.querySelector('.bar'));return host.shadowRoot.querySelectorAll('button')[arguments[0]]`, index));
+  const bar = async () => {
+    const shown = await shownIn(PROMPT).catch(() => null);
+    return shown ? { text: shown[0], buttons: shown.slice(1) } : null;
+  };
+  const press = index => surfaceClick(PROMPT, `.row button:nth-of-type(${index + 1})`);
   const submit = async (user, pass) => {
     await page(`document.querySelector('#nuser').value=${JSON.stringify(user)};document.querySelector('#npass').value=${JSON.stringify(pass)};return true`);
     await click('#go');
@@ -109,7 +118,7 @@ export async function checkAutofill(context) {
   assert.ok(locked.length >= 1);
   assert.ok(!locked.some(text => /secret-pass|4242/.test(text)));
 
-  // Escape closes the list (it would otherwise cover the next field).
+  // Escape in the field closes the list (it would otherwise cover the next field).
   await withWebview(path, () => request('POST', `/session/${context.sessionId()}/actions`, { actions: [{ type: 'key', id: 'keyboard', actions: [{ type: 'keyDown', value: '' }, { type: 'keyUp', value: '' }] }] }));
   await until(async () => await listed() === null, 'Escape closes the list');
 

@@ -22,6 +22,7 @@
 
 ## Fixes
 
+- **Autofill is safer against deceptive pages.** The suggestion list and the "Save the password?" question are now drawn by Spark over the page instead of inside it, so a site can no longer cover them with something else, make them invisible or move them under the pointer to trick you into filling a card, contact details or a password, or into saving one. A click on them only counts once they have been visible, in place, for half a second.
 - On Linux, a setting changed just before closing Spark is no longer lost. Spark now hides its windows and waits a second for the pages to finish saving before it ends.
 - History now shows the real title of the pages you visit. On Linux it often showed "New tab", because the title arrived after the visit had been recorded.
 - On Linux, the new tab's **Audio equalizer** now reacts to the sound playing in a tab. Before, it stayed blank.

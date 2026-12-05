@@ -24,10 +24,13 @@ Save names, emails, phones and addresses. Every field is optional but at least o
 
 Click a login, card or contact field and Spark lists what fits under it. Pick an item with the mouse (or ArrowDown and Enter) and the form fills in.
 
+The list, and the question that asks whether to save what you typed, are **drawn by Spark over the page, not inside it**. The site cannot read them, draw over them, hide them or click them for you. A click on them only counts once they have been visible, in the same place, for half a second, so a list that just appeared or moved under the pointer cannot catch a click meant for the page.
+
 - **Logins** are offered on a page of the site they were saved for (the saved address or one of its subdomains), never on look-alike addresses, never on other sites that only share a public suffix such as `github.io` or `co.uk` (Spark uses the Public Suffix List), and never on the plain `http://` version of a site saved with `https://`. Click the username or password field.
 - **Cards** are offered under card number, name and expiry fields. The security code is never filled: type it yourself. Month and year fill selects and `MM/YY` or `MM/YYYY` fields alike.
 - **Contact info** is offered under name, email, phone and address fields.
-- The list only shows titles (an email, `Visa •••• 4242`), never a password or a whole card number. It lives in a closed part of the page that the site cannot read, and only reacts to real clicks and keys. What fills the form comes from Spark after you pick, and Spark only fills an item that was in the list it just showed on that page. The script that shows the list keeps its secret and its handlers away from the site's own code, so a site cannot pick an item for you.
+- The list only shows titles (an email, `Visa •••• 4242`), never a password or a whole card number, and the site never receives them. What fills the form comes from Spark after you pick, and Spark only fills an item that was in the list it just showed for that page. The script in the page only tells Spark which field is focused, where it is and which keys you press in it; it cannot pick an item, unlock the vault or answer the save question. It keeps its secret and its handlers away from the site's own code.
+- With the keyboard, ArrowDown and ArrowUp move through the list and Enter picks the highlighted item (also only after the list has been visible for half a second). Escape closes it.
 - With **Use Windows Hello when showing or copying passwords** on (see [password manager](./password-manager.md)), filling a login or a card asks for Windows Hello each time. Contact info never asks.
 - **Locked vault:** the list says so. With Windows Hello it offers **Unlock with Windows Hello**; otherwise unlock it in Settings.
 - Search boxes, other frames inside a page (such as payment iframes) and Spark's own pages are not filled. Only the page you are on is: if you move to another site before picking, nothing is filled.
@@ -35,11 +38,11 @@ Click a login, card or contact field and Spark lists what fits under it. Pick an
 
 ### Saving what you type
 
-Submit a sign-up, a login, a payment or an address form and Spark may ask, in a bar at the top right of the page: **Save the password for example.com?**, **Update the password for example.com?**, **Save the card Visa •••• 4242?** or **Save this contact info?**. Nothing is saved until you click **Save** (or **Update**).
+Submit a sign-up, a login, a payment or an address form and Spark may ask, in a bar it draws at the top right of the page: **Save the password for example.com?**, **Update the password for example.com?**, **Save the card Visa •••• 4242?** or **Save this contact info?**. Nothing is saved until you click **Save** (or **Update**).
 
 - It asks only with the vault **unlocked**, never in a private window, and not when the same login or card is already saved. A changed password offers **Update**.
 - A card is offered only with a valid number (checksum) and an expiry date; its security code is never read. Contact info needs an address or phone and at least three filled fields.
-- If the submit sends you to another page of the same site, the question is asked there (for up to 90 seconds).
+- If the submit sends you to another page of the same site, the question is asked there (for up to 90 seconds). It closes when you go to another site, and after 90 seconds.
 - **Not now** stops that same question for that site until Spark restarts.
 
 ### The switches
@@ -60,7 +63,7 @@ node tools/testing/native-smoke.mjs --case autofill
 node --test tests/autofill-roles.test.mjs
 ```
 
-`autofill` fills a login, a card and a contact in a real page and checks the cases above (other site, search box, locked vault, switch off) and the save questions (save, already saved, Not now). `autofill-roles` covers how fields are recognised.
+`autofill` fills a login, a card and a contact in a real page by clicking Spark's own list, and checks the cases above (other site, search box, locked vault, Escape, switch off), that nothing is drawn inside the page, and the save questions (save, already saved, Not now). `autofill-roles` covers how fields are recognised and `autofill-hardening` what the page script may and may not do.
 
 ## Storage
 

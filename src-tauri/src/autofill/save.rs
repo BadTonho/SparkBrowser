@@ -1,10 +1,11 @@
 //! "Save this?" after a form is submitted. The page script reports what was submitted; the browser
-//! compares it with the vault, remembers what could be saved and shows a bar in the page (again on
-//! the next page when the submit redirects). Nothing is saved until the person clicks Save.
+//! compares it with the vault, remembers what could be saved and asks in its own surface over the
+//! page (`popup`), again on the next page when the submit redirects. Nothing is saved until the person
+//! clicks Save there: the page cannot answer the question.
 //!
 //! Only with an open vault, never in a private window (its copy of the vault is read-only), and a
 //! question that was declined is not asked again for the same site until Spark restarts.
-use super::{matching, page_of, send, AutofillService, Kind};
+use super::{matching, page_of, popup, AutofillService, Kind};
 use crate::database::executor;
 use crate::vault::{
     model::EntryData,
@@ -237,14 +238,44 @@ fn decide(
     }
 }
 
+/// Shows the question of a pending save over the page of `label`.
+fn ask(app: &AppHandle, label: &str, token: &str, document: &str, pending: &PendingSave) {
+    if let Err(error) = popup::show(
+        app,
+        popup::Surface::Prompt,
+        label,
+        token,
+        document,
+        pending.kind(),
+        None,
+        popup::Content::Question,
+        pending.message(),
+    ) {
+        super::report("could not ask whether to save", &error);
+        return;
+    }
+    // The question does not wait forever over a page the person moved on from.
+    let (app, label) = (app.clone(), label.to_string());
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(KEEP).await;
+        let stale = app
+            .state::<AutofillService>()
+            .peek_save(&label)
+            .is_none_or(|pending| pending.created.elapsed() >= KEEP);
+        if stale {
+            popup::dismiss(&app, popup::Surface::Prompt, Some(&label));
+        }
+    });
+}
+
 /// A form was submitted. Remembers a question about it, and asks it on this page.
 pub(super) async fn capture(
     app: &AppHandle,
     label: &str,
     token: &str,
+    document: &str,
     kind: Kind,
     values: HashMap<String, String>,
-    claimed_origin: &str,
 ) -> Result<(), String> {
     if app
         .try_state::<crate::private_session::PrivateRole>()
@@ -259,7 +290,6 @@ pub(super) async fn capture(
     if !service.is_unlocked(Instant::now()) {
         return Ok(());
     }
-    let _ = claimed_origin;
     // Always bind saved credentials to the canonical origin of the actual page, never letting a
     // subdomain claim the apex domain.
     let site = page.origin().ascii_serialization();
@@ -277,24 +307,28 @@ pub(super) async fn capture(
     if autofill.is_declined(&pending.declined_key()) {
         return Ok(());
     }
-    send(app, label, token, &pending.message());
+    ask(app, label, token, document, &pending);
     autofill.keep_save(label, pending);
     Ok(())
 }
 
 /// A page announced itself: a question left over from the last submit is asked here, if it is the
-/// same site and recent.
-pub(super) fn ready(app: &AppHandle, label: &str, token: &str) {
+/// same site and recent. Otherwise a question still shown for the page before is closed.
+pub(super) fn ready(app: &AppHandle, label: &str, token: &str, document: &str) {
     let autofill = app.state::<AutofillService>();
     let Some(pending) = autofill.peek_save(label) else {
+        popup::dismiss(app, popup::Surface::Prompt, Some(label));
         return;
     };
     if pending.created.elapsed() > KEEP {
         autofill.take_save(label);
+        popup::dismiss(app, popup::Surface::Prompt, Some(label));
         return;
     }
     if page_of(app, label).is_some_and(|page| related(&pending, &page)) {
-        send(app, label, token, &pending.message());
+        ask(app, label, token, document, &pending);
+    } else {
+        popup::dismiss(app, popup::Surface::Prompt, Some(label));
     }
 }
 

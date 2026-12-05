@@ -14,6 +14,7 @@
 | [Site permissions](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | 🟡 0.1.9 |
+| [Autofill list and save question drawn by the browser](#autofill-list-and-save-question-drawn-by-the-browser) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -62,3 +63,11 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Windows:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Windows 11 build 26300 with WebView2 158.0.4370.45. The Rust and JavaScript suites, Svelte checks, and the `vault-totp` scenario passed. The `autofill` scenario timed out in two runs and passed in a diagnostic run with delayed clicks. [Native regression results](README.md#native-regression-on-windows)
 - **Windows rerun:** On the same date and environment, the `autofill` scenario passed after the test was updated to respect the click protection interval. The isolated `fast` build used the working tree on `51d15cc`. Windows Hello remains a separate check.
 - **Linux:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Ubuntu 22.04 on GitHub Actions. The Rust and JavaScript suites and Svelte checks passed, including the vault and autofill regression tests. Native WebKitGTK scenarios are pending. [CI results](README.md#automated-validation-for-019)
+
+## Autofill list and save question drawn by the browser
+
+The suggestion list and the "save this?" question are Spark's own web views over the page, so a page cannot cover, hide, move or click them; a click counts only after 500 ms in place.
+
+- **How to test:** Rust unit tests (`autofill::popup::`: placement, keys, accepted actions, clicks refused before 500 ms), `node --test tests/autofill-hardening.test.mjs`, and the native `autofill` scenario, which clicks the list and the question in their own web views. By hand: a page that covers the field with a decoy, with `pointer-events: none` over the list, must not get a fill from a click on the decoy.
+- **Windows:** 2026-12-04, 0.2.0 in development, working tree on `cd26d6e`, W-native. The Rust (687) and JavaScript (699) suites passed, and the native `autofill` scenario passed: login, card and contact filled by clicking Spark's list, nothing drawn inside the page, locked vault, Escape, switch off, and the save, already-saved and Not now questions. **Not tested:** the decoy page by hand, Windows Hello from the list, a split view, page zoom and a screen scaled above 100%.
+- **Linux:** not tested. The surfaces are placed with `linux_layout` like the other overlays; run the native `autofill` scenario on WebKitGTK.

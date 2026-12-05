@@ -22,6 +22,7 @@
 
 ## Correções
 
+- **O preenchimento automático ficou mais seguro contra páginas enganosas.** A lista de sugestões e a pergunta "Salvar a senha?" agora são desenhadas pelo Spark por cima da página, e não dentro dela, então um site não consegue mais cobri-las com outra coisa, deixá-las invisíveis nem movê-las para baixo do ponteiro para fazer você preencher um cartão, dados de contato ou uma senha, ou salvar uma. Um clique nelas só vale depois que ficaram visíveis, no mesmo lugar, por meio segundo.
 - No Linux, uma configuração mudada logo antes de fechar o Spark não se perde mais. O Spark agora esconde as janelas e espera um segundo para as páginas terminarem de salvar antes de encerrar.
 - O histórico agora mostra o título real das páginas visitadas. No Linux ele mostrava muitas vezes "Nova guia", porque o título chegava depois que a visita já tinha sido gravada.
 - No Linux, o **Equalizador de áudio** da nova guia agora reage ao som que toca numa guia. Antes, ele ficava vazio.

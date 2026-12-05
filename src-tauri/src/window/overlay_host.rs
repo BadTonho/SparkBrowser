@@ -81,6 +81,14 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
     if let Some((_, dismiss)) = panels.iter().find(|(known, _)| *known == label) {
         dismiss(app);
     }
+    for surface in [
+        crate::autofill::popup::Surface::List,
+        crate::autofill::popup::Surface::Prompt,
+    ] {
+        if surface.label() == label {
+            crate::autofill::popup::dismiss(app, surface, None);
+        }
+    }
 }
 
 /// Closes every overlay hosted by a window that is going away, so none keeps the interface blocked.
@@ -130,6 +138,14 @@ pub fn release_window(app: &AppHandle, window_id: &str) {
     }
     if hosted(super::panel_popover::SETTINGS_LABEL) {
         settings_overlay::dismiss(app);
+    }
+    {
+        use crate::autofill::popup::{self, Surface};
+        for surface in [Surface::List, Surface::Prompt] {
+            if hosted(surface.label()) {
+                popup::dismiss(app, surface, None);
+            }
+        }
     }
     let Some(state) = app.try_state::<crate::state::browser_state::BrowserState>() else {
         return;

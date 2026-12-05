@@ -24,10 +24,13 @@ Salve nomes, e-mails, telefones e endereços. Todos os campos são opcionais, ma
 
 Clique em um campo de login, cartão ou contato e o Spark lista o que combina embaixo dele. Escolha um item com o mouse (ou ↓ e Enter) e o formulário é preenchido.
 
+A lista, e a pergunta se você quer salvar o que digitou, são **desenhadas pelo Spark por cima da página, não dentro dela**. O site não consegue lê-las, desenhar por cima, escondê-las nem clicar nelas por você. Um clique nelas só vale depois que ficaram visíveis, no mesmo lugar, por meio segundo; assim, uma lista que acabou de aparecer ou que se moveu para baixo do ponteiro não pega um clique que era para a página.
+
 - **Logins** aparecem em páginas do site para o qual foram salvos (o endereço salvo ou um subdomínio dele), nunca em endereços parecidos, nunca em outros sites que só compartilham um sufixo público como `github.io` ou `co.uk` (o Spark usa a Public Suffix List), e nunca na versão `http://` simples de um site salvo com `https://`. Clique no campo de usuário ou de senha.
 - **Cartões** aparecem nos campos de número, nome e validade. O código de segurança nunca é preenchido: digite você mesmo. Mês e ano preenchem tanto listas (select) quanto campos `MM/AA` ou `MM/AAAA`.
 - **Dados de contato** aparecem nos campos de nome, e-mail, telefone e endereço.
-- A lista mostra só títulos (um e-mail, `Visa •••• 4242`), nunca uma senha nem um cartão inteiro. Ela fica numa parte fechada da página que o site não consegue ler e só reage a cliques e teclas reais. O que preenche o formulário vem do Spark depois que você escolhe, e o Spark só preenche um item que estava na lista que ele acabou de mostrar naquela página. O script que mostra a lista mantém o segredo e os manipuladores longe do código do próprio site, então um site não consegue escolher um item por você.
+- A lista mostra só títulos (um e-mail, `Visa •••• 4242`), nunca uma senha nem um cartão inteiro, e o site nunca os recebe. O que preenche o formulário vem do Spark depois que você escolhe, e o Spark só preenche um item que estava na lista que ele acabou de mostrar para aquela página. O script dentro da página só conta ao Spark qual campo está com o foco, onde ele está e quais teclas você aperta nele; ele não consegue escolher um item, desbloquear o cofre nem responder à pergunta de salvar. Ele mantém o segredo e os manipuladores longe do código do próprio site.
+- Pelo teclado, ↓ e ↑ percorrem a lista e Enter escolhe o item destacado (também só depois de a lista ficar visível por meio segundo). Esc fecha a lista.
 - Com **Usar o Windows Hello ao mostrar ou copiar senhas** ligado (veja o [gerenciador de senhas](./password-manager.md)), preencher um login ou um cartão pede o Windows Hello toda vez. Dados de contato nunca pedem.
 - **Cofre bloqueado:** a lista avisa. Com o Windows Hello ela oferece **Desbloquear com o Windows Hello**; senão, desbloqueie nas Configurações.
 - Caixas de busca, outros quadros dentro de uma página (como iframes de pagamento) e as páginas do próprio Spark não são preenchidos. Só a página em que você está: se você for para outro site antes de escolher, nada é preenchido.
@@ -35,11 +38,11 @@ Clique em um campo de login, cartão ou contato e o Spark lista o que combina em
 
 ### Salvando o que você digita
 
-Envie um cadastro, um login, um pagamento ou um endereço e o Spark pode perguntar, numa barra no canto superior direito da página: **Salvar a senha de example.com?**, **Atualizar a senha de example.com?**, **Salvar o cartão Visa •••• 4242?** ou **Salvar estes dados de contato?**. Nada é salvo até você clicar em **Salvar** (ou **Atualizar**).
+Envie um cadastro, um login, um pagamento ou um endereço e o Spark pode perguntar, numa barra que ele desenha no canto superior direito da página: **Salvar a senha de example.com?**, **Atualizar a senha de example.com?**, **Salvar o cartão Visa •••• 4242?** ou **Salvar estes dados de contato?**. Nada é salvo até você clicar em **Salvar** (ou **Atualizar**).
 
 - Ele só pergunta com o cofre **desbloqueado**, nunca em janela privada, e não quando o mesmo login ou cartão já está salvo. Uma senha diferente oferece **Atualizar**.
 - Um cartão só é oferecido com número válido (checksum) e validade; o código de segurança nunca é lido. Dados de contato precisam de endereço ou telefone e de ao menos três campos preenchidos.
-- Se o envio levar a outra página do mesmo site, a pergunta é feita lá (por até 90 segundos).
+- Se o envio levar a outra página do mesmo site, a pergunta é feita lá (por até 90 segundos). Ela fecha quando você vai para outro site e depois de 90 segundos.
 - **Agora não** impede essa mesma pergunta para aquele site até o Spark reiniciar.
 
 ### Os interruptores
@@ -60,7 +63,7 @@ node tools/testing/native-smoke.mjs --case autofill
 node --test tests/autofill-roles.test.mjs
 ```
 
-`autofill` preenche um login, um cartão e um contato numa página real e confere os casos acima (outro site, caixa de busca, cofre bloqueado, interruptor desligado) e as perguntas de salvar (salvar, já salvo, Agora não). `autofill-roles` cobre como os campos são reconhecidos.
+`autofill` preenche um login, um cartão e um contato numa página real clicando na lista do próprio Spark, e confere os casos acima (outro site, caixa de busca, cofre bloqueado, Esc, interruptor desligado), que nada é desenhado dentro da página e as perguntas de salvar (salvar, já salvo, Agora não). `autofill-roles` cobre como os campos são reconhecidos e `autofill-hardening` o que o script da página pode e não pode fazer.
 
 ## Armazenamento
 

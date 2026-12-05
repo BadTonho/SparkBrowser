@@ -21,14 +21,39 @@ test('handlers are registered and events are read through captured functions', (
   assert.match(source, /const listen = EventTarget\.prototype\.addEventListener;/);
 });
 
-test('the suggestion list keeps its choices out of Array.prototype', () => {
-  const show = source.slice(source.indexOf('function show('), source.indexOf('function highlight('));
-  assert.doesNotMatch(show, /\.push\(|for \(const .* of /);
-  assert.doesNotMatch(show, /document\.createElement|\.attachShadow\(|\.textContent =/);
+test('the page script draws nothing: the list and the save question are the browser\'s own surfaces', () => {
+  // Anything drawn inside the page can be covered, hidden or moved under the pointer by the page.
+  assert.doesNotMatch(source, /attachShadow|createElement|appendChild|\.append\(/);
+  assert.doesNotMatch(source, /hostIntact|shadowMode|__AUTOFILL_SHADOW__/);
 });
 
-test('host-to-page entry requires the channel token and verifies shadow host integrity', () => {
+test('the page cannot pick, unlock or save: those only come from a click in the browser surface', () => {
+  for (const path of ['choose', 'unlock', 'save', 'dismiss']) {
+    assert.ok(!source.includes(`post('${path}'`), `the page script must not post ${path}`);
+  }
+  const rust = readFileSync('src-tauri/src/autofill/mod.rs', 'utf8');
+  const routes = rust.slice(rust.indexOf('match url.path()'), rust.indexOf('pub(crate) fn report('));
+  for (const path of ['/choose', '/unlock', '/save', '/dismiss']) {
+    assert.ok(!routes.includes(`"${path}"`), `the page bridge must not route ${path}`);
+  }
+});
+
+test('host-to-page entry requires the channel token and only fills or reports the list state', () => {
   assert.match(source, /value\(secret, message\)\s*\{\s*if \(secret !== token \|\| !message\) return;/);
-  assert.match(source, /function hostIntact\(host\)/);
-  assert.match(source, /hostIntact\(host\)/);
+  const entry = source.slice(source.indexOf('value(secret, message)'));
+  const ops = [...entry.matchAll(/message\.op === '([a-z-]+)'/g)].map(match => match[1]);
+  assert.deepEqual(ops, ['fill', 'list']);
+});
+
+test('the browser surface accepts clicks only after it stayed visible in place', () => {
+  const popup = readFileSync('src-tauri/src/autofill/popup/mod.rs', 'utf8');
+  assert.match(popup, /pub const MIN_VISIBLE: Duration = Duration::from_millis\(500\);/);
+  const bridge = readFileSync('src-tauri/src/autofill/popup/bridge.rs', 'utf8');
+  assert.match(bridge, /let clicked = session\.clickable\(now\);/);
+  for (const action of ['choose', 'unlock', 'save', 'not-now']) {
+    const arm = bridge.split('\n').find(line => line.trim().startsWith(`("${action}",`));
+    assert.ok(arm && /\bif clicked\b/.test(arm), `${action} must wait for the surface`);
+  }
+  const page = readFileSync('public/overlays/autofill-popup.js', 'utf8');
+  assert.doesNotMatch(page, /innerHTML/, 'saved titles only enter the surface as text');
 });

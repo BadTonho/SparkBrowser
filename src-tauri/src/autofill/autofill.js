@@ -1,49 +1,37 @@
 (() => {
-  // Autofill for the top frame of a page. It finds login, card and contact fields, asks the browser
-  // for suggestions when one is focused and shows them in a list under the field. What is filled in
-  // comes from the browser after the person picks an item: this script never holds saved data
-  // beforehand. The list lives in a closed shadow root and only reacts to real (trusted) events.
+  // Autofill for the top frame of a page. It finds login, card and contact fields and tells the
+  // browser when one is focused, where it is and which keys are pressed in it. It draws nothing: the
+  // list and the "save this?" question are the browser's own surfaces over the page, where the page
+  // can neither cover them nor click them. What is filled in comes from the browser after the person
+  // picks an item there: this script never holds saved data beforehand.
   //
   // This script shares its JavaScript world with the page, which can replace any global or prototype
-  // method. Everything that touches the channel token, the item ids or the functions that act on
-  // the person's behalf is therefore taken now, before any page script runs, and called through
-  // `apply`: a page that later replaces `URLSearchParams`, `addEventListener`, `Array.prototype.push`
-  // or an event getter gains nothing (it can neither read the token nor call a handler itself).
+  // method. Everything that touches the channel token or decides what the browser is told is
+  // therefore taken now, before any page script runs, and called through `apply`: a page that later
+  // replaces `URLSearchParams`, `addEventListener` or an event getter gains nothing (it can neither
+  // read the token nor call a handler itself).
   if (window.top !== window) return;
   const token = __AUTOFILL_TOKEN__;
   const entry = __AUTOFILL_FN__;
   const roles = __AUTOFILL_ROLES__;
-  const shadowMode = __AUTOFILL_SHADOW__;
 
   const apply = Reflect.apply;
   const describe = Object.getOwnPropertyDescriptor;
   const define = Object.defineProperty;
   const ownKeys = Object.keys;
-  const blank = () => Object.create(null);
   const stringify = JSON.stringify;
   const encode = encodeURIComponent;
   const send = window.__sparkPostContent;
   const getter = (proto, name) => describe(proto, name).get;
-  const setter = (proto, name) => describe(proto, name).set;
   const listen = EventTarget.prototype.addEventListener;
   const eventTarget = getter(Event.prototype, 'target');
   const eventKey = getter(KeyboardEvent.prototype, 'key');
   const preventDefault = Event.prototype.preventDefault;
-  const composedPath = Event.prototype.composedPath;
   const activeElement = getter(Document.prototype, 'activeElement');
-  const rootElement = getter(Document.prototype, 'documentElement');
-  const createElement = Document.prototype.createElement;
-  const attachShadow = Element.prototype.attachShadow;
-  const appendToElement = Element.prototype.append;
-  const appendToFragment = DocumentFragment.prototype.append;
-  const removeElement = Element.prototype.remove;
-  const setAttribute = Element.prototype.setAttribute;
-  const setText = setter(Node.prototype, 'textContent');
   const isConnected = getter(Node.prototype, 'isConnected');
   const rectOf = Element.prototype.getBoundingClientRect;
-  const getAttr = Element.prototype.getAttribute;
-  const computedStyle = window.getComputedStyle;
-  const nowMs = Date.now;
+  const ratioProperty = describe(window, 'devicePixelRatio') || describe(Window.prototype, 'devicePixelRatio');
+  const pixelRatio = ratioProperty && typeof ratioProperty.get === 'function' ? ratioProperty.get : () => 1;
 
   const on = (target, type, handler, options) => apply(listen, target, [type, handler, options]);
   /** Only an event the browser created for a real action of the person. */
@@ -51,55 +39,16 @@
     try { apply(eventTarget, event, []); } catch { return false; }
     return event.isTrusted === true;
   }
-  /** Rejects clicks if the page styled or hid our shadow host (clickjacking / UI redressing). */
-  function hostIntact(host) {
-    if (!host || !apply(isConnected, host, [])) return false;
-    if (apply(getAttr, host, ['style'])) return false;
-    const style = apply(computedStyle, window, [host]);
-    return style.display !== 'none'
-      && style.visibility === 'visible'
-      && style.opacity === '1'
-      && style.transform === 'none'
-      && style.filter === 'none'
-      && style.clipPath === 'none';
-  }
   const targetOf = event => apply(eventTarget, event, []);
   const keyOf = event => apply(eventKey, event, []);
   const cancel = event => apply(preventDefault, event, []);
-  function element(tag, attributes, content) {
-    const node = apply(createElement, document, [tag]);
-    if (attributes) {
-      const names = ownKeys(attributes);
-      for (let i = 0; i < names.length; i++) apply(setAttribute, node, [names[i], attributes[names[i]]]);
-    }
-    if (content !== undefined) apply(setText, node, [content]);
-    return node;
-  }
-  function shadowHost() {
-    const host = element('div');
-    const options = blank(); options.mode = shadowMode;
-    return { host, root: apply(attachShadow, host, [options]) };
-  }
 
   const nonce = new Uint32Array(4); crypto.getRandomValues(nonce);
   const documentId = Array.from(nonce, n => n.toString(16).padStart(8, '0')).join('');
-  const portuguese = /^pt/i.test(navigator.language || '');
-  const text = portuguese ? {
-    locked: 'O cofre do Spark está bloqueado', hello: 'Desbloquear com o Windows Hello',
-    settings: 'Desbloqueie em Configurações › Preenchimento automático e senhas',
-    saveLogin: s => `Salvar a senha de ${s}?`, updateLogin: s => `Atualizar a senha de ${s}?`,
-    saveCard: s => `Salvar o cartão ${s}?`, saveContact: s => `Salvar estes dados de contato (${s})?`,
-    save: 'Salvar', update: 'Atualizar', notNow: 'Agora não',
-  } : {
-    locked: 'The Spark vault is locked', hello: 'Unlock with Windows Hello',
-    settings: 'Unlock it in Settings › Autofill & passwords',
-    saveLogin: s => `Save the password for ${s}?`, updateLogin: s => `Update the password for ${s}?`,
-    saveCard: s => `Save the card ${s}?`, saveContact: s => `Save this contact info (${s})?`,
-    save: 'Save', update: 'Update', notNow: 'Not now',
-  };
   let sequence = 0;
   let current = null;
-  let ui = null;
+  // What the browser said about its list: open, and whether an item is chosen with the arrow keys.
+  let listOpen = false, listActive = false;
 
   /** The query is built by hand: only captured functions and string concatenation touch the token. */
   function post(path, params) {
@@ -152,80 +101,22 @@
     return kind ? { role, kind } : null;
   }
 
+  /** Asks the browser to close its list, if it said one is open. */
   function hide() {
-    if (ui) apply(removeElement, ui.host, []);
-    ui = null;
+    if (!listOpen) return;
+    listOpen = false; listActive = false;
+    post('hide', { kind: current ? current.kind : 'login' });
   }
   const focused = () => current && apply(isConnected, current.el, []) && apply(activeElement, document, []) === current.el;
 
-  const LIST_STYLE = `
-      :host { all: initial; }
-      .list { position: fixed; z-index: 2147483647; box-sizing: border-box; min-width: 220px; max-width: 420px; max-height: 260px; overflow: auto;
-        padding: 4px; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background: #20232a; color: #f2f3f5;
-        box-shadow: 0 8px 28px rgba(0,0,0,.35); font: 13px/1.35 system-ui, sans-serif; }
-      @media (prefers-color-scheme: light) { .list { background: #fff; color: #1d1f23; } }
-      button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
-      button:hover, button.active { background: rgba(128,128,128,.22); }
-      small { display: block; opacity: .7; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      b { font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      p { margin: 0; padding: 7px 10px; opacity: .8; }`;
-
-  function show(payload) {
-    if (!focused()) return;
-    hide();
-    const { host, root } = shadowHost();
-    const list = element('div', { class: 'list', role: 'listbox' });
-    // Not an array: arrays go through Array.prototype, which the page controls.
-    const choices = blank();
-    let count = 0, shown = 0;
-    const openedAt = nowMs();
-    const add = (title, subtitle, action) => {
-      const button = element('button', { type: 'button', role: 'option' });
-      apply(appendToElement, button, [element('b', null, '' + title)]);
-      if (subtitle) apply(appendToElement, button, [element('small', null, '' + subtitle)]);
-      // Real clicks only, on an untampered host: a page cannot clickjack or pick an item for the person.
-      on(button, 'click', event => {
-        if (trusted(event) && hostIntact(host) && nowMs() - openedAt >= 120) {
-          cancel(event);
-          action();
-        }
-      });
-      on(button, 'mousedown', event => cancel(event));
-      apply(appendToElement, list, [button]);
-      const choice = blank(); choice.button = button; choice.action = action;
-      choices[count] = choice; count += 1; shown += 1;
-    };
-    const note = content => { apply(appendToElement, list, [element('p', null, content)]); shown += 1; };
-    if (payload.state === 'locked') {
-      note(text.locked);
-      if (payload.hello) {
-        const kind = current.kind;
-        add(text.hello, '', () => post('unlock', { kind }));
-      } else note(text.settings);
-    } else {
-      const items = payload.items;
-      for (let i = 0; items && i < items.length; i++) {
-        const item = items[i];
-        const kind = current.kind, id = '' + item.id;
-        add(item.title, item.subtitle, () => post('choose', { kind, id }));
-      }
-    }
-    if (!shown) return;
-    const rect = apply(rectOf, current.el, []);
-    apply(setAttribute, list, ['style', `left: ${Math.max(4, Math.min(rect.left, innerWidth - 230))}px; top: ${rect.bottom + 4}px`]);
-    apply(appendToFragment, root, [element('style', null, LIST_STYLE), list]);
-    apply(appendToElement, apply(rootElement, document, []), [host]);
-    ui = blank(); ui.host = host; ui.choices = choices; ui.count = count; ui.active = -1;
-  }
-
-  function highlight(index) {
-    for (let i = 0; i < ui.count; i++) apply(setAttribute, ui.choices[i].button, ['class', i === index ? 'active' : '']);
-  }
-
+  /** Where the field is (CSS pixels) and the page's pixel ratio, so the browser can place its list. */
   function request() {
-    if (!current) return;
+    if (!focused()) return;
     const rect = apply(rectOf, current.el, []);
-    post('request', { kind: current.kind, role: current.role, x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) });
+    post('request', {
+      kind: current.kind, role: current.role,
+      x: rect.left, y: rect.top, w: rect.width, h: rect.height, ratio: apply(pixelRatio, window, []),
+    });
   }
 
   function field(event) {
@@ -236,42 +127,34 @@
     if (!trusted(event)) return;
     const el = field(event);
     const found = el && analyze(el);
-    if (!found) { current = null; hide(); return; }
+    if (!found) { hide(); current = null; return; }
     current = { el, role: found.role, kind: found.kind };
     request();
   }, true);
   on(document, 'click', event => {
     if (!trusted(event)) return;
     const el = field(event);
-    if (!el || ui || !current || current.el !== el) return;
+    if (!el || listOpen || !current || current.el !== el) return;
     request();
   }, true);
   on(document, 'input', event => { if (trusted(event) && current && targetOf(event) === current.el) hide(); }, true);
   on(document, 'keydown', event => {
     if (!trusted(event) || !current || targetOf(event) !== current.el) return;
     const key = keyOf(event);
-    if (key === 'Escape') { hide(); return; }
-    if (key === 'ArrowDown' && !ui) { request(); cancel(event); return; }
-    if (!ui || !ui.count) return;
-    const move = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
-    if (move) {
+    if (key === 'Escape') { if (listOpen) { cancel(event); post('key', { kind: current.kind, key: 'escape' }); } return; }
+    if (key === 'ArrowDown' && !listOpen) { request(); cancel(event); return; }
+    if (!listOpen) return;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
       cancel(event);
-      ui.active = (ui.active + move + ui.count) % ui.count;
-      highlight(ui.active);
-    } else if (key === 'Enter' && ui.active >= 0) {
+      post('key', { kind: current.kind, key: key === 'ArrowDown' ? 'down' : 'up' });
+    } else if (key === 'Enter' && listActive) {
       cancel(event);
-      const action = ui.choices[ui.active].action;
-      hide();
-      action();
+      post('key', { kind: current.kind, key: 'enter' });
     }
   }, true);
-  on(document, 'pointerdown', event => {
-    if (!ui) return;
-    const path = apply(composedPath, event, []);
-    for (let i = 0; i < path.length; i++) if (path[i] === ui.host) return;
-    hide();
-  }, true);
-  on(window, 'blur', hide);
+  // A press anywhere in the page leaves the list; the list itself is not part of the page.
+  on(document, 'pointerdown', event => { if (trusted(event)) hide(); }, true);
+  on(window, 'blur', () => { if (listOpen && current) post('blur', { kind: current.kind }); });
   on(window, 'resize', hide);
   on(window, 'scroll', hide, true);
 
@@ -303,7 +186,6 @@
       if (role === 'cc-exp') value = roles.expiry(values['cc-exp-month'], values['cc-exp-year'], { placeholder: el.placeholder, maxLength: el.maxLength });
       if (typeof value === 'string' && value !== '') setValue(el, value);
     }
-    hide();
   }
 
   // --- Saving what the person typed -------------------------------------------------------------
@@ -345,49 +227,11 @@
     const form = targetOf(event);
     if (!(form instanceof HTMLFormElement)) return;
     const found = capture(form);
-    if (found) post('capture', { kind: found.kind, data: stringify(found.values), origin: location.origin });
+    if (found) post('capture', { kind: found.kind, data: stringify(found.values) });
   }, true);
 
-  let banner = null;
-  function closeBanner() { if (banner) apply(removeElement, banner.host, []); banner = null; }
-  const BAR_STYLE = `
-      :host { all: initial; }
-      .bar { position: fixed; z-index: 2147483647; top: 12px; right: 12px; box-sizing: border-box; max-width: min(420px, calc(100vw - 24px));
-        display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(128,128,128,.35);
-        background: #20232a; color: #f2f3f5; box-shadow: 0 8px 28px rgba(0,0,0,.35); font: 13px/1.4 system-ui, sans-serif; }
-      @media (prefers-color-scheme: light) { .bar { background: #fff; color: #1d1f23; } }
-      .row { display: flex; gap: 8px; justify-content: flex-end; }
-      button { all: unset; padding: 6px 12px; border-radius: 8px; cursor: pointer; background: rgba(128,128,128,.22); }
-      button.primary { background: #3b82f6; color: #fff; }
-      button:focus-visible { outline: 2px solid #93c5fd; }`;
-  /** A bar at the top of the page: "Save the password for example.com?". Real clicks only. */
-  function prompt(message) {
-    closeBanner();
-    const { host, root } = shadowHost();
-    const kind = '' + message.kind, mode = message.mode;
-    const sentence = kind === 'login' ? (mode === 'update' ? text.updateLogin : text.saveLogin)
-      : kind === 'card' ? text.saveCard : text.saveContact;
-    const bar = element('div', { class: 'bar', role: 'alertdialog' });
-    const row = element('div', { class: 'row' });
-    const openedAt = nowMs();
-    const decide = (name, path, primary) => {
-      const button = element('button', primary ? { type: 'button', class: 'primary' } : { type: 'button' }, name);
-      on(button, 'click', event => {
-        if (!trusted(event) || !hostIntact(host) || nowMs() - openedAt < 120) return;
-        cancel(event);
-        closeBanner();
-        post(path, { kind });
-      });
-      return button;
-    };
-    apply(appendToElement, row, [decide(text.notNow, 'dismiss', false), decide(mode === 'update' ? text.update : text.save, 'save', true)]);
-    apply(appendToElement, bar, [element('div', null, sentence('' + message.subject)), row]);
-    apply(appendToFragment, root, [element('style', null, BAR_STYLE), bar]);
-    apply(appendToElement, apply(rootElement, document, []), [host]);
-    banner = blank(); banner.host = host;
-  }
   // A page that follows a submit (the login redirects) tells the browser it is there, so a pending
-  // "save this?" can be shown on it.
+  // "save this?" can be asked over it, or a question left from another site closed.
   const announce = () => post('ready', { kind: 'login' });
   if (document.readyState === 'loading') on(document, 'DOMContentLoaded', announce, { once: true }); else announce();
 
@@ -395,10 +239,8 @@
   define(window, entry, {
     value(secret, message) {
       if (secret !== token || !message) return;
-      if (message.op === 'show') show(message);
-      else if (message.op === 'fill') fill(message.kind, message.values);
-      else if (message.op === 'prompt') prompt(message);
-      else if (message.op === 'close-prompt') closeBanner();
+      if (message.op === 'fill') fill(message.kind, message.values);
+      else if (message.op === 'list') { listOpen = message.open === true; listActive = message.active === true; }
     },
   });
 })();

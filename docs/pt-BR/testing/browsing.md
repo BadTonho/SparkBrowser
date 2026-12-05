@@ -10,7 +10,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Nova guia | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
 | Pop-ups de sites | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Modo escuro forçado | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |
-| Preenchimento automático | 🟡 0.1.9 | 🟡 0.2.0 | `autofill` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
+| Preenchimento automático | 🟡 0.2.0 | ⬜ | `autofill` | alterações locais sobre `cd26d6e` (lista desenhada pelo navegador); no Linux passou pela última vez em `b17ee2c0`, antes dessa mudança |
 | Botões de função da página abaixo da barra de pesquisa na barra lateral vertical | ⬜ | ⬜ | — | — |
 | Desfoque real do fundo e contraste da janela de downloads nos modos Vidro / Vidro Líquido | ⬜ | ⬜ | — | — |
 | Fundo desfocado da página e contraste do painel Ferramentas nos modos Vidro / Vidro Líquido | ⬜ | ⬜ | — | — |

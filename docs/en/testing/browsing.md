@@ -10,7 +10,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | New tab page | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + working tree |
 | Site pop-ups | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Forced dark mode | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |
-| Autofill | 🟡 0.1.9 | 🟡 0.2.0 | `autofill` | `6ff76d5`; Linux: `b17ee2c0` + working tree |
+| Autofill | 🟡 0.2.0 | ⬜ | `autofill` | working tree on `cd26d6e` (list drawn by the browser); Linux last passed on `b17ee2c0` before that change |
 | Page function buttons below the search bar in the vertical sidebar | ⬜ | ⬜ | — | — |
 | Downloads window live backdrop blur and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |
 | Tools panel blurred page backdrop and contrast in Glass / Liquid Glass mode | ⬜ | ⬜ | — | — |

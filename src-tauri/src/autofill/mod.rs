@@ -1,16 +1,19 @@
 //! Autofill in web pages: suggestions and filling for logins, cards and contact details kept in the
 //! vault. The page script (`autofill.js`) finds the fields and asks for suggestions when one is
-//! focused. Here the browser decides what to offer, asks for confirmation when the vault is set to
-//! (Windows Hello each time) and fills the fields after the person picks an item.
+//! focused. Here the browser decides what to offer and shows it in its own surface over the page
+//! (`popup`), asks for confirmation when the vault is set to (Windows Hello each time) and fills the
+//! fields after the person picks an item there.
 //!
 //! Rules this module keeps:
-//! - the page never holds saved data beforehand: only titles of the items to pick from;
+//! - the page never holds saved data beforehand, not even the titles of the items to pick from;
+//! - a pick, an unlock or a save only comes from a click in the browser's surface, never from the page;
 //! - an id sent by a page is checked again here (same document, same site, right kind);
 //! - a login is only offered on a page of the site it was saved for, and never over plain HTTP for a
 //!   site saved with HTTPS;
 //! - secrets are never written to the error log.
 mod matching;
 mod payload;
+pub mod popup;
 mod save;
 
 use crate::database::{executor, preferences_repo};
@@ -33,7 +36,7 @@ pub const PRIVATE_KEY: &str = "autofill_in_private";
 const MAX_SUGGESTIONS: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     Login,
     Card,
     Contact,
@@ -81,6 +84,8 @@ struct Pending {
     document: String,
     page: String,
     kind: Kind,
+    /// Where the focused field is, so the list can be shown under it again after an unlock.
+    field: Option<popup::placement::Field>,
     /// The ids of the items last shown for this request. Only these can be picked: a page that forges
     /// a pick (or shows its own list) cannot reach any other saved item.
     offered: Vec<String>,
@@ -158,6 +163,7 @@ impl AutofillService {
         }
     }
     /// Removes pending autofill offers and unsaved form secrets for a closed or rebuilt WebView.
+    /// The surfaces over the page are closed by `popup::forget_view`.
     pub fn clear_view(&self, label: &str) {
         if let Ok(mut map) = self.pending.lock() {
             map.remove(label);
@@ -213,7 +219,7 @@ fn channel(token: &str) -> String {
 }
 
 /// The page script of one web view, bound to the autofill token of its bridge.
-pub fn initializer(token: &str, inspectable: bool) -> String {
+pub fn initializer(token: &str) -> String {
     include_str!("autofill.js")
         .replace(
             "__AUTOFILL_TOKEN__",
@@ -223,16 +229,10 @@ pub fn initializer(token: &str, inspectable: bool) -> String {
             "__AUTOFILL_FN__",
             &serde_json::to_string(&function_name(token)).expect("name serializable"),
         )
-        // Closed, so the page cannot read the list. Open only in the isolated native-test build,
-        // where WebDriver has to look inside it.
-        .replace(
-            "__AUTOFILL_SHADOW__",
-            if inspectable { "'open'" } else { "'closed'" },
-        )
         .replace("__AUTOFILL_ROLES__", include_str!("roles.js"))
 }
 
-fn send(app: &AppHandle, label: &str, token: &str, message: &serde_json::Value) {
+pub(crate) fn send(app: &AppHandle, label: &str, token: &str, message: &serde_json::Value) {
     let Some(view) = app.get_webview(label) else {
         return;
     };
@@ -260,8 +260,8 @@ pub(crate) fn handle(app: &AppHandle, label: &str, token: &str, url: &Url) {
     let Some(values) = crate::security::bridge::query(
         url,
         &[
-            "token", "document", "sequence", "kind", "role", "x", "y", "w", "h", "id", "data",
-            "origin",
+            "token", "document", "sequence", "kind", "role", "x", "y", "w", "h", "ratio", "key",
+            "data",
         ],
     ) else {
         return;
@@ -296,7 +296,6 @@ pub(crate) fn handle(app: &AppHandle, label: &str, token: &str, url: &Url) {
         token.to_string(),
         document.clone(),
     );
-    let id = values.get("id").cloned();
     match url.path() {
         "/capture" => {
             let Some(data) = values
@@ -305,59 +304,63 @@ pub(crate) fn handle(app: &AppHandle, label: &str, token: &str, url: &Url) {
             else {
                 return;
             };
-            let origin = values.get("origin").cloned().unwrap_or_default();
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = save::capture(&app, &label, &token, kind, data, &origin).await {
+                if let Err(error) = save::capture(&app, &label, &token, &document, kind, data).await
+                {
                     report("could not look at a submitted form", &error);
                 }
             });
         }
-        "/ready" => save::ready(&app, &label, &token),
-        "/dismiss" => save::dismiss(&app, &label),
-        "/save" => {
+        "/ready" => {
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = save::confirm(&app, &label).await {
-                    report("could not save what was submitted", &error);
-                }
+                save::ready(&app, &label, &token, &document);
             });
         }
         "/request" => {
+            let number = |name: &str| values.get(name).and_then(|v| v.parse::<f64>().ok());
+            let field = match (
+                number("x"),
+                number("y"),
+                number("w"),
+                number("h"),
+                number("ratio"),
+            ) {
+                (Some(x), Some(y), Some(w), Some(h), Some(ratio)) => {
+                    popup::placement::Field::new(x, y, w, h, ratio)
+                }
+                _ => None,
+            };
             app.state::<AutofillService>().remember(
                 &label,
                 Pending {
-                    document,
+                    document: document.clone(),
                     page: page.to_string(),
                     kind,
+                    field,
                     offered: Vec::new(),
                 },
             );
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = suggest(&app, &label, &token, kind, &page).await {
+                if let Err(error) = suggest(&app, &label, &token, &document, kind, &page).await {
                     report("could not prepare autofill suggestions", &error);
                 }
             });
         }
-        "/choose" => {
-            let Some(id) = id else { return };
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) = choose(&app, &label, &token, &document, kind, &id).await {
-                    report("could not fill the page", &error);
-                }
-            });
+        "/key" => {
+            if let Some(key) = values.get("key").and_then(|v| popup::Key::parse(v)) {
+                tauri::async_runtime::spawn(async move {
+                    popup::key(&app, &label, &document, key);
+                });
+            }
         }
-        "/unlock" => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) = unlock(&app, &label, &token, &document, kind).await {
-                    report("could not unlock the vault from a page", &error);
-                }
-            });
-        }
+        "/hide" => popup::dismiss(&app, popup::Surface::List, Some(&label)),
+        "/blur" => popup::blurred(&app, &label, &document),
         _ => {}
     }
 }
 
 /// Codes like `vault.hello_cancelled` are expected outcomes, not failures worth an error.
-fn report(what: &str, code: &str) {
+pub(crate) fn report(what: &str, code: &str) {
     let level = if code.starts_with("vault.hello_cancelled") || code == "vault.locked" {
         Level::Info
     } else {
@@ -370,6 +373,7 @@ async fn suggest(
     app: &AppHandle,
     label: &str,
     token: &str,
+    document: &str,
     kind: Kind,
     page: &Url,
 ) -> Result<(), String> {
@@ -381,13 +385,26 @@ async fn suggest(
         })
         .await?
     };
+    let field = app
+        .state::<AutofillService>()
+        .recall(label)
+        .filter(|pending| pending.document == document)
+        .and_then(|pending| pending.field);
     if !status.initialized {
         return Ok(());
     }
     if !status.unlocked {
         let hello = status.has_hello && hello::is_available();
-        send(app, label, token, &payload::locked(hello));
-        return Ok(());
+        return show_list(
+            app,
+            label,
+            token,
+            document,
+            kind,
+            field,
+            popup::Content::Locked { hello },
+            payload::locked(hello),
+        );
     }
     let shown = page.to_string();
     let page = page.clone();
@@ -395,13 +412,57 @@ async fn suggest(
         items_for(conn, &service, kind, &page)
     })
     .await?;
-    app.state::<AutofillService>().offer(
+    let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
+    app.state::<AutofillService>()
+        .offer(label, &shown, kind, ids.clone());
+    if ids.is_empty() {
+        popup::dismiss(app, popup::Surface::List, Some(label));
+        return Ok(());
+    }
+    show_list(
+        app,
         label,
-        &shown,
+        token,
+        document,
         kind,
-        items.iter().map(|item| item.id.clone()).collect(),
+        field,
+        popup::Content::Items(ids),
+        payload::items(kind.as_str(), items),
+    )
+}
+
+/// Shows the list over the page and tells the page script it is open (so arrow keys go to it).
+#[allow(clippy::too_many_arguments)]
+fn show_list(
+    app: &AppHandle,
+    label: &str,
+    token: &str,
+    document: &str,
+    kind: Kind,
+    field: Option<popup::placement::Field>,
+    content: popup::Content,
+    message: serde_json::Value,
+) -> Result<(), String> {
+    if field.is_none() {
+        return Ok(());
+    }
+    popup::show(
+        app,
+        popup::Surface::List,
+        label,
+        token,
+        document,
+        kind,
+        field,
+        content,
+        message,
+    )?;
+    send(
+        app,
+        label,
+        token,
+        &serde_json::json!({ "op": "list", "open": true, "active": false }),
     );
-    send(app, label, token, &payload::items(kind.as_str(), items));
     Ok(())
 }
 
@@ -464,7 +525,7 @@ fn still_current(app: &AppHandle, label: &str, document: &str, kind: Kind) -> Re
     Ok(page)
 }
 
-async fn choose(
+pub(crate) async fn choose(
     app: &AppHandle,
     label: &str,
     token: &str,
@@ -535,7 +596,7 @@ fn values_for(
     }
 }
 
-async fn unlock(
+pub(crate) async fn unlock(
     app: &AppHandle,
     label: &str,
     token: &str,
@@ -561,7 +622,7 @@ async fn unlock(
         return Err("autofill.page_changed".into());
     }
     let page = still_current(app, label, document, kind)?;
-    suggest(app, label, token, kind, &page).await
+    suggest(app, label, token, document, kind, &page).await
 }
 
 #[cfg(test)]
@@ -573,6 +634,7 @@ mod offered_tests {
             document: "doc".into(),
             page: page.into(),
             kind,
+            field: None,
             offered: Vec::new(),
         }
     }

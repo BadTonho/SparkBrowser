@@ -143,7 +143,6 @@ pub(super) fn create_tab_webview(
                 &keyboard_bridge_token,
                 crate::security::bridge::AUTOFILL_CHANNEL,
             ),
-            app.config().identifier == "org.spark.browser.native-tests",
         ))
         .initialization_script(crate::privacy::tracking_parameters::click_script(
             &*app

@@ -370,6 +370,7 @@ pub fn run() {
         .manage(taskbar::TaskbarService::default())
         .manage(BrowserState::default())
         .manage(autofill::AutofillService::default())
+        .manage(autofill::popup::AutofillPopup::default())
         .manage(window::fullscreen::FullscreenState::default())
         .manage(webview_runtime::RuntimeService::default())
         .manage(window::new_tab::NewTabService::default())

@@ -42,6 +42,7 @@ pub(super) fn close_and_clean(app: &AppHandle, label: &str) -> Result<(), String
     if let Some(autofill) = app.try_state::<crate::autofill::AutofillService>() {
         autofill.clear_view(label);
     }
+    crate::autofill::popup::forget_view(app, label);
     state.surfaces().content_profiles().forget(label)?;
     state
         .security()
@@ -215,6 +216,8 @@ pub(crate) fn sync_webviews_after_selection(
             }
         }
     }
+    // The autofill surfaces follow (or leave) the tab that was shown before.
+    crate::autofill::popup::sync_later(app);
     let geometry = super::viewport::sync_changed_content_geometry(app, state, previous);
     if geometry.is_err() && previous.is_some() {
         super::viewport::sync_content_geometry(app, state)?;
