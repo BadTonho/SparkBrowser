@@ -131,7 +131,13 @@ jobs:
       - name: Collect Linux artifacts
         run: |
           mkdir -p linux-artifacts
-          find src-tauri/target/release/bundle/ -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" -o -name "*.tar.gz" -o -name "*.sig" \) ! -name control.tar.gz ! -name data.tar.gz -exec cp {} linux-artifacts/ \;
+          find src-tauri/target/release/bundle/ -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" -o -name "*.tar.gz" -o -name "*.sig" \) ! -name control.tar.gz ! -name data.tar.gz ! -name "*.AppImage" ! -name "*.AppImage.sig" -exec cp {} linux-artifacts/ \;
+          # The AppImage updates itself: it gets the fixed name updater.json points to, with its signature.
+          version="${GITHUB_REF_NAME#v}"
+          appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name "*.AppImage" | head -n 1)
+          test -n "$appimage" && test -f "$appimage.sig"
+          cp "$appimage" "linux-artifacts/SparkBrowser_${version}_amd64.AppImage"
+          cp "$appimage.sig" "linux-artifacts/SparkBrowser_${version}_amd64.AppImage.sig"
           ls -la linux-artifacts/
 
       - name: Upload Linux artifacts
@@ -160,6 +166,9 @@ jobs:
         with:
           name: linux-release
           path: dist-release
+
+      - name: Add the AppImage to the update manifest
+        run: node tools/release/add-appimage.mjs ${{ github.ref_name }} dist-release
 
       - name: List files to be published
         run: ls -la dist-release/

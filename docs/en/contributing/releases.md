@@ -60,7 +60,7 @@ git push origin main --tags
 
 GitHub Actions will build and sign the packages and create the release as a **draft**. Nothing is public until you publish it:
 
-1. Open the draft in **Releases** and check that it has the Windows installer (`.exe`, `.sig`, `updater.json`) and every Linux package (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`).
+1. Open the draft in **Releases** and check that it has the Windows installer (`.exe`, `.sig`, `updater.json`) and every Linux package (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`). The AppImage is published as `SparkBrowser_<version>_amd64.AppImage` with its `.sig`, and `updater.json` lists it under `linux-x86_64-appimage` next to `windows-x86_64`: the publish job adds it with `tools/release/add-appimage.mjs` and fails if the AppImage or its signature is missing.
 2. Review the generated release notes and edit them if needed.
 3. Download and try at least the Windows installer and one Linux package.
 4. Click **Publish release**. Beta tags (`-beta.N`) are already marked **Pre-release**.
@@ -77,7 +77,7 @@ Updater signatures use Minisign Ed25519 keys via Tauri's official updater plugin
 2. Run [validation](validation.md), review status/diffs/ignore rules for sensitive content and commit. Create the matching local tag on that commit, for example `git tag v1.1.0-beta.1`.
 3. Run `npm run release:build -- v1.1.0-beta.1`. Optional notes: `npm run release:build -- v1.1.0-beta.1 --notes path/to/notes.md`. It requires a clean checkout, matching versions and a tag pointing to HEAD. It runs `validate --native` and checks the checkout again before accessing signing material or packaging; failed checks stop the release. Set up the native drivers and cache Rust dependencies first. Missing Tauri NSIS tools are downloaded on the first build.
    The private signing key is read from `~/.spark-signing/updater.key`, or from the old `~/.veloce-signing/updater.key` when that is where it still lives; `SPARK_SIGNING_KEY_PATH` overrides both (see [Upgrading from the Veloce name](../features/rename-migration.md)).
-4. Output is `.cache/release-artifacts/<tag>/`. Upload only `SparkBrowser_<version>_x64-setup.exe`, its `.sig` and `updater.json` to that exact tag's release. Do not upload `build-config.json`, caches, profiles or private signing files. The manifest also embeds the signature.
+4. Output is `.cache/release-artifacts/<tag>/`. Upload only `SparkBrowser_<version>_x64-setup.exe`, its `.sig` and `updater.json` to that exact tag's release. A release made only this way has no AppImage, so the Linux AppImage does not update to it. Do not upload `build-config.json`, caches, profiles or private signing files. The manifest also embeds the signature.
 5. Push the reviewed commit/tag and publish the GitHub release yourself. Mark `*-beta.N` as **Pre-release**; stable releases must not have that flag. Upload all three assets before publishing. A tag alone is not an update.
 
 Artifacts have fixed names without spaces; manifests reference that tag rather than `/latest`. Missing manifests/installers produce distribution errors; manifests explicitly targeting another architecture are skipped. Lookup scans up to 2,000 releases and fails explicitly if exceeded. GitHub rate-limit retry times are respected. The first updater-enabled version requires manual installation; a newer complete signed release is needed for subsequent updates. These tools never push or publish.

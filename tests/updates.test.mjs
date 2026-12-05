@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createUpdateGate } from '../src/lib/services/update-snapshots.js';
 import { createNoteWriter } from '../src/lib/services/note-writer.js';
-import { createManifest, parseTag, synchronizeVersion } from '../tools/release/shared.mjs';
+import { addAppImage, createManifest, parseTag, synchronizeVersion } from '../tools/release/shared.mjs';
 
 test('update replies cannot restore a candidate discarded by a newer channel revision', () => {
   let current;
@@ -52,6 +52,12 @@ test('release tooling synchronizes version files and requires a version-bound ma
     const manifest = createManifest(tag, 'SparkBrowser_1.1.0-beta.10_x64-setup.exe', signature, '<script>plain text</script>');
     assert.equal(manifest.platforms['windows-x86_64'].url, `https://github.com/BadTonho/SparkBrowser/releases/download/${tag}/SparkBrowser_1.1.0-beta.10_x64-setup.exe`);
     assert.throws(() => createManifest('v1.2.0', 'SparkBrowser_1.2.0_x64-setup.exe', signature, ''), /bound/);
+    const both = addAppImage(manifest, tag, 'SparkBrowser_1.1.0-beta.10_amd64.AppImage', signature);
+    assert.equal(both.platforms['linux-x86_64-appimage'].url, `https://github.com/BadTonho/SparkBrowser/releases/download/${tag}/SparkBrowser_1.1.0-beta.10_amd64.AppImage`);
+    assert.equal(both.platforms['windows-x86_64'].url, manifest.platforms['windows-x86_64'].url, 'the Windows entry is kept');
+    assert.throws(() => addAppImage(manifest, tag, 'Spark_1.1.0-beta.10_amd64.AppImage', signature), /does not match/);
+    assert.throws(() => addAppImage(manifest, tag, 'SparkBrowser_1.1.0-beta.10_amd64.AppImage', ' '), /does not match/);
+    assert.throws(() => addAppImage(manifest, 'v1.2.0', 'SparkBrowser_1.2.0_amd64.AppImage', signature), /another release/);
     const capability = JSON.parse(readFileSync('src-tauri/capabilities/default.json', 'utf8'));
     assert.ok(!capability.permissions.some(permission => permission.startsWith('updater:')), 'plugin commands cannot bypass our native release checks');
   } finally {

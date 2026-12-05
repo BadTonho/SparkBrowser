@@ -48,14 +48,27 @@ export function synchronizeVersion(root, tag, write = true) {
   if (write) for (const file of files) writeFileSync(resolve(root, file.path), file.text);
   return version;
 }
-export function createManifest(tag, fileName, signature, notes, date = new Date().toISOString()) {
+/** The update entry of one file of a release: its exact name, and a signature bound to the version. */
+function platformEntry(tag, fileName, expected, signature) {
   const { version } = parseTag(tag);
-  const expected = `SparkBrowser_${version}_x64-setup.exe`;
   if (fileName !== expected || !signature.trim()) throw new Error('Installer name or signature does not match the release.');
   const comment = Buffer.from(signature.trim(), 'base64').toString('utf8');
   const trusted = comment.split(/\r?\n/).find(line => line.startsWith('trusted comment:'));
   if (!trusted?.split(/\s+/).includes(`version:${version}`)) throw new Error('The signature must be bound to the release version; use a current Tauri CLI.');
-  return { version, notes, pub_date: date, platforms: { 'windows-x86_64': {
-    signature: signature.trim(), url: `https://github.com/${repository}/releases/download/${tag}/${fileName}`,
-  } } };
+  return { signature: signature.trim(), url: `https://github.com/${repository}/releases/download/${tag}/${fileName}` };
+}
+export const appImageName = version => `SparkBrowser_${version}_amd64.AppImage`;
+export function createManifest(tag, fileName, signature, notes, date = new Date().toISOString()) {
+  const { version } = parseTag(tag);
+  return { version, notes, pub_date: date, platforms: {
+    'windows-x86_64': platformEntry(tag, fileName, `SparkBrowser_${version}_x64-setup.exe`, signature),
+  } };
+}
+/** Adds the Linux AppImage to the manifest of the same release (`linux-x86_64-appimage`). */
+export function addAppImage(manifest, tag, fileName, signature) {
+  const { version } = parseTag(tag);
+  if (manifest?.version !== version || typeof manifest.platforms !== 'object') throw new Error('The manifest belongs to another release.');
+  return { ...manifest, platforms: { ...manifest.platforms,
+    'linux-x86_64-appimage': platformEntry(tag, fileName, appImageName(version), signature),
+  } };
 }
