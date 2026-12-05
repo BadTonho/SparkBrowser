@@ -74,7 +74,18 @@ On 2026-12-02, the `fast` test build from the working tree on `51d15cc` ran on t
 
 - `npm run validate` passed on local changes over `6c23732` (the Clippy fixes): 711 JavaScript and 689 Rust tests (6 ignored), Svelte checks, rustfmt, Clippy, frontend build and repository security check.
 - On `6c23732`, before those fixes (which only add `cfg` attributes and narrow one visibility), `npm run test:native:build` and `npm run test:native:critical` passed all seven critical scenarios with WebKitWebDriver. The rest of the native suite was not run.
-- **Missing:** the Clippy fixes have not been compiled on Windows.
+- The Clippy fixes were later compiled on Windows (see [Validation on Windows for 0.2.0](#validation-on-windows-for-020)).
+
+## Validation on Windows for 0.2.0
+
+2026-12-05, 0.2.0 in development (the version in the files is still 0.1.9), local changes over `d865aff` (the unused import below), Windows 11 build 26300, WebView2 158.0.4370.61, Node 24.18.0, Cargo 1.100.1.
+
+- On `d865aff` without changes, Clippy failed on an unused `LogicalSize` import in `tab_hover_card/surface.rs`, a file Linux does not compile. The import was removed.
+- `npm run validate -- --native` then passed: 711 JavaScript and 702 Rust tests (10 ignored), Svelte checks, rustfmt, Clippy, frontend build, repository security check, release-profile isolated build and the whole native suite. All 82 scenarios reported success; `media-linux` and `keyboard-linux` apply only to Linux and exercise nothing here.
+- `npm run test:native:youtube` passed (about 30 FPS in both samples, no source transitions).
+- `npm run test:native:auto-skip:youtube` ran, but no skippable advertisement appeared: a real skip was **not** observed.
+- `npm audit` found no vulnerabilities; `cargo audit --no-fetch` finished with four allowed warnings.
+- **Missing:** manual checks, the packaged application and installer, and `test:updater:build`. The marks in the area files were not revised from this run.
 
 ## Pending for a whole platform
 

@@ -74,7 +74,18 @@ Em 2026-12-02, o build de teste `fast` das alterações locais sobre `51d15cc` r
 
 - `npm run validate` passou em alterações locais sobre `6c23732` (as correções do Clippy): 711 testes JavaScript e 689 Rust (6 ignorados), checagens do Svelte, rustfmt, Clippy, build da interface e checagem de segurança do repositório.
 - No `6c23732`, antes dessas correções (que só adicionam atributos `cfg` e restringem uma visibilidade), `npm run test:native:build` e `npm run test:native:critical` passaram nos sete cenários críticos com o WebKitWebDriver. O resto do conjunto nativo não foi executado.
-- **Falta:** as correções do Clippy não foram compiladas no Windows.
+- As correções do Clippy foram compiladas depois no Windows (veja [Validação no Windows para a 0.2.0](#validação-no-windows-para-a-020)).
+
+## Validação no Windows para a 0.2.0
+
+2026-12-05, 0.2.0 em desenvolvimento (a versão nos arquivos ainda é 0.1.9), alterações locais sobre `d865aff` (o import sem uso abaixo), Windows 11 build 26300, WebView2 158.0.4370.61, Node 24.18.0, Cargo 1.100.1.
+
+- No `d865aff` sem alterações, o Clippy falhou por um import `LogicalSize` sem uso em `tab_hover_card/surface.rs`, arquivo que o Linux não compila. O import foi removido.
+- Depois disso, `npm run validate -- --native` passou: 711 testes JavaScript e 702 Rust (10 ignorados), checagens do Svelte, rustfmt, Clippy, build da interface, checagem de segurança do repositório, build isolado no perfil de lançamento e todo o conjunto nativo. Os 82 cenários informaram sucesso; `media-linux` e `keyboard-linux` valem só para o Linux e não exercitam nada aqui.
+- `npm run test:native:youtube` passou (cerca de 30 FPS nas duas amostras, sem trocas de fonte).
+- `npm run test:native:auto-skip:youtube` rodou, mas nenhum anúncio pulável apareceu: um pulo real **não** foi observado.
+- `npm audit` não encontrou vulnerabilidades; `cargo audit --no-fetch` terminou com quatro avisos permitidos.
+- **Falta:** verificações manuais, o aplicativo empacotado e o instalador, e `test:updater:build`. As marcas dos arquivos de área não foram revistas a partir desta execução.
 
 ## Pendências da plataforma inteira
 

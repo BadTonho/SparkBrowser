@@ -10,9 +10,7 @@ use super::{Anchor, Placement};
 use crate::isolate::MainThread as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WindowBuilder,
-};
+use tauri::{AppHandle, LogicalPosition, Manager, PhysicalPosition, WebviewUrl, WindowBuilder};
 
 const LABEL: &str = "tab-hover-card";
 const DOCUMENT: &str = "tab-hover-card.html";
