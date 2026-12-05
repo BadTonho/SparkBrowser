@@ -3,6 +3,12 @@
 //!
 //! The exported file holds every password in plain text: callers must confirm the person first and
 //! warn them. Nothing here logs; errors are stable codes that never contain file contents.
+//!
+//! A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a
+//! formula, so a saved title or address could run one when the file is opened (CSV injection). Such
+//! cells of the title, address, username and note columns are written with a `'` in front, which the
+//! import removes again. Passwords and 2FA secrets are written exactly as they are, because a changed
+//! character would make them wrong: open the file in a text editor, not a spreadsheet.
 use super::model::EntryData;
 use zeroize::Zeroizing;
 
@@ -125,9 +131,9 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
     let (mut entries, mut skipped) = (Vec::new(), 0);
     for row in rows {
         let secret = row.get(password).cloned().unwrap_or_default();
-        let url = cell(&row, columns.url);
-        let username = cell(&row, columns.username);
-        let mut title = cell(&row, columns.title);
+        let url = restored(cell(&row, columns.url));
+        let username = restored(cell(&row, columns.username));
+        let mut title = restored(cell(&row, columns.title));
         if title.is_empty() {
             title = host(&url).unwrap_or_else(|| username.clone());
         }
@@ -137,11 +143,13 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
             username,
             password: secret,
             // Notes keep their line breaks; only the ends are trimmed.
-            notes: columns
-                .notes
-                .and_then(|i| row.get(i))
-                .map(|s| s.trim().to_string())
-                .unwrap_or_default(),
+            notes: restored(
+                columns
+                    .notes
+                    .and_then(|i| row.get(i))
+                    .map(|s| s.trim().to_string())
+                    .unwrap_or_default(),
+            ),
             totp: cell(&row, columns.totp),
         };
         if entry.password.is_empty() || entry.validate().is_err() {
@@ -151,6 +159,26 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
         }
     }
     Ok(Parsed { entries, skipped })
+}
+
+/// Characters a spreadsheet reads as the start of a formula.
+const FORMULA_START: [char; 6] = ['=', '+', '-', '@', '\t', '\r'];
+
+/// A text cell that a spreadsheet would run as a formula gets a `'` in front.
+fn neutralized(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.starts_with(FORMULA_START) {
+        std::borrow::Cow::Owned(format!("'{text}"))
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
+
+/// Removes the `'` an export put in front of a text cell that starts like a formula.
+fn restored(text: String) -> String {
+    match text.strip_prefix('\'') {
+        Some(rest) if rest.starts_with(FORMULA_START) => rest.to_string(),
+        _ => text,
+    }
 }
 
 fn push_cell(out: &mut String, text: &str) {
@@ -172,13 +200,14 @@ fn push_cell(out: &mut String, text: &str) {
 pub fn render(entries: &[EntryData]) -> Zeroizing<Vec<u8>> {
     let mut out = Zeroizing::new(String::from("name,url,username,password,note,totp\r\n"));
     for entry in entries {
+        // Passwords and 2FA secrets stay exact; the other columns cannot start a formula.
         for (index, field) in [
-            entry.title.as_str(),
-            entry.url.as_str(),
-            entry.username.as_str(),
-            entry.password.as_str(),
-            entry.notes.as_str(),
-            entry.totp.as_str(),
+            neutralized(&entry.title),
+            neutralized(&entry.url),
+            neutralized(&entry.username),
+            std::borrow::Cow::Borrowed(entry.password.as_str()),
+            neutralized(&entry.notes),
+            std::borrow::Cow::Borrowed(entry.totp.as_str()),
         ]
         .iter()
         .enumerate()
@@ -264,6 +293,29 @@ mod tests {
             parse(&[0xff, 0xfe, 0x00]).unwrap_err(),
             "vault.import_invalid"
         );
+    }
+
+    #[test]
+    fn text_cells_cannot_start_a_formula_but_passwords_stay_exact() {
+        let mut risky = entry(
+            "=HYPERLINK(\"https://evil.test\")",
+            "+1",
+            "@user",
+            "=secret-pw",
+            "-note",
+        );
+        let tabbed = entry("\tTabbed", "https://a.test", "u", "p", "");
+        let text = String::from_utf8(render(&[risky.clone(), tabbed]).to_vec()).unwrap();
+        let line = text.lines().nth(1).unwrap();
+        assert!(line.starts_with(
+            "\"'=HYPERLINK(\"\"https://evil.test\"\")\",'+1,'@user,=secret-pw,'-note,"
+        ));
+        assert!(text.lines().nth(2).unwrap().starts_with("'\tTabbed,"));
+        // The import takes the marks off again; an ordinary leading quote is kept.
+        let parsed = parse(text.as_bytes()).unwrap();
+        assert_eq!(parsed.entries[0], risky);
+        let quoted = parse(b"name,url,username,password\n'quoted,https://a.test,u,p\n").unwrap();
+        assert_eq!(quoted.entries[0].title, "'quoted");
     }
 
     #[test]

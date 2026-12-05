@@ -19,6 +19,7 @@
 | [Logins pelo host exato](#logins-pelo-host-exato) | 🟡 0.2.0 | ⬜ |
 | [Cofre em backups e na sincronização, força da senha mestra](#cofre-em-backups-e-na-sincronização-força-da-senha-mestra) | 🟡 0.2.0 | ⬜ |
 | [Troca da chave do cofre](#troca-da-chave-do-cofre) | 🟡 0.2.0 | ⬜ |
+| [Exportação de senhas sem fórmulas de planilha](#exportação-de-senhas-sem-fórmulas-de-planilha) | 🟡 0.2.0 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -106,4 +107,12 @@ Arquivos de backup e backups no GitHub só levam o cofre com **Incluir senhas, c
 
 - **Como testar:** testes unitários Rust `vault::ops::tests::replacing_the_key_encrypts_everything_again_and_the_old_secrets_stop_working` e `backup::merge::vault_rotation_tests`; `npm run check`. À mão: troque a chave com senha mestra, com Windows Hello e só com Windows Hello; confira que a chave de recuperação nova aparece, que a senha e a chave de recuperação antigas são recusadas e que entradas, cartões e contatos continuam abrindo; sincronize com um segundo computador e importe um backup mais antigo depois.
 - **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `599e12a`, W-native. A suíte Rust da biblioteca, a suíte JavaScript, as checagens do Svelte e os cenários nativos `backup`, `autofill` e `vault-totp` passaram. **Não testado:** a janela nas Configurações, o Windows Hello e a sincronização entre dois computadores (à mão).
+- **Linux:** não testado.
+
+## Exportação de senhas sem fórmulas de planilha
+
+A exportação CSV escreve um `'` na frente de um título, endereço, nome de usuário ou nota que começa com `=`, `+`, `-`, `@`, tab ou retorno de carro; a importação o tira. Senhas e segredos de 2FA são escritos exatamente.
+
+- **Como testar:** o teste unitário Rust `vault::csv::tests::text_cells_cannot_start_a_formula_but_passwords_stay_exact`. À mão: salve um login com o título `=1+1`, exporte, abra o arquivo numa planilha (o título aparece como texto) e importe de volta (o título volta a ser `=1+1`).
+- **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `ea54a42`, W-native. A suíte Rust da biblioteca passou. **Não testado:** o arquivo aberto numa planilha (à mão).
 - **Linux:** não testado.

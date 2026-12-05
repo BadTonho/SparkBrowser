@@ -35,7 +35,7 @@ Anotado em 2026-12-04, com a 0.2.0 em desenvolvimento, depois de uma revisão de
 
 ### 7. Endurecimentos menores
 
-- [ ] **Exportar CSV:** `push_cell` em `vault/csv.rs` escreve as células como estão. Um título ou URL que começa com `=`, `+`, `-`, `@`, tab ou retorno de carro roda como fórmula quando o arquivo é aberto numa planilha. Prefixar essas células com `'`, menos as colunas de senha e TOTP, que precisam ficar exatas (documentar).
+- [x] **Exportar CSV**: um título, URL, nome de usuário ou nota que começa com `=`, `+`, `-`, `@`, tab ou retorno de carro é escrito com um `'` na frente, e a importação o tira; as colunas de senha e TOTP ficam exatas, como diz a página do [gerenciador de senhas](../features/password-manager.md) ([registro de testes](../testing/privacy.md#exportação-de-senhas-sem-fórmulas-de-planilha)). Testado no Windows com o teste unitário Rust; **à mão** (uma planilha) e **Linux** não testados.
 - [ ] **Bloquear o cofre quando o sistema bloqueia** (bloqueio de sessão do Windows, `org.freedesktop.login1`/protetor de tela no Linux), junto do bloqueio por inatividade.
 - [ ] **Área de transferência no Linux:** `vault/clipboard/platform_linux.rs` coloca texto simples. Adicionar o alvo `x-kde-passwordManagerHint: secret` para gerenciadores de área de transferência não guardarem a senha no histórico (o Windows já a exclui do histórico).
 - [ ] **Windows Hello:** documentar que o desbloqueio pelo Hello embrulha a chave com uma assinatura que é sempre a mesma para o mesmo desafio, então protege contra alguém sem o dispositivo, não contra código rodando como o usuário; recomendar a senha mestra para uso de alto risco.

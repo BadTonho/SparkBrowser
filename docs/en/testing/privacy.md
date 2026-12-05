@@ -19,6 +19,7 @@
 | [Logins by exact host](#logins-by-exact-host) | 🟡 0.2.0 | ⬜ |
 | [Vault in backups and sync, master password strength](#vault-in-backups-and-sync-master-password-strength) | 🟡 0.2.0 | ⬜ |
 | [Replacing the vault key](#replacing-the-vault-key) | 🟡 0.2.0 | ⬜ |
+| [Password export without spreadsheet formulas](#password-export-without-spreadsheet-formulas) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -106,4 +107,12 @@ Backup files and GitHub backups carry the vault only with **Include passwords, c
 
 - **How to test:** Rust unit tests `vault::ops::tests::replacing_the_key_encrypts_everything_again_and_the_old_secrets_stop_working` and `backup::merge::vault_rotation_tests`; `npm run check`. By hand: replace the key with a master password, with Windows Hello and with Windows Hello only; check that the new recovery key is shown, that the old password and recovery key are refused, and that entries, cards and contacts still open; sync to a second computer and import an older backup afterwards.
 - **Windows:** 2026-12-05, 0.2.0 in development, working tree on `599e12a`, W-native. The Rust library suite, the JavaScript suite, Svelte checks and the native `backup`, `autofill` and `vault-totp` scenarios passed. **Not tested:** the dialog in Settings, Windows Hello and sync between two computers (by hand).
+- **Linux:** not tested.
+
+## Password export without spreadsheet formulas
+
+The CSV export writes a `'` in front of a title, address, user name or note that starts with `=`, `+`, `-`, `@`, a tab or a carriage return; the import removes it. Passwords and 2FA secrets are written exactly.
+
+- **How to test:** the Rust unit test `vault::csv::tests::text_cells_cannot_start_a_formula_but_passwords_stay_exact`. By hand: save a login titled `=1+1`, export it, open the file in a spreadsheet (the title shows as text) and import it back (the title is `=1+1` again).
+- **Windows:** 2026-12-05, 0.2.0 in development, working tree on `ea54a42`, W-native. The Rust library suite passed. **Not tested:** the file opened in a spreadsheet (by hand).
 - **Linux:** not tested.
