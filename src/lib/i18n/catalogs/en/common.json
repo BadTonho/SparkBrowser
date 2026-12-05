@@ -6,7 +6,7 @@
   "common.operation_failed": "The operation could not be completed. Try again.",
   "common.storage_failed": "Local preferences could not be saved. This session will use memory.",
   "common.desktop_required": "This feature is available only in the desktop application.",
-  "common.updates_unavailable": "Updates are available in the installed Windows x64 release application.",
+  "common.updates_unavailable": "Spark updates itself in the installed Windows x64 release and in the Linux AppImage. Development and test builds, the portable copies and the .deb and .rpm packages do not.",
   "common.permissions_unavailable": "Site permissions require a compatible Windows WebView2 runtime.",
   "common.notes_page_required": "Notes require an HTTP or HTTPS page.",
   "common.notes_flush_failed": "Some notes could not be saved. Retry saving them before continuing.",

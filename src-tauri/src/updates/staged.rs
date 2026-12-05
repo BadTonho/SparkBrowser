@@ -63,7 +63,7 @@ pub fn clear_for(app: &tauri::AppHandle) {
 }
 
 /// Whether a staged update may still be installed by a running application of `current`.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub fn installable(staged: &Staged, current: &str, channel: &str, auto_update: bool) -> bool {
     let (Ok(staged_version), Ok(current)) = (
         semver::Version::parse(&staged.version),
@@ -78,7 +78,7 @@ pub fn installable(staged: &Staged, current: &str, channel: &str, auto_update: b
 /// installer's restart leaves the clean-exit marker of the previous run untouched. The staged files are
 /// removed first: a failing installer must never be retried at every start. Returns only when nothing
 /// was installed.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn install_pending(
     app: &tauri::AppHandle,
     current: &str,
@@ -125,7 +125,12 @@ pub fn install_pending(
     if let Some(window) = app.get_webview_window("main") {
         crate::error_log::ignored(window.hide());
     }
-    update.install(&installer).map_err(|e| e.to_string())
+    update.install(&installer).map_err(|e| e.to_string())?;
+    // The AppImage was replaced: start the new version (the Windows installer already did).
+    #[cfg(target_os = "linux")]
+    return Err(super::installer::restart_into_update(app));
+    #[cfg(not(target_os = "linux"))]
+    Ok(())
 }
 
 #[cfg(test)]

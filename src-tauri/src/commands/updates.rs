@@ -28,7 +28,7 @@ pub fn set_auto_update(
 }
 /// With automatic updates on, an update that was just found is downloaded and verified without asking.
 fn download_in_background(app: &AppHandle, snapshot: &UpdateState) {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     if snapshot.supported && snapshot.auto_update && snapshot.status == "available" {
         if let Some(update) = &snapshot.update {
             let (app, version) = (app.clone(), update.version.clone());
@@ -37,7 +37,7 @@ fn download_in_background(app: &AppHandle, snapshot: &UpdateState) {
             });
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = (app, snapshot);
 }
 #[tauri::command]
@@ -55,14 +55,14 @@ pub async fn download_update(
     app: AppHandle,
     expected_version: String,
 ) -> Result<UpdateState, String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         crate::updates::download(&app, &expected_version).await
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (app, expected_version);
-        Err("Updates are only supported on Windows x64 releases".into())
+        Err("Updates are only supported on the Windows x64 release and the Linux AppImage".into())
     }
 }
 #[tauri::command]
@@ -71,7 +71,7 @@ pub async fn install_update(
     expected_version: String,
     confirmed_activity: bool,
 ) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         use tauri::Manager;
         let _ = confirmed_activity; // Activity approval belongs to the revisioned shutdown review.
@@ -85,9 +85,9 @@ pub async fn install_update(
             .request(&app, Some(expected_version))?;
         Ok(())
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (app, expected_version, confirmed_activity);
-        Err("Updates are only supported on Windows x64 releases".into())
+        Err("Updates are only supported on the Windows x64 release and the Linux AppImage".into())
     }
 }

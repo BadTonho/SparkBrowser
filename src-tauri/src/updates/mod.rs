@@ -1,23 +1,53 @@
 mod http;
+#[cfg(any(windows, target_os = "linux"))]
+mod installer;
 pub mod model;
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 mod releases;
 mod service;
-#[cfg_attr(not(windows), allow(dead_code))] // the background installer is Windows only
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub(crate) mod staged;
-#[cfg(windows)]
-mod windows;
+#[cfg(any(windows, target_os = "linux"))]
+pub use installer::{download, install};
 pub use service::UpdateService;
-#[cfg(windows)]
-pub use windows::{download, install};
 
-/// Updates only exist for the installed Windows x64 release, and only the Default profile installs them:
-/// two profiles open at once must not run the same installer.
+/// Updates only exist for the installed Windows x64 release and the Linux x64 AppImage, and only the
+/// Default profile installs them: two profiles open at once must not run the same installer.
 pub(crate) fn platform_supported(app: &tauri::AppHandle) -> bool {
-    cfg!(all(windows, target_arch = "x86_64", not(debug_assertions)))
+    cfg!(not(debug_assertions))
+        && self_updating_package(
+            tauri::utils::platform::bundle_type(),
+            std::env::var_os("APPIMAGE").map(std::path::PathBuf::from),
+        )
         && app.config().identifier == "org.spark.browser"
         && !is_portable()
         && crate::profile::is_default_profile(app)
+}
+
+/// Whether this copy of Spark can replace itself. On Windows x64 it is the installed release (the
+/// installer runs). On Linux x64 only an AppImage can: the update replaces the file `$APPIMAGE` names,
+/// so that file must exist. A .deb or .rpm belongs to the system's package manager, and a bare binary
+/// (the portable archive) has no package to replace.
+fn self_updating_package(
+    bundle: Option<tauri::utils::config::BundleType>,
+    appimage: Option<std::path::PathBuf>,
+) -> bool {
+    if !cfg!(target_arch = "x86_64") {
+        return false;
+    }
+    if cfg!(windows) {
+        return true;
+    }
+    cfg!(target_os = "linux") && appimage_updatable(bundle, appimage.as_deref())
+}
+
+/// The Linux part of [`self_updating_package`], apart so it can be tested on any system.
+fn appimage_updatable(
+    bundle: Option<tauri::utils::config::BundleType>,
+    appimage: Option<&std::path::Path>,
+) -> bool {
+    bundle == Some(tauri::utils::config::BundleType::AppImage)
+        && appimage.is_some_and(|path| path.is_file())
 }
 
 /// The portable zip ships a `portable.txt` next to the executable. Updates run the installer, which
@@ -31,9 +61,9 @@ pub(crate) fn is_portable() -> bool {
 
 /// Installs an update that was downloaded in the background, before the previous session is restored.
 /// Returns when there is nothing to install (or it could not be installed); on success the installer
-/// takes over and the process exits.
+/// (Windows) or the new AppImage (Linux) takes over and this process exits.
 pub fn install_staged_at_startup(app: &tauri::AppHandle, conn: &rusqlite::Connection) {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         use tauri::Manager;
         if !platform_supported(app)
@@ -54,12 +84,12 @@ pub fn install_staged_at_startup(app: &tauri::AppHandle, conn: &rusqlite::Connec
             crate::error_log::warn(&format!("Staged update was not installed: {error}"));
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = (app, conn);
 }
 
 pub fn initialize_crypto() {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     crate::error_log::ignored(rustls::crypto::ring::default_provider().install_default());
 }
 
@@ -104,5 +134,35 @@ mod tests {
         assert!(super::validate_restart(&[tab.clone()], false, false).is_err());
         tab.activity.downloading = true;
         assert!(super::validate_restart(&[tab], false, true).is_err());
+    }
+
+    #[test]
+    fn only_an_appimage_whose_file_exists_updates_itself_on_linux() {
+        use tauri::utils::config::BundleType;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Spark.AppImage");
+        std::fs::write(&file, b"\x7fELF").unwrap();
+        assert!(super::appimage_updatable(
+            Some(BundleType::AppImage),
+            Some(&file)
+        ));
+        assert!(
+            !super::appimage_updatable(Some(BundleType::AppImage), None),
+            "no $APPIMAGE: nothing to replace"
+        );
+        assert!(
+            !super::appimage_updatable(Some(BundleType::AppImage), Some(dir.path())),
+            "$APPIMAGE must name a file"
+        );
+        assert!(!super::appimage_updatable(
+            Some(BundleType::AppImage),
+            Some(&dir.path().join("gone.AppImage"))
+        ));
+        for package in [Some(BundleType::Deb), Some(BundleType::Rpm), None] {
+            assert!(
+                !super::appimage_updatable(package, Some(&file)),
+                "a .deb, an .rpm or a bare binary belongs to its package manager or to nobody"
+            );
+        }
     }
 }

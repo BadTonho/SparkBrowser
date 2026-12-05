@@ -6,7 +6,7 @@
   "common.operation_failed": "Não foi possível concluir a operação. Tente novamente.",
   "common.storage_failed": "Não foi possível salvar as preferências locais. Esta sessão usará a memória.",
   "common.desktop_required": "Este recurso está disponível apenas no aplicativo desktop.",
-  "common.updates_unavailable": "Atualizações estão disponíveis na versão de distribuição instalada para Windows x64.",
+  "common.updates_unavailable": "O Spark se atualiza sozinho na versão instalada para Windows x64 e no AppImage do Linux. Builds de desenvolvimento e teste, as cópias portáteis e os pacotes .deb e .rpm não.",
   "common.permissions_unavailable": "Permissões por site exigem um runtime WebView2 compatível no Windows.",
   "common.notes_page_required": "As notas exigem uma página HTTP ou HTTPS.",
   "common.notes_flush_failed": "Não foi possível salvar algumas notas. Tente salvá-las novamente antes de continuar.",

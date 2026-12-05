@@ -528,7 +528,7 @@ pub fn run() {
         })
         .setup(move |app| {
             network::start();
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
             if let Some(main_webview_window) = app.get_webview_window("main") {

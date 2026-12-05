@@ -3,7 +3,27 @@ use semver::Version;
 use serde::Deserialize;
 
 pub const REPOSITORY: &str = "BadTonho/SparkBrowser";
-pub const TARGET: &str = "windows-x86_64";
+
+/// What a release offers this system: its key in `updater.json` and how its installer file ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Installer {
+    pub target: &'static str,
+    pub suffix: &'static str,
+}
+pub const WINDOWS_INSTALLER: Installer = Installer {
+    target: "windows-x86_64",
+    suffix: "-setup.exe",
+};
+#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+pub const LINUX_APPIMAGE: Installer = Installer {
+    target: "linux-x86_64-appimage",
+    suffix: ".AppImage",
+};
+#[cfg(not(target_os = "linux"))]
+pub const INSTALLER: Installer = WINDOWS_INSTALLER;
+#[cfg(target_os = "linux")]
+pub const INSTALLER: Installer = LINUX_APPIMAGE;
+pub const TARGET: &str = INSTALLER.target;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Asset {
@@ -16,7 +36,7 @@ pub struct Release {
     pub draft: bool,
     pub prerelease: bool,
     pub published_at: Option<String>,
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
     pub body: Option<String>,
     pub assets: Vec<Asset>,
 }
@@ -77,6 +97,15 @@ pub fn manifest_url(release: &Release) -> Result<String, String> {
 }
 /// Returns false only for a well-formed manifest explicitly targeting another architecture.
 pub fn validate_manifest(release: &Release, manifest: &serde_json::Value) -> Result<bool, String> {
+    validate_manifest_for(release, manifest, INSTALLER)
+}
+
+/// [`validate_manifest`] for a given system, so both are tested everywhere.
+pub fn validate_manifest_for(
+    release: &Release,
+    manifest: &serde_json::Value,
+    installer: Installer,
+) -> Result<bool, String> {
     let expected = tag_version(&release.tag_name).ok_or("Invalid release tag")?;
     let version = manifest
         .get("version")
@@ -92,7 +121,7 @@ pub fn validate_manifest(release: &Release, manifest: &serde_json::Value) -> Res
     if platforms.is_empty() {
         return Err("Manifest platforms are empty".into());
     }
-    let Some(platform) = platforms.get(TARGET) else {
+    let Some(platform) = platforms.get(installer.target) else {
         return Ok(false);
     };
     let url = platform
@@ -108,7 +137,7 @@ pub fn validate_manifest(release: &Release, manifest: &serde_json::Value) -> Res
         .iter()
         .find(|a| {
             a.browser_download_url == url
-                && a.name.ends_with("-setup.exe")
+                && a.name.ends_with(installer.suffix)
                 && url == asset_url(&release.tag_name, &a.name)
         })
         .ok_or("Installer must belong to the selected GitHub release")?;
@@ -122,7 +151,7 @@ pub fn validate_manifest(release: &Release, manifest: &serde_json::Value) -> Res
     }
     Ok(true)
 }
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub fn info(release: &Release) -> UpdateInfo {
     UpdateInfo {
         version: tag_version(&release.tag_name)
@@ -194,17 +223,73 @@ mod tests {
                 browser_download_url: asset_url(&r.tag_name, name),
             });
         }
-        let mut m = serde_json::json!({"version":"1.1.0","platforms":{TARGET:{"url":r.assets[1].browser_download_url,"signature":"signature"}}});
+        let windows = WINDOWS_INSTALLER;
+        let check = |m: &serde_json::Value| validate_manifest_for(&r, m, windows);
+        let mut m = serde_json::json!({"version":"1.1.0","platforms":{"windows-x86_64":{"url":r.assets[1].browser_download_url,"signature":"signature"}}});
         assert!(manifest_url(&r).is_ok());
-        assert_eq!(validate_manifest(&r, &m), Ok(true));
+        assert_eq!(check(&m), Ok(true));
         m["version"] = "1.2.0".into();
-        assert!(validate_manifest(&r, &m).is_err());
+        assert!(check(&m).is_err());
         m["version"] = "1.1.0".into();
-        m["platforms"][TARGET]["url"] = "https://other.example/file.exe".into();
-        assert!(validate_manifest(&r, &m).is_err());
+        m["platforms"]["windows-x86_64"]["url"] = "https://other.example/file.exe".into();
+        assert!(check(&m).is_err());
         m["platforms"] = serde_json::json!({"linux-x86_64": {}});
-        assert_eq!(validate_manifest(&r, &m), Ok(false));
+        assert_eq!(check(&m), Ok(false));
         m["platforms"] = serde_json::json!({});
-        assert!(validate_manifest(&r, &m).is_err());
+        assert!(check(&m).is_err());
+    }
+
+    #[test]
+    fn an_appimage_update_must_be_an_appimage_of_the_same_release_with_its_signature() {
+        let mut r = release("v1.1.0");
+        for name in [
+            "updater.json",
+            "SparkBrowser_1.1.0_x64-setup.exe",
+            "SparkBrowser_1.1.0_x64-setup.exe.sig",
+            "SparkBrowser_1.1.0_amd64.AppImage",
+            "SparkBrowser_1.1.0_amd64.AppImage.sig",
+        ] {
+            r.assets.push(Asset {
+                name: name.into(),
+                browser_download_url: asset_url(&r.tag_name, name),
+            });
+        }
+        let linux = LINUX_APPIMAGE;
+        let setup = r.assets[1].browser_download_url.clone();
+        let manifest = |url: &str| {
+            serde_json::json!({"version":"1.1.0","platforms":{
+                "windows-x86_64":{"url":setup,"signature":"s"},
+                "linux-x86_64-appimage":{"url":url,"signature":"s"}}})
+        };
+        let appimage = r.assets[3].browser_download_url.clone();
+        assert_eq!(
+            validate_manifest_for(&r, &manifest(&appimage), linux),
+            Ok(true)
+        );
+        assert!(
+            validate_manifest_for(&r, &manifest(&setup), linux).is_err(),
+            "the Windows installer is never run as an AppImage"
+        );
+        assert!(
+            validate_manifest_for(
+                &r,
+                &manifest(&asset_url("v1.0.0", "SparkBrowser_1.1.0_amd64.AppImage")),
+                linux
+            )
+            .is_err(),
+            "the file must belong to the selected release"
+        );
+        r.assets.retain(|a| !a.name.ends_with(".AppImage.sig"));
+        assert!(
+            validate_manifest_for(&r, &manifest(&appimage), linux).is_err(),
+            "the signature file must be published"
+        );
+        let windows_only = serde_json::json!({"version":"1.1.0","platforms":{
+            "windows-x86_64":{"url":setup,"signature":"s"}}});
+        assert_eq!(
+            validate_manifest_for(&r, &windows_only, linux),
+            Ok(false),
+            "a release without an AppImage is skipped, not an error"
+        );
     }
 }

@@ -10,9 +10,9 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct Inner {
     pub snapshot: UpdateState,
     pub generation: u64,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub candidate: Option<tauri_plugin_updater::Update>,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub bytes: Option<std::sync::Arc<Vec<u8>>>,
 }
 impl Inner {
@@ -23,7 +23,7 @@ impl Inner {
         self.snapshot.received = 0;
         self.snapshot.total = None;
         self.snapshot.error = None;
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             self.candidate = None;
             self.bytes = None;
@@ -60,7 +60,7 @@ impl UpdateService {
                     message: if supported {
                         String::new()
                     } else {
-                        "Updates require the installed Windows x64 release. Development, preview and test builds do not update.".into()
+                        "Updates require the installed Windows x64 release or the Linux AppImage. Development, preview and test builds, portable copies and .deb or .rpm packages do not update themselves.".into()
                     },
                     current_version: version,
                     channel,
@@ -75,9 +75,9 @@ impl UpdateService {
                     retry_after: None,
                 },
                 generation: 0,
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "linux"))]
                 candidate: None,
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "linux"))]
                 bytes: None,
             }),
             operation: tokio::sync::Mutex::new(()),
@@ -201,12 +201,12 @@ impl UpdateService {
             )
         };
         self.publish(app)?;
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         let result = tokio::select! {
-            result = super::windows::find(app, &version, channel) => result,
+            result = super::installer::find(app, &version, channel) => result,
             _ = changed => return self.snapshot(),
         };
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         let result: Result<Option<()>, super::http::CheckError> = {
             let _ = (version, channel);
             Err(super::http::CheckError::plain(
@@ -229,7 +229,7 @@ impl UpdateService {
                 updates_repo::record_check(db.as_ref().ok_or("Database is not ready")?, timestamp);
             inner.snapshot.last_checked = Some(timestamp);
             match result {
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "linux"))]
                 Ok(Some((candidate, info))) => {
                     inner.candidate = Some(candidate);
                     inner.snapshot.update = Some(info);
@@ -245,7 +245,7 @@ impl UpdateService {
                     inner.snapshot.error = Some(error.message);
                     inner.snapshot.retry_after = error.retry_after;
                 }
-                #[cfg(not(windows))]
+                #[cfg(not(any(windows, target_os = "linux")))]
                 Ok(Some(())) => unreachable!(),
             }
             if let Err(error) = saved {
@@ -280,16 +280,16 @@ mod tests {
                 retry_after: None,
             },
             generation: 1,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             candidate: None,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             bytes: Some(std::sync::Arc::new(vec![1, 2])),
         };
         let old_generation = inner.generation;
         inner.invalidate();
         assert_ne!(old_generation, inner.generation);
         assert_eq!(inner.snapshot.received, 0);
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         assert!(inner.bytes.is_none());
     }
 }

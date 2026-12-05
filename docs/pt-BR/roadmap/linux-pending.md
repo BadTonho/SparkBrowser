@@ -39,6 +39,7 @@ Anotado em 04/12/2026, com a 0.2.0 em desenvolvimento, na branch `fix/linux` (co
 - [ ] Histórico: títulos das páginas depois de uma visita.
 - [ ] Barra de endereço: a lista de sugestões não repete a animação enquanto se digita (`address-suggestions-motion`).
 - [ ] X11 e outros ambientes além do GNOME no Wayland.
+- [ ] Atualizações automáticas do AppImage, **ainda não compiladas no Linux**: uma atualização real entre duas releases beta, o reinício no AppImage novo, um AppImage numa pasta só de leitura e o reinício do motor a partir de um AppImage. Veja [atualizações](../features/updates.md#linux-o-appimage).
 - [ ] Cofre de senhas, escrito no Windows e **ainda não compilado no Linux**: cópias marcadas com `x-kde-passwordManagerHint` (o Klipper as pula, colar continua funcionando) e o cofre bloqueando quando a tela bloqueia (`LockedHint` do `loginctl`, `org.freedesktop.ScreenSaver`) no GNOME e no KDE Plasma. Veja [senhas e autofill](password-autofill-security.md).
 - [ ] No Windows: cartão de prévia (posição e sombra), nomes de download e títulos no histórico, já que o código compartilhado mudou.
 

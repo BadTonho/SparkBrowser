@@ -181,9 +181,9 @@ impl ShutdownService {
                 }
                 let version = self.snapshot()?.update_version;
                 if let Some(version) = version {
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "linux"))]
                     let result = crate::updates::install(app.clone(), version, true).await;
-                    #[cfg(not(windows))]
+                    #[cfg(not(any(windows, target_os = "linux")))]
                     let result: Result<(), String> = {
                         let _ = version;
                         Err("shutdown.update_unavailable".into())

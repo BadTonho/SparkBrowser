@@ -1,6 +1,6 @@
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 use super::releases::{Release, REPOSITORY};
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -22,14 +22,14 @@ pub fn now() -> i64 {
         .unwrap_or_default()
         .as_secs() as i64
 }
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 pub struct GitHub {
     client: reqwest::Client,
     releases_url: String,
 }
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 impl GitHub {
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
     pub fn new(version: &str) -> Result<Self, CheckError> {
         Ok(Self {
             client: reqwest::Client::builder()

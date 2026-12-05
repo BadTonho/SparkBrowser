@@ -1,11 +1,15 @@
 //! Restart only the current executable, after the protected shutdown checkpoint.
 //! The child waits for the previous process so the existing profile lock remains exclusive.
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 const PARENT: &str = "--spark-runtime-restart-parent";
 
-pub(super) fn launch(app: &AppHandle) -> Result<(), String> {
-    let executable = std::env::current_exe().map_err(|_| "runtime.restart_failed")?;
+/// Starts Spark again, told to wait until this process has ended. The executable is the one the person
+/// started: inside an AppImage that is the AppImage file (`$APPIMAGE`), not the binary in its temporary
+/// mount, which disappears with this process (and, after an update, is still the old version).
+fn spawn_successor(app: &AppHandle) -> Result<(), String> {
+    let executable =
+        tauri::process::current_binary(&app.env()).map_err(|_| "runtime.restart_failed")?;
     let mut args = Vec::new();
     let mut original = std::env::args_os().skip(1);
     while let Some(arg) = original.next() {
@@ -20,9 +24,23 @@ pub(super) fn launch(app: &AppHandle) -> Result<(), String> {
         .arg(PARENT)
         .arg(std::process::id().to_string())
         .spawn()
-        .map_err(|_| "runtime.restart_failed")?;
+        .map(|_| ())
+        .map_err(|_| "runtime.restart_failed".to_string())
+}
+
+pub(super) fn launch(app: &AppHandle) -> Result<(), String> {
+    spawn_successor(app)?;
     app.exit(0);
     Ok(())
+}
+
+/// Opens the updated Spark and ends this process at once. For an update that replaced the AppImage:
+/// the caller has already saved everything and run the exit clean-up, so the usual exit path (which
+/// would save again into a profile the new process is about to open) is skipped.
+#[cfg(target_os = "linux")]
+pub fn relaunch_after_update(app: &AppHandle) -> Result<std::convert::Infallible, String> {
+    spawn_successor(app)?;
+    std::process::exit(0)
 }
 
 pub fn wait_for_parent() -> Result<(), String> {
@@ -61,7 +79,20 @@ pub fn wait_for_parent() -> Result<(), String> {
             }
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        // The previous process still holds the profile and answers "open a window" requests until
+        // it has ended: start only after it is gone.
+        let alive = std::path::PathBuf::from(format!("/proc/{pid}"));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while alive.exists() {
+            if std::time::Instant::now() >= deadline {
+                return Err("runtime.restart_failed".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = pid;
     Ok(())
 }

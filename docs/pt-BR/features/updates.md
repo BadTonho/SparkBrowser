@@ -1,6 +1,6 @@
 # Canais de versão e atualizações
 
-Abra **Settings → About & Updates** para consultar a versão em execução, escolher **Stable** ou **Beta**, verificar atualizações e ler as notas. Instalações de release Windows x64 consultam uma vez ao abrir. Falhas na inicialização aparecem nesse painel sem interromper a navegação. Builds nativos de desenvolvimento e teste isolados e outras plataformas podem salvar a preferência de canal, mas não podem verificar nem instalar atualizações. A prévia no navegador não pode salvar a preferência.
+Abra **Settings → About & Updates** para consultar a versão em execução, escolher **Stable** ou **Beta**, verificar atualizações e ler as notas. A versão instalada para Windows x64 e o AppImage do Linux x64 consultam uma vez ao abrir. Falhas na inicialização aparecem nesse painel sem interromper a navegação. Builds nativos de desenvolvimento e teste isolados, as cópias portáteis (o zip do Windows e o arquivo compactado do Linux), o Spark instalado por um pacote `.deb` ou `.rpm` e outras plataformas podem salvar a preferência de canal, mas não podem verificar nem instalar atualizações. A prévia no navegador não pode salvar a preferência.
 
 Abra **Configurações → Changelog** para ler as notas de versão de cada versão, da mais recente para a mais antiga, no idioma da interface (inglês se a versão não tiver tradução). A versão mais recente começa expandida e a versão em uso é destacada. As notas vêm dentro do app, a partir da pasta `changelog/` na raiz, então funcionam offline, não fazem nenhuma requisição de rede e são exibidas como texto simples. Cada arquivo é um pedaço pequeno e separado da interface, lido só quando a seção abre e só no idioma da interface, então a janela de configurações não cresce a cada versão. A categoria também aparece ao pesquisar nas configurações por "changelog", "notas de versão" ou "novidades".
 
@@ -20,4 +20,12 @@ Uma atualização disponível exibe um aviso que pode ser adiado. **Download upd
 
 O Rust consulta releases públicas de `BadTonho/SparkBrowser`, valida a tag, o manifesto e a URL do instalador e usa o atualizador oficial do Tauri. Os pacotes precisam de assinatura válida vinculada à versão anunciada. Com as atualizações automáticas desativadas, os bytes do instalador ficam em memória até instalar, mudar de canal ou sair; reiniciar exige baixar novamente. Com elas ativadas, o instalador verificado também é mantido em disco, como descrito acima. Somente a WebView local `main` pode executar comandos de atualização do aplicativo e receber seus eventos. Não são concedidas permissões IPC diretas do plugin updater.
 
-Consulte [releases assinadas localmente](../contributing/releases.md). Versões sem esse atualizador precisam de uma instalação manual inicial.
+## Linux: o AppImage
+
+No Linux só o **AppImage** se atualiza sozinho, com o mesmo fluxo do Windows: consulta ao abrir, download e verificação em segundo plano, **Reiniciar para atualizar** ou instalação na próxima abertura. O Spark sabe que roda como AppImage pelo próprio tipo de pacote e pela variável `APPIMAGE` que o AppImage define, que indica o arquivo a substituir. A atualização precisa ser um `.AppImage` da mesma release do GitHub, listado como `linux-x86_64-appimage` no `updater.json`, com o `.sig` publicado e uma assinatura ligada à versão.
+
+Instalar grava o AppImage novo por cima do arquivo antigo (o antigo fica guardado até o novo ser gravado e volta se a gravação falhar). Por isso o arquivo precisa estar numa pasta em que você possa escrever, como `~/Applications`; um AppImage numa pasta do sistema não consegue se atualizar e avisa. Substituir o arquivo não fecha nem reabre o Spark, como o instalador do Windows faz, então o Spark faz isso: roda a mesma limpeza de saída, abre o arquivo AppImage de novo e encerra. O processo novo espera o antigo terminar antes de abrir o perfil.
+
+Um `.deb` ou `.rpm` pertence ao gerenciador de pacotes do sistema, então o Spark não o substitui: atualize por esse gerenciador ou baixe o pacote novo na página de releases. O arquivo portátil também não se atualiza sozinho.
+
+Consulte [releases assinadas localmente](../contributing/releases.md). Versões sem esse atualizador precisam de uma instalação manual inicial; no Linux, isso vale para todas as versões antes da 0.2.0.

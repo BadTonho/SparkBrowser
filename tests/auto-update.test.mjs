@@ -44,7 +44,7 @@ test('the backend downloads in the background, keeps the verified installer for 
   assert.match(read('src-tauri/src/commands/manifest.rs'), /"set_auto_update"/);
   assert.match(read('src-tauri/src/lib.rs'), /\bset_auto_update,/);
   assert.match(read('src-tauri/capabilities/default.json'), /"allow-set-auto-update"/);
-  const download = read('src-tauri/src/updates/windows.rs');
+  const download = read('src-tauri/src/updates/installer.rs');
   assert.ok(download.indexOf('super::staged::write') > download.indexOf('candidate.download('), 'staged only after a verified download');
   assert.match(download, /if inner\.snapshot\.auto_update \{\s*to_stage = Some/, 'only with automatic updates on');
   assert.ok(download.indexOf('super::staged::clear_for(&app)') < download.indexOf('.install(bytes.as_slice())'), 'the restart button does not leave a second copy');

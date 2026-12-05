@@ -10,6 +10,38 @@ use std::{
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+/// Persistence was frozen and drained and the session committed before `install()`. The Windows
+/// installer exits the process directly, and on Linux Spark ends itself right after replacing the
+/// AppImage, so neither fires `RunEvent::Exit`: this mirrors its clean-up.
+fn before_exit(app: &AppHandle) {
+    // Absent when a staged update installs at start, before downloads exist.
+    if let Some(downloads) = app.try_state::<crate::downloads::manager::DownloadManager>() {
+        downloads.shutdown();
+    }
+    crate::vault::clipboard::clear_on_exit(app);
+    crate::error_log::clean_exit();
+    app.cleanup_before_exit();
+}
+
+/// Linux: replacing the AppImage neither ends Spark nor starts the new version (the Windows installer
+/// does both), so Spark does it. Returns only if the new version could not be started.
+#[cfg(target_os = "linux")]
+pub(super) fn restart_into_update(app: &AppHandle) -> String {
+    before_exit(app);
+    match crate::webview_runtime::restart::relaunch_after_update(app) {
+        Ok(never) => match never {},
+        Err(error) => {
+            crate::error_log::report(
+                crate::error_log::Level::Error,
+                "updates",
+                "the AppImage was updated but the new version could not be started; open Spark again",
+                &error,
+            );
+            "The update was installed, but Spark could not restart. Open it again.".into()
+        }
+    }
+}
+
 pub async fn find(
     app: &AppHandle,
     version: &str,
@@ -30,16 +62,7 @@ pub async fn find(
             .endpoints(vec![url.parse().map_err(CheckError::plain)?])
             .map_err(CheckError::plain)?
             .target(releases::TARGET)
-            .on_before_exit(move || {
-                // Persistence was frozen/drained and the session committed before install().
-                // The updater exits directly without firing `RunEvent::Exit`, so mirror its cleanup.
-                app_for_exit
-                    .state::<crate::downloads::manager::DownloadManager>()
-                    .shutdown();
-                crate::vault::clipboard::clear_on_exit(&app_for_exit);
-                crate::error_log::clean_exit();
-                app_for_exit.cleanup_before_exit();
-            })
+            .on_before_exit(move || before_exit(&app_for_exit))
             .build()
             .map_err(CheckError::plain)?;
         let mut update = updater
@@ -197,6 +220,9 @@ pub async fn install(
         let result = candidate
             .install(bytes.as_slice())
             .map_err(|e| format!("Could not start the update installer: {e}"));
+        // The AppImage was replaced: start the new version (the Windows installer already did).
+        #[cfg(target_os = "linux")]
+        let result = result.and_then(|()| Err(restart_into_update(&app)));
         if let Err(error) = &result {
             let mut inner = service.inner.lock().map_err(|e| e.to_string())?;
             inner.snapshot.status = "ready".into();

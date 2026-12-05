@@ -2,6 +2,7 @@
 
 ## New features
 
+- **The Linux AppImage now updates itself**, like the Windows installer: it checks when it opens, downloads and verifies the update in the background, and installs it with **Restart to update** or at the next start. Keep the AppImage in a folder you can write to, such as `~/Applications`. Spark installed from a `.deb` or `.rpm` is still updated by your system's package manager.
 - Wallpaper Engine **web wallpapers** now run on the new tab background, with their default settings, pausing while the new tab is hidden and reacting to the Audio equalizer's levels. Video wallpapers in **MOV** and **MKV** play too, and **scenes** show their animated preview when they have one instead of a still picture.
 - **Background music** on the new tab (*Customize new tab → Wallpaper → Audio equalizer*): play an audio file from your computer, a page in a tab (paste a link, which opens in a background tab, or choose an open tab) or the sound of the background video. It plays only while a new tab is showing or keeps playing, as you choose, with its own volume, and the Audio equalizer follows it.
 - New **PC usage** widget on the new tab (*Customize new tab → PC usage*, off by default): the processor and the video card as bars, the memory as a ring, and the disk and the network as small graphs of the last minute, with the free space of the system drive and the video card's memory. It updates every 2 seconds (every 5 at Ultra performance) and only while the tab is visible; nothing leaves the computer.

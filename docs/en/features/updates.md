@@ -1,6 +1,6 @@
 # Release channels and updates
 
-Open **Settings → About & Updates** to see the running version, choose **Stable** or **Beta**, check for updates and read release notes. Windows x64 release installations check once when opened. Startup failures appear in this panel without interrupting browsing. Development and isolated native builds and other platforms can save a channel preference, but cannot check or install updates. Browser preview cannot save the preference.
+Open **Settings → About & Updates** to see the running version, choose **Stable** or **Beta**, check for updates and read release notes. The installed Windows x64 release and the Linux x64 AppImage check once when opened. Startup failures appear in this panel without interrupting browsing. Development and isolated native builds, the portable copies (the Windows zip and the Linux archive), Spark installed from a `.deb` or `.rpm` package and other platforms can save a channel preference, but cannot check or install updates. Browser preview cannot save the preference.
 
 Open **Settings → Changelog** to read the release notes of every version, newest first, in the interface language (English if a version has no translation). The newest version starts expanded and the running version is marked. The notes ship inside the app from the root `changelog/` folder, so they work offline and need no network request, and they are shown as plain text. Each file is a separate small piece of the interface that is read only when the section opens, in the interface language alone, so the settings window does not grow with every release. The category is also found by searching the settings for "changelog", "release notes" or "novidades".
 
@@ -20,4 +20,12 @@ An available update shows a dismissible notice. **Download update** downloads an
 
 Rust reads public releases from `BadTonho/SparkBrowser`, validates the tag, manifest and installer URL, and uses the official Tauri updater. Packages need a valid signature bound to the announced version. With automatic updates off, installer bytes remain in memory until installation, channel change or exit; restarting requires downloading again. With them on, the verified installer is also kept on disk as described above. Only the local `main` WebView can invoke application update commands and receive update-state events. Direct updater-plugin IPC permissions are not granted.
 
-See [local signed releases](../contributing/releases.md). Versions without this updater need one initial manual installation.
+## Linux: the AppImage
+
+On Linux only the **AppImage** updates itself, with the same flow as on Windows: check at start, download and verify in the background, **Restart to update** or install at the next start. Spark knows it runs as an AppImage from its own package type and the `APPIMAGE` variable the AppImage sets, which names the file to replace. The update must be an `.AppImage` of the same GitHub release, listed under `linux-x86_64-appimage` in `updater.json`, with its published `.sig` and a signature bound to the version.
+
+Installing writes the new AppImage over the old file (the old one is kept aside until the new one is written, and put back if writing fails). The file must therefore be in a folder you can write to, such as `~/Applications`; an AppImage in a system folder fails to update and says so. Replacing the file neither closes nor reopens Spark, as the Windows installer does, so Spark does it: it runs the same exit clean-up, starts the AppImage file again and ends. The new process waits until the old one has ended before it opens the profile.
+
+A `.deb` or `.rpm` belongs to the system's package manager, so Spark does not replace it: update it with that manager or download the new package from the releases page. The portable archive does not update itself either.
+
+See [local signed releases](../contributing/releases.md). Versions without this updater need one initial manual installation; on Linux that means every version before 0.2.0.

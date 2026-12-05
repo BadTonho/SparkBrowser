@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn text_cells_cannot_start_a_formula_but_passwords_stay_exact() {
-        let mut risky = entry(
+        let risky = entry(
             "=HYPERLINK(\"https://evil.test\")",
             "+1",
             "@user",
