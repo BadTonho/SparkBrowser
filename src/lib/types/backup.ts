@@ -41,7 +41,7 @@ export interface BackupDocument {
   preferences: BackupPreferences;
 }
 export type BackupKind = "workspaces" | "folders" | "bookmarks" | "sessions" | "notes" | "site_search" | "tabs" | "split_layouts" | "site_protections" | "history" | "extensions" | "vault_entries" | "vault_records";
-export interface BackupConflict { kind: BackupKind; key: string; reason: "existing" | "identical" | "different_vault"; }
+export interface BackupConflict { kind: BackupKind; key: string; reason: "existing" | "identical" | "different_vault" | "older_key" | "older_key_replaced"; }
 /** What a restore touches. Workspaces own their tabs/splits and bookmarks own their folders. */
 export type RestoreGroup = "workspaces" | "bookmarks" | "sessions" | "notes" | "site_search" | "privacy" | "history" | "extensions" | "vault" | "settings" | "shortcuts";
 export type RestoreMode = "merge" | "replace";

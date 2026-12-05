@@ -32,6 +32,12 @@ export const revealVaultEntry = (id: string, currentPassword: string | null) => 
 export const saveVaultEntry = (id: string | null, entry: VaultEntryData) => invoke<VaultSummary>("vault_save_entry", { id, entry });
 export const deleteVaultEntry = (id: string) => invoke<void>("vault_delete_entry", { id });
 export const changeVaultPassword = (current: string, newPassword: string) => invoke<void>("vault_change_master_password", { current, newPassword });
+/**
+ * Replaces the vault key (after a password that may have leaked) and resolves with the new recovery key.
+ * `current` and `newPassword` are null for a vault that opens with Windows Hello only; Windows asks too
+ * when the vault uses Windows Hello.
+ */
+export const rotateVaultKey = (current: string | null, newPassword: string | null) => invoke<string>("vault_rotate_key", { current, newPassword });
 export const setVaultAutoLock = (minutes: number) => invoke<void>("vault_set_auto_lock", { minutes });
 /** The backend copies the password itself and clears the clipboard again after 30 seconds. */
 export const copyVaultPassword = (id: string) => invoke<void>("vault_copy_password", { id });

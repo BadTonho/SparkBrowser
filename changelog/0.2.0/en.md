@@ -15,6 +15,7 @@
 
 ## Improvements
 
+- **Replace the vault key** (*Settings → Passwords → Vault options*) if your master password or recovery key may have leaked: every saved login, card and contact is encrypted again with a new key, with a new master password and a new recovery key, and the old ones stop opening it. Sync brings the new key to your other computers and never lets an older copy come back.
 - **A new master password needs at least 12 characters**, and a meter under the field shows how hard it is to guess while you type. A vault made with a shorter password still opens; Settings says the password is weak and suggests changing it.
 - A cancelled download now shows a **red X** in Downloads, instead of a gray X that looked like the cancel button.
 - The scroll bars of *Customize new tab* are now slim and rounded, without arrow buttons, and follow the light and dark themes.

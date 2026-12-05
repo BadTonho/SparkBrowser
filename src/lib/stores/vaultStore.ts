@@ -4,7 +4,7 @@ import { isTauriRuntime } from "../services/bridge/runtime";
 import {
   changeVaultPassword, scanVaultQr, copyVaultPassword, copyVaultText, createVault, deleteVaultEntry, devRemoveVault, devSeedVault, disableVaultHello, disableVaultPassword,
   enableVaultHello, enableVaultPassword, exportVaultCsv, getVaultStatus, importVaultCsv, listVaultEntries, lockVault, resetVault,
-  revealVaultEntry, saveVaultEntry, saveVaultRecoveryFile, setVaultAutoLock, setVaultRequireHello, unlockVault, unlockVaultWithHello, unlockVaultWithRecovery,
+  revealVaultEntry, rotateVaultKey, saveVaultEntry, saveVaultRecoveryFile, setVaultAutoLock, setVaultRequireHello, unlockVault, unlockVaultWithHello, unlockVaultWithRecovery,
 } from "../services/bridge/vault";
 import { vaultError } from "../services/vault/errors.js";
 import { logIgnored } from "../services/ignored-error";
@@ -19,7 +19,7 @@ export const vaultBusy = writable(false);
 export const vaultFailure = writable<{ key: MessageKey; values: Record<string, unknown> } | null>(null);
 /** The recovery key of a vault just created: shown once, then dropped. */
 export const vaultRecoveryKey = writable<string | null>(null);
-export type VaultNotice = "password_changed" | "hello_on" | "hello_off" | "password_on" | "password_off";
+export type VaultNotice = "password_changed" | "key_replaced" | "hello_on" | "hello_off" | "password_on" | "password_off";
 export const vaultNotice = writable<VaultNotice | null>(null);
 /** The outcome of an import or export, or of changing a setting: a message with its values. */
 export const vaultInfo = writable<{ key: MessageKey; values: Record<string, unknown> } | null>(null);
@@ -192,6 +192,20 @@ export async function changeMasterPassword(current: string, next: string): Promi
   if (done) vaultNotice.set("password_changed");
   else await syncLockState();
   return done === true;
+}
+
+/** Replaces the vault key; the new recovery key is shown once, like when the vault was created. */
+export async function replaceVaultKey(current: string | null, next: string | null): Promise<boolean> {
+  vaultNotice.set(null);
+  const recovery = await run(() => rotateVaultKey(current, next));
+  if (recovery === undefined) {
+    await syncLockState();
+    return false;
+  }
+  vaultNotice.set("key_replaced");
+  vaultRecoveryKey.set(recovery);
+  await refreshVaultStatus();
+  return true;
 }
 
 /** Runs a change to the unlock methods, then shows what it did (or why it could not). */

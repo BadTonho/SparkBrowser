@@ -3,7 +3,7 @@
   import { t } from "../../../i18n";
   import { VAULT_AUTO_LOCK_MINUTES } from "../../../types/vault";
   import {
-    changeMasterPassword, chooseAutoLock, eraseVault, exportPasswords, importPasswords, lockNow, turnHelloOff, turnHelloOn,
+    changeMasterPassword, chooseAutoLock, eraseVault, exportPasswords, importPasswords, lockNow, replaceVaultKey, turnHelloOff, turnHelloOn,
     turnPasswordOff, turnPasswordOn, turnRequireHello, vaultBusy, vaultFailure, vaultInfo, vaultNotice, vaultStatus,
   } from "../../../stores/vaultStore";
   import VaultDialog from "./VaultDialog.svelte";
@@ -11,7 +11,7 @@
   import { MIN_MASTER_PASSWORD_CHARS } from "../../../services/vault/password-strength";
 
   /** The dialog that is open, if any. Only one at a time. */
-  let panel = $state<"password_on" | "password_off" | "change" | "export" | "delete" | null>(null);
+  let panel = $state<"password_on" | "password_off" | "change" | "rotate" | "export" | "delete" | null>(null);
   let formSecret = $state("");
   let current = $state("");
   let next = $state("");
@@ -77,6 +77,21 @@
     next = "";
     confirmNext = "";
     if (await changeMasterPassword(old, fresh)) closePanel();
+  }
+
+  /** A vault with a master password gets a new one with the new key; one with Windows Hello only just confirms. */
+  async function submitRotate(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (hasPassword && next !== confirmNext) {
+      mismatch = true;
+      return;
+    }
+    mismatch = false;
+    const [old, fresh] = hasPassword ? [current, next] : [null, null];
+    current = "";
+    next = "";
+    confirmNext = "";
+    if (await replaceVaultKey(old, fresh)) closePanel();
   }
 
   /** Windows Hello confirms the export when the vault has it; otherwise the master password does. */
@@ -166,6 +181,14 @@
 
   <div class="vault-setting">
     <span class="vault-setting-text">
+      <span class="vault-setting-title">{$t("passwords.rotate_title")}</span>
+      <span class="vault-setting-desc">{$t("passwords.rotate_description")}</span>
+    </span>
+    <button class="pill-action" type="button" onclick={() => open("rotate")} disabled={$vaultBusy} data-testid="vault-rotate-open">{$t("passwords.rotate_open")}</button>
+  </div>
+
+  <div class="vault-setting">
+    <span class="vault-setting-text">
       <span class="vault-setting-title">{$t("passwords.import_title")}</span>
       <span class="vault-setting-desc">{$t("passwords.import_description")}</span>
     </span>
@@ -196,6 +219,7 @@
 {#if $vaultNotice === "password_on"}<p class="vault-ok" role="status">{$t("passwords.notice_password_on")}</p>{/if}
 {#if $vaultNotice === "password_off"}<p class="vault-ok" role="status">{$t("passwords.notice_password_off")}</p>{/if}
 {#if $vaultNotice === "password_changed"}<p class="vault-ok" role="status">{$t("passwords.password_changed")}</p>{/if}
+{#if $vaultNotice === "key_replaced"}<p class="vault-ok" role="status" data-testid="vault-key-replaced">{$t("passwords.rotate_done")}</p>{/if}
 
 {#if panel === "password_on" || panel === "password_off"}
   <VaultDialog title={$t(panel === "password_on" ? "passwords.password_turn_on" : "passwords.password_turn_off")} onclose={closePanel} testid="vault-password-form">
@@ -241,6 +265,35 @@
       {#if $vaultFailure}<p class="vault-error" role="alert">{$t($vaultFailure.key, $vaultFailure.values)}</p>{/if}
       <div class="vault-actions">
         <button class="pill-action primary-pill" type="submit" disabled={$vaultBusy || !current || [...next].length < MIN_MASTER_PASSWORD_CHARS}>{$t("passwords.change_password")}</button>
+        <button class="pill-action" type="button" onclick={closePanel}>{$t("passwords.cancel")}</button>
+      </div>
+    </form>
+  </VaultDialog>
+{:else if panel === "rotate"}
+  <VaultDialog title={$t("passwords.rotate_title")} onclose={closePanel} testid="vault-rotate-form">
+    <form class="vault-dialog-form" onsubmit={submitRotate}>
+      <p class="vault-note">{$t("passwords.rotate_warning")}</p>
+      {#if hasHello}<p class="vault-note">{$t("passwords.rotate_hello_note")}</p>{/if}
+      {#if hasPassword}
+        <label class="vault-field">
+          <span>{$t("passwords.current_password")}</span>
+          <input type="password" bind:value={current} autocomplete="current-password" maxlength="256" disabled={$vaultBusy} required />
+        </label>
+        <label class="vault-field">
+          <span>{$t("passwords.new_password")}</span>
+          <input type="password" bind:value={next} autocomplete="new-password" minlength={MIN_MASTER_PASSWORD_CHARS} maxlength="256" placeholder={$t("passwords.password_hint")} disabled={$vaultBusy} required />
+        </label>
+        <PasswordStrengthMeter password={next} />
+        <label class="vault-field">
+          <span>{$t("passwords.confirm_password")}</span>
+          <input type="password" bind:value={confirmNext} autocomplete="new-password" maxlength="256" aria-invalid={mismatch} disabled={$vaultBusy} required />
+        </label>
+      {/if}
+      {#if mismatch}<p class="vault-error" role="alert">{$t("passwords.passwords_differ")}</p>{/if}
+      {#if $vaultFailure}<p class="vault-error" role="alert">{$t($vaultFailure.key, $vaultFailure.values)}</p>{/if}
+      <div class="vault-actions">
+        <button class="pill-action primary-pill" type="submit" data-testid="vault-rotate-confirm"
+          disabled={$vaultBusy || (hasPassword && (!current || [...next].length < MIN_MASTER_PASSWORD_CHARS))}>{$t("passwords.rotate_confirm")}</button>
         <button class="pill-action" type="button" onclick={closePanel}>{$t("passwords.cancel")}</button>
       </div>
     </form>

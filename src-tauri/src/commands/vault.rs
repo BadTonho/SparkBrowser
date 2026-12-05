@@ -406,6 +406,42 @@ pub async fn vault_change_master_password(
     .await
 }
 
+/// Replaces the vault key after a password that may have leaked, and returns the new recovery key
+/// (shown once). `current` proves who the person is for a vault with a master password and
+/// `new_password` replaces it; a vault with Windows Hello asks Windows too, to wrap the new key for it.
+#[tauri::command]
+pub async fn vault_rotate_key(
+    app: AppHandle,
+    service: State<'_, VaultService>,
+    current: Option<String>,
+    new_password: Option<String>,
+) -> Result<String, String> {
+    allowed(&app)?;
+    let service = service.inner().clone();
+    service.key(Instant::now())?;
+    let (current, new_password) = (
+        current.map(Zeroizing::new),
+        new_password.map(Zeroizing::new),
+    );
+    let secret = if executor::run(app.clone(), ops::has_hello).await? {
+        Some(hello_step("replacing the vault key", hello::secret).await?)
+    } else {
+        None
+    };
+    executor::run(app, move |conn| {
+        ops::rotate_key(
+            conn,
+            &service,
+            current.as_ref().map(|p| p.as_str()),
+            new_password.as_ref().map(|p| p.as_str()),
+            secret.as_ref().map(|s| s.as_slice()),
+            Instant::now(),
+        )
+        .map(|key| (*key).clone())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn vault_set_auto_lock(
     app: AppHandle,

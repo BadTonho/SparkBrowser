@@ -25,15 +25,13 @@ Anotado em 2026-12-04, com a 0.2.0 em desenvolvimento, depois de uma revisão de
   - [ ] **À mão:** um arquivo salvo e uma sincronização com o cofre incluído; o medidor e os avisos nas Configurações.
   - [ ] **Linux:** não testado.
 
+- [x] **5. Trocar a senha mestra não trocava a chave do cofre.** **Trocar a chave do cofre**, nas opções do cofre, cria uma chave de dados nova, criptografa de novo cada entrada, cartão e contato numa única transação, define uma senha mestra nova, mostra uma chave de recuperação nova uma única vez e protege o Windows Hello de novo (`vault::crypto::rotate`, `vault::ops::rotate_key`). O cabeçalho guarda a identidade do cofre (`lineage`) e um contador de chaves (`generation`); uma mesclagem de backup aceita uma cópia de chave mais nova por cima de uma mais antiga, nunca o contrário, e lista os itens que só a cópia antiga tinha (`backup/merge.rs`). A linha explica quando usar (uma senha ou chave de recuperação que pode ter vazado), e a página do gerenciador de senhas diz que trocar só a senha mantém a chave ([gerenciador de senhas](../features/password-manager.md)).
+  - Testado no Windows: testes unitários Rust da troca e da regra de mesclagem, a suíte JavaScript e os cenários nativos `backup`, `autofill` e `vault-totp` ([registro de testes](../testing/privacy.md#troca-da-chave-do-cofre)).
+  - [ ] **À mão:** a janela nas Configurações, com Windows Hello e só com Windows Hello; sincronização entre dois computadores.
+  - [ ] **Linux:** não testado.
+  - Limite conhecido: o contador de chaves não é assinado; quem impede uma cópia "mais nova" forjada é a criptografia dos backups, exigida para o cofre sincronizar.
+
 ## Em aberto, na ordem de fazer
-
-### 5. Trocar a senha mestra não troca a chave do cofre
-
-`change_password` em `vault/crypto.rs` embrulha a **mesma** chave de dados com a senha nova. Quem copiou o arquivo do cofre ou um backup antes da troca, e sabia ou quebrou a senha antiga, continua abrindo todas as cópias seguintes. A chave de recuperação também não muda.
-
-- [ ] Oferecer uma **rotação**: chave de dados nova, todas as entradas e registros criptografados de novo, uma chave de recuperação nova mostrada uma vez e o Windows Hello embrulhado de novo.
-- [ ] Decidir como a sincronização lida com isso: `same_vault` em `backup/merge.rs` compara o embrulho de recuperação, então depois de uma rotação as duas cópias contam como cofres diferentes e não se mesclam. A cópia rotacionada precisa vencer, e a antiga não pode voltar por outro dispositivo.
-- [ ] Recomendar a rotação na interface depois de uma troca de senha feita por suspeita de vazamento.
 
 ### 7. Endurecimentos menores
 

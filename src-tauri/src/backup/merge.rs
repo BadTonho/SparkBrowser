@@ -75,6 +75,42 @@ pub fn counts(d: &BackupData) -> BTreeMap<String, usize> {
     .map(|(k, v)| (k.to_owned(), v))
     .collect()
 }
+/// How an incoming copy of the vault relates to the one here.
+#[derive(Debug, PartialEq, Eq)]
+enum VaultRelation {
+    /// The same vault with the same key: entries merge one by one.
+    Same,
+    /// The same vault with a newer key (it was rotated elsewhere): the incoming copy replaces this one.
+    Newer,
+    /// The same vault with an older key: never taken back, so a rotated key cannot be undone by a
+    /// computer or a file that still has the old one.
+    Older,
+    /// Another vault, or two keys of one vault rotated apart: this one is kept.
+    Different,
+}
+
+fn vault_relation(current: &str, incoming: &str) -> VaultRelation {
+    use crate::vault::crypto::{identity, Header};
+    if current == incoming {
+        return VaultRelation::Same;
+    }
+    let (Ok(here), Ok(there)) = (
+        serde_json::from_str::<Header>(current),
+        serde_json::from_str::<Header>(incoming),
+    ) else {
+        return VaultRelation::Different;
+    };
+    if identity(&here) != identity(&there) {
+        return VaultRelation::Different;
+    }
+    match there.generation.cmp(&here.generation) {
+        std::cmp::Ordering::Greater => VaultRelation::Newer,
+        std::cmp::Ordering::Less => VaultRelation::Older,
+        std::cmp::Ordering::Equal if here.recovery == there.recovery => VaultRelation::Same,
+        std::cmp::Ordering::Equal => VaultRelation::Different,
+    }
+}
+
 fn skip(rows: &mut Vec<BackupConflict>, kind: &str, key: &str, reason: &str) {
     rows.push(BackupConflict {
         kind: kind.into(),
@@ -419,21 +455,42 @@ fn merge_into(
         merged.extensions.push(ext.clone());
     }
     if let Some(inc_vault) = &incoming.vault {
-        let same_vault = |cur: &str, inc: &str| {
-            if cur == inc {
-                return true;
-            }
-            match (
-                serde_json::from_str::<crate::vault::crypto::Header>(cur),
-                serde_json::from_str::<crate::vault::crypto::Header>(inc),
-            ) {
-                (Ok(a), Ok(b)) => a.recovery == b.recovery,
-                _ => false,
-            }
-        };
+        let relation = merged
+            .vault
+            .as_ref()
+            .map(|cur_vault| vault_relation(&cur_vault.header, &inc_vault.header));
         match &mut merged.vault {
             None => merged.vault = Some(inc_vault.clone()),
-            Some(cur_vault) if same_vault(&cur_vault.header, &inc_vault.header) => {
+            Some(cur_vault) if relation == Some(VaultRelation::Newer) => {
+                // Rotated elsewhere: what is here is encrypted with the old key and cannot join the new
+                // one. Items only this copy has are lost, and listed as such in the review.
+                let kept: HashSet<&str> = inc_vault
+                    .entries
+                    .iter()
+                    .map(|entry| entry.id.as_str())
+                    .chain(inc_vault.records.iter().map(|rec| rec.id.as_str()))
+                    .collect();
+                for entry in &cur_vault.entries {
+                    if !kept.contains(entry.id.as_str()) {
+                        skip(
+                            &mut skipped,
+                            "vault_entries",
+                            &entry.id,
+                            "older_key_replaced",
+                        );
+                    }
+                }
+                for rec in &cur_vault.records {
+                    if !kept.contains(rec.id.as_str()) {
+                        skip(&mut skipped, "vault_records", &rec.id, "older_key_replaced");
+                    }
+                }
+                *cur_vault = inc_vault.clone();
+            }
+            Some(_) if relation == Some(VaultRelation::Older) => {
+                skip(&mut skipped, "vault_entries", "vault", "older_key");
+            }
+            Some(cur_vault) if relation == Some(VaultRelation::Same) => {
                 let mut entry_pos: HashMap<String, usize> = cur_vault
                     .entries
                     .iter()
@@ -479,7 +536,8 @@ fn merge_into(
     let added = counts(&merged)
         .into_iter()
         .map(|(k, v)| {
-            let delta = v - before[&k];
+            // A vault replaced by a newer key may hold fewer items: those are listed as skipped.
+            let delta = v.saturating_sub(before[&k]);
             (k, delta)
         })
         .collect();
@@ -491,4 +549,87 @@ fn merge_into(
         skipped,
         next_tab_counter: counter,
     })
+}
+
+#[cfg(test)]
+mod vault_rotation_tests {
+    use super::*;
+    use crate::vault::crypto;
+
+    fn data(vault: Option<BackupVault>) -> BackupData {
+        let mut data: BackupData = serde_json::from_value(serde_json::json!({
+            "bookmarks": { "bookmarks": [], "folders": [] }, "workspaces": [], "sessions": [],
+            "notes": [], "site_search": [], "tabs": [], "split_layouts": []
+        }))
+        .unwrap();
+        data.vault = vault;
+        data
+    }
+
+    fn vault(header: &crypto::Header, ids: &[&str]) -> BackupVault {
+        BackupVault {
+            header: serde_json::to_string(header).unwrap(),
+            auto_lock_minutes: 5,
+            require_hello: false,
+            entries: ids
+                .iter()
+                .map(|id| BackupVaultEntry {
+                    id: id.to_string(),
+                    blob: "AAAA".into(),
+                    updated_at: 1,
+                })
+                .collect(),
+            records: Vec::new(),
+        }
+    }
+
+    fn merged(here: &BackupVault, there: &BackupVault) -> (BackupVault, Vec<BackupConflict>) {
+        let plan = plan(
+            &data(Some(here.clone())),
+            &data(Some(there.clone())),
+            "t",
+            0,
+        )
+        .unwrap();
+        (plan.data.vault.unwrap(), plan.skipped)
+    }
+
+    fn ids(vault: &BackupVault) -> Vec<&str> {
+        vault
+            .entries
+            .iter()
+            .map(|entry| entry.id.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn a_rotated_key_wins_and_an_old_key_never_comes_back() {
+        let (old, _, _) = crypto::create(Some("correct horse battery"), None).unwrap();
+        let (new, _, _) = crypto::rotate(&old, Some("a brand new password"), None).unwrap();
+        assert_eq!(crypto::identity(&new), crypto::identity(&old));
+        // A computer with the old key takes the rotated vault; what only it had is listed as lost.
+        let (result, skipped) =
+            merged(&vault(&old, &["a", "only-here"]), &vault(&new, &["a", "b"]));
+        assert_eq!(result.header, serde_json::to_string(&new).unwrap());
+        assert_eq!(ids(&result), ["a", "b"]);
+        assert!(skipped
+            .iter()
+            .any(|row| row.key == "only-here" && row.reason == "older_key_replaced"));
+        // The rotated computer never takes the old key back, from a file or another computer.
+        let (result, skipped) = merged(&vault(&new, &["a"]), &vault(&old, &["a", "x"]));
+        assert_eq!(result.header, serde_json::to_string(&new).unwrap());
+        assert_eq!(ids(&result), ["a"]);
+        assert!(skipped.iter().any(|row| row.reason == "older_key"));
+        // Two rotations made apart from the same key are kept apart, and so is another vault.
+        let (apart, _, _) = crypto::rotate(&old, Some("another long password"), None).unwrap();
+        let (unrelated, _, _) = crypto::create(Some("correct horse battery"), None).unwrap();
+        for there in [apart, unrelated] {
+            let (result, skipped) = merged(&vault(&new, &["a"]), &vault(&there, &["z"]));
+            assert_eq!(result.header, serde_json::to_string(&new).unwrap());
+            assert!(skipped.iter().any(|row| row.reason == "different_vault"));
+        }
+        // The same key still merges item by item.
+        let (result, _) = merged(&vault(&new, &["a"]), &vault(&new, &["a", "c"]));
+        assert_eq!(ids(&result), ["a", "c"]);
+    }
 }

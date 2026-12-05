@@ -137,6 +137,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "vault_hello_disable",
     "vault_password_enable",
     "vault_password_disable",
+    "vault_rotate_key",
     "vault_set_require_hello",
     "vault_import_csv",
     "vault_export_csv",

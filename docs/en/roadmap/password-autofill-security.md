@@ -25,15 +25,13 @@ Noted on 2026-12-04, with 0.2.0 in development, after a security review of the p
   - [ ] **By hand:** a saved file and a sync run with the vault included; the meter and the warnings in Settings.
   - [ ] **Linux:** not tested.
 
+- [x] **5. Changing the master password did not change the vault key.** **Replace the vault key** in the vault options makes a new data key, encrypts every entry, card and contact again in one transaction, sets a new master password, shows a new recovery key once and wraps Windows Hello again (`vault::crypto::rotate`, `vault::ops::rotate_key`). The header keeps the vault's identity (`lineage`) and a key counter (`generation`); a backup merge takes a copy with a newer key over an older one, never the reverse, and lists the items only the old copy had (`backup/merge.rs`). The row explains when to use it (a password or recovery key that may have leaked), and the password manager page says that a plain password change keeps the key ([password manager](../features/password-manager.md)).
+  - Tested on Windows: Rust unit tests of the rotation and of the merge rule, the JavaScript suite and the native `backup`, `autofill` and `vault-totp` scenarios ([test record](../testing/privacy.md#replacing-the-vault-key)).
+  - [ ] **By hand:** the dialog in Settings, with Windows Hello and with Windows Hello only; sync between two computers.
+  - [ ] **Linux:** not tested.
+  - Known limit: the key counter is not signed; the backup encryption, required for the vault to sync, is what keeps a forged "newer" copy out.
+
 ## Open, in the order to do them
-
-### 5. Changing the master password does not change the vault key
-
-`change_password` in `vault/crypto.rs` wraps the **same** data key with the new password. Someone who copied the vault file or a backup before the change, and knew or cracked the old password, still opens every later copy. The recovery key does not change either.
-
-- [ ] Offer a **rotation**: a new data key, every entry and record encrypted again, a new recovery key shown once, and Windows Hello wrapped again.
-- [ ] Decide how sync handles it: `same_vault` in `backup/merge.rs` compares the recovery wrap, so after a rotation two copies count as different vaults and do not merge. The rotated copy must win, and the old one must not come back from another device.
-- [ ] Recommend rotation in the interface after a password change made because of a suspected leak.
 
 ### 7. Smaller hardening
 

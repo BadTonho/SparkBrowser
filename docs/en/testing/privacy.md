@@ -18,6 +18,7 @@
 | [Autofill fills only visible fields](#autofill-fills-only-visible-fields) | 🟡 0.2.0 | ⬜ |
 | [Logins by exact host](#logins-by-exact-host) | 🟡 0.2.0 | ⬜ |
 | [Vault in backups and sync, master password strength](#vault-in-backups-and-sync-master-password-strength) | 🟡 0.2.0 | ⬜ |
+| [Replacing the vault key](#replacing-the-vault-key) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -97,4 +98,12 @@ Backup files and GitHub backups carry the vault only with **Include passwords, c
 
 - **How to test:** Rust unit tests `backup::vault_policy::tests`, `backup::sync_options::tests::the_vault_is_not_synced_by_default_and_a_saved_choice_needs_encryption`, `vault::strength::tests` and `vault::ops::tests::a_new_master_password_needs_twelve_characters_and_a_weak_one_is_reported`; `node --test tests/backup-sync-groups.test.mjs tests/password-strength.test.mjs`; the native `backup` scenario checks the defaults and that including the vault without encryption is refused. By hand: turn encryption on, include the vault, save a backup file and look for `"vault"` in a decrypted copy; sync with and without encryption; type passwords in the create and change dialogs and watch the meter.
 - **Windows:** 2026-12-05, 0.2.0 in development, working tree on `612a1bc`, W-native. The Rust library suite, the JavaScript suite, Svelte checks and the native `backup`, `autofill` and `vault-totp` scenarios passed. **Not tested:** a saved file or a sync run with the vault included (by hand), the meter and the warnings seen in Settings.
+- **Linux:** not tested.
+
+## Replacing the vault key
+
+**Replace the vault key** makes a new data key, encrypts every entry, card and contact again, sets a new master password and a new recovery key, and wraps Windows Hello again. Backup merges replace a vault with an older key by the one with a newer key and never the other way round.
+
+- **How to test:** Rust unit tests `vault::ops::tests::replacing_the_key_encrypts_everything_again_and_the_old_secrets_stop_working` and `backup::merge::vault_rotation_tests`; `npm run check`. By hand: replace the key with a master password, with Windows Hello and with Windows Hello only; check that the new recovery key is shown, that the old password and recovery key are refused, and that entries, cards and contacts still open; sync to a second computer and import an older backup afterwards.
+- **Windows:** 2026-12-05, 0.2.0 in development, working tree on `599e12a`, W-native. The Rust library suite, the JavaScript suite, Svelte checks and the native `backup`, `autofill` and `vault-totp` scenarios passed. **Not tested:** the dialog in Settings, Windows Hello and sync between two computers (by hand).
 - **Linux:** not tested.

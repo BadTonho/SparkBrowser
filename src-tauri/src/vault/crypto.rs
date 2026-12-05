@@ -98,6 +98,44 @@ pub struct Header {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hello: Option<Wrapped>,
     pub recovery: Wrapped,
+    /// Which vault this is across key rotations: the [`identity`] of its first key. Absent until the
+    /// key is first replaced (the identity is then derived from the recovery copy).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lineage: Option<String>,
+    /// How many times the data key was replaced. A copy with a higher generation of the same vault
+    /// replaces an older one when backups are merged, and an older one is never taken back.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub generation: u32,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+/// A rotation can happen this many times; a header claiming more is damaged.
+const MAX_GENERATION: u32 = 1_000_000;
+
+/// The same vault across key rotations and computers: the lineage, or for a vault whose key was never
+/// replaced a hash of its recovery copy (which is created once, with the key).
+pub fn identity(header: &Header) -> String {
+    if let Some(lineage) = &header.lineage {
+        return lineage.clone();
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(b"spark-vault-identity-v1");
+    for part in [
+        &header.recovery.salt,
+        &header.recovery.nonce,
+        &header.recovery.ciphertext,
+    ] {
+        hasher.update(part.as_bytes());
+        hasher.update([0]);
+    }
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -383,8 +421,41 @@ pub fn create(
             .transpose()?,
         recovery: wrap("recovery", recovery.as_ref(), &dek, &kdf)?,
         kdf,
+        lineage: None,
+        generation: 0,
     };
     Ok((header, dek, encode_recovery(&recovery)))
+}
+
+/// Replaces the data key: a new key, a new recovery key and new copies for the ways in the vault has
+/// (the master password becomes `new_password`; Windows Hello is wrapped again with `hello_secret`).
+/// Whoever kept an old copy of the vault and knows the old password or recovery key cannot open
+/// anything written after this. Returns the new header, the new key and the new recovery key; the
+/// caller must encrypt every entry again with the key before saving the header.
+pub fn rotate(
+    header: &Header,
+    new_password: Option<&str>,
+    hello_secret: Option<&[u8]>,
+) -> Result<(Header, Key, String), CryptoError> {
+    check(header)?;
+    if header.password.is_some() != new_password.is_some()
+        || header.hello.is_some() != hello_secret.is_some()
+    {
+        return Err(CryptoError::MethodUnavailable);
+    }
+    if let Some(password) = new_password {
+        validate_master_password(password)?;
+    }
+    let generation = header
+        .generation
+        .checked_add(1)
+        .filter(|next| *next <= MAX_GENERATION)
+        .ok_or(CryptoError::Corrupt)?;
+    let lineage = identity(header);
+    let (mut rotated, dek, recovery) = create(new_password, hello_secret)?;
+    rotated.lineage = Some(lineage);
+    rotated.generation = generation;
+    Ok((rotated, dek, recovery))
 }
 
 pub fn validate_header(header: &Header) -> Result<(), CryptoError> {
@@ -396,6 +467,11 @@ pub fn validate_header(header: &Header) -> Result<(), CryptoError> {
         || header.kdf.iterations > MAX_ITERATIONS
         || header.kdf.parallelism == 0
         || header.kdf.parallelism > MAX_PARALLELISM
+        || header.generation > MAX_GENERATION
+        || header.lineage.as_ref().is_some_and(|lineage| {
+            lineage.len() != 64 || !lineage.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+        || (header.generation == 0) != header.lineage.is_none()
     {
         return Err(CryptoError::Corrupt);
     }

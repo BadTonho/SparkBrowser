@@ -58,9 +58,9 @@ use commands::vault::{
     vault_change_master_password, vault_copy_password, vault_copy_text, vault_create,
     vault_delete_entry, vault_dev_remove, vault_dev_seed, vault_export_csv, vault_hello_disable,
     vault_hello_enable, vault_import_csv, vault_list, vault_lock, vault_password_disable,
-    vault_password_enable, vault_reset, vault_reveal, vault_save_entry, vault_save_recovery_file,
-    vault_set_auto_lock, vault_set_require_hello, vault_status, vault_unlock, vault_unlock_hello,
-    vault_unlock_recovery,
+    vault_password_enable, vault_reset, vault_reveal, vault_rotate_key, vault_save_entry,
+    vault_save_recovery_file, vault_set_auto_lock, vault_set_require_hello, vault_status,
+    vault_unlock, vault_unlock_hello, vault_unlock_recovery,
 };
 use commands::vault_records::{
     vault_record_delete, vault_record_reveal, vault_record_save, vault_records_list,
@@ -983,6 +983,7 @@ pub fn run() {
             vault_hello_disable,
             vault_password_enable,
             vault_password_disable,
+            vault_rotate_key,
             vault_set_require_hello,
             vault_import_csv,
             vault_export_csv,

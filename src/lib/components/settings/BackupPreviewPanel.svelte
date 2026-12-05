@@ -11,7 +11,16 @@
     updateRestoreOptions,
   } from "../../stores/backupStore";
   import { SHORTCUT_DEFINITIONS, formatShortcut } from "../../stores/shortcutsStore";
-  import type { BackupKind, RestoreGroup, RestoreMode } from "../../types/backup";
+  import type { BackupConflict, BackupKind, RestoreGroup, RestoreMode } from "../../types/backup";
+
+  /** Why a row of the backup was not taken. */
+  const SKIP_REASON: Record<BackupConflict["reason"], MessageKey> = {
+    existing: "backup.existing",
+    identical: "backup.identical",
+    different_vault: "backup.different_vault",
+    older_key: "backup.older_key",
+    older_key_replaced: "backup.older_key_replaced",
+  };
 
   const DATA_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault"];
   const PREFERENCE_GROUPS: RestoreGroup[] = ["settings", "shortcuts"];
@@ -134,7 +143,7 @@
     {/if}
 
     <details><summary>{$t("backup.skipped", { count: $formatNumber($backupPreview.skipped.length) })}</summary>
-      <ul>{#each $backupPreview.skipped.slice(0, skippedLimit) as row}<li>{$t(("backup.kind_" + row.kind) as MessageKey)}: {row.key} — {$t(row.reason === "identical" ? "backup.identical" : "backup.existing")}</li>{/each}</ul>
+      <ul>{#each $backupPreview.skipped.slice(0, skippedLimit) as row}<li>{$t(("backup.kind_" + row.kind) as MessageKey)}: {row.key} — {$t(SKIP_REASON[row.reason] ?? "backup.existing")}</li>{/each}</ul>
       {#if skippedLimit < $backupPreview.skipped.length}<button onclick={() => skippedLimit += 100}>{$t("backup.more")}</button>{/if}
     </details>
 

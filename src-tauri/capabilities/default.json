@@ -78,6 +78,7 @@
     "allow-vault-hello-disable",
     "allow-vault-password-enable",
     "allow-vault-password-disable",
+    "allow-vault-rotate-key",
     "allow-vault-set-require-hello",
     "allow-vault-import-csv",
     "allow-vault-export-csv",

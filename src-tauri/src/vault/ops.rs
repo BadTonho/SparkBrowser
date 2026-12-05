@@ -248,6 +248,11 @@ fn refuse_if_app_lock_needs_the_password(conn: &Connection) -> Result<(), String
     Ok(())
 }
 
+/// Whether the vault of this profile opens with Windows Hello.
+pub fn has_hello(conn: &Connection) -> Result<bool, String> {
+    Ok(repo::load_header(conn)?.is_some_and(|header| header.hello.is_some()))
+}
+
 /// Whether the vault of this profile opens with a master password (as opposed to Windows Hello only).
 pub fn has_master_password(conn: &Connection) -> Result<bool, String> {
     Ok(repo::load_header(conn)?.is_some_and(|header| header.password.is_some()))
@@ -485,6 +490,84 @@ pub fn change_password(
         "",
     );
     Ok(())
+}
+
+/// Replaces the vault key after a password that may have leaked: a new data key, every entry and card
+/// or contact encrypted again with it, a new master password (`new_password`), a new recovery key
+/// (returned, shown once) and Windows Hello wrapped again (`hello_secret`, when the vault uses it).
+/// Copies of the vault made before (a backup, the file itself) keep the old key, so the old password
+/// and recovery key open nothing written from now on. The person proves who they are with the current
+/// master password, or with Windows Hello for a vault without one. Everything is written in one
+/// transaction: a failure leaves the vault as it was.
+pub fn rotate_key(
+    conn: &Connection,
+    service: &VaultService,
+    current: Option<&str>,
+    new_password: Option<&str>,
+    hello_secret: Option<&[u8]>,
+    now: Instant,
+) -> Result<Zeroizing<String>, String> {
+    let old_key = service.key(now)?;
+    brake(service, now)?;
+    let header = header(conn)?;
+    let proof = match (&header.password, current, hello_secret) {
+        (Some(_), Some(password), _) => crypto::unlock_with_password(&header, password),
+        (None, _, Some(secret)) => crypto::unlock_with_hello(&header, secret),
+        _ => Err(CryptoError::WrongSecret),
+    };
+    if let Err(error) = proof {
+        if error == CryptoError::WrongSecret && header.password.is_some() {
+            service.failure(now);
+        }
+        return Err(fail(error, "confirming who replaces the vault key"));
+    }
+    let (rotated, new_key, recovery) = crypto::rotate(&header, new_password, hello_secret)
+        .map_err(|e| fail(e, "replacing the vault key"))?;
+    let recovery = Zeroizing::new(recovery);
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let mut unreadable = 0usize;
+    for row in repo::rows(&tx)? {
+        match crypto::open_entry(&old_key, &row.id, &row.blob) {
+            Ok(plain) => {
+                let blob = crypto::seal_entry(&new_key, &row.id, &plain)
+                    .map_err(|e| fail(e, "encrypting a vault entry with the new key"))?;
+                repo::put(&tx, &row.id, &blob, row.updated_at)?;
+            }
+            // Already unreadable with the old key: it stays as it is, as unreadable as before.
+            Err(_) => unreadable += 1,
+        }
+    }
+    for kind in [super::records::KIND_CARD, super::records::KIND_CONTACT] {
+        for row in repo::records(&tx, kind)? {
+            match crypto::open_entry(&old_key, &row.id, &row.blob) {
+                Ok(plain) => {
+                    let blob = crypto::seal_entry(&new_key, &row.id, &plain)
+                        .map_err(|e| fail(e, "encrypting a card or contact with the new key"))?;
+                    repo::put_record(&tx, &row.id, &row.kind, &blob, row.updated_at)?;
+                }
+                Err(_) => unreadable += 1,
+            }
+        }
+    }
+    repo::update_header(&tx, &rotated)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    service.unlock(new_key, now);
+    service.note_password(new_password);
+    if unreadable > 0 {
+        error_log::report(
+            Level::Warning,
+            "vault",
+            "vault items that could not be decrypted were left as they were while the vault key was replaced",
+            &format!("{unreadable} items"),
+        );
+    }
+    error_log::report(
+        Level::Info,
+        "vault",
+        "the vault key was replaced (rotation)",
+        &format!("generation {}", rotated.generation),
+    );
+    Ok(recovery)
 }
 
 /// Turns Windows Hello on (or replaces its key) for an open vault. The master password is unaffected.
@@ -779,6 +862,87 @@ mod tests {
         let fresh = VaultService::default();
         unlock(&conn, &fresh, PASSWORD, now).unwrap();
         assert!(!status(&conn, &fresh, now).unwrap().weak_password);
+    }
+
+    #[test]
+    fn replacing_the_key_encrypts_everything_again_and_the_old_secrets_stop_working() {
+        let (conn, service, now) = setup();
+        let old_recovery = create(&conn, &service, Some(PASSWORD), None, now).unwrap();
+        let saved = save(&conn, &service, None, &entry("Mail", "pw-1"), 1, now).unwrap();
+        let card = super::super::records::save(
+            &conn,
+            &service,
+            None,
+            super::super::records::Record::Card(super::super::records::Card {
+                nickname: String::new(),
+                holder: "Ana".into(),
+                number: "4242424242424242".into(),
+                exp_month: 7,
+                exp_year: 2031,
+            }),
+            1,
+            now,
+        )
+        .unwrap();
+        let before = header(&conn).unwrap();
+        let old_blob = repo::row(&conn, &saved.id).unwrap().unwrap().blob;
+        assert_eq!(
+            rotate_key(
+                &conn,
+                &service,
+                Some("wrong password!"),
+                Some("a brand new password"),
+                None,
+                now
+            )
+            .unwrap_err(),
+            "vault.wrong_secret"
+        );
+        assert_eq!(
+            rotate_key(&conn, &service, Some(PASSWORD), Some("short"), None, now).unwrap_err(),
+            "vault.password_invalid"
+        );
+        assert_eq!(
+            header(&conn).unwrap(),
+            before,
+            "a refused rotation changes nothing"
+        );
+        let recovery = rotate_key(
+            &conn,
+            &service,
+            Some(PASSWORD),
+            Some("a brand new password"),
+            None,
+            now,
+        )
+        .unwrap();
+        assert_ne!(*recovery, *old_recovery);
+        let after = header(&conn).unwrap();
+        assert_eq!(after.generation, 1);
+        assert_eq!(
+            crypto::identity(&after),
+            crypto::identity(&before),
+            "the same vault"
+        );
+        assert_ne!(repo::row(&conn, &saved.id).unwrap().unwrap().blob, old_blob);
+        // Everything still reads with the new key, and only the new secrets open the vault.
+        assert_eq!(
+            reveal(&conn, &service, &saved.id, now)
+                .unwrap()
+                .data
+                .password,
+            "pw-1"
+        );
+        assert!(super::super::records::reveal(&conn, &service, &card.id, now).is_ok());
+        assert!(crypto::unlock_with_password(&after, PASSWORD).is_err());
+        assert!(crypto::unlock_with_recovery(&after, &old_recovery).is_err());
+        let fresh = VaultService::default();
+        unlock(&conn, &fresh, "a brand new password", now).unwrap();
+        assert_eq!(
+            reveal(&conn, &fresh, &saved.id, now).unwrap().data.password,
+            "pw-1"
+        );
+        unlock_with_recovery(&conn, &VaultService::default(), &recovery, now).unwrap();
     }
 
     #[test]
