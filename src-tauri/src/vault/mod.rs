@@ -12,4 +12,5 @@ pub mod qr;
 pub mod records;
 pub mod service;
 pub mod strength;
+pub mod system_lock;
 pub mod totp;

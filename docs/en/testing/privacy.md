@@ -20,6 +20,7 @@
 | [Vault in backups and sync, master password strength](#vault-in-backups-and-sync-master-password-strength) | 🟡 0.2.0 | ⬜ |
 | [Replacing the vault key](#replacing-the-vault-key) | 🟡 0.2.0 | ⬜ |
 | [Password export without spreadsheet formulas](#password-export-without-spreadsheet-formulas) | 🟡 0.2.0 | ⬜ |
+| [Vault locks with the computer](#vault-locks-with-the-computer) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -116,3 +117,11 @@ The CSV export writes a `'` in front of a title, address, user name or note that
 - **How to test:** the Rust unit test `vault::csv::tests::text_cells_cannot_start_a_formula_but_passwords_stay_exact`. By hand: save a login titled `=1+1`, export it, open the file in a spreadsheet (the title shows as text) and import it back (the title is `=1+1` again).
 - **Windows:** 2026-12-05, 0.2.0 in development, working tree on `ea54a42`, W-native. The Rust library suite passed. **Not tested:** the file opened in a spreadsheet (by hand).
 - **Linux:** not tested.
+
+## Vault locks with the computer
+
+While the vault is open, every 5 seconds Spark reads whether the session is locked (Windows: `WTSQuerySessionInformationW`; Linux: logind's `LockedHint`, then `org.freedesktop.ScreenSaver.GetActive`) and locks the vault if it is (`vault/system_lock.rs`).
+
+- **How to test:** Rust unit tests `vault::system_lock::tests` (the Windows one is ignored by default: `cargo test --lib vault::system_lock -- --include-ignored` in an unlocked session). By hand: open the vault, lock the computer for 10 seconds, unlock it: Settings asks for the vault again. On Linux, try GNOME and KDE Plasma.
+- **Windows:** 2026-12-05, 0.2.0 in development, working tree on `6241c97`, W-native. The Rust library suite and the ignored test passed: an open session reads as not locked. **Not tested:** locking the computer with the vault open (by hand).
+- **Linux:** not tested, and not built: the Linux code path (`loginctl`, `gdbus`) has only been compiled in its shared parts.

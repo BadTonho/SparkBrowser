@@ -36,7 +36,7 @@ Noted on 2026-12-04, with 0.2.0 in development, after a security review of the p
 ### 7. Smaller hardening
 
 - [x] **CSV export**: a title, URL, user name or note starting with `=`, `+`, `-`, `@`, tab or carriage return is written with a `'` in front, and the import removes it; password and TOTP columns stay exact, as the [password manager](../features/password-manager.md) page says ([test record](../testing/privacy.md#password-export-without-spreadsheet-formulas)). Tested on Windows with the Rust unit test; **by hand** (a spreadsheet) and **Linux** not tested.
-- [ ] **Lock the vault when the system locks** (Windows session lock, `org.freedesktop.login1`/screensaver on Linux), next to the idle lock.
+- [x] **Lock the vault when the system locks**: while the vault is open, the session's lock state is read every 5 seconds (Windows session flags; logind `LockedHint`, then `org.freedesktop.ScreenSaver` on Linux) (`vault/system_lock.rs`, [test record](../testing/privacy.md#vault-locks-with-the-computer)). Tested on Windows with unit tests and a read of an open session; **by hand** (locking the computer) and **Linux** (not even built) pending.
 - [ ] **Linux clipboard:** `vault/clipboard/platform_linux.rs` sets plain text. Add the `x-kde-passwordManagerHint: secret` target so clipboard managers do not keep the password in their history (Windows already excludes it from history).
 - [ ] **Windows Hello:** document that the Hello unlock wraps the key with a signature that is always the same for the same challenge, so it protects against someone without the device, not against code running as the user; recommend the master password for high-risk use.
 

@@ -20,6 +20,7 @@
 | [Cofre em backups e na sincronização, força da senha mestra](#cofre-em-backups-e-na-sincronização-força-da-senha-mestra) | 🟡 0.2.0 | ⬜ |
 | [Troca da chave do cofre](#troca-da-chave-do-cofre) | 🟡 0.2.0 | ⬜ |
 | [Exportação de senhas sem fórmulas de planilha](#exportação-de-senhas-sem-fórmulas-de-planilha) | 🟡 0.2.0 | ⬜ |
+| [Cofre bloqueia com o computador](#cofre-bloqueia-com-o-computador) | 🟡 0.2.0 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -116,3 +117,11 @@ A exportação CSV escreve um `'` na frente de um título, endereço, nome de us
 - **Como testar:** o teste unitário Rust `vault::csv::tests::text_cells_cannot_start_a_formula_but_passwords_stay_exact`. À mão: salve um login com o título `=1+1`, exporte, abra o arquivo numa planilha (o título aparece como texto) e importe de volta (o título volta a ser `=1+1`).
 - **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `ea54a42`, W-native. A suíte Rust da biblioteca passou. **Não testado:** o arquivo aberto numa planilha (à mão).
 - **Linux:** não testado.
+
+## Cofre bloqueia com o computador
+
+Enquanto o cofre está aberto, a cada 5 segundos o Spark lê se a sessão está bloqueada (Windows: `WTSQuerySessionInformationW`; Linux: o `LockedHint` do logind, depois `org.freedesktop.ScreenSaver.GetActive`) e bloqueia o cofre se estiver (`vault/system_lock.rs`).
+
+- **Como testar:** testes unitários Rust `vault::system_lock::tests` (o do Windows é ignorado por padrão: `cargo test --lib vault::system_lock -- --include-ignored` numa sessão desbloqueada). À mão: abra o cofre, bloqueie o computador por 10 segundos, desbloqueie: as Configurações pedem o cofre de novo. No Linux, teste GNOME e KDE Plasma.
+- **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `6241c97`, W-native. A suíte Rust da biblioteca e o teste ignorado passaram: uma sessão aberta é lida como não bloqueada. **Não testado:** bloquear o computador com o cofre aberto (à mão).
+- **Linux:** não testado, e não compilado: o caminho do Linux (`loginctl`, `gdbus`) só foi compilado nas partes comuns.
