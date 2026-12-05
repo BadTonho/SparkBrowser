@@ -2,11 +2,15 @@
 //! instance): nothing reports that, and the thread watched by `error_log` keeps running. So each
 //! interface is asked a question every few seconds. It is the native side that asks, because the
 //! engine slows down the timers of a hidden or minimized interface.
+//!
+//! An interface is only asked once its page has loaded: on Linux, a script sent before that runs
+//! later but its answer is thrown away, so a slow start would look like a freeze.
 use super::process_failure::{self, Failure};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager};
 
 /// Time is counted in rounds, so a computer that slept does not look like a frozen interface.
@@ -59,6 +63,30 @@ struct Watched {
     silence: Silence,
 }
 
+/// The interfaces whose page has finished loading.
+static LOADED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+fn loaded() -> MutexGuard<'static, BTreeSet<String>> {
+    LOADED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A page load of any WebView started or finished. A reload does not unmark an interface, so a
+/// recovery that never finishes loading still escalates to a restart.
+pub fn page_load(label: &str, event: PageLoadEvent) {
+    if matches!(event, PageLoadEvent::Finished) && crate::state::tab_model::is_window_label(label) {
+        loaded().insert(label.to_owned());
+    }
+}
+
+/// The window was closed: a later one with the same label has to load before it is watched.
+pub fn forget(label: &str) {
+    loaded().remove(label);
+}
+
+fn is_watched(label: &str) -> bool {
+    loaded().contains(label)
+}
+
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     let spawned = std::thread::Builder::new()
@@ -83,7 +111,7 @@ fn round(app: &AppHandle, watched: &mut HashMap<String, Watched>) {
     let interfaces: Vec<_> = app
         .webviews()
         .into_iter()
-        .filter(|(label, _)| crate::state::tab_model::is_window_label(label))
+        .filter(|(label, _)| is_watched(label))
         .collect();
     watched.retain(|label, _| interfaces.iter().any(|(known, _)| known == label));
     for (label, view) in interfaces {
@@ -189,6 +217,21 @@ mod tests {
                 (RESTART_AFTER, Step::Restart),
             ]
         );
+    }
+
+    #[test]
+    fn an_interface_is_watched_only_after_its_page_loaded() {
+        let label = "window-4242";
+        page_load(label, PageLoadEvent::Started);
+        assert!(!is_watched(label));
+        page_load(label, PageLoadEvent::Finished);
+        assert!(is_watched(label));
+        page_load(label, PageLoadEvent::Started);
+        assert!(is_watched(label));
+        forget(label);
+        assert!(!is_watched(label));
+        page_load("tab-4242", PageLoadEvent::Finished);
+        assert!(!is_watched("tab-4242"));
     }
 
     #[test]

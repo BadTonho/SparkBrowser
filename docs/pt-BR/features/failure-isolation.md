@@ -26,7 +26,7 @@ Ele lê o código uma função por vez, então um bloqueio passado entre funçõ
 
 ## Interface travada
 
-Uma interface pode parar de responder com todos os processos vivos, por exemplo num script que nunca termina. A cada 5 segundos, o lado nativo faz uma pergunta à interface de cada janela ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); ele não depende dos temporizadores da interface, que o motor desacelera em janelas minimizadas.
+Uma interface pode parar de responder com todos os processos vivos, por exemplo num script que nunca termina. A cada 5 segundos, o lado nativo faz uma pergunta à interface de cada janela ([`interface_watch.rs`](../../../src-tauri/src/webview_runtime/interface_watch.rs)); ele não depende dos temporizadores da interface, que o motor desacelera em janelas minimizadas. Uma interface só passa a ser vigiada depois que a página dela termina de carregar: no Linux, a resposta a uma pergunta enviada antes disso se perde, então uma abertura lenta parecia um travamento.
 
 | Silêncio | O que acontece |
 | --- | --- |

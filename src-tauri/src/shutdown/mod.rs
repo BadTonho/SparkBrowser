@@ -67,7 +67,9 @@ impl ShutdownService {
     }
     pub fn cancel(&self, app: &AppHandle, attempt: &str) -> Result<ShutdownState, String> {
         let mut state = self.0.lock().map_err(|e| e.to_string())?;
-        if state.attempt.as_deref() != Some(attempt) || state.phase == "committing" {
+        if state.attempt.as_deref() != Some(attempt)
+            || matches!(state.phase.as_str(), "committing" | "closing")
+        {
             return Err("shutdown.stale_attempt".into());
         }
         if state.phase == "error" {
@@ -168,6 +170,9 @@ impl ShutdownService {
             }
             Ok(None) => {
                 if purpose == ShutdownPurpose::RestartRuntime {
+                    // The windows stay: if the restart fails, Spark carries on.
+                    self.closing(&app)?;
+                    let_page_storage_settle(&app, false).await;
                     if let Err(error) = crate::webview_runtime::restart(&app) {
                         crate::error_log::ignored(resume(&app));
                         return self.failed(&app, error);
@@ -192,6 +197,8 @@ impl ShutdownService {
                     )
                 } else {
                     crate::private_session::schedule_cleanup(&app);
+                    self.closing(&app)?;
+                    let_page_storage_settle(&app, true).await;
                     app.exit(0);
                     self.snapshot()
                 }
@@ -203,6 +210,34 @@ impl ShutdownService {
         }
     }
 }
+/// Linux: WebKit writes what pages and the interface keep in `localStorage` about half a second
+/// after the change, and its processes are stopped together with Spark. Without this wait, a setting
+/// changed just before closing is lost. The windows are hidden first so the wait is not seen.
+#[cfg(target_os = "linux")]
+async fn let_page_storage_settle(app: &AppHandle, hide_windows: bool) {
+    const STORAGE_WRITE_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
+    if hide_windows {
+        for window in app.windows().into_values() {
+            crate::error_log::ignored(window.hide());
+        }
+    }
+    tokio::time::sleep(STORAGE_WRITE_DELAY).await;
+}
+#[cfg(not(target_os = "linux"))]
+async fn let_page_storage_settle(_app: &AppHandle, _hide_windows: bool) {}
+
+impl ShutdownService {
+    /// Everything is saved and Spark is about to end: nothing is left to show or cancel.
+    fn closing(&self, app: &AppHandle) -> Result<(), String> {
+        {
+            let mut state = self.0.lock().map_err(|e| e.to_string())?;
+            state.phase = "closing".into();
+            state.revision += 1;
+        }
+        self.publish(app).map(|_| ())
+    }
+}
+
 pub fn review(app: &AppHandle) -> Result<ShutdownReview, String> {
     let mut tabs: Vec<_> = app
         .state::<BrowserState>()

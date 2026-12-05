@@ -1,8 +1,11 @@
 import { invoke, isTauriRuntime } from "./runtime";
 import type { ExtensionAction, ExtensionDetails } from "../../types/extensions";
 
+// WebKitGTK cannot load Chrome extensions yet, so on Linux the list is not even asked for.
+export const supportsExtensions = typeof navigator === "undefined" || !navigator.userAgent.includes("Linux");
+
 export async function fetchInstalledExtensions(): Promise<ExtensionDetails[]> {
-  if (!isTauriRuntime()) return [];
+  if (!isTauriRuntime() || !supportsExtensions) return [];
   return await invoke<ExtensionDetails[]>("get_installed_extensions");
 }
 

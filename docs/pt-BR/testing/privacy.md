@@ -4,7 +4,7 @@
 
 | Funcionalidade | Windows | Linux |
 |---|---|---|
-| [Proteção contra impressão digital em quadros](#proteção-contra-impressão-digital-em-quadros) | ✅ 0.1.9 | ⬜ |
+| [Proteção contra impressão digital em quadros](#proteção-contra-impressão-digital-em-quadros) | ✅ 0.1.9 | ❌ 0.2.0 |
 | [Mudança de proteção na aba já aberta](#mudança-de-proteção-na-aba-já-aberta) | ✅ 0.1.9 | ⬜ |
 | [Mudança de proteção sem perder as outras abas](#mudança-de-proteção-sem-perder-as-outras-abas) | ✅ 0.1.9 | ⬜ |
 | [Global Privacy Control](#global-privacy-control) | 🟡 0.1.9 | ⬜ |
@@ -19,6 +19,7 @@
 
 - **Como testar:** cenário `fingerprint-frames`.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-nativo. Página e quadros com endereço da mesma origem, `srcdoc`, `blob:`, em branco, de outro site, com `sandbox` e `data:`, com e sem exceção. Canvas, WebGL e áudio foram conferidos pela substituição das funções, sem comparar o que retornam.
+- **Linux:** 2026-12-04, 0.2.0 em desenvolvimento, alterações locais sobre `b17ee2c0`, Fedora 45, KDE no Wayland, build `fast` de testes nativos. **Falhou** em `protected: every frame measured`: no Linux a verificação de navegação da guia também roda para os quadros e bloqueia quadros com endereço `data:` e `blob:`, que nunca carregam. Quadros com `srcdoc` e em branco eram bloqueados do mesmo jeito e são permitidos desde esta mudança; não foram conferidos sozinhos, porque o cenário para no primeiro quadro que falta. Veja as [pendências no Linux](../roadmap/linux-pending.md).
 - **Limite conhecido:** workers não são cobertos.
 
 ## Mudança de proteção na aba já aberta

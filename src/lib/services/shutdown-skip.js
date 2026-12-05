@@ -44,7 +44,8 @@ export function reviewNeedsAttention(state, preference) {
  * @returns {'hidden' | 'attention' | 'working'}
  */
 export function shutdownPresentation(state, preference) {
-  if (state.phase === 'idle') return 'hidden';
+  // Closing: everything is saved and Spark is ending, so there is nothing to show.
+  if (state.phase === 'idle' || state.phase === 'closing') return 'hidden';
   if (state.phase === 'error') return 'attention';
   if (state.phase === 'review' && reviewNeedsAttention(state, preference)) return 'attention';
   return 'working';

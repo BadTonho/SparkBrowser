@@ -45,7 +45,9 @@ export async function checkQuickSettingsBlur(context) {
   await quick(async () => {
     await until(() => script(`
       const image = document.querySelector('.settings-quick-backdrop img');
-      return image?.naturalWidth > 0 && getComputedStyle(image).filter.includes('blur(28.8px)');
+      // WebKit serialises 28.8px as 28.799999px, so compare the radius as a number.
+      const blur = parseFloat(getComputedStyle(image ?? document.body).filter.split('blur(')[1]);
+      return image?.naturalWidth > 0 && Math.abs(blur - 28.8) < 0.01;
     `), 'Liquid glass blurs a captured page in the native menu');
     await screenshot('liquid-glass-quick-settings-blurred');
   });

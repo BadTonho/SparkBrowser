@@ -361,6 +361,7 @@ mod tests {
         assert_eq!(std::mem::size_of::<Volume>(), 132);
         if std::mem::size_of::<usize>() == 8 {
             assert_eq!(std::mem::offset_of!(SinkInput, proplist), 344);
+            assert_eq!(std::mem::offset_of!(Sink, index), 8);
             assert_eq!(std::mem::offset_of!(Sink, monitor_source_name), 312);
         }
     }

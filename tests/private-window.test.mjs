@@ -24,7 +24,8 @@ test('the open command is registered in the ACL, the handler and the shell capab
 });
 
 test('closing a private window schedules removal of its session folder', () => {
-  assert.match(read('src-tauri/src/shutdown/mod.rs'), /private_session::schedule_cleanup\(&app\);\s+app\.exit\(0\);/);
+  // Between the two, Spark only marks itself as closing and lets page storage settle (Linux).
+  assert.match(read('src-tauri/src/shutdown/mod.rs'), /private_session::schedule_cleanup\(&app\);\s+self\.closing\(&app\)\?;\s+let_page_storage_settle\(&app, true\)\.await;\s+app\.exit\(0\);/);
 });
 
 test('the shortcut opens the private window and is accepted by backups', () => {

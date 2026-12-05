@@ -84,8 +84,13 @@ export async function checkNewTabWidgets(context,{inside,ready,active}){
     },id);
     await resizeWindow(1440,1000);
     await open();await checked('weather-enabled',false);
+    const settingsPane=(await active()).id;
     await inside(()=>until(()=>script('return document.querySelector("#weather-widget").hidden'),'disabled weather'));
     await inside(()=>until(()=>script('return document.querySelector("#weather-widget").hidden'),'settings synchronize across panes'),source);
+    // On Linux, WebDriver gives the other pane the keyboard when it looks inside it, which makes that
+    // pane the active one. Give it back to the pane whose settings are open.
+    await inside(async()=>true,settingsPane);
+    await until(async()=>(await active()).id===settingsPane,'settings pane active again');
     await withScenarioDatabase(context.directory,async db=>{
       db.exec('ALTER TABLE new_tab_settings RENAME TO unavailable_widget_settings');
       try{

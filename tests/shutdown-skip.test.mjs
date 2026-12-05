@@ -40,6 +40,7 @@ test('an empty review never needs attention, and "don\'t ask again" covers only 
 test('the dialog appears at once only for a decision or an error; saving stays hidden unless it takes long', () => {
   const phase = (name, review = null, overrides = {}) => ({ phase: name, purpose: 'exit', update_version: null, review, ...overrides });
   assert.equal(shutdownPresentation(phase('idle'), false), 'hidden');
+  assert.equal(shutdownPresentation(phase('closing'), false), 'hidden', 'saved and ending: nothing to show');
   assert.equal(shutdownPresentation(phase('flushing'), false), 'working', 'saving nothing visible yet');
   assert.equal(shutdownPresentation(phase('committing', state({}).review), false), 'working');
   assert.equal(shutdownPresentation(phase('review', state({}).review), false), 'working', 'an empty review is confirmed without being shown');

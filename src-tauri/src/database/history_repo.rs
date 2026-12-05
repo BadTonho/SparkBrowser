@@ -104,6 +104,22 @@ pub fn record_visit(
     Ok(())
 }
 
+/// Gives the latest visit of an address the page's title. The title can arrive after the page has
+/// finished loading (WebKitGTK), when the visit was already recorded with the tab's previous title.
+pub fn retitle_latest_visit(conn: &Connection, url: &str, title: &str) -> Result<(), String> {
+    if title.trim().is_empty() {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE history SET title = ?1 WHERE id = \
+         (SELECT id FROM history WHERE url = ?2 ORDER BY visited_at DESC, id DESC LIMIT 1) \
+         AND title IS NOT ?1",
+        params![title, url],
+    )
+    .map_err(|e| format!("Failed to update the title of a history visit: {e}"))?;
+    Ok(())
+}
+
 pub fn prune_expired(
     conn: &Connection,
     retention: HistoryRetention,
@@ -338,6 +354,27 @@ mod tests {
             ]
         );
         assert_eq!(most_visited(&conn, 50, 1).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_late_title_renames_only_the_latest_visit_of_the_address() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE history (id INTEGER PRIMARY KEY, title TEXT, url TEXT, visited_at INTEGER);
+             INSERT INTO history VALUES (1, 'Old', 'https://a.test/', 10), (2, 'New tab', 'https://a.test/', 20),
+             (3, 'New tab', 'https://b.test/', 30);",
+        )
+        .unwrap();
+        retitle_latest_visit(&conn, "https://a.test/", "Page A").unwrap();
+        retitle_latest_visit(&conn, "https://b.test/", "  ").unwrap();
+        let titles: Vec<String> = conn
+            .prepare("SELECT title FROM history ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(titles, ["Old", "Page A", "New tab"]);
     }
 
     #[test]

@@ -13,6 +13,10 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 pub(super) mod capture;
+mod placement;
+// On Wayland an application cannot place its own windows, so Linux draws the card inside the
+// browser window instead of in a window of its own.
+#[cfg_attr(target_os = "linux", path = "surface_linux.rs")]
 mod surface;
 pub use surface::hide as hide_surface;
 

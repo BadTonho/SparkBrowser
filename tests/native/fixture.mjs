@@ -68,7 +68,15 @@ export async function createFixture() {
       wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22); wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28);
       wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34); wave.write('data', 36); wave.writeUInt32LE(count * 2, 40);
       for (let i = 0; i < count; i++) wave.writeInt16LE(Math.round(Math.sin(i * 2 * Math.PI * 440 / rate) * 300), 44 + i * 2);
-      response.writeHead(200, { 'Content-Type': 'audio/wav', 'Access-Control-Allow-Origin': '*' }).end(wave); return;
+      // GStreamer (WebKitGTK) restarts a looping clip with a byte-range request; without one it stalls at 0.
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+      const headers = { 'Content-Type': 'audio/wav', 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes' };
+      if (range) {
+        const start = Number(range[1]), end = Math.min(range[2] ? Number(range[2]) : wave.length - 1, wave.length - 1);
+        if (start > end) { response.writeHead(416, { ...headers, 'Content-Range': `bytes */${wave.length}` }).end(); return; }
+        response.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${wave.length}` }).end(wave.subarray(start, end + 1)); return;
+      }
+      response.writeHead(200, headers).end(wave); return;
     }
     // `/download/setup.exe` is the same file with a type Spark asks about before keeping it.
     if (['/download/file', '/download/setup.exe', '/download/attachment'].includes(url.pathname)) {

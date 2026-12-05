@@ -176,6 +176,9 @@ fn run(app: AppHandle) {
                     };
                     #[cfg(target_os = "linux")]
                     let opened = platform::Backend::open(&found);
+                    if let Err(reason) = &opened {
+                        unavailable("could not open the audio capture", reason);
+                    }
                     backend = opened.ok();
                     roots = found;
                 }
@@ -183,7 +186,10 @@ fn run(app: AppHandle) {
             }
             match backend.as_mut().map(platform::Backend::read) {
                 Some(Ok(bands)) => ("ready", bands),
-                _ => {
+                failed => {
+                    if let Some(Err(reason)) = failed {
+                        unavailable("could not read the playing tab's audio", reason);
+                    }
                     backend = None;
                     ("audio_unavailable", [0.0; spectrum::BANDS])
                 }
@@ -221,3 +227,14 @@ fn run(app: AppHandle) {
 }
 #[cfg(not(any(windows, target_os = "linux")))]
 fn run(_app: AppHandle) {}
+
+/// The equalizer goes blank when capture fails; the log says why. Repeats are limited by the log.
+#[cfg(any(windows, target_os = "linux"))]
+fn unavailable(step: &str, reason: &str) {
+    crate::error_log::report(
+        crate::error_log::Level::Warning,
+        "audio-background",
+        &format!("Audio background {step}"),
+        reason,
+    );
+}

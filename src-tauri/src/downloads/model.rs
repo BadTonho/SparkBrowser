@@ -22,6 +22,9 @@ pub struct DownloadTask {
     pub expected_sha256: Option<String>,
     pub actual_sha256: Option<String>,
     pub verification_received: u64,
+    /// When it was started, in milliseconds. The lists show the newest first (the id is random).
+    #[serde(default)]
+    pub created_at: u64,
 }
 impl DownloadTask {
     pub fn pending(&self) -> bool {

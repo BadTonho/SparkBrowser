@@ -90,6 +90,8 @@ export async function checkVaultTotp(context) {
   await open('shop.example.test');
   assert.equal(await settings(() => script('return !!document.querySelector("[data-testid=vault-totp]")')), false, 'a login without 2FA shows no code');
 
+  // The file dialog is driven with Windows UI Automation; on Linux this part is not covered yet.
+  if (process.platform !== 'win32') return;
   // QR code from a picture: the backend opens the native file dialog and reads the picture itself. A
   // QR code that is not a 2FA setup and a file that is not a picture are refused with a message and
   // nothing is filled in; a real 2FA QR code fills in the secret.

@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager};
 enum Write {
     Session,
     Visit { title: String, url: String },
+    Title { title: String, url: String },
     Flush(Sender<Result<(), String>>),
 }
 
@@ -63,6 +64,15 @@ impl NavigationWriter {
                                 crate::taskbar::refresh(&app);
                             }
                         }
+                        Write::Title { title, url } => {
+                            let state = app.state::<BrowserState>();
+                            let _operation = state.session().blocking_operation();
+                            if let Err(error) = state.retitle_history_visit(&title, &url) {
+                                crate::error_log::warn(&format!(
+                                    "History: the title of a visit was not updated: {error}"
+                                ));
+                            }
+                        }
                         Write::Flush(reply) => {
                             crate::error_log::ignored(
                                 reply.send(last_error.take().map_or(Ok(()), Err)),
@@ -86,6 +96,17 @@ impl NavigationWriter {
         }
         self.send
             .try_send(Write::Visit { title, url })
+            .map_err(|e| e.to_string())
+    }
+
+    /// A page's title arrived: the visit recorded for its address takes it.
+    pub fn title(&self, title: String, url: String) -> Result<(), String> {
+        let paused = self.paused.lock().map_err(|e| e.to_string())?;
+        if *paused {
+            return Ok(());
+        }
+        self.send
+            .try_send(Write::Title { title, url })
             .map_err(|e| e.to_string())
     }
 

@@ -4,7 +4,7 @@
 
 | Feature | Windows | Linux |
 |---|---|---|
-| [Fingerprinting protection in frames](#fingerprinting-protection-in-frames) | ✅ 0.1.9 | ⬜ |
+| [Fingerprinting protection in frames](#fingerprinting-protection-in-frames) | ✅ 0.1.9 | ❌ 0.2.0 |
 | [A protection change in the open tab](#a-protection-change-in-the-open-tab) | ✅ 0.1.9 | ⬜ |
 | [A protection change that keeps the other tabs](#a-protection-change-that-keeps-the-other-tabs) | ✅ 0.1.9 | ⬜ |
 | [Global Privacy Control](#global-privacy-control) | 🟡 0.1.9 | ⬜ |
@@ -19,6 +19,7 @@
 
 - **How to test:** the `fingerprint-frames` scenario.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-native. The page and frames with a same-origin address, `srcdoc`, `blob:`, blank, of another site, sandboxed and `data:`, with and without an exception. Canvas, WebGL and audio were checked by the functions being replaced, without comparing what they return.
+- **Linux:** 2026-12-04, 0.2.0 in development, working tree on `b17ee2c0`, Fedora 45, KDE on Wayland, `fast` native-test build. **Failed** at `protected: every frame measured`: on Linux the tab's navigation check also runs for the frames, and it blocks frames with `data:` and `blob:` addresses, so they never load. Frames with `srcdoc` and blank ones were blocked the same way and are allowed since this change; they were not checked on their own, because the scenario stops at the first missing frame. See [pending on Linux](../roadmap/linux-pending.md).
 - **Known limit:** workers are not covered.
 
 ## A protection change in the open tab

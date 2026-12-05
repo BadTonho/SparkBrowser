@@ -66,3 +66,11 @@ test('long tab titles are shortened to one line', async () => {
   assert.equal(long.length, 60);
   assert.ok(long.endsWith('…'));
 });
+
+// A shadow larger than the margin of its web view is cut off and draws a box around the card.
+test("the card shadow fades out inside its margin", () => {
+  const css = readFileSync("public/overlays/tab-hover-card.css", "utf8");
+  const shadow = css.match(/#tab-hover-card\{[^}]*box-shadow:0 (\d+)px (\d+)px [^;,]+;/);
+  assert.ok(shadow, "the card has a single shadow of its own");
+  assert.ok(Number(shadow[1]) + Number(shadow[2]) <= 12);
+});

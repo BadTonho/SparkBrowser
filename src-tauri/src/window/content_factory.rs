@@ -203,7 +203,8 @@ pub(super) fn create_tab_webview(
         None => webview_builder,
     };
 
-    #[cfg(not(windows))]
+    // Windows and Linux take downloads from the web engine itself (see `downloads::native`).
+    #[cfg(not(any(windows, target_os = "linux")))]
     let webview_builder = webview_builder.on_download(crate::isolate::refusal(
         crate::downloads::native::handler(app.clone(), tab_id.to_string()),
     ));
@@ -310,6 +311,12 @@ pub(super) fn create_tab_webview(
             }
             // Pages of installed extensions that are turned on, such as their options.
             if crate::extensions::pages::is_extension_page(nav_url) {
+                return true;
+            }
+            // WebKitGTK asks here for the frames of the page too, without saying which frame it is.
+            // A frame's own document (`srcdoc`) and an empty one cannot harm the page, so they load.
+            #[cfg(target_os = "linux")]
+            if matches!(nav_url.as_str(), "about:srcdoc" | "about:blank") {
                 return true;
             }
             if !matches!(nav_url.scheme(), "http" | "https")
@@ -529,6 +536,7 @@ pub(super) fn create_tab_webview(
     crate::downloads::native::install(
         app,
         &app.get_webview(&label).ok_or("New WebView was not found")?,
+        tab_id,
     )?;
     #[cfg(windows)]
     crate::downloads::native::install(

@@ -235,7 +235,8 @@ export async function checkProfiles(context) {
   assert.ok(existsSync(join(profilesRoot, work.id)), 'a running profile is not deleted');
   const stop = process.platform === 'win32'
     ? spawnSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'spark-browser*' -and $_.CommandLine -like '*--profile ${work.id}*' } | ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>&1 | Out-Null }; exit 0`], { encoding: 'utf8' })
-    : spawnSync('pkill', ['-f', `--profile ${work.id}`], { encoding: 'utf8' });
+    // `[-]` keeps pkill from reading a pattern that starts with `--` as one of its options.
+    : spawnSync('pkill', ['-f', `[-]-profile ${work.id}`], { encoding: 'utf8' });
   assert.equal(stop.status, 0, `the second process was stopped: status ${stop.status} ${stop.error ?? ""} ${stop.stdout} ${stop.stderr}`);
   await until(async () => (await refusal('delete_profile', { id: work.id })) === '', 'the profile can be deleted once it is closed', 30_000);
   assert.ok(!existsSync(join(profilesRoot, work.id)), 'the folder of the closed profile is gone');

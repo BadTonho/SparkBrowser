@@ -26,6 +26,8 @@ As páginas são web views separadas que cobrem a interface do navegador, então
 
 - Interface: a action `tabHoverCard` (`src/lib/actions/tabHoverCard.ts`) cuida do atraso e do fechamento, e envia os pedidos por `src/lib/services/bridge/tab-hover-card.ts`. Cada pedido tem uma revisão crescente, então um pedido atrasado nunca reabre um cartão já fechado.
 - Rust: `src-tauri/src/window/tab_hover_card/` guarda o estado do cartão e as imagens (`mod.rs`), tira as imagens (`capture.rs`) e cuida da janela (`surface.rs`). Comandos: `set_tab_hover_card` e `refresh_tab_previews`.
+- Linux: o Wayland não deixa o aplicativo posicionar as próprias janelas, então o cartão é uma web view em camada dentro da janela do navegador, acima das páginas (`surface_linux.rs`), em vez de uma janela separada.
+- A prévia de arraste usa a mesma camada no Linux. Uma janela própria tomaria o foco no Wayland e cancelaria o arraste. O Linux não pode pedir a uma janela oculta que ignore o mouse: a biblioteca de janelas aborta o aplicativo.
 - Imagens: no Windows, o WebView2 executa o método do DevTools `Page.captureScreenshot` sem recorte nem escala, e o Spark reduz a imagem. Com recorte ou escala, o Chromium desenha a página de novo em outro tamanho para a captura, o que faz a página na tela piscar. No Linux, o WebKitGTK tira uma captura da região visível, reduzida com o cairo.
 - A página do cartão (`public/tab-hover-card.html`) escreve os textos como texto e só mostra imagens `data:image/`.
 - O cartão não aparece com um painel do navegador aberto, durante o arraste de uma guia ou enquanto o Spark está fechando.

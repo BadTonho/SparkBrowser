@@ -168,6 +168,30 @@ pub fn set_visible(app: &AppHandle, label: &str, visible: bool) -> Result<(), St
         .map_err(|e| e.to_string())
 }
 
+/// Puts a child above the other web views of its window and lets the pointer through it.
+#[cfg(target_os = "linux")]
+pub fn raise_passive(app: &AppHandle, label: &str) -> Result<(), String> {
+    let Some(webview) = app.get_webview(label) else {
+        return Ok(());
+    };
+
+    webview
+        .with_webview_isolated(|platform| {
+            use gtk::prelude::*;
+            let widget = platform.inner().upcast::<gtk::Widget>();
+            if let Some((_, overlay)) = layout_of(&widget) {
+                if widget.parent().as_ref() == Some(overlay.upcast_ref()) {
+                    overlay.reorder_overlay(&widget, -1);
+                    overlay.set_overlay_pass_through(&widget, true);
+                    // The web view has its own surface: give it no area that takes the pointer.
+                    widget.input_shape_combine_region(Some(&gtk::cairo::Region::create()));
+                    raise_veil(&overlay);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
 /// Puts the night light above a web view that has just been added to the window.
 #[cfg(target_os = "linux")]
 fn raise_veil(overlay: &gtk::Overlay) {

@@ -1,4 +1,4 @@
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub use super::native_fallback::handler;
 #[cfg(windows)]
 pub use super::native_windows::{cancel_view, control, install, stop_for_exit};

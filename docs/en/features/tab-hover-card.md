@@ -26,6 +26,8 @@ Pages are separate web views that cover the browser interface, so a card drawn b
 
 - Interface: the `tabHoverCard` action (`src/lib/actions/tabHoverCard.ts`) handles the delay and closing, and sends requests through `src/lib/services/bridge/tab-hover-card.ts`. Each request has an increasing revision, so a late request can never reopen a closed card.
 - Rust: `src-tauri/src/window/tab_hover_card/` keeps the card state and the pictures (`mod.rs`), takes pictures (`capture.rs`) and manages the window (`surface.rs`). Commands: `set_tab_hover_card` and `refresh_tab_previews`.
+- Linux: Wayland does not let an application place its own windows, so the card is a web view layered inside the browser window, above the pages (`surface_linux.rs`), instead of a separate window.
+- The drag preview is layered the same way on Linux. A window of its own would take the focus on Wayland and cancel the drag. Linux must not ask a hidden window to ignore the mouse: the window library aborts the application.
 - Pictures: on Windows, WebView2 runs the DevTools method `Page.captureScreenshot` without a clip or scale, and Spark scales the image down. With a clip or scale, Chromium draws the page again at another size for the capture, which makes the page on screen flash. On Linux, WebKitGTK takes a snapshot of the visible region, which cairo scales down.
 - The card page (`public/tab-hover-card.html`) writes the texts as text and shows only `data:image/` pictures.
 - The card is not shown while a browser panel is open, during a tab drag or while Spark is closing.
