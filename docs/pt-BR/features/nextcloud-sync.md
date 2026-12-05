@@ -30,7 +30,7 @@ O Spark cria uma pasta **Spark** nos seus arquivos (se ela ainda não existir) e
 
 - Rust: `src-tauri/src/backup/nextcloud.rs` limpa o endereço do servidor, faz o login (`POST /index.php/login/v2`, depois consulta o endereço devolvido com o token até ele responder com o nome de login e a senha de app) e cria a pasta (`MKCOL`). Os comandos ficam em `src-tauri/src/commands/backup_nextcloud.rs`: `nextcloud_login_start`, `nextcloud_login_poll` e `nextcloud_login_cancel`.
 - Quando a pessoa permite o Spark, a consulta salva um destino WebDAV (`direct_webdav`) apontado para `<servidor>/remote.php/dav/files/<nome de login>/Spark/`, com a senha de app lembrada e `nextcloud_server` preenchido. É esse campo que faz a interface mostrar o destino como Nextcloud. O `save_config` confere que ele é um servidor válido no mesmo host do endereço WebDAV.
-- Interface: `src/lib/stores/nextcloudLoginStore.ts` abre a guia de login, consulta a cada 2 segundos e desiste quando a guia é fechada. O painel de sincronização fica em `BackupSettings.svelte`.
+- Interface: `src/lib/stores/nextcloudLoginStore.ts` abre a guia de login, consulta a cada 2 segundos e desiste quando a guia é fechada. O painel de sincronização é `settings/backup/BackupSyncCard.svelte`.
 - Falhas são registradas no log de erros como Warning, com a etapa que falhou (início ou login), e o painel mostra a mensagem.
 
 Testes: `src-tauri/src/backup/nextcloud.rs` (limpeza do endereço, endereço da pasta, conferência da origem) e `tests/backup-nextcloud.test.mjs` (comandos registrados de ponta a ponta, mensagens nos dois idiomas, senha de app fora da interface).

@@ -29,7 +29,7 @@ It is meant for technical users: creating a bucket and a key in a provider's pan
 3. **Operations:** `PUT`, `GET`, `HEAD`, `DELETE`, `ListObjectsV2` and `CopyObject`, through the same blocking client as WebDAV (20-second timeout, no redirects).
 4. **Versions:** the newest 5 copies under `<prefix>/versions/browser.spark-backup.<unix seconds>.json`, like a folder or WebDAV (`sync_versions.rs`). Bucket versioning is not used: not every provider has it, and it would make the list depend on the provider.
 5. **Test connection:** a button that writes, reads and deletes a small test object, so a wrong key, region or permission shows up before the first sync.
-6. **Interface:** a section in `BackupSettings.svelte` like WebDAV's, with the presets, and the same **Automatic**, **What syncs**, **Download when Spark opens** and **Earlier versions** as the other modes.
+6. **Interface:** a section in `settings/backup/BackupSyncCard.svelte` like WebDAV's, with the presets, and the same **Automatic**, **What syncs**, **Download when Spark opens** and **Earlier versions** as the other modes.
 
 ## Points to settle
 

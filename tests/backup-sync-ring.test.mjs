@@ -5,6 +5,8 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 function load(path) {
   const module = { exports: {} };
   const output = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -28,7 +30,7 @@ test('the sync ring follows the download button: syncing, done, paused and error
 });
 
 test('the ring is drawn with classes only and every sync is tracked', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   for (const state of ['syncing', 'done', 'paused', 'error']) assert.match(page, new RegExp(`class:ring-${state}=`), state);
   assert.match(page, /\.sync-slot::before \{[^}]*conic-gradient/);
   assert.match(read('src/lib/components/settings/settings.css'), /@property --sync-fill/);

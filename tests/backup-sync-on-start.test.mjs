@@ -5,6 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 const readSync = () => readdirSync(new URL('../src-tauri/src/backup/sync/', import.meta.url)).sort().map(f => read(`src-tauri/src/backup/sync/${f}`)).join('\n');
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 
 test('"Download when Spark opens" reads the cloud before the first automatic send', () => {
   const store = read('src/lib/stores/backupStore.ts');
@@ -23,6 +25,6 @@ test('the backend decides from fingerprints and the command is registered end to
   assert.match(read('src-tauri/capabilities/default.json'), /"allow-sync-backup-on-start"/);
   assert.match(read('src-tauri/src/lib.rs'), /sync_backup_on_start,\n/);
   assert.match(read('src/lib/services/bridge/backup.ts'), /"sync_backup_on_start"/);
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.equal(page.match(/\{@render pullOnStartRow\(\)\}/g).length, 4, 'the switch is offered in every mode (Drive, folder, Nextcloud, WebDAV)');
 });

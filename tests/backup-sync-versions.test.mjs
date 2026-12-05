@@ -5,12 +5,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 const readSync = () => readdirSync(new URL('../src-tauri/src/backup/sync/', import.meta.url)).sort().map(f => read(`src-tauri/src/backup/sync/${f}`)).join('\n');
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 
 test('earlier versions are listed and opened in the review panel, never applied directly', () => {
   const store = read('src/lib/stores/backupStore.ts');
   assert.match(store, /export const reviewSyncVersion = \(id: string\) =>[\s\S]*?source = res\.source_token;\n      await createPreview\(\);/);
   assert.doesNotMatch(store.slice(store.indexOf('export const reviewSyncVersion')), /^.*applyImportedResult[\s\S]*?export const syncPullPreview/m);
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.match(page, /data-testid="backup-sync-versions-load"/);
   assert.match(page, /data-testid="backup-sync-version-review"/);
 });

@@ -30,7 +30,7 @@ Spark creates a **Spark** folder in your files (if it does not exist yet) and ke
 
 - Rust: `src-tauri/src/backup/nextcloud.rs` cleans up the server address, runs the login (`POST /index.php/login/v2`, then polls the returned endpoint with its token until it answers with the login name and app password) and creates the folder (`MKCOL`). The commands are in `src-tauri/src/commands/backup_nextcloud.rs`: `nextcloud_login_start`, `nextcloud_login_poll` and `nextcloud_login_cancel`.
 - When the person allows Spark, the poll saves a WebDAV target (`direct_webdav`) pointed at `<server>/remote.php/dav/files/<login name>/Spark/`, with the app password remembered and `nextcloud_server` set. That field is what makes the interface show it as Nextcloud. `save_config` checks it is a valid server on the same host as the WebDAV address.
-- Interface: `src/lib/stores/nextcloudLoginStore.ts` opens the login tab, polls every 2 seconds and gives up when the tab is closed. The sync panel is in `BackupSettings.svelte`.
+- Interface: `src/lib/stores/nextcloudLoginStore.ts` opens the login tab, polls every 2 seconds and gives up when the tab is closed. The sync panel is `settings/backup/BackupSyncCard.svelte`.
 - Failures are written to the error log as Warnings with the step that failed (start or sign-in), and the panel shows the message.
 
 Tests: `src-tauri/src/backup/nextcloud.rs` (address clean-up, folder address, origin check) and `tests/backup-nextcloud.test.mjs` (commands registered end to end, messages in both languages, app password kept out of the interface).

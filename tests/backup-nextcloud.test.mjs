@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 
 test('the Nextcloud sign-in commands are registered end to end', () => {
   for (const command of ['nextcloud_login_start', 'nextcloud_login_poll', 'nextcloud_login_cancel']) {
@@ -15,7 +17,7 @@ test('the Nextcloud sign-in commands are registered end to end', () => {
 });
 
 test('Nextcloud is offered as its own sync mode and every sign-in error has a message in both languages', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.match(page, /<option value="nextcloud">/);
   const errors = read('src/lib/i18n/errors.ts');
   const catalogs = ['en', 'pt-BR'].map((lang) => JSON.parse(read(`src/lib/i18n/catalogs/${lang}/backup.json`)));

@@ -5,9 +5,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 const readSync = () => readdirSync(new URL('../src-tauri/src/backup/sync/', import.meta.url)).sort().map(f => read(`src-tauri/src/backup/sync/${f}`)).join('\n');
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 
 test('"What syncs" offers every group and keeps at least one on', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.match(page, /const SYNC_GROUPS: RestoreGroup\[\] = \["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault", "settings", "shortcuts"\];/);
   assert.match(page, /disabled=\{\$backupBusy \|\| \(on && \$backupSyncState\.options\.groups\.length === 1\) \|\|/, 'the last group cannot be turned off');
   assert.match(page, /if \(next\.length\) void saveSyncOptions\(\{ groups: next \}\);/);
@@ -42,7 +44,7 @@ test('the vault leaves the computer only when chosen and inside an encrypted bac
   const github = read('src-tauri/src/backup/github_backup.rs');
   assert.ok(github.indexOf('document.data.vault = None') < github.indexOf('fingerprint_hex(&document)'), 'GitHub fingerprints what it sends');
   // The interface cannot turn the vault on for sync while encryption is off.
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.match(page, /\(group === "vault" && !on && !\$localBackupState\.encryption_enabled\)/);
   const card = read('src/lib/components/settings/backup/BackupEncryptionCard.svelte');
   assert.match(card, /disabled=\{busy \|\| !enabled\} testid="backup-include-vault-switch"/);

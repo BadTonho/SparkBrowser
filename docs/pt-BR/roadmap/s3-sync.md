@@ -29,7 +29,7 @@ Um modo de sincronização para armazenamento de objetos que fala a API do S3: C
 3. **Operações:** `PUT`, `GET`, `HEAD`, `DELETE`, `ListObjectsV2` e `CopyObject`, pelo mesmo cliente bloqueante do WebDAV (tempo limite de 20 segundos, sem redirecionamentos).
 4. **Versões:** as 5 cópias mais novas em `<prefixo>/versions/browser.spark-backup.<segundos unix>.json`, como numa pasta ou no WebDAV (`sync_versions.rs`). O versionamento do bucket não é usado: nem todo provedor tem, e ele faria a lista depender do provedor.
 5. **Testar conexão:** um botão que grava, lê e apaga um pequeno objeto de teste, para que uma chave, região ou permissão errada apareça antes da primeira sincronização.
-6. **Interface:** uma seção em `BackupSettings.svelte` como a do WebDAV, com os atalhos, e os mesmos **Automático**, **O que sincroniza**, **Baixar ao abrir o Spark** e **Versões anteriores** dos outros modos.
+6. **Interface:** uma seção em `settings/backup/BackupSyncCard.svelte` como a do WebDAV, com os atalhos, e os mesmos **Automático**, **O que sincroniza**, **Baixar ao abrir o Spark** e **Versões anteriores** dos outros modos.
 
 ## Pontos a resolver
 

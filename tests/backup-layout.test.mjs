@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 
 test('Data & Backup is split into sync, automatic backups and backup files, in that order', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   const order = ['backup-sync-group-heading', 'backup-local-heading', 'backup-files-heading'].map(id => page.indexOf(`id="${id}"`));
   assert.ok(order.every(index => index > 0), 'every category has its title');
   assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -18,7 +20,7 @@ test('Data & Backup is split into sync, automatic backups and backup files, in t
 });
 
 test('the sync card names the mode in use, and every mode has that name in both languages', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.match(page, /backup\.sync_title_\$\{\$backupSyncState\.config\.mode\}/);
   for (const language of ['en', 'pt-BR']) {
     const catalog = JSON.parse(read(`src/lib/i18n/catalogs/${language}/backup.json`));
@@ -28,7 +30,7 @@ test('the sync card names the mode in use, and every mode has that name in both 
 });
 
 test('the open sync panel is placed by CSS, because projected settings drop inline styles', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.doesNotMatch(page, /style\.setProperty|getBoundingClientRect/);
   assert.match(page, /\.sync-group \{ container-type: inline-size; \}/);
   assert.match(page, /\.sync-panel\[open\] \{ width: min\(580px, 100cqw\);/);
@@ -37,9 +39,10 @@ test('the open sync panel is placed by CSS, because projected settings drop inli
 });
 
 test('the sync panel is split into titled parts, with switches and explained actions', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   for (const id of ['sync-account-title', 'sync-auto-title', 'sync-now-title']) assert.ok(page.includes(`id="${id}"`), id);
-  assert.match(page, /\{#snippet switchRow\([\s\S]*?type="checkbox" role="switch"/);
+  assert.match(read('src/lib/components/settings/backup/SyncSwitchRow.svelte'), /<label class="sync-row">[\s\S]*?type="checkbox" role="switch"/);
+  assert.match(page, /<SyncSwitchRow label=/);
   assert.doesNotMatch(page, /preference-choice/, 'no plain checkbox options are left');
   for (const testid of ['backup-sync-push', 'backup-sync-pull-preview', 'backup-sync-pull-direct', 'backup-sync-auto-save', 'backup-sync-direct-prefs']) {
     assert.ok(page.includes(`"${testid}"`), testid);

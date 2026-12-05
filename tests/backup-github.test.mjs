@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+// The Data & Backup page: the page itself, then its sync cards and their shared styles.
+const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.svelte', 'backup/BackupGitHubCard.svelte', 'backup/SyncSwitchRow.svelte', 'backup/sync-cards.css'].map(f => read(`src/lib/components/settings/${f}`)).join('\n');
 const COMMANDS = ['get_github_backup_state', 'connect_github_backup', 'set_github_backup_auto', 'disconnect_github_backup',
   'push_github_backup', 'review_github_backup', 'list_github_backup_versions', 'review_github_backup_version'];
 
@@ -27,7 +29,7 @@ test('the GitHub backup commands are registered end to end', () => {
 });
 
 test('GitHub is its own card, next to the sync target, not one of its modes', () => {
-  const page = read('src/lib/components/settings/BackupSettings.svelte');
+  const page = readBackupPage();
   assert.doesNotMatch(page, /<option value="github">/);
   assert.match(page, /class="sync-slot secondary"/);
   assert.match(page, /<GitHubIcon size=\{30\} \/>/);
