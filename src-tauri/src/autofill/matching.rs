@@ -81,6 +81,30 @@ fn same_site(a: &str, b: &str) -> bool {
         )
 }
 
+/// How a saved login relates to a page it applies to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginMatch {
+    /// Saved for this very host (or its `www.` alias): offered first, and the only one a changed
+    /// password may update.
+    Exact,
+    /// Saved for another host of the same site (`example.com` on `login.example.com`). Offered only in
+    /// a separate group marked with the host it was saved for, so filling it is a conscious choice: a
+    /// subdomain taken over by someone else must not receive the site's passwords unnoticed.
+    OtherHost,
+}
+
+/// Whether a login applies to a page, and whether it was saved for this exact host.
+pub fn login_match(saved_url: &str, page: &Url) -> Option<LoginMatch> {
+    if !login_applies(saved_url, page) {
+        return None;
+    }
+    Some(if exact_host(saved_url, page) {
+        LoginMatch::Exact
+    } else {
+        LoginMatch::OtherHost
+    })
+}
+
 /// A login is offered on a page of its own site. A login saved for an HTTPS site is never offered on
 /// the HTTP version of it, where anyone on the network could read what gets filled in. Explicit
 /// ports must also match so `localhost:3000` is never confused with `localhost:8080`.
@@ -132,6 +156,37 @@ mod tests {
             "https://accounts.example.com",
             &page("https://example.com/")
         ));
+    }
+
+    #[test]
+    fn only_the_exact_host_and_its_www_alias_count_as_the_same_host() {
+        let exact = Some(LoginMatch::Exact);
+        let other = Some(LoginMatch::OtherHost);
+        for (saved, visited, expected) in [
+            ("https://example.com", "https://example.com/login", exact),
+            ("example.com", "https://www.example.com/", exact),
+            ("https://www.example.com", "https://example.com/", exact),
+            (
+                "https://login.example.com",
+                "https://login.example.com/",
+                exact,
+            ),
+            ("https://example.com", "https://login.example.com/", other),
+            ("https://login.example.com", "https://example.com/", other),
+            ("https://a.example.com", "https://b.a.example.com/", other),
+            (
+                "https://www.example.com",
+                "https://login.example.com/",
+                None,
+            ),
+            ("https://example.com", "https://example.org/", None),
+        ] {
+            assert_eq!(
+                login_match(saved, &page(visited)),
+                expected,
+                "{saved} on {visited}"
+            );
+        }
     }
 
     #[test]

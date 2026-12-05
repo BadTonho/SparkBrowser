@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 
 // The autofill script shares its JavaScript world with the page. Whatever touches the channel token,
 // the item ids or the functions that act for the person must use functions captured at start, never
@@ -81,4 +82,39 @@ test('the fill writes only into the focused field and fields that are not covere
   const uncovered = source.slice(source.indexOf('function uncovered('), source.indexOf('const container ='));
   assert.match(uncovered, /apply\(pointHit, document, \[/);
   assert.match(uncovered, /=== el;/);
+});
+
+test('logins saved for another host of the site are listed apart, marked with that host', () => {
+  // A minimal DOM, enough for the surface script to build its list.
+  const node = tag => ({
+    tag, className: '', textContent: '', children: [], attributes: {}, dataset: {},
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    addEventListener() {},
+    get scrollHeight() { return 100; },
+  });
+  const root = node('div');
+  const context = {
+    navigator: { language: 'en-US' },
+    location: { href: '' },
+    URL,
+    document: { getElementById: () => root, createElement: node, documentElement: {}, addEventListener() {} },
+  };
+  context.window = context;
+  runInNewContext(readFileSync('public/overlays/autofill-popup.js', 'utf8'), context);
+  context.__sparkSetAutofillPopup({
+    token: 't', surface: 'list', state: 'items', kind: 'login', items: [
+      { id: 'a', title: 'ana', subtitle: 'Here' },
+      { id: 'b', title: 'bia', subtitle: 'Main site', savedFor: 'example.com' },
+    ],
+  });
+  const [list] = root.children;
+  const shape = list.children.map(child => [child.tag, child.className, child.children.map(part => part.textContent)]);
+  assert.deepEqual(shape, [
+    ['button', '', ['ana', 'Here']],
+    ['div', 'group', []],
+    ['button', 'other', ['bia', 'Saved for example.com']],
+  ]);
+  assert.equal(list.children[1].textContent, 'Saved for other addresses of this site');
 });

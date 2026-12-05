@@ -475,21 +475,7 @@ fn items_for(
     let now = Instant::now();
     let mut items = Vec::new();
     match kind {
-        Kind::Login => {
-            for entry in ops::list(conn, service, now)?.entries {
-                if matching::login_applies(&entry.url, page) {
-                    items.push(payload::Item {
-                        id: entry.id,
-                        title: if entry.username.is_empty() {
-                            entry.title.clone()
-                        } else {
-                            entry.username.clone()
-                        },
-                        subtitle: entry.title,
-                    });
-                }
-            }
-        }
+        Kind::Login => items = login_items(ops::list(conn, service, now)?.entries, page),
         Kind::Card | Kind::Contact => {
             let wanted = if kind == Kind::Card {
                 records::KIND_CARD
@@ -501,12 +487,42 @@ fn items_for(
                     id: record.id,
                     title: record.title,
                     subtitle: record.subtitle,
+                    saved_for: None,
                 });
             }
         }
     }
     items.truncate(MAX_SUGGESTIONS);
     Ok(items)
+}
+
+/// The logins offered on a page: those saved for its exact host first, then, apart and marked with
+/// their host, those saved for another host of the same site.
+fn login_items(entries: Vec<crate::vault::model::Summary>, page: &Url) -> Vec<payload::Item> {
+    let mut exact = Vec::new();
+    let mut other = Vec::new();
+    for entry in entries {
+        let Some(found) = matching::login_match(&entry.url, page) else {
+            continue;
+        };
+        let item = payload::Item {
+            title: if entry.username.is_empty() {
+                entry.title.clone()
+            } else {
+                entry.username.clone()
+            },
+            saved_for: (found == matching::LoginMatch::OtherHost)
+                .then(|| matching::display_host(&entry.url)),
+            id: entry.id,
+            subtitle: entry.title,
+        };
+        match found {
+            matching::LoginMatch::Exact => exact.push(item),
+            matching::LoginMatch::OtherHost => other.push(item),
+        }
+    }
+    exact.append(&mut other);
+    exact
 }
 
 /// The page and document of the last request must still be the ones showing, or nothing is filled.
@@ -623,6 +639,47 @@ pub(crate) async fn unlock(
     }
     let page = still_current(app, label, document, kind)?;
     suggest(app, label, token, document, kind, &page).await
+}
+
+#[cfg(test)]
+mod login_items_tests {
+    use super::*;
+    use crate::vault::model::Summary;
+
+    fn entry(id: &str, url: &str) -> Summary {
+        Summary {
+            id: id.into(),
+            title: id.into(),
+            url: url.into(),
+            username: format!("{id}-user"),
+            has_totp: false,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn logins_of_the_exact_host_come_first_and_the_others_are_marked_with_their_host() {
+        let page = Url::parse("https://login.example.com/").unwrap();
+        let items = login_items(
+            vec![
+                entry("apex", "https://example.com"),
+                entry("here", "https://login.example.com"),
+                entry("elsewhere", "https://other.test"),
+                entry("sibling", "https://www.example.com"),
+            ],
+            &page,
+        );
+        let ids: Vec<_> = items.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["here", "apex"],
+            "other sites and www siblings are never offered"
+        );
+        assert_eq!(items[0].saved_for, None);
+        assert_eq!(items[1].saved_for.as_deref(), Some("example.com"));
+        let message = payload::items("login", items).to_string();
+        assert!(message.contains(r#""savedFor":"example.com""#));
+    }
 }
 
 #[cfg(test)]

@@ -12,12 +12,14 @@
     saveLogin: s => `Salvar a senha de ${s}?`, updateLogin: s => `Atualizar a senha de ${s}?`,
     saveCard: s => `Salvar o cartão ${s}?`, saveContact: s => `Salvar estes dados de contato (${s})?`,
     save: 'Salvar', update: 'Atualizar', notNow: 'Agora não', list: 'Sugestões de preenchimento',
+    otherHosts: 'Salvos para outros endereços deste site', savedFor: h => `Salvo para ${h}`,
   } : {
     locked: 'The Spark vault is locked', hello: 'Unlock with Windows Hello',
     settings: 'Unlock it in Settings › Autofill & passwords',
     saveLogin: s => `Save the password for ${s}?`, updateLogin: s => `Update the password for ${s}?`,
     saveCard: s => `Save the card ${s}?`, saveContact: s => `Save this contact info (${s})?`,
     save: 'Save', update: 'Update', notNow: 'Not now', list: 'Autofill suggestions',
+    otherHosts: 'Saved for other addresses of this site', savedFor: h => `Saved for ${h}`,
   };
 
   function send(action, value = {}) {
@@ -60,11 +62,20 @@
       } else box.append(element('p', '', text.settings));
       return box;
     }
+    // Logins saved for another host of the site come last, under their own heading, each marked
+    // with the host it was saved for: filling one on this address must be a conscious choice.
+    let grouped = false;
     for (const item of payload.items || []) {
-      const option = button('', 'choose', { id: String(item.id) });
+      const other = typeof item.savedFor === 'string' && item.savedFor !== '';
+      if (other && !grouped) {
+        grouped = true;
+        box.append(element('div', 'group', text.otherHosts));
+      }
+      const option = button(other ? 'other' : '', 'choose', { id: String(item.id) });
       option.setAttribute('role', 'option');
       option.append(element('b', '', item.title));
-      if (item.subtitle) option.append(element('small', '', item.subtitle));
+      if (other) option.append(element('small', 'host', text.savedFor(item.savedFor)));
+      else if (item.subtitle) option.append(element('small', '', item.subtitle));
       box.append(option);
     }
     return box;

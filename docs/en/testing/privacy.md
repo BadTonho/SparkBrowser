@@ -16,6 +16,7 @@
 | [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Autofill list and save question drawn by the browser](#autofill-list-and-save-question-drawn-by-the-browser) | 🟡 0.2.0 | ⬜ |
 | [Autofill fills only visible fields](#autofill-fills-only-visible-fields) | 🟡 0.2.0 | ⬜ |
+| [Logins by exact host](#logins-by-exact-host) | 🟡 0.2.0 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -80,3 +81,11 @@ Besides the focused field, a fill writes only into fields of the form that are b
 - **How to test:** `node --test tests/autofill-hardening.test.mjs` (captured primitives, the fill skips covered fields) and the native `autofill` scenario: the probe page has card and contact fields that are off screen, transparent, faded by two half-transparent parents, covered and clipped, and before the pick it replaces `document.elementFromPoint` and `getComputedStyle` to make two of them look visible and puts its own `value` setter on the phone field. Every hidden field must stay empty, the visible ones filled, and the page setter must not run.
 - **Windows:** 2026-12-05, 0.2.0 in development, working tree on `304da19`, W-native. The JavaScript suite (701) and the native `autofill` scenario passed. **Not tested:** real sites with long forms (fields outside the window stay empty by design), fields inside a shadow root.
 - **Linux:** not tested. Run the native `autofill` scenario on WebKitGTK; `elementFromPoint` and the captured getters have not been checked there.
+
+## Logins by exact host
+
+A login saved for the page's exact host (or its `www.` alias) is listed first; one saved for another host of the same site is listed after it, under its own heading and marked with that host. **Update** is offered only for a login of the exact host; otherwise a changed password is offered as a new login.
+
+- **How to test:** Rust unit tests `autofill::matching::tests::only_the_exact_host_and_its_www_alias_count_as_the_same_host`, `autofill::login_items_tests` and `autofill::save::tests::a_changed_password_updates_only_a_login_of_the_exact_host`; `node --test tests/autofill-hardening.test.mjs` builds the list surface with a minimal DOM and checks the heading and the host mark. By hand: save a login for a site, open a subdomain of it, check the group and the mark, and change the password there.
+- **Windows:** 2026-12-05, 0.2.0 in development, working tree on `a7c33e9`, W-native. The `autofill` Rust tests (30), the JavaScript hardening tests and the native `autofill` scenario (which uses one loopback host, so it does not reach the group) passed. **Not tested:** the group seen in the real surface on a subdomain, and the save question on a subdomain, by hand.
+- **Linux:** not tested.

@@ -22,6 +22,7 @@
 
 ## Fixes
 
+- **Passwords saved for one address of a site are no longer offered as if they belonged to its other addresses.** On `login.example.com`, a login saved for `example.com` now appears apart, at the end of the list, under *Saved for other addresses of this site* and marked with the address it was saved for, so a subdomain taken over by someone else cannot get it unnoticed. A password changed on one address is offered as a new login there instead of overwriting the one saved for another address of the site.
 - **Autofill now fills only fields you can see.** Besides the field you clicked, a card or contact details go only into fields of the form that are on screen and not hidden, transparent or covered by something else, so a site can no longer collect your phone, address or card holder through invisible fields. The page can no longer fool this check by replacing its own functions.
 - **Autofill is safer against deceptive pages.** The suggestion list and the "Save the password?" question are now drawn by Spark over the page instead of inside it, so a site can no longer cover them with something else, make them invisible or move them under the pointer to trick you into filling a card, contact details or a password, or into saving one. A click on them only counts once they have been visible, in place, for half a second.
 - On Linux, a setting changed just before closing Spark is no longer lost. Spark now hides its windows and waits a second for the pages to finish saving before it ends.

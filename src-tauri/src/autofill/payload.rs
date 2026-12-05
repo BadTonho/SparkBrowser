@@ -8,6 +8,9 @@ pub struct Item {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    /// The host a login was saved for, when it is another host of the page's site. The list shows
+    /// these apart, marked "saved for example.com".
+    pub saved_for: Option<String>,
 }
 
 pub fn locked(hello: bool) -> Value {
@@ -17,7 +20,10 @@ pub fn locked(hello: bool) -> Value {
 pub fn items(kind: &str, items: Vec<Item>) -> Value {
     let rows: Vec<Value> = items
         .into_iter()
-        .map(|item| json!({ "id": item.id, "title": item.title, "subtitle": item.subtitle }))
+        .map(|item| match item.saved_for {
+            Some(host) => json!({ "id": item.id, "title": item.title, "subtitle": item.subtitle, "savedFor": host }),
+            None => json!({ "id": item.id, "title": item.title, "subtitle": item.subtitle }),
+        })
         .collect();
     json!({ "op": "show", "state": "items", "kind": kind, "items": rows })
 }
@@ -115,6 +121,7 @@ mod tests {
                 id: "id1".into(),
                 title: "Visa •••• 4242".into(),
                 subtitle: "Ana 07/31".into(),
+                saved_for: None,
             }],
         );
         let text = message.to_string();

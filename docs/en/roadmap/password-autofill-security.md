@@ -15,22 +15,12 @@ Noted on 2026-12-04, with 0.2.0 in development, after a security review of the p
   - Tested on Windows: JavaScript suite and the native `autofill` scenario, with hidden, covered, clipped and faded fields and a page that fakes `elementFromPoint`, `getComputedStyle` and the field's `value` setter ([test record](../testing/privacy.md#autofill-fills-only-visible-fields)).
   - [ ] **Linux:** run the native `autofill` scenario on WebKitGTK.
 
+- [x] **2. Logins offered on subdomains** and **3. "Update the password?" for a login of another host.** A login saved for the page's exact host (or its `www.` alias) is listed first; one saved for another host of the same site comes after it, under *Saved for other addresses of this site*, each marked with the host it was saved for. **Update** is offered only for a login of the exact host; otherwise a changed password is offered as a new login ([autofill](../features/autofill.md#filling-in-pages)).
+  - Tested on Windows: Rust unit tests of matching, list order and the save decision, and the list surface built with a minimal DOM ([test record](../testing/privacy.md#logins-by-exact-host)).
+  - [ ] **By hand:** the group in the real surface on a subdomain, and the save question there. The native scenario uses one loopback host and cannot reach it.
+  - [ ] **Linux:** not tested.
+
 ## Open, in the order to do them
-
-### 2. Logins offered on subdomains
-
-`same_site` in `src-tauri/src/autofill/matching.rs` offers a login saved for `example.com` on `login.example.com` and the reverse, and on nested subdomains. If any subdomain of a site is taken over (an old CNAME, a user-content host on the same domain), it gets the site's passwords.
-
-- [ ] Offer by default only logins saved for the **exact host** (and the `www.` alias).
-- [ ] Show logins of other hosts of the same site in a separate group of the list, marked with their host ("saved for example.com"), or behind a setting, so filling them is a conscious choice.
-- [ ] Update the matching unit tests and the [autofill](../features/autofill.md) page (EN and pt-BR).
-
-### 3. "Update the password?" for a login of another host
-
-`save.rs` already prefers a login with the exact host, but falls back to one of another host of the same site (`family_update`). A subdomain can then offer to overwrite the password of the main site.
-
-- [ ] Offer **Update** only for a login saved for the exact host; otherwise offer **Save** as a new login.
-- [ ] Unit test in `autofill::save`.
 
 ### 4. The vault leaves the computer by default, and the documentation says it does not
 

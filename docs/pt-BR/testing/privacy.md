@@ -16,6 +16,7 @@
 | [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Lista de preenchimento e pergunta de salvar desenhadas pelo navegador](#lista-de-preenchimento-e-pergunta-de-salvar-desenhadas-pelo-navegador) | 🟡 0.2.0 | ⬜ |
 | [Preenchimento só em campos visíveis](#preenchimento-só-em-campos-visíveis) | 🟡 0.2.0 | ⬜ |
+| [Logins pelo host exato](#logins-pelo-host-exato) | 🟡 0.2.0 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -80,3 +81,11 @@ Além do campo com o foco, um preenchimento só escreve em campos do formulário
 - **Como testar:** `node --test tests/autofill-hardening.test.mjs` (primitivas capturadas, o preenchimento pula campos cobertos) e o cenário nativo `autofill`: a página de teste tem campos de cartão e de contato fora da tela, transparentes, apagados por dois pais semitransparentes, cobertos e recortados, e antes da escolha ela troca `document.elementFromPoint` e `getComputedStyle` para fazer dois deles parecerem visíveis e põe o próprio setter de `value` no campo de telefone. Todo campo escondido deve ficar vazio, os visíveis preenchidos, e o setter da página não pode rodar.
 - **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `304da19`, W-native. A suíte JavaScript (701) e o cenário nativo `autofill` passaram. **Não testado:** sites reais com formulários longos (campos fora da janela ficam vazios de propósito), campos dentro de uma shadow root.
 - **Linux:** não testado. Rode o cenário nativo `autofill` no WebKitGTK; `elementFromPoint` e os getters capturados não foram verificados lá.
+
+## Logins pelo host exato
+
+Um login salvo para o host exato da página (ou o alias `www.`) aparece primeiro; um salvo para outro host do mesmo site aparece depois, sob um título próprio e marcado com esse host. **Atualizar** só é oferecido para um login do host exato; senão, uma senha trocada é oferecida como um login novo.
+
+- **Como testar:** testes unitários Rust `autofill::matching::tests::only_the_exact_host_and_its_www_alias_count_as_the_same_host`, `autofill::login_items_tests` e `autofill::save::tests::a_changed_password_updates_only_a_login_of_the_exact_host`; `node --test tests/autofill-hardening.test.mjs` monta a superfície da lista com um DOM mínimo e confere o título e a marca do host. À mão: salve um login para um site, abra um subdomínio dele, confira o grupo e a marca, e troque a senha lá.
+- **Windows:** 2026-12-05, 0.2.0 em desenvolvimento, alterações locais sobre `a7c33e9`, W-native. Os testes Rust de `autofill` (30), os testes JavaScript de endurecimento e o cenário nativo `autofill` (que usa um só host de loopback, então não chega ao grupo) passaram. **Não testado:** o grupo visto na superfície real num subdomínio e a pergunta de salvar num subdomínio, à mão.
+- **Linux:** não testado.

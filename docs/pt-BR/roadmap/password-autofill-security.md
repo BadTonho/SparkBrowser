@@ -15,22 +15,12 @@ Anotado em 2026-12-04, com a 0.2.0 em desenvolvimento, depois de uma revisão de
   - Testado no Windows: suíte JavaScript e o cenário nativo `autofill`, com campos escondidos, cobertos, recortados e apagados e uma página que falsifica `elementFromPoint`, `getComputedStyle` e o setter de `value` do campo ([registro de testes](../testing/privacy.md#preenchimento-só-em-campos-visíveis)).
   - [ ] **Linux:** rodar o cenário nativo `autofill` no WebKitGTK.
 
+- [x] **2. Logins oferecidos em subdomínios** e **3. "Atualizar a senha?" para um login de outro host.** Um login salvo para o host exato da página (ou o alias `www.`) aparece primeiro; um salvo para outro host do mesmo site vem depois, sob *Salvos para outros endereços deste site*, cada um marcado com o host para o qual foi salvo. **Atualizar** só é oferecido para um login do host exato; senão, uma senha trocada é oferecida como um login novo ([preenchimento automático](../features/autofill.md#preenchendo-nas-páginas)).
+  - Testado no Windows: testes unitários Rust da correspondência, da ordem da lista e da decisão de salvar, e a superfície da lista montada com um DOM mínimo ([registro de testes](../testing/privacy.md#logins-pelo-host-exato)).
+  - [ ] **À mão:** o grupo na superfície real num subdomínio, e a pergunta de salvar lá. O cenário nativo usa um só host de loopback e não chega nisso.
+  - [ ] **Linux:** não testado.
+
 ## Em aberto, na ordem de fazer
-
-### 2. Logins oferecidos em subdomínios
-
-`same_site` em `src-tauri/src/autofill/matching.rs` oferece um login salvo para `example.com` em `login.example.com` e o contrário, e em subdomínios aninhados. Se qualquer subdomínio de um site for tomado (um CNAME antigo, um host de conteúdo de usuários no mesmo domínio), ele recebe as senhas do site.
-
-- [ ] Oferecer por padrão só logins salvos para o **host exato** (e o alias `www.`).
-- [ ] Mostrar logins de outros hosts do mesmo site num grupo separado da lista, marcados com o host ("salvo para example.com"), ou atrás de uma configuração, para que preenchê-los seja uma escolha consciente.
-- [ ] Atualizar os testes unitários de correspondência e a página de [preenchimento automático](../features/autofill.md) (EN e pt-BR).
-
-### 3. "Atualizar a senha?" para um login de outro host
-
-O `save.rs` já prefere um login com o host exato, mas recorre a um de outro host do mesmo site (`family_update`). Um subdomínio pode então oferecer sobrescrever a senha do site principal.
-
-- [ ] Oferecer **Atualizar** só para um login salvo para o host exato; senão, oferecer **Salvar** como um login novo.
-- [ ] Teste unitário em `autofill::save`.
 
 ### 4. O cofre sai do computador por padrão, e a documentação diz que não
 

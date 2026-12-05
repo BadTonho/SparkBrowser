@@ -150,23 +150,24 @@ fn decide(
             if password.is_empty() {
                 return Ok(None);
             }
-            let mut exact_update = None;
-            let mut family_update = None;
+            // Only a login saved for this exact host may be updated. One of another host of the same
+            // site (`example.com` seen from `login.example.com`) is left alone and the new password is
+            // offered as a new login: a subdomain must never overwrite the main site's password.
+            let mut update = None;
             for entry in ops::list(conn, service, now)?.entries {
-                if matching::login_applies(&entry.url, page) && entry.username == username {
-                    if ops::reveal(conn, service, &entry.id, now)?.data.password == password {
-                        return Ok(None);
-                    }
-                    if matching::exact_host(&entry.url, page) {
-                        if exact_update.is_none() {
-                            exact_update = Some(entry.id);
-                        }
-                    } else if family_update.is_none() {
-                        family_update = Some(entry.id);
-                    }
+                let Some(found) = matching::login_match(&entry.url, page) else {
+                    continue;
+                };
+                if entry.username != username {
+                    continue;
+                }
+                if ops::reveal(conn, service, &entry.id, now)?.data.password == password {
+                    return Ok(None);
+                }
+                if found == matching::LoginMatch::Exact && update.is_none() {
+                    update = Some(entry.id);
                 }
             }
-            let update = exact_update.or(family_update);
             Ok(Some(PendingSave {
                 payload: Payload::Login {
                     username: zeroize::Zeroizing::new(username),
@@ -465,6 +466,60 @@ mod tests {
         assert!(login(&conn, &service, "pw-one").is_none(), "already saved");
         let changed = login(&conn, &service, "pw-two").expect("a changed password is offered");
         assert!(changed.mode() == Mode::Update);
+    }
+
+    #[test]
+    fn a_changed_password_updates_only_a_login_of_the_exact_host() {
+        let (conn, service) = setup();
+        let saved = |url: &str| {
+            ops::save(
+                &conn,
+                &service,
+                None,
+                &EntryData {
+                    title: url.into(),
+                    url: url.into(),
+                    username: "ana".into(),
+                    password: "pw-one".into(),
+                    notes: String::new(),
+                    totp: String::new(),
+                },
+                1,
+                Instant::now(),
+            )
+            .unwrap()
+        };
+        saved("https://example.com");
+        let values = map(&[("username", "ana"), ("password", "pw-two")]);
+        let sub = Url::parse("https://login.example.com/").unwrap();
+        let site = "https://login.example.com";
+        let from_sub = decide(&conn, &service, Kind::Login, &values, site, &sub)
+            .unwrap()
+            .expect("offered");
+        assert!(
+            from_sub.mode() == Mode::Save,
+            "a subdomain saves a new login, never updates the main site's"
+        );
+        assert_eq!(from_sub.subject, "login.example.com");
+        let same = map(&[("username", "ana"), ("password", "pw-one")]);
+        assert!(
+            decide(&conn, &service, Kind::Login, &same, site, &sub)
+                .unwrap()
+                .is_none(),
+            "the same password saved for another host of the site is already saved"
+        );
+        let id = saved("https://login.example.com").id;
+        let again = decide(&conn, &service, Kind::Login, &values, site, &sub)
+            .unwrap()
+            .expect("offered");
+        let Payload::Login { update, .. } = &again.payload else {
+            panic!("a login")
+        };
+        assert_eq!(
+            update.as_deref(),
+            Some(id.as_str()),
+            "the exact host's login is updated"
+        );
     }
 
     #[test]
