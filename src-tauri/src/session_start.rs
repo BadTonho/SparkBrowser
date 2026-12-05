@@ -10,6 +10,7 @@ use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager};
 
 pub fn start(app: &AppHandle) -> Result<(), String> {
+    crate::error_log::trail("start-up: opening the page view");
     spawn_content_webview(app)?;
     if !cfg!(test) && app.config().identifier != "org.spark.browser.native-tests" {
         app.state::<std::sync::Arc<crate::privacy::filter_lists::FilterLists>>()
@@ -24,6 +25,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         .infrastructure()
         .startup_ready()
         .store(true, Ordering::Release);
+    crate::error_log::trail("start-up: ready for commands");
     crate::feeds::start(app.clone());
     // What the launch asked for (and what arrived while the profile was locked) happens now.
     crate::launch_action::run_pending(app);

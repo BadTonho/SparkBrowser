@@ -6,10 +6,10 @@
 //! An interface is only asked once its page has loaded: on Linux, a script sent before that runs
 //! later but its answer is thrown away, so a slow start would look like a freeze.
 use super::process_failure::{self, Failure};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager};
 
@@ -63,19 +63,54 @@ struct Watched {
     silence: Silence,
 }
 
-/// The interfaces whose page has finished loading.
-static LOADED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+/// The interfaces whose page has finished loading, with when it last finished.
+static LOADED: Mutex<BTreeMap<String, Instant>> = Mutex::new(BTreeMap::new());
 
-fn loaded() -> MutexGuard<'static, BTreeSet<String>> {
+fn loaded() -> MutexGuard<'static, BTreeMap<String, Instant>> {
     LOADED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A page load of any WebView started or finished. A reload does not unmark an interface, so a
 /// recovery that never finishes loading still escalates to a restart.
+///
+/// The loads of interfaces go to the freeze trail: an interface that stops answering right after
+/// loading has sent no command yet, and without them the freeze report would have nothing to say.
 pub fn page_load(label: &str, event: PageLoadEvent) {
-    if matches!(event, PageLoadEvent::Finished) && crate::state::tab_model::is_window_label(label) {
-        loaded().insert(label.to_owned());
+    if !crate::state::tab_model::is_window_label(label) {
+        return;
     }
+    match event {
+        PageLoadEvent::Started => {
+            crate::error_log::trail(&format!("interface {label}: its page started loading"));
+        }
+        PageLoadEvent::Finished => {
+            crate::error_log::trail(&format!("interface {label}: its page finished loading"));
+            loaded().insert(label.to_owned(), Instant::now());
+        }
+    }
+}
+
+/// How long ago the page of `label` last finished loading.
+fn loaded_for(label: &str) -> Option<Duration> {
+    loaded().get(label).map(Instant::elapsed)
+}
+
+/// The details of a freeze warning. An empty trail is explained instead of printed as nothing.
+fn hang_details(trail: &str, loaded_for: Option<Duration>) -> String {
+    let loaded = loaded_for.map_or_else(String::new, |elapsed| {
+        format!(
+            "Its page finished loading {} s before this warning.\n",
+            elapsed.as_secs()
+        )
+    });
+    if trail.trim().is_empty() {
+        return format!(
+            "{loaded}Nothing was recorded since Spark started: no command arrived from any \
+             interface, so this one stopped answering before it ran its first command (most \
+             likely while its scripts were still starting)."
+        );
+    }
+    format!("{loaded}What the app was doing, oldest first:\n{trail}")
 }
 
 /// The window was closed: a later one with the same label has to load before it is watched.
@@ -84,7 +119,7 @@ pub fn forget(label: &str) {
 }
 
 fn is_watched(label: &str) -> bool {
-    loaded().contains(label)
+    loaded().contains_key(label)
 }
 
 pub fn start(app: &AppHandle) {
@@ -160,10 +195,7 @@ fn act(app: &AppHandle, label: &str, step: Step) {
                 "The interface of {label} has not answered for {} s",
                 seconds(WARN_AFTER)
             ),
-            &format!(
-                "What the app was doing, oldest first:\n{}",
-                crate::error_log::context()
-            ),
+            &hang_details(&crate::error_log::context(), loaded_for(label)),
         ),
         Step::Answered(rounds) => report(
             Level::Info,
@@ -232,6 +264,18 @@ mod tests {
         assert!(!is_watched(label));
         page_load("tab-4242", PageLoadEvent::Finished);
         assert!(!is_watched("tab-4242"));
+    }
+
+    #[test]
+    fn a_freeze_report_explains_an_empty_trail_and_keeps_a_full_one() {
+        let empty = hang_details("", Some(Duration::from_secs(12)));
+        assert!(empty.starts_with("Its page finished loading 12 s before this warning."));
+        assert!(empty.contains("before it ran its first command"));
+        assert!(!hang_details("  \n", None).contains("finished loading"));
+        assert_eq!(
+            hang_details("12:00:00 [main] command get_tabs", None),
+            "What the app was doing, oldest first:\n12:00:00 [main] command get_tabs"
+        );
     }
 
     #[test]

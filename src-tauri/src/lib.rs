@@ -204,18 +204,54 @@ use window::tab_hover_card::{refresh_tab_previews, set_tab_hover_card};
 use window::vibrancy::apply_native_vibrancy;
 use window::webview_manager::BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL;
 
+/// Ends a launch whose arguments cannot be used. It runs before the panic hook is installed, so a
+/// panic here would close Spark without a trace: the refusal is written to the error log of the
+/// application's data folder instead, and printed.
+fn refuse_launch(config: &tauri::utils::config::Config, summary: &str, details: &str) {
+    if let Some(data_directory) = graphics::data_directory(config) {
+        error_log::rejected_launch(&data_directory, error_log::Level::Error, summary, details);
+    }
+    eprintln!("{summary}: {details}");
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mode = private_session::Mode::from_args().expect("invalid private session arguments");
+    // Built first so a launch refused below can still be written to the error log.
+    let mut context = tauri::generate_context!();
+    let mode = match private_session::Mode::from_args() {
+        Ok(mode) => mode,
+        Err(code) => {
+            return refuse_launch(
+                context.config(),
+                "Spark did not start: the private window arguments are invalid",
+                &code,
+            )
+        }
+    };
     if let private_session::Mode::Cleanup(root) = &mode {
         crate::error_log::ignored(private_session::remove_session(root));
         return;
     }
-    webview_runtime::restart::wait_for_parent()
-        .expect("Runtime restart could not wait for the previous process");
+    // A restarted Spark that cannot wait for the process it replaces still starts: the profile lock
+    // below keeps the two from using the same profile at once.
+    if let Err(code) = webview_runtime::restart::wait_for_parent() {
+        if let Some(data_directory) = graphics::data_directory(context.config()) {
+            error_log::rejected_launch(
+                &data_directory,
+                error_log::Level::Warning,
+                "A restarted Spark could not wait for the process it replaces",
+                &code,
+            );
+        }
+    }
     updates::initialize_crypto();
-    let mut context = tauri::generate_context!();
-    native_tests::configure(&mut context).expect("invalid native test directory");
+    if let Err(error) = native_tests::configure(&mut context) {
+        return refuse_launch(
+            context.config(),
+            "Spark did not start: the native test directory is invalid",
+            &error.to_string(),
+        );
+    }
     // Every Spark process shares one taskbar identity, so their windows group under one icon.
     taskbar::identify_process(&context.config().identifier);
     let role = private_session::PrivateRole::from_mode(mode);
@@ -223,7 +259,16 @@ pub fn run() {
     let mut profile_id = if role.is_private() {
         None
     } else {
-        profile::requested_id().expect("invalid profile argument")
+        match profile::requested_id() {
+            Ok(id) => id,
+            Err(code) => {
+                return refuse_launch(
+                    context.config(),
+                    "Spark did not start: the --profile argument is invalid",
+                    &code,
+                )
+            }
+        }
     };
     // Where the Default profile lives, read before any directory is redirected.
     let (Some(local_root), Some(default_data)) = (
@@ -242,7 +287,13 @@ pub fn run() {
             return;
         }
         Ok(None) => {}
-        Err(code) => panic!("invalid erase argument: {code}"),
+        Err(code) => {
+            return refuse_launch(
+                context.config(),
+                "Spark did not start: the --erase-profile argument is invalid",
+                &code,
+            )
+        }
     }
     // A start that names no profile opens the one chosen last, or asks which one (the first time there
     // is a choice, and every time when the person wants that).
@@ -574,6 +625,7 @@ pub fn run() {
                     let lists = privacy::filter_lists::FilterLists::new(filter_cache);
                     (lists, started.elapsed())
                 })?;
+            error_log::trail("start-up: opening the profile database and its preferences");
             let mut profile_startup = state.infrastructure().diagnostics().span("startup.profile");
             let conn = init_database(app.handle()).map_err(std::io::Error::other)?;
             database::preferences_repo::initialize_preferences_table(&conn)
@@ -758,10 +810,13 @@ pub fn run() {
             .map_err(std::io::Error::other)?;
             // A background-downloaded update installs here, before the session is restored, so the
             // restart it causes leaves the previous run's clean-exit marker untouched.
+            error_log::trail("start-up: installing a downloaded update, if there is one");
             updates::install_staged_at_startup(app.handle(), &conn);
+            error_log::trail("start-up: restoring the last session");
             let recovery_status =
                 recovery::startup::restore(&state, conn).map_err(std::io::Error::other)?;
             app.manage(recovery::RecoveryService::new(recovery_status));
+            error_log::trail("start-up: starting downloads, history, updates and zoom");
             app.state::<downloads::manager::DownloadManager>()
                 .initialize(app.handle())
                 .map_err(std::io::Error::other)?;
@@ -779,6 +834,7 @@ pub fn run() {
             drop(profile_startup);
             // Prepare the database and the filter engine in parallel. The first
             // content view still starts with the complete blocking rules.
+            error_log::trail("start-up: waiting for the filter lists");
             let (lists, filter_duration) = prepare_filters
                 .join()
                 .map_err(|_| std::io::Error::other("Filter-list initialization failed"))?;
@@ -807,6 +863,7 @@ pub fn run() {
             if app.state::<app_lock::AppLockService>().is_locked() {
                 // A profile with an app lock shows nothing of itself until it is unlocked: no tab, page
                 // or window. Unlocking runs the same last step.
+                error_log::trail("start-up: the profile is locked, waiting for the secret");
                 error_log::report(
                     error_log::Level::Info,
                     "app-lock",
