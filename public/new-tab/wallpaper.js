@@ -308,6 +308,36 @@
     return !$('wallpaper-section')?.hidden && !$('wallpaper-media-panel')?.hidden;
   }
 
+  // A Wallpaper Engine web wallpaper runs in a frame of its own origin: it cannot reach this page,
+  // open windows or navigate it, and the pointer passes through it to the page controls.
+  let webFrame = null;
+  function showWebFrame(container, url) {
+    if (webFrame?.getAttribute('src') === url) return;
+    stopWebFrame();
+    webFrame = document.createElement('iframe');
+    webFrame.id = 'wallpaper-web';
+    webFrame.title = '';
+    webFrame.tabIndex = -1;
+    webFrame.setAttribute('aria-hidden', 'true');
+    webFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    webFrame.setAttribute('allow', 'autoplay');
+    webFrame.setAttribute('referrerpolicy', 'no-referrer');
+    webFrame.src = url;
+    container.append(webFrame);
+  }
+  function stopWebFrame() {
+    if (!webFrame) return;
+    webFrame.remove();
+    webFrame = null;
+  }
+  // The Audio equalizer's levels, and pausing, reach the wallpaper the way Wallpaper Engine sends them.
+  const postToWeb = message => { try { webFrame?.contentWindow?.postMessage(message, '*'); } catch (error) { logFailure('Wallpaper: message the web wallpaper', error); } };
+  window.addEventListener('spark-audio-frame', event => {
+    const bands = event.detail?.bands;
+    if (webFrame && Array.isArray(bands) && bands.length === 32) postToWeb({ type: 'spark-we-audio', bands: event.detail.status === 'ready' ? bands : Array(32).fill(0) });
+  });
+  window.addEventListener('spark-performance-mode', () => postToWeb({ type: 'spark-we-paused', paused: Boolean(window.__sparkPerformanceMode?.()) }));
+
   function stopVideoElement(node) {
     if (!node) return;
     try { node.pause?.(); } catch (error) { window.__sparkLogIgnored?.(error); }
@@ -345,7 +375,7 @@
       framing.discardGesture();
       renderedRecord = external;
       cleanupUrls();
-      currentMedia = external.media ? { mediaType: external.media.mediaType, url: external.media.url } : null;
+      currentMedia = external.media ? { mediaType: external.media.mediaType, url: external.media.url, preview: external.media.preview ?? null } : null;
       return;
     }
     const version = recordVersion;
@@ -463,7 +493,18 @@
         container.hidden = false;
         if (document.body) document.body.classList.add('has-wallpaper');
 
-        if (currentMedia.mediaType === 'video') {
+        if (currentMedia.mediaType !== 'web') stopWebFrame();
+        if (currentMedia.mediaType === 'web') {
+          if (image) {
+            image.hidden = true;
+            image.removeAttribute('src');
+          }
+          if (video) {
+            video.hidden = true;
+            stopVideoElement(video);
+          }
+          showWebFrame(container, currentMedia.url);
+        } else if (currentMedia.mediaType === 'video') {
           if (image) {
             image.hidden = true;
             image.removeAttribute('src');
@@ -491,6 +532,7 @@
         }
       } else {
         container.hidden = true;
+        stopWebFrame();
         if (document.body) document.body.classList.toggle('has-wallpaper', !bare && (customOn || Boolean(scheduled)));
         if (image) {
           image.hidden = true;
@@ -508,7 +550,18 @@
         editor.hidden = false;
         // Only a file chosen here can be removed here.
         removeBtn.hidden = Boolean(window.__sparkWallpaperExternal?.());
-        if (currentMedia.mediaType === 'video') {
+        if (currentMedia.mediaType === 'web') {
+          // The page itself runs only as the background: the panel shows its preview picture.
+          if (videoPreview) {
+            videoPreview.hidden = true;
+            stopVideoElement(videoPreview);
+          }
+          if (preview) {
+            preview.hidden = !currentMedia.preview;
+            if (!currentMedia.preview) preview.removeAttribute('src');
+            else if (preview.getAttribute('src') !== currentMedia.preview) preview.src = currentMedia.preview;
+          }
+        } else if (currentMedia.mediaType === 'video') {
           if (preview) {
             preview.hidden = true;
             preview.removeAttribute('src');

@@ -176,7 +176,41 @@ fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
     (path.starts_with(&base) && path.is_file()).then_some(path)
 }
 
-/// What the new tab shows for a wallpaper: the video itself, or its preview picture.
+/// Preview files Wallpaper Engine or authors leave besides the one `project.json` names, moving
+/// ones first: a scene can then show its animation instead of a still picture.
+const PREVIEWS: [&str; 6] = [
+    "preview.gif",
+    "preview.webp",
+    "preview.mp4",
+    "preview.webm",
+    "preview.png",
+    "preview.jpg",
+];
+
+/// The best preview of a wallpaper: an animated one when there is one, otherwise the one named.
+pub(super) fn best_preview(item: &Item) -> Option<PathBuf> {
+    let animated = |path: &Path| {
+        matches!(
+            path.extension()
+                .and_then(|e| e.to_str())
+                .map(str::to_lowercase)
+                .as_deref(),
+            Some("gif" | "webp" | "mp4" | "webm")
+        )
+    };
+    if let Some(named) = item.preview.as_deref().filter(|p| animated(p)) {
+        return Some(named.to_path_buf());
+    }
+    PREVIEWS
+        .iter()
+        .filter_map(|name| inside(&item.folder, name))
+        .find(|path| animated(path))
+        .or_else(|| item.preview.clone())
+        .or_else(|| PREVIEWS.iter().find_map(|name| inside(&item.folder, name)))
+}
+
+/// What the new tab shows for a wallpaper: the video itself, the page of a web wallpaper, or its
+/// preview (animated when there is one).
 pub(super) fn resolve(item: &Item, media: Option<&Path>) -> Option<Resolved> {
     let project = std::fs::read(item.folder.join("project.json"))
         .ok()
@@ -187,29 +221,52 @@ pub(super) fn resolve(item: &Item, media: Option<&Path>) -> Option<Resolved> {
             .as_str()
             .and_then(|f| inside(&item.folder, f))
     });
-    if item.kind == "video" {
-        if let Some(path) = media.filter(|path| Kind::of(path) == Some(Kind::Video)) {
-            return Some(Resolved {
-                source: Source::WallpaperEngine,
-                kind: Kind::Video,
-                path,
-                title: Some(item.title.clone()),
-                note: None,
-            });
+    let shown = |kind, path, note| Resolved {
+        source: Source::WallpaperEngine,
+        kind,
+        path,
+        title: Some(item.title.clone()),
+        note,
+        preview: item.preview.clone(),
+    };
+    // A video the web engine plays, whatever the project calls itself.
+    if let Some(path) = media
+        .clone()
+        .filter(|path| Kind::of(path) == Some(Kind::Video))
+    {
+        return Some(shown(Kind::Video, path, None));
+    }
+    if item.kind == "web" {
+        let entry = media
+            .clone()
+            .filter(|path| Kind::of(path) == Some(Kind::Web))
+            .or_else(|| inside(&item.folder, "index.html"));
+        // `inside` keeps it within the wallpaper's folder.
+        if let Some(entry) = entry {
+            return Some(shown(Kind::Web, entry, None));
         }
     }
-    let preview = item.preview.clone()?;
-    Some(Resolved {
-        source: Source::WallpaperEngine,
-        kind: Kind::of(&preview).filter(|kind| *kind == Kind::Image)?,
-        path: preview,
-        title: Some(item.title.clone()),
-        note: Some(if item.kind == "scene" {
+    let preview = best_preview(item)?;
+    let kind = Kind::of(&preview).filter(|kind| *kind != Kind::Web)?;
+    Some(shown(
+        kind,
+        preview,
+        Some(if item.kind == "scene" {
             Note::Preview
         } else {
             Note::Unsupported
         }),
-    })
+    ))
+}
+
+/// The folder of the web wallpaper whose page is `entry`: the closest one with a `project.json`.
+pub(super) fn web_root(entry: &Path) -> Option<PathBuf> {
+    entry
+        .ancestors()
+        .skip(1)
+        .take(8)
+        .find(|dir| dir.join("project.json").is_file())
+        .map(Path::to_path_buf)
 }
 
 /// The files chosen for each monitor in `config.json`, sorted by monitor name.

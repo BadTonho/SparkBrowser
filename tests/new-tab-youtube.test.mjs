@@ -278,7 +278,8 @@ test('the new-tab page wires the YouTube assets, the grouped menu entry, private
   assert.match(html, /\/new-tab\/youtube\.js/);
   assert.match(html, /\/new-tab\/youtube\.css/);
   assert.match(html, /id="menu-item-spotify"[\s\S]*?data-label="mediaCategory"/);
-  assert.match(html, /frame-src https:\/\/www\.youtube-nocookie\.com;/);
+  // Frames only from YouTube's privacy domain and Spark's own wallpaper files (Wallpaper Engine web wallpapers).
+  assert.match(html, /frame-src https:\/\/www\.youtube-nocookie\.com http:\/\/spark-wallpaper\.localhost spark-wallpaper:;/);
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /<iframe id="youtube-frame"[^>]*sandbox="allow-scripts allow-same-origin"/);
   assert.match(readFileSync('public/new-tab/youtube.css', 'utf8'), /data-private="true"[^{]*#youtube-widget/);

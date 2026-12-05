@@ -106,7 +106,12 @@ fn shows_videos_and_the_preview_of_scenes() {
     // A preview outside the wallpaper's folder is not used.
     let web_item = engine::item("w:web", &web).unwrap();
     assert_eq!(web_item.preview, None);
-    assert!(engine::resolve(&web_item, None).is_none());
+    // Without its page it falls back to the preview kept in its own folder, never the outside one.
+    let resolved = engine::resolve(&web_item, None).unwrap();
+    assert_eq!(
+        std::fs::canonicalize(resolved.path).unwrap(),
+        std::fs::canonicalize(web.join("preview.jpg")).unwrap()
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -210,4 +215,115 @@ fn reads_linux_desktop_settings() {
             PathBuf::from("/home/a/2.jpg")
         ]
     );
+}
+
+#[test]
+fn web_wallpapers_more_videos_and_animated_scene_previews() {
+    let dir = std::env::temp_dir().join(format!("spark-wallpaper-web-{}", std::process::id()));
+    let web = dir.join("web");
+    let scene = dir.join("scene");
+    let movie = dir.join("movie");
+    let old = dir.join("old");
+    for folder in [&web, &scene, &movie, &old] {
+        std::fs::create_dir_all(folder).unwrap();
+        std::fs::write(folder.join("preview.jpg"), [0xFF, 0xD8, 0xFF, 0xE0]).unwrap();
+    }
+    std::fs::create_dir_all(web.join("js")).unwrap();
+    std::fs::write(
+        web.join("index.html"),
+        "<html><head><title>x</title></head><body></body></html>",
+    )
+    .unwrap();
+    std::fs::write(web.join("js").join("main.js"), "1").unwrap();
+    std::fs::write(
+        web.join("project.json"),
+        r#"{"type":"web","file":"index.html","preview":"preview.jpg","title":"Web",
+            "general":{"properties":{"color":{"type":"color","value":"1 0 0"},"text":{"text":"label only"}}}}"#,
+    )
+    .unwrap();
+    // A scene with a still preview named in the project and an animated one beside it.
+    std::fs::write(scene.join("preview.gif"), b"GIF89a").unwrap();
+    std::fs::write(
+        scene.join("project.json"),
+        r#"{"type":"scene","preview":"preview.jpg"}"#,
+    )
+    .unwrap();
+    std::fs::write(movie.join("clip.mov"), b"....").unwrap();
+    std::fs::write(
+        movie.join("project.json"),
+        r#"{"type":"video","file":"clip.mov","preview":"preview.jpg"}"#,
+    )
+    .unwrap();
+    std::fs::write(old.join("clip.avi"), b"....").unwrap();
+    std::fs::write(
+        old.join("project.json"),
+        r#"{"type":"video","file":"clip.avi","preview":"preview.jpg"}"#,
+    )
+    .unwrap();
+
+    let resolved = engine::resolve(&engine::item("w:web", &web).unwrap(), None).unwrap();
+    assert_eq!((resolved.kind, resolved.note), (Kind::Web, None));
+    assert!(resolved.path.ends_with("index.html"));
+    assert!(resolved.preview.is_some(), "the panel can show its preview");
+    assert_eq!(
+        engine::web_root(&resolved.path).map(|p| std::fs::canonicalize(p).unwrap()),
+        Some(std::fs::canonicalize(&web).unwrap())
+    );
+
+    let resolved = engine::resolve(&engine::item("w:scene", &scene).unwrap(), None).unwrap();
+    assert_eq!(
+        (resolved.kind, resolved.note),
+        (Kind::Image, Some(Note::Preview))
+    );
+    assert!(
+        resolved.path.ends_with("preview.gif"),
+        "the animated preview wins"
+    );
+
+    let resolved = engine::resolve(&engine::item("w:movie", &movie).unwrap(), None).unwrap();
+    assert_eq!((resolved.kind, resolved.note), (Kind::Video, None));
+
+    let resolved = engine::resolve(&engine::item("w:old", &old).unwrap(), None).unwrap();
+    assert_eq!(
+        (resolved.kind, resolved.note),
+        (Kind::Image, Some(Note::Unsupported))
+    );
+
+    // Files of the folder are served; nothing outside it, whatever the address says.
+    assert!(protocol::in_folder(&web, &["js", "main.js"]).is_some());
+    assert!(protocol::in_folder(&web, &["index.html"]).is_some());
+    for parts in [
+        &[".."][..],
+        &["..", "scene", "preview.gif"],
+        &["%2E%2E", "scene", "preview.gif"],
+        &["js%2F..%2F..%2Fscene", "preview.gif"],
+        &["js"],
+        &["missing.js"],
+        &[""],
+    ] {
+        assert!(protocol::in_folder(&web, parts).is_none(), "{parts:?}");
+    }
+    assert_eq!(protocol::encode_segment("a b/é.js"), "a%20b%2F%C3%A9.js");
+
+    // The page gets Wallpaper Engine's script first in its head, with the declared settings only.
+    let properties = protocol::properties(&web);
+    assert_eq!(properties["color"]["value"], "1 0 0");
+    assert!(properties.get("text").is_none());
+    let page = String::from_utf8(protocol::with_we_api(
+        b"<!doctype html><HTML><Head lang=en><title>x</title></head></html>",
+        &serde_json::json!({"t": {"value": "</script><b>"}}),
+    ))
+    .unwrap();
+    let script = page.find("<script>").unwrap();
+    assert!(page.starts_with("<!doctype html><HTML><Head lang=en><script>"));
+    assert!(script < page.find("<title>").unwrap());
+    assert!(page.contains("wallpaperRegisterAudioListener"));
+    assert!(
+        !page[script..].contains("</script><b>"),
+        "a value cannot end the script"
+    );
+    let bare =
+        String::from_utf8(protocol::with_we_api(b"<p>hi</p>", &serde_json::json!({}))).unwrap();
+    assert!(bare.starts_with("<script>") && bare.ends_with("<p>hi</p>"));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

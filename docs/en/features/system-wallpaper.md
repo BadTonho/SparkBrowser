@@ -29,14 +29,15 @@ Spark reads the files Wallpaper Engine leaves on disk; it never talks to Wallpap
 
 | Wallpaper type | In the new tab |
 |---|---|
-| Video | The video itself, muted and looping. |
-| Scene | Its preview picture (often an animated GIF, in low resolution): scenes are drawn by Wallpaper Engine's own engine, which Spark cannot run. The grid marks them **Preview**. |
-| Web, application | Not supported yet. They are disabled in the grid; when followed from the desktop, their preview is shown with a message. |
+| Video | The video itself, looping and muted unless [Background music](audio-background.md#background-music) is set to its sound. MP4, M4V, WebM, OGV, MOV and MKV play when they hold what the web engine decodes (H.264, VP8/VP9, AV1). AVI, WMV and other formats show the preview with a message. |
+| Web | The wallpaper's own page runs behind the new tab, in a frame (see below). It gets its default settings from `project.json`, is paused when the new tab is hidden or Performance mode is on, and hears the Audio equalizer's levels when the equalizer is on. |
+| Scene | Its preview, animated when the folder has one (`preview.gif`, `.webp`, `.mp4` or `.webm`, chosen before a still picture): scenes are drawn by Wallpaper Engine's own engine, which Spark cannot run. The grid marks them **Preview**. |
+| Application | Not supported: a program cannot run inside a page. It is disabled in the grid; when followed from the desktop, its preview is shown with a message. |
 
 Wallpaper Engine does not run natively on Linux, so following it applies to Windows. Choosing an installed wallpaper from the grid works on Linux too when a Steam library (for example under Proton) has them.
 
 ## Privacy and security
 
-The page never names a file. Spark finds the files and keeps them in a table of its own; the page receives addresses of the `spark-wallpaper` protocol (`http://spark-wallpaper.localhost/<token>/<number>` on Windows, `spark-wallpaper://localhost/…` on Linux). The token changes every time Spark starts, and Spark answers only a tab that shows the new tab page: a website that learns an address still gets an error. The protocol only serves pictures and videos, in ranges of at most 4 MiB at a time, and the content security policy allows it only as an image and media source.
+The page never names a file. Spark finds the files and keeps them in a table of its own; the page receives addresses of the `spark-wallpaper` protocol (`http://spark-wallpaper.localhost/<token>/<number>` on Windows, `spark-wallpaper://localhost/…` on Linux). The token changes every time Spark starts, and Spark answers only a tab that shows the new tab page: a website that learns an address still gets an error. For a single file the protocol serves only pictures and videos, in ranges of at most 4 MiB at a time. For a web wallpaper the table holds its folder (the one with its `project.json`), and the rest of the address names a file inside it: names that leave the folder, through `..`, encoded separators or links, get an error. Its pages get, first in their `<head>`, a small script that gives them what Wallpaper Engine would (`wallpaperPropertyListener` with the default settings, `wallpaperRegisterAudioListener` with 128 levels, pausing). The page runs in a frame with `sandbox="allow-scripts allow-same-origin"`: its origin is the protocol's, not the new tab's, so it cannot reach the new tab page, its bridge or Spark, open windows, submit forms or navigate the tab, and the pointer passes through it to the page controls. The content security policy allows the protocol as an image, media and frame source only.
 
 Failures to read the desktop are written to the error log once, not every 3 seconds, with what could not be read.

@@ -33,7 +33,8 @@
 
   function show(payload) {
     const media = payload?.wallpaper;
-    external = { media: media?.url ? { mediaType: media.media_type === 'video' ? 'video' : 'image', url: media.url } : null };
+    const mediaType = ['video', 'web'].includes(media?.media_type) ? media.media_type : 'image';
+    external = { media: media?.url ? { mediaType, url: media.url, preview: media.preview ?? null } : null };
     statusTitle = media?.title ?? '';
     if (payload?.status !== 'ok' || !media) statusKey = {
       none: 'wallpaperSystemNone', unsupported_desktop: 'wallpaperSystemUnsupportedDesktop', not_found: 'wallpaperEngineNotFound',

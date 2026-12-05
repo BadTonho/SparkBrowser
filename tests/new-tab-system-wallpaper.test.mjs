@@ -54,7 +54,7 @@ test('following the system asks once and shows what Spark answers and pushes', (
   let redraws = 0;
   window.addEventListener('spark-wallpaper-source', () => redraws++);
   emit('spark-new-tab-widgets', { operation: 'system_wallpaper_follow', system_wallpaper: media() });
-  assert.deepEqual({ ...window.__sparkWallpaperExternal().media }, { mediaType: 'video', url: 'http://spark-wallpaper.localhost/t/1' });
+  assert.deepEqual({ ...window.__sparkWallpaperExternal().media }, { mediaType: 'video', url: 'http://spark-wallpaper.localhost/t/1', preview: null });
   emit('spark-system-wallpaper', media({ media_type: 'image', url: 'http://spark-wallpaper.localhost/t/2' }));
   assert.equal(window.__sparkWallpaperExternal().media.mediaType, 'image');
   assert.equal(redraws, 2);
@@ -111,4 +111,23 @@ test('the desktop wallpaper fills the page even when the file was framed smaller
   framing.render();
   assert.deepEqual([image.style.width, image.style.height, image.style.top], ['1920px', '1920px', '-480px']);
   assert.equal(framing.handlesStorage('spark_wallpaper_system_zoom'), true);
+});
+
+test('a Wallpaper Engine web wallpaper reaches the background as a page, with its preview for the panel', () => {
+  const { window, emit } = fixture({ spark_wallpaper_source: 'we:w:42' });
+  emit('spark-new-tab-widgets', { operation: 'wallpaper_engine_select', wallpaper_engine_id: 'w:42',
+    system_wallpaper: media({ media_type: 'web', url: 'http://spark-wallpaper.localhost/t/3/index.html', preview: 'http://spark-wallpaper.localhost/t/4', source: 'wallpaper_engine', title: 'Rain' }) });
+  assert.deepEqual({ ...window.__sparkWallpaperExternal().media },
+    { mediaType: 'web', url: 'http://spark-wallpaper.localhost/t/3/index.html', preview: 'http://spark-wallpaper.localhost/t/4' });
+  emit('spark-new-tab-widgets', { operation: 'wallpaper_engine_select', wallpaper_engine_id: 'w:42', system_wallpaper: media({ media_type: 'something-else' }) });
+  assert.equal(window.__sparkWallpaperExternal().media.mediaType, 'image', 'an unknown type is never run as a page');
+});
+
+test('a web wallpaper runs in an isolated frame that the pointer passes through', () => {
+  const page = readFileSync('public/new-tab/wallpaper.js', 'utf8');
+  assert.match(page, /setAttribute\('sandbox', 'allow-scripts allow-same-origin'\)/);
+  assert.doesNotMatch(page, /allow-top-navigation|allow-popups|allow-forms/);
+  assert.match(readFileSync('public/new-tab/wallpaper.css', 'utf8'), /#wallpaper-web \{[^}]*pointer-events: none/);
+  const csp = readFileSync('public/new-tab.html', 'utf8').match(/frame-src ([^;]*);/)[1].split(' ');
+  assert.deepEqual(csp, ['https://www.youtube-nocookie.com', 'http://spark-wallpaper.localhost', 'spark-wallpaper:']);
 });

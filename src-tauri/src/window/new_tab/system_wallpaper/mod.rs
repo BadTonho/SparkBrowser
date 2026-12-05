@@ -35,6 +35,8 @@ const MAX_FILES: usize = 2048;
 pub(super) enum Kind {
     Image,
     Video,
+    /// A Wallpaper Engine web wallpaper: a page and the files of its folder.
+    Web,
 }
 impl Kind {
     /// What a file is, from its extension, or from its first bytes when it has none (Windows keeps
@@ -46,7 +48,9 @@ impl Kind {
             .map(str::to_lowercase);
         match extension.as_deref() {
             Some("jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "avif") => Some(Kind::Image),
-            Some("mp4" | "m4v" | "webm" | "ogv" | "ogg") => Some(Kind::Video),
+            // MOV and MKV play when they hold what the web engine decodes (H.264, VP8/9, AV1).
+            Some("mp4" | "m4v" | "webm" | "ogv" | "ogg" | "mov" | "mkv") => Some(Kind::Video),
+            Some("html" | "htm") => Some(Kind::Web),
             None => protocol::sniff(path).map(|(_, kind)| kind),
             Some(_) => None,
         }
@@ -77,6 +81,8 @@ pub(super) struct Resolved {
     pub path: PathBuf,
     pub title: Option<String>,
     pub note: Option<Note>,
+    /// The wallpaper's preview picture, for the settings panel when the page itself is shown.
+    pub preview: Option<PathBuf>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -142,6 +148,19 @@ impl SystemWallpaper {
         protocol::url(self.token(), id)
     }
 
+    /// The address of a web wallpaper's page. Its folder is what the table remembers, so the page
+    /// can load the files beside it (and nothing outside it).
+    fn web_address(&self, entry: &Path) -> Option<String> {
+        let folder = engine::web_root(entry).or_else(|| entry.parent().map(Path::to_path_buf))?;
+        let relative = entry.strip_prefix(&folder).ok()?;
+        let mut address = self.address(&folder);
+        for part in relative.components() {
+            address.push('/');
+            address.push_str(&protocol::encode_segment(part.as_os_str().to_str()?));
+        }
+        Some(address)
+    }
+
     /// The file behind an address, when the token is this run's.
     pub(super) fn file(&self, token: &str, id: u64) -> Option<PathBuf> {
         if token != self.token() {
@@ -164,7 +183,8 @@ fn payload(app: &AppHandle, status: &str, resolved: Option<&Resolved>) -> Value 
         "status": status,
         "wallpaper": resolved.map(|r| json!({
             "media_type": r.kind,
-            "url": service.address(&r.path),
+            "url": if r.kind == Kind::Web { service.web_address(&r.path) } else { Some(service.address(&r.path)) },
+            "preview": r.preview.as_deref().filter(|_| r.kind == Kind::Web).map(|p| service.address(p)),
             "source": r.source,
             "title": r.title,
             "note": r.note,
@@ -202,10 +222,11 @@ fn system(index: usize) -> Result<Option<Resolved>, String> {
     Ok(path.filter(|path| path.is_file()).and_then(|path| {
         Some(Resolved {
             source: Source::System,
-            kind: Kind::of(&path)?,
+            kind: Kind::of(&path).filter(|kind| *kind != Kind::Web)?,
             path,
             title: None,
             note: None,
+            preview: None,
         })
     }))
 }
@@ -379,7 +400,7 @@ pub(crate) fn list(app: &AppHandle) -> Value {
                 "id": item.id,
                 "title": item.title,
                 "kind": item.kind,
-                "supported": matches!(item.kind.as_str(), "video" | "scene"),
+                "supported": matches!(item.kind.as_str(), "video" | "scene" | "web"),
                 "preview": item.preview.as_deref().map(|path| service.address(path)),
             })
         })

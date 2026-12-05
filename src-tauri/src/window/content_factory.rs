@@ -319,6 +319,21 @@ pub(super) fn create_tab_webview(
             if matches!(nav_url.as_str(), "about:srcdoc" | "about:blank") {
                 return true;
             }
+            // A Wallpaper Engine web wallpaper is a frame of the new tab page. Only the new tab may
+            // load it, and the protocol answers nothing else.
+            #[cfg(target_os = "linux")]
+            if nav_url.scheme() == super::new_tab::system_wallpaper::protocol::SCHEME
+                && app_handle_for_nav
+                    .try_state::<BrowserState>()
+                    .is_some_and(|state| {
+                        state
+                            .snapshot_tabs()
+                            .iter()
+                            .any(|t| t.id == tab_for_nav && super::new_tab::is_new_tab(&t.url))
+                    })
+            {
+                return true;
+            }
             if !matches!(nav_url.scheme(), "http" | "https")
                 || nav_url.host_str() == Some("tauri.localhost")
                 || nav_url.origin()
