@@ -15,7 +15,7 @@ When you push a tag matching `v*`, the `.github/workflows/release.yml` workflow 
 
 ### Linux software centers
 
-`src-tauri/resources/linux/org.spark.browser.metainfo.xml` (AppStream) is what GNOME Software and KDE Discover show about Spark: name, summary, description, category and links, in English and Portuguese. The three Linux packages install it in `/usr/share/metainfo`. `npm run release:version` moves its `<release>` entry to the new version, `tests/linux-metainfo.test.mjs` keeps it tied to the app, and the Linux CI jobs check it with `appstreamcli validate`.
+`src-tauri/resources/linux/org.spark.browser.metainfo.xml` (AppStream) is what GNOME Software and KDE Discover show about Spark: name, summary, description, category and links, in English and Portuguese. The three Linux packages install it in `/usr/share/metainfo`. `npm run release:version` moves its `<release>` entry to the new version, `tests/linux-metainfo.test.mjs` keeps it tied to the app, and the CI and release workflows check it with `appstreamcli validate` in a job on Ubuntu 24.04, because the validator of Ubuntu 22.04, where the packages are built, is too old for it.
 
 ### Linux Installation Commands
 
