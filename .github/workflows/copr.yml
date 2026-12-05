@@ -1,0 +1,86 @@
+name: Fedora (Copr)
+
+# When a release is published (not a beta), Copr builds the spark-browser package for Fedora from
+# the .rpm attached to that release, so `dnf upgrade` brings the new version. Releases are created
+# as drafts by release.yml; this runs when the draft is published.
+#
+# COPR_CONFIG holds the [copr-cli] block of https://copr.fedorainfracloud.org/api/ and expires
+# about every 180 days: see docs/en/contributing/releases.md.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to send to Copr (for example v0.2.0)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copr
+  cancel-in-progress: false
+
+jobs:
+  copr:
+    name: Build in Copr
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Install tools
+        run: dnf install -y --setopt=install_weak_deps=False rpm-build copr-cli gh
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the release rpm
+        run: |
+          set -eu
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$'; then
+            echo "Not a release tag: $TAG" >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          mkdir -p rpmbuild/SOURCES rpmbuild/SPECS
+          # Releases before 0.2.0 kept the name Tauri gives the rpm.
+          for name in "SparkBrowser_${version}_x86_64.rpm" "Spark-${version}-1.x86_64.rpm"; do
+            if gh release download "$TAG" --pattern "$name" --dir rpmbuild/SOURCES; then
+              echo "RPM_FILE=$name" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+          ls -la rpmbuild/SOURCES
+          test -n "$(ls rpmbuild/SOURCES)"
+
+      - name: Build the source package
+        run: |
+          set -eu
+          version="${TAG#v}"
+          rpm_version="$(printf '%s' "$version" | tr '-' '~')"
+          sed -e "s|@VERSION@|$rpm_version|g" \
+              -e "s|@RPM_FILE@|$RPM_FILE|g" \
+              -e "s|@DATE@|$(LC_ALL=C date -u '+%a %b %d %Y')|g" \
+              tools/release/copr/spark-browser.spec > rpmbuild/SPECS/spark-browser.spec
+          if grep -n '@[A-Z_]*@' rpmbuild/SPECS/spark-browser.spec; then
+            echo "A placeholder of the spec was not filled in." >&2
+            exit 1
+          fi
+          rpmbuild -bs --define "_topdir $PWD/rpmbuild" rpmbuild/SPECS/spark-browser.spec
+
+      - name: Send to Copr and wait for the build
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: |
+          set -eu
+          test -n "$COPR_CONFIG" || { echo "The COPR_CONFIG secret is missing." >&2; exit 1; }
+          mkdir -p ~/.config
+          umask 077
+          printf '%s\n' "$COPR_CONFIG" > ~/.config/copr
+          # Waits for every Fedora version enabled in the project and fails if any build fails.
+          copr-cli build tonho/SparkBrowser rpmbuild/SRPMS/*.src.rpm

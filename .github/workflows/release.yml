@@ -132,13 +132,18 @@ jobs:
       - name: Collect Linux artifacts
         run: |
           mkdir -p linux-artifacts
-          find src-tauri/target/release/bundle/ -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" -o -name "*.tar.gz" -o -name "*.sig" \) ! -name control.tar.gz ! -name data.tar.gz ! -name "*.AppImage" ! -name "*.AppImage.sig" -exec cp {} linux-artifacts/ \;
+          find src-tauri/target/release/bundle/ -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" -o -name "*.tar.gz" -o -name "*.sig" \) ! -name control.tar.gz ! -name data.tar.gz ! -name "*.AppImage" ! -name "*.AppImage.sig" ! -name "*.rpm" ! -name "*.rpm.sig" -exec cp {} linux-artifacts/ \;
           # The AppImage updates itself: it gets the fixed name updater.json points to, with its signature.
           version="${GITHUB_REF_NAME#v}"
           appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name "*.AppImage" | head -n 1)
           test -n "$appimage" && test -f "$appimage.sig"
           cp "$appimage" "linux-artifacts/SparkBrowser_${version}_amd64.AppImage"
           cp "$appimage.sig" "linux-artifacts/SparkBrowser_${version}_amd64.AppImage.sig"
+          # The rpm also gets a fixed name: copr.yml downloads it to build the Fedora package.
+          rpm=$(find src-tauri/target/release/bundle/rpm -maxdepth 1 -name "*.rpm" | head -n 1)
+          test -n "$rpm"
+          cp "$rpm" "linux-artifacts/SparkBrowser_${version}_x86_64.rpm"
+          if [ -f "$rpm.sig" ]; then cp "$rpm.sig" "linux-artifacts/SparkBrowser_${version}_x86_64.rpm.sig"; fi
           ls -la linux-artifacts/
 
       - name: Upload Linux artifacts
