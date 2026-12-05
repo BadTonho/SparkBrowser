@@ -24,6 +24,9 @@ pub use surface::hide as hide_surface;
 const MAX_PICTURES: usize = 40;
 /// A page on screen is not pictured again sooner than this.
 const RECAPTURE_AFTER: Duration = Duration::from_millis(1500);
+/// A page whose picture failed (a busy page can keep the engine from answering for the whole wait)
+/// is not asked again sooner than this, so each hover does not wait and log the same failure.
+const RETRY_FAILED_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub struct HoverCard(Mutex<CardState>);
@@ -35,7 +38,25 @@ struct CardState {
     pictures: HashMap<String, Picture>,
     /// Tabs being pictured right now, so overlapping requests do not picture them twice.
     capturing: Vec<String>,
+    /// When the latest picture of a tab failed, until one succeeds or the tab closes.
+    failed: HashMap<String, Instant>,
     clock: u64,
+}
+
+impl CardState {
+    /// Whether tab `id` should be pictured now: not already being pictured, without a recent
+    /// picture and without a recent failure.
+    fn needs_picture(&self, id: &str, now: Instant) -> bool {
+        !self.capturing.iter().any(|busy| busy == id)
+            && self
+                .pictures
+                .get(id)
+                .is_none_or(|picture| now.duration_since(picture.taken) >= RECAPTURE_AFTER)
+            && self
+                .failed
+                .get(id)
+                .is_none_or(|at| now.duration_since(*at) >= RETRY_FAILED_AFTER)
+    }
 }
 
 struct Picture {
@@ -148,14 +169,10 @@ fn claim(app: &AppHandle, ids: Vec<String>) -> Vec<String> {
     let Ok(mut card) = service.0.lock() else {
         return Vec::new();
     };
+    let now = Instant::now();
     let wanted: Vec<String> = ids
         .into_iter()
-        .filter(|id| !card.capturing.contains(id))
-        .filter(|id| {
-            card.pictures
-                .get(id)
-                .is_none_or(|picture| picture.taken.elapsed() >= RECAPTURE_AFTER)
-        })
+        .filter(|id| card.needs_picture(id, now))
         .collect();
     card.capturing.extend(wanted.iter().cloned());
     wanted
@@ -168,8 +185,10 @@ fn store(app: &AppHandle, state: &BrowserState, tab_id: &str, data_url: Option<S
     };
     card.capturing.retain(|id| id != tab_id);
     let Some(data_url) = data_url else {
+        card.failed.insert(tab_id.to_string(), Instant::now());
         return;
     };
+    card.failed.remove(tab_id);
     card.clock += 1;
     let used = card.clock;
     card.pictures.insert(
@@ -187,6 +206,7 @@ fn store(app: &AppHandle, state: &BrowserState, tab_id: &str, data_url: Option<S
         .map(|tab| tab.id)
         .collect();
     card.pictures.retain(|id, _| open.contains(id));
+    card.failed.retain(|id, _| open.contains(id));
     while card.pictures.len() > MAX_PICTURES {
         let Some(oldest) = card
             .pictures
@@ -329,4 +349,39 @@ pub async fn refresh_tab_previews(app: AppHandle, webview: tauri::Webview) -> Re
     let window_id = crate::commands::access::caller_window(&webview);
     capture_visible(&app, &window_id).await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_picture_waits_before_it_is_asked_again_and_a_busy_one_is_not_asked_twice() {
+        let start = Instant::now();
+        let mut card = CardState::default();
+        assert!(card.needs_picture("tab-1", start));
+        card.capturing.push("tab-1".into());
+        assert!(!card.needs_picture("tab-1", start));
+        card.capturing.clear();
+        card.failed.insert("tab-1".into(), start);
+        assert!(!card.needs_picture("tab-1", start + RETRY_FAILED_AFTER / 2));
+        assert!(card.needs_picture("tab-1", start + RETRY_FAILED_AFTER));
+        assert!(card.needs_picture("tab-2", start));
+    }
+
+    #[test]
+    fn a_recent_picture_is_kept_until_it_is_old_enough() {
+        let start = Instant::now();
+        let mut card = CardState::default();
+        card.pictures.insert(
+            "tab-1".into(),
+            Picture {
+                data_url: String::new(),
+                taken: start,
+                used: 0,
+            },
+        );
+        assert!(!card.needs_picture("tab-1", start + RECAPTURE_AFTER / 2));
+        assert!(card.needs_picture("tab-1", start + RECAPTURE_AFTER));
+    }
 }

@@ -2,6 +2,7 @@
 
 ## Melhorias
 
+- O cartão de prévia da guia e o painel de download de vídeos não tentam mais de novo, na hora, uma imagem que acabou de falhar: passar o mouse de novo sobre uma guia ocupada não espera mais por ela, e imagens de pôster quebradas não são mais baixadas cada vez que o painel abre.
 - As conexões do próprio Spark (atualizações, sincronização, extensões, listas de filtros, feeds e widgets) agora confiam nos certificados instalados no sistema operacional, como as páginas, então também funcionam em redes cujos certificados foram adicionados por uma organização.
 - No Windows, quando a interface do navegador trava por um segundo ou mais, o log de erros agora mostra o código que estava rodando, o que permite descobrir a causa dos travamentos.
 

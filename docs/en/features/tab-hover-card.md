@@ -18,7 +18,7 @@ Only a page that is on screen can be pictured, so Spark takes the picture:
 
 A tab in the background or asleep shows how its page looked the last time it was on screen. A tab never seen in this run shows "No preview yet" instead.
 
-Pictures are small (528 pixels wide; JPEG on Windows, PNG on Linux) and kept only in memory: they are never written to disk, the session or backups. Other tabs are never loaded or woken up to take a picture. Spark keeps at most 40 of them, drops the least recently used ones first, and forgets the picture of a closed tab.
+Pictures are small (528 pixels wide; JPEG on Windows, PNG on Linux) and kept only in memory: they are never written to disk, the session or backups. Other tabs are never loaded or woken up to take a picture. Spark keeps at most 40 of them, drops the least recently used ones first, and forgets the picture of a closed tab. When a picture fails (a busy page can keep the engine from answering for the whole 5-second wait), that tab is not pictured again for 30 seconds, so hovering it again neither waits nor logs the same failure.
 
 ## How it works
 

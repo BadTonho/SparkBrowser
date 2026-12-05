@@ -1,6 +1,7 @@
 //! Finds the videos of a loaded page that Spark can save: direct files and unprotected HLS streams.
 //! The page is only asked when the user opens the panel.
 pub mod playlist;
+mod poster_failures;
 mod preview;
 
 use crate::downloads::{hls, local_network, transfer::validate_download_url};
@@ -434,22 +435,29 @@ async fn add_thumbnails(
         let Ok(url) = validate_download_url(&found.poster) else {
             continue;
         };
+        if poster_failures::recently_failed(url.as_str()) {
+            continue;
+        }
         attempts += 1;
         let shielded = shield(app, tab_id, url.as_str());
         posters.spawn(async move {
             let picture = hls::get(&url, shielded, None, preview::MAX_POSTER_BYTES).await;
-            (index, picture)
+            (index, url, picture)
         });
     }
     let deadline = tokio::time::Instant::now() + POSTERS_DEADLINE;
     loop {
         match tokio::time::timeout_at(deadline, posters.join_next()).await {
-            Ok(Some(Ok((index, Ok((_, bytes)))))) => {
+            Ok(Some(Ok((index, _, Ok((_, bytes)))))) => {
                 scan.videos[index].thumbnail = preview::from_poster(&bytes);
             }
-            Ok(Some(Ok((_, Err(error))))) => crate::error_log::warn(&format!(
-                "Video download: a poster picture could not be read: {error}"
-            )),
+            Ok(Some(Ok((_, url, Err(error))))) => {
+                poster_failures::record(url.as_str());
+                crate::error_log::warn(&format!(
+                    "Video download: a poster picture could not be read ({}), it is not asked for again for 10 minutes: {error}",
+                    url.host_str().unwrap_or("no host")
+                ));
+            }
             Ok(Some(Err(error))) => crate::error_log::warn(&format!(
                 "Video download: reading a poster picture stopped unexpectedly: {error}"
             )),

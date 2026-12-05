@@ -18,7 +18,7 @@ Só dá para fotografar uma página que está na tela, então o Spark tira a ima
 
 Uma guia em segundo plano ou em repouso mostra como a página estava da última vez que apareceu na tela. Uma guia que ainda não apareceu nesta execução mostra "Sem prévia ainda".
 
-As imagens são pequenas (528 pixels de largura; JPEG no Windows, PNG no Linux) e ficam só na memória: nunca são gravadas no disco, na sessão ou em backups. Outras guias nunca são carregadas nem acordadas para tirar uma imagem. O Spark guarda no máximo 40, descarta primeiro as usadas há mais tempo e esquece a imagem de uma guia fechada.
+As imagens são pequenas (528 pixels de largura; JPEG no Windows, PNG no Linux) e ficam só na memória: nunca são gravadas no disco, na sessão ou em backups. Outras guias nunca são carregadas nem acordadas para tirar uma imagem. O Spark guarda no máximo 40, descarta primeiro as usadas há mais tempo e esquece a imagem de uma guia fechada. Quando uma imagem falha (uma página ocupada pode impedir o motor de responder durante toda a espera de 5 segundos), essa guia não é fotografada de novo por 30 segundos, então passar o mouse sobre ela outra vez não espera nem registra a mesma falha.
 
 ## Como funciona
 
