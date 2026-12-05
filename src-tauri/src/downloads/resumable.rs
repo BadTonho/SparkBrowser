@@ -56,7 +56,7 @@ pub(super) fn client(shield: bool) -> Result<&'static reqwest::Client, String> {
     static OFF: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
     (if shield { &ON } else { &OFF })
         .get_or_init(|| {
-            reqwest::Client::builder()
+            crate::network::http::client()
                 .connect_timeout(Duration::from_secs(20))
                 .read_timeout(Duration::from_secs(30))
                 .redirect(reqwest::redirect::Policy::custom(move |a| {

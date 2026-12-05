@@ -161,7 +161,7 @@ pub fn download_webstore_crx(extension_id: &str) -> Result<Vec<u8>, String> {
         "https://clients2.google.com/service/update2/crx?response=redirect&prodversion={engine}&acceptformat=crx3&x=id%3D{extension_id}%26uc"
     );
 
-    let client = reqwest::blocking::Client::builder()
+    let client = crate::network::http::blocking_client()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(60))
         .user_agent(format!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"))

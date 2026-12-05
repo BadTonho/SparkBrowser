@@ -18,6 +18,7 @@ use std::{
     sync::Arc,
 };
 
+pub mod http;
 mod proxy;
 pub mod resolver;
 

@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use std::{io::Read, time::Duration};
 pub fn client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
+    crate::network::http::blocking_client()
         .timeout(Duration::from_secs(12))
         .connect_timeout(Duration::from_secs(5))
         .redirect(reqwest::redirect::Policy::none())

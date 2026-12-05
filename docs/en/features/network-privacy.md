@@ -42,6 +42,12 @@ Security notes: the proxy listens on the loopback address only, refuses connecti
 
 Code: [`network/`](../../../src-tauri/src/network) (`mod.rs` for the setting and the start-up, `resolver.rs` for the lookups, `proxy.rs` for the proxy) and `commands/network.rs`.
 
+## Spark's own connections
+
+What Spark downloads by itself, outside the pages (updates, sync and backups, extensions from the Chrome Web Store, filter lists, feeds, new tab widgets, search suggestions and error reports), goes through one HTTP library, reqwest, over rustls with the `ring` cryptography provider, the same TLS stack as the updater. Certificates are checked against the **certificates of the operating system** (the Windows certificate store, the system certificate bundle on Linux), as the pages are, so a certificate your organization installed is trusted by these connections too. Until 0.2.0 they trusted only a list of certificate authorities built into Spark.
+
+Every client is built through [`network/http.rs`](../../../src-tauri/src/network/http.rs), which installs the cryptography provider first; building a client without it would fail. `tests/http-clients.test.mjs` keeps clients from being built anywhere else.
+
 ## Tor session (deferred)
 
 The **Tor session** is **postponed** and does not appear in Settings. Nothing about it is active. It needs a design that proves, with the real engines, that no traffic leaks outside Tor (DNS, WebRTC, WebSockets, downloads, extensions) and that the session is isolated and disposable. A switch that cannot guarantee that would be worse than none, so it will return only when that proof exists. The findings are in the [network privacy investigation](../security/network-privacy-investigation.md).

@@ -212,7 +212,7 @@ fn send(client: &reqwest::blocking::Client, url: &str, text: &str) -> Result<(),
 }
 
 fn client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
+    crate::network::http::blocking_client()
         .timeout(TIMEOUT)
         .build()
         .map_err(|e| e.to_string())

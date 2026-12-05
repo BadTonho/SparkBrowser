@@ -88,7 +88,7 @@ fn parse_terms(body: &[u8], typed: &str) -> Vec<String> {
 }
 
 fn fetch(url: Url, typed: &str) -> Vec<String> {
-    let Ok(client) = reqwest::blocking::Client::builder()
+    let Ok(client) = crate::network::http::blocking_client()
         .timeout(TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
         .user_agent("Spark")

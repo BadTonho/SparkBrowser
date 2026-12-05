@@ -89,8 +89,7 @@ pub fn install_staged_at_startup(app: &tauri::AppHandle, conn: &rusqlite::Connec
 }
 
 pub fn initialize_crypto() {
-    #[cfg(any(windows, target_os = "linux"))]
-    crate::error_log::ignored(rustls::crypto::ring::default_provider().install_default());
+    crate::network::http::install_crypto();
 }
 
 pub(crate) fn validate_restart(

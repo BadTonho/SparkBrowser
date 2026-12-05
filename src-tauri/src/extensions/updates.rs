@@ -30,7 +30,7 @@ fn check(id: &str, version: &str) -> Result<Option<String>, String> {
     let url = format!(
         "https://clients2.google.com/service/update2/crx?prodversion={engine}&acceptformat=crx3&x=id%3D{id}%26v%3D{version}%26uc"
     );
-    let response = reqwest::blocking::Client::builder()
+    let response = crate::network::http::blocking_client()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(30))
         .build()

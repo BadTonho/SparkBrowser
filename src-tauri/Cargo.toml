@@ -28,7 +28,9 @@ psl = "2.1"
 ring = "0.17"
 window-vibrancy = "0.8"
 rusqlite = { version = "0.41", default-features = false, features = ["bundled", "cache", "fallible_uint", "functions"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "form", "query", "rustls-no-provider"] }
+# The cryptography of reqwest (and of the updater plugin): `network::http` installs it.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tempfile = "3"
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -49,7 +51,6 @@ rqrr = "0.11.0"
 pelite = { version = "0.10", default-features = false, features = ["std"] }
 # Self-update: the Windows installer and the Linux AppImage.
 tauri-plugin-updater = "~2.14.1"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"

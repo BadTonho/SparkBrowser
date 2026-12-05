@@ -111,7 +111,7 @@ impl FilterLists {
     }
 
     fn refresh(&self) -> Vec<String> {
-        let client = reqwest::blocking::Client::builder()
+        let client = crate::network::http::blocking_client()
             .https_only(true)
             .timeout(Duration::from_secs(45))
             .redirect(reqwest::redirect::Policy::none())

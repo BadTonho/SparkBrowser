@@ -142,7 +142,7 @@ fn shared_client() -> Result<&'static reqwest::blocking::Client, String> {
         std::sync::OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::blocking::Client::builder()
+            crate::network::http::blocking_client()
                 .connect_timeout(Duration::from_secs(10))
                 .timeout(Duration::from_secs(25))
                 .redirect(reqwest::redirect::Policy::limited(5))

@@ -2,6 +2,7 @@
 
 ## Melhorias
 
+- As conexões do próprio Spark (atualizações, sincronização, extensões, listas de filtros, feeds e widgets) agora confiam nos certificados instalados no sistema operacional, como as páginas, então também funcionam em redes cujos certificados foram adicionados por uma organização.
 - No Windows, quando a interface do navegador trava por um segundo ou mais, o log de erros agora mostra o código que estava rodando, o que permite descobrir a causa dos travamentos.
 
 ## Correções

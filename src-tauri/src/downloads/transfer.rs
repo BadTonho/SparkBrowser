@@ -109,7 +109,7 @@ fn shared_client(shield_enabled: bool) -> Result<&'static reqwest::blocking::Cli
 }
 
 fn build_client(shield_enabled: bool) -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
+    crate::network::http::blocking_client()
         .connect_timeout(Duration::from_secs(20))
         .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {

@@ -239,7 +239,7 @@ fn status_error(response: &reqwest::blocking::Response) -> String {
 
 impl Client {
     pub fn new(token: &str, repo: Repository) -> Result<Self, String> {
-        let http = reqwest::blocking::Client::builder()
+        let http = crate::network::http::blocking_client()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))

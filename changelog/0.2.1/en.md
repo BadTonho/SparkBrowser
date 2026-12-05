@@ -2,6 +2,7 @@
 
 ## Improvements
 
+- Spark's own connections (updates, sync, extensions, filter lists, feeds and widgets) now trust the certificates installed in the operating system, as pages do, so they also work on networks whose certificates were added by an organization.
 - On Windows, when the browser interface freezes for a second or more, the error log now names the code that was running, which makes freezes possible to track down.
 
 ## Fixes

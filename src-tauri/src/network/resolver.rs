@@ -39,7 +39,7 @@ impl DohResolver {
             .iter()
             .map(|ip| SocketAddr::new(*ip, 443))
             .collect();
-        let client = reqwest::Client::builder()
+        let client = crate::network::http::client()
             .resolve_to_addrs(provider.host(), &addresses)
             .timeout(TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())

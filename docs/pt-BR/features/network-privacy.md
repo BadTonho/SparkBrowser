@@ -42,6 +42,12 @@ Notas de segurança: o proxy escuta só no endereço de loopback, recusa conexõ
 
 Código: [`network/`](../../../src-tauri/src/network) (`mod.rs` para a configuração e a inicialização, `resolver.rs` para as consultas, `proxy.rs` para o proxy) e `commands/network.rs`.
 
+## Conexões do próprio Spark
+
+O que o Spark baixa por conta própria, fora das páginas (atualizações, sincronização e backups, extensões da Chrome Web Store, listas de filtros, feeds, widgets da nova aba, sugestões de pesquisa e relatórios de erro), passa por uma só biblioteca HTTP, o reqwest, sobre o rustls com o provedor de criptografia `ring`, a mesma pilha TLS do atualizador. Os certificados são conferidos com os **certificados do sistema operacional** (o repositório de certificados do Windows, o pacote de certificados do sistema no Linux), como nas páginas, então um certificado instalado pela sua organização também vale para essas conexões. Até a 0.2.0 elas confiavam só numa lista de autoridades certificadoras embutida no Spark.
+
+Todo cliente é criado por [`network/http.rs`](../../../src-tauri/src/network/http.rs), que instala o provedor de criptografia antes; criar um cliente sem ele falharia. O `tests/http-clients.test.mjs` impede que clientes sejam criados em outro lugar.
+
 ## Sessão Tor (adiada)
 
 A **sessão Tor** está **adiada** e não aparece nas Configurações. Nada dela está ativo. Ela exige um desenho que comprove, com os motores reais, que nenhum tráfego vaza fora do Tor (DNS, WebRTC, WebSockets, downloads, extensões) e que a sessão é isolada e descartável. Um interruptor que não consegue garantir isso seria pior do que nenhum, então ela só volta quando essa prova existir. Os resultados estão na [investigação de privacidade de rede](../security/network-privacy-investigation.md).

@@ -32,7 +32,7 @@ impl GitHub {
     #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
     pub fn new(version: &str) -> Result<Self, CheckError> {
         Ok(Self {
-            client: reqwest::Client::builder()
+            client: crate::network::http::client()
                 .https_only(true)
                 .connect_timeout(Duration::from_secs(10))
                 .timeout(Duration::from_secs(30))
@@ -161,7 +161,7 @@ mod tests {
             }
         });
         let api = GitHub {
-            client: reqwest::Client::new(),
+            client: crate::network::http::client().build().unwrap(),
             releases_url: format!("http://{address}/releases"),
         };
         assert_eq!(api.releases().await.unwrap().len(), 101);
