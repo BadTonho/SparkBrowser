@@ -5,6 +5,7 @@ import "./styles/performance.css";
 import "./lib/stores/performanceModeStore";
 import { invoke, isTauriRuntime } from "./lib/services/bridge/runtime";
 import { translationsReady } from "./lib/i18n";
+import { watchLongFrames } from "./lib/services/long-frames.js";
 
 // Script errors in any browser interface (shell, settings, tools, downloads) go to the error log
 // and to the notification in the bottom-right corner.
@@ -23,6 +24,8 @@ console.error = (...args: unknown[]) => {
 window.addEventListener("error", (event) => {
   reportScriptError(event.message || "Script error", `${event.filename}:${event.lineno}:${event.colno}\n${event.error?.stack ?? ""}`);
 });
+// A frame that runs scripts for a second or more is a freeze of this interface: log which scripts ran.
+watchLongFrames(({ summary, details }) => reportScriptError(summary, details, "warning"));
 window.addEventListener("unhandledrejection", (event) => {
   const reason = event.reason as { message?: string; stack?: string } | undefined;
   reportScriptError(`Unhandled rejection: ${reason?.message ?? String(event.reason)}`, reason?.stack ?? "");

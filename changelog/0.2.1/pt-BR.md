@@ -1,5 +1,9 @@
 # Spark 0.2.1
 
+## Melhorias
+
+- No Windows, quando a interface do navegador trava por um segundo ou mais, o log de erros agora mostra o código que estava rodando, o que permite descobrir a causa dos travamentos.
+
 ## Correções
 
 - Corrigido o Spark fechando sem deixar rastro quando aberto com um argumento `--profile`, `--erase-profile` ou de janela privada inválido: agora ele grava o motivo no log de erros e fecha.

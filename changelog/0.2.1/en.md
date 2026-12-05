@@ -1,5 +1,9 @@
 # Spark 0.2.1
 
+## Improvements
+
+- On Windows, when the browser interface freezes for a second or more, the error log now names the code that was running, which makes freezes possible to track down.
+
 ## Fixes
 
 - Fixed Spark closing without any trace when started with an invalid `--profile`, `--erase-profile` or private window argument: it now writes the reason to the error log and exits.
