@@ -20,15 +20,18 @@ html[data-private="true"] :is(#audio-background,#audio-background-settings) { di
 #music-settings legend { font-weight:600; font-size:13px; padding:0; }
 #music-settings .music-choices { display:flex; flex-direction:column; gap:2px; margin-top:12px; }
 #music-settings .music-choices > span { color:#a1a1aa; font-size:12px; margin-bottom:4px; }
-#settings-content #music-settings .music-choices label { display:flex; align-items:center; gap:8px; margin:0; padding:6px 8px; border-radius:8px; font-size:13px; cursor:pointer; }
+#settings-content #music-settings .music-choices label { display:flex; align-items:center; justify-content:flex-start; gap:10px; text-align:left; margin:0; padding:6px 8px; border-radius:8px; font-size:13px; cursor:pointer; }
 #music-settings .music-choices label:hover { background:rgba(255, 255, 255, 0.06); }
 #music-settings .music-choices label:has(input:checked) { background:rgba(255, 255, 255, 0.12); }
-#music-settings .music-choices input { accent-color:var(--nt-accent); margin:0; }
+/* The page-wide input rule (page.css) is for the search box: undo its stretching and padding so each dot sits beside its text. */
+#music-settings .music-choices input { flex:none; width:16px; height:16px; min-width:16px; margin:0; padding:0; accent-color:var(--nt-accent); }
 #music-options > label { display:block; margin-top:12px; }
 #music-file, #music-tab { margin-top:12px; }
 #music-file-name { margin:0 0 8px; font-size:12px; color:#a1a1aa; overflow-wrap:anywhere; }
 .music-actions, .music-link-row { display:flex; gap:8px; margin-top:6px; }
-#music-link { flex:1 1 auto; min-width:0; }
+#music-link { flex:1 1 auto; min-width:0; height:42px; padding:0 12px; border:1px solid rgba(255, 255, 255, 0.1); border-radius:10px; background:#202023; font-size:12px; }
+#music-link:focus { border-color:rgba(255, 255, 255, 0.24); }
+html[data-theme="light"] #music-link { border-color:rgba(0, 0, 0, 0.12); background:rgba(0, 0, 0, 0.035); color:#171717; }
 #music-tabs-refresh { margin-top:10px; }
 #music-tabs { display:flex; flex-direction:column; gap:4px; margin-top:8px; max-height:220px; overflow:auto; }
 #music-tabs:empty { display:none; }
