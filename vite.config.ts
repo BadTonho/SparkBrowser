@@ -17,8 +17,14 @@ export default defineConfig({
           port: 1421,
         }
       : undefined,
+    // Transform the interface while the Rust side is still starting, so the window does not wait for it.
+    warmup: {
+      clientFiles: ["./src/main.ts", "./src/**/*.svelte"],
+    },
     watch: {
-      ignored: ["**/src-tauri/**"],
+      // Only the interface sources need watching. `.cache` holds the native test builds (tens of
+      // thousands of files): crawling it at start-up kept the dev server busy for minutes.
+      ignored: ["**/src-tauri/**", "**/.cache/**", "**/dist/**"],
     },
   },
 });
