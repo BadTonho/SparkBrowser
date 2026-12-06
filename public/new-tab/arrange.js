@@ -10,9 +10,8 @@
   // `name` is a translation key under `newtab.widgets.`; `brand` is shown as it is. `off` is the control in
   // Customize new tab that turns the item off: its X sets that control the way the user would, so each item is
   // turned off by its own code and saved where it always is. A select is set to `value`; a checkbox is unchecked.
-  // The search has none: it cannot be removed.
   const ITEMS = [
-    { id: 'search-form', name: 'arrangeItemSearch' },
+    { id: 'search-form', name: 'arrangeItemSearch', off: { id: 'search-enabled' } },
     { id: 'shortcuts-block', name: 'shortcuts', off: { id: 'shortcuts-source', value: 'off' } },
     { id: 'clock-top-widget', name: 'clock', off: { id: 'clock-enabled' } },
     { id: 'clock-bottom-widget', name: 'clock', off: { id: 'clock-enabled' } },

@@ -223,9 +223,9 @@ test('the page has the controls, and every movable item exists', () => {
   const source = readFileSync('public/new-tab/arrange.js', 'utf8');
   const ids = [...source.matchAll(/^ {4}\{ id: '([^']+)'/gm)].map(match => match[1]);
   assert.equal(ids.length, 13);
-  // The controls the X buttons turn off: every item but the search has one.
+  // The controls the X buttons turn off: every item has one.
   const controls = [...source.matchAll(/off: \{ id: '([^']+)'/g)].map(match => match[1]);
-  assert.equal(controls.length, 12);
+  assert.equal(controls.length, 13);
   for (const id of [...ids, ...controls, 'arrange-layer', 'arrange-start', 'arrange-reset', 'arrange-done', 'arrange-cancel', 'arrange-restore']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
@@ -237,7 +237,7 @@ const removeButton = target => target.children.find(child => child.className ===
 test('the X of an item turns it off through its own switch, and Cancel turns it back on', () => {
   const f = fixture();
   f.nodes.get('arrange-start').click();
-  assert.equal(removeButton(f.handle('arrangeItemSearch')), undefined, 'the search cannot be removed');
+  assert.equal(removeButton(f.handle('arrangeItemSearch')), undefined, 'no X where the switch that turns the item off is missing');
   const close = removeButton(f.handle('weather'));
   assert.equal(close.attributes['aria-label'], 'Remove weather');
   close.click();

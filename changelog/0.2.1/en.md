@@ -2,7 +2,8 @@
 
 ## New features
 
-- In *Customize new tab → Arrange screen → Move items*, every item but the search has an **X** that removes it from the new tab; **Cancel** brings back what was removed.
+- In *Customize new tab → Arrange screen → Move items*, every item has an **X** that removes it from the new tab; **Cancel** brings back what was removed.
+- The search bar of the new tab can be hidden: **Show the search bar** in *Customize new tab → Shortcuts*, or its X in *Arrange screen*.
 
 ## Improvements
 

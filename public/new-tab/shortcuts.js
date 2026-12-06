@@ -1,3 +1,22 @@
+// Customize new tab > Shortcuts: whether the search bar shows, kept per device in localStorage like the clock
+// preferences. The X of the arrange screen turns it off through this switch.
+(() => {
+  const KEY = 'spark_search_enabled';
+  const form = document.getElementById('search-form'), toggle = document.getElementById('search-enabled');
+  if (!form || !toggle) return;
+  const read = () => {
+    try { return localStorage.getItem(KEY) !== 'false'; } catch (error) { window.__sparkLogIgnored?.(error); return true; }
+  };
+  const show = () => { const on = read(); toggle.checked = on; form.hidden = !on; };
+  toggle.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, toggle.checked ? 'true' : 'false'); } catch (error) { window.__sparkLogIgnored?.(error); }
+    show();
+  });
+  // Another new tab changed it.
+  window.addEventListener('storage', event => { if (event.key === KEY) show(); });
+  show();
+})();
+
 // Customize new tab > Shortcuts: what the cards below the search show, kept per device in localStorage like
 // the clock preferences. page.js draws the cards and reads the same key.
 (() => {

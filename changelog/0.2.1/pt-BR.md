@@ -2,7 +2,8 @@
 
 ## Novas funcionalidades
 
-- Em *Personalizar nova guia → Organizar tela → Mover itens*, todo item menos a busca tem um **X** que o remove da nova guia; **Cancelar** traz de volta o que foi removido.
+- Em *Personalizar nova guia → Organizar tela → Mover itens*, todo item tem um **X** que o remove da nova guia; **Cancelar** traz de volta o que foi removido.
+- A barra de pesquisa da nova guia pode ser escondida: **Mostrar barra de pesquisa** em *Personalizar nova guia → Atalhos*, ou o X dela em *Organizar tela*.
 
 ## Melhorias
 
