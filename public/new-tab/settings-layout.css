@@ -119,6 +119,9 @@ html[data-theme="light"] #settings-panel[data-layout="center"] :is(#spotify-sect
 .wallpaper-preset[aria-checked="true"] { background:rgba(255, 255, 255, 0.12); border-color:rgba(255, 255, 255, 0.34); }
 .wallpaper-preset:focus-visible, .wallpaper-customize:focus-visible { outline:2px solid var(--nt-focus-ring); outline-offset:2px; }
 .wallpaper-preset-art { display:block; aspect-ratio:16 / 10; border-radius:8px; background:linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)); border:1px dashed rgba(255, 255, 255, 0.16); }
+/* The card shows a still picture of the preset (custom-background.js), so it fills the frame with no dashed
+   edge; an edge would let the fallback colors behind the picture show through. */
+canvas.wallpaper-preset-art { width:100%; height:auto; border:0; }
 .wallpaper-customize { width:100%; min-height:44px; border:1px solid rgba(255, 255, 255, 0.085); border-radius:11px; background:rgba(255, 255, 255, 0.035); color:inherit; font:inherit; font-size:12px; font-weight:600; cursor:pointer; transition:background 140ms ease; }
 .wallpaper-customize:hover { background:rgba(255, 255, 255, 0.07); }
 html[data-theme="light"] .wallpaper-preset, html[data-theme="light"] .wallpaper-customize { border-color:rgba(0, 0, 0, 0.09); background:rgba(0, 0, 0, 0.025); }

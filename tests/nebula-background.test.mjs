@@ -20,16 +20,17 @@ function element(id = '') {
     remove() { if (node.parent) node.parent.children = node.parent.children.filter(child => child !== node); },
     setAttribute(name, value) { node.attributes[name] = String(value); },
     addEventListener(type, listener) { listeners[type] = listener; },
+    getContext: () => ({ drawImage(source) { node.drawn = (node.drawn ?? 0) + 1; node.from = source; } }),
   };
   return node;
 }
 
-function fixture(items = []) {
+function fixture(items = [], { preview = true } = {}) {
   const store = new Map();
   if (items.length) store.set('spark.wallpaperPresets.v1', JSON.stringify({ version: 1, items }));
   const nodes = Object.fromEntries(['wallpaper-presets', 'custom-background', 'wallpaper-tab-custom'].map(id => [id, element(id)]));
   nodes['wallpaper-presets'].appendChild(element('wallpaper-presets-label'));
-  const calls = { start: 0, update: [], destroy: 0, events: [] };
+  const calls = { start: 0, update: [], destroy: 0, events: [], preview: [] };
   const window = {
     listeners: {},
     addEventListener(type, listener) { window.listeners[type] = listener; },
@@ -37,6 +38,7 @@ function fixture(items = []) {
     __sparkNebula: {
       sanitize: value => ({ ...value, checked: true }),
       gradientCss: () => 'linear-gradient(red, blue)',
+      preview: (target, params, look) => { calls.preview.push({ target, params, look }); return preview; },
       start() { calls.start++; return { update: (params, look) => calls.update.push({ ...params, look }), destroy() { calls.destroy++; } }; },
     },
   };
@@ -71,6 +73,28 @@ test('every saved preset becomes a card with its gradient and name', () => {
   assert.equal(cards[0].children[0].style.background, 'linear-gradient(red, blue)');
   assert.deepEqual(cards.map(card => card.attributes['aria-checked']), ['false', 'false']);
   assert.equal(fx.calls.start, 0, 'nothing is drawn until one is chosen');
+});
+
+test('every card shows a still picture of its preset, drawn once and then reused', () => {
+  const fx = fixture(saved);
+  assert.deepEqual(fx.calls.preview.map(call => call.look), ['space', 'nebula']);
+  const [art] = presetsOf(fx)[0].children;
+  assert.equal(fx.calls.preview[0].target, art);
+  assert.equal(fx.calls.preview[0].params.bias, 0.3);
+  assert.equal(art.width, 320);
+  assert.equal(art.height, 200);
+  // Showing the list again (choosing a card redraws it) copies the pictures instead of drawing them again.
+  fx.nodes['wallpaper-tab-custom'].listeners.click();
+  assert.equal(fx.calls.preview.length, 2);
+  assert.equal(presetsOf(fx)[0].children[0].drawn, 1, 'the cached picture is copied in');
+});
+
+test('a picture that cannot be drawn leaves the colors of the preset in its place', () => {
+  const fx = fixture(saved, { preview: false });
+  const [art] = presetsOf(fx)[0].children;
+  assert.equal(art.style.background, 'linear-gradient(red, blue)');
+  fx.nodes['wallpaper-tab-custom'].listeners.click();
+  assert.equal(fx.calls.preview.length, 4, 'nothing was cached, so it is tried again');
 });
 
 test('choosing a card draws it, choosing it again removes it', () => {

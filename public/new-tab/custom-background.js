@@ -6,8 +6,12 @@
   const MAX_PRESETS = 100;
   const $ = id => document.getElementById(id);
   const report = error => window.__sparkLogIgnored?.(error);
+  // Size of the still picture on each card (16:10, sharp enough for a card on a dense screen).
+  const PREVIEW_WIDTH = 320, PREVIEW_HEIGHT = 200;
   let labels = {};
   let background = null;
+  // Pictures already drawn, by look and settings, so choosing a card does not draw every picture again.
+  const pictures = new Map();
   const text = key => labels[`newtab.widgets.${key}`] ?? key;
   const nebula = () => window.__sparkNebula;
 
@@ -44,6 +48,7 @@
     if (!list) return;
     for (const child of [...list.children]) if (child.id !== 'wallpaper-presets-label') child.remove();
     const saved = presets(), current = active();
+    prune(saved);
     if (!saved.length) {
       const note = document.createElement('p');
       note.className = 'settings-note';
@@ -58,10 +63,14 @@
       card.setAttribute('role', 'radio');
       card.setAttribute('aria-checked', String(current?.id === preset.id));
       card.dataset.preset = preset.id;
-      const art = document.createElement('span');
+      // A still picture of the preset; its colors show behind it if the picture cannot be drawn.
+      const art = document.createElement('canvas');
       art.className = 'wallpaper-preset-art';
       art.setAttribute('aria-hidden', 'true');
+      art.width = PREVIEW_WIDTH;
+      art.height = PREVIEW_HEIGHT;
       art.style.background = nebula().gradientCss(preset.params);
+      picture(art, preset);
       const name = document.createElement('span');
       name.className = 'wallpaper-preset-name';
       name.textContent = preset.name;
@@ -69,6 +78,28 @@
       card.addEventListener('click', () => choose(preset));
       list.appendChild(card);
     }
+  }
+
+  /** Draws the still picture of a preset into its card, from the cache when it was drawn before. */
+  function picture(art, preset) {
+    const key = `${preset.look}|${JSON.stringify(preset.params)}`;
+    const cached = pictures.get(key);
+    try {
+      if (cached) { art.getContext?.('2d')?.drawImage(cached, 0, 0); return; }
+      if (typeof nebula().preview !== 'function' || !nebula().preview(art, preset.params, preset.look, report)) return;
+      const copy = document.createElement('canvas');
+      copy.width = PREVIEW_WIDTH;
+      copy.height = PREVIEW_HEIGHT;
+      copy.getContext?.('2d')?.drawImage(art, 0, 0);
+      pictures.set(key, copy);
+    } catch (error) {
+      report(new Error(`Custom background: preview of "${preset.name}": ${error?.message ?? error}`, { cause: error }));
+    }
+  }
+  /** Forgets the pictures of presets that no longer exist. */
+  function prune(saved) {
+    const keep = new Set(saved.map(preset => `${preset.look}|${JSON.stringify(preset.params)}`));
+    for (const key of pictures.keys()) if (!keep.has(key)) pictures.delete(key);
   }
 
   /** Starts, updates or stops the background so it matches the setting. */

@@ -2,6 +2,7 @@
 
 ## Improvements
 
+- The background presets in *Customize new tab → Wallpaper → Custom* now show a picture of how each one looks, instead of only its colors.
 - In *Customize new tab → Wallpaper → Background media*, the Wallpaper Engine wallpapers now open in a column of their own that slides out from under the centered panel, and back under it when another source is chosen, with more room for the grid, instead of a small scrolling area inside it.
 - In the Liquid glass window style, the buttons inside *Customize new tab* (the groups of Wallpaper and Music and video, the action buttons, the open tabs to play from and the background music choices) now have a solid surface of their own, so they stay readable over any wallpaper.
 - In *Customize new tab → Wallpaper*, **Background music** now has a group of its own in the list on the left instead of sitting below the audio equalizer.

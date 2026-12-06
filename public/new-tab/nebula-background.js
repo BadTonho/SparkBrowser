@@ -1018,6 +1018,11 @@ void main() {
       }
       return ratio;
     }
+    function pace() {
+      const definition = lookById(look), values = params.shapes[definition.id] ?? {};
+      const speed = values[definition.speed] ?? 0, sign = definition.direction ? values[definition.direction] ?? 1 : 1;
+      return speed * sign;
+    }
     function draw(now) {
       frame = 0;
       if (destroyed || lost || !params) return;
@@ -1026,10 +1031,12 @@ void main() {
       const seconds = now / 1e3, delta = last ? Math.min(0.1, seconds - last) : 0;
       last = seconds;
       clock += delta;
+      phase += delta * pace() * 2;
+      paint(compiled, resize());
+      if (!still()) schedule();
+    }
+    function paint(compiled, ratio) {
       const definition = lookById(look), values = params.shapes[definition.id] ?? {};
-      const speed = values[definition.speed] ?? 0, sign = definition.direction ? values[definition.direction] ?? 1 : 1;
-      phase += delta * speed * sign * 2;
-      const ratio = resize();
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(compiled.program);
       if (lutDirty && lut) {
@@ -1064,7 +1071,6 @@ void main() {
       set("u_grainAnimate", grain.animate ? 1 : 0);
       set("u_dither", p.effects.dither ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (!still()) schedule();
     }
     function schedule() {
       if (!frame && !destroyed && !lost && !document.hidden) frame = requestAnimationFrame(draw);
@@ -1109,6 +1115,27 @@ void main() {
           lutDirty = true;
         }
         schedule();
+      },
+      stillFrame(next, strip, id, width, height, seconds) {
+        if (destroyed || lost) return false;
+        params = next;
+        look = lookById(id).id;
+        if (strip !== lut) {
+          lut = strip;
+          lutDirty = true;
+        }
+        const compiled = programFor(look);
+        if (!compiled) {
+          params = null;
+          return false;
+        }
+        canvas.width = Math.max(1, Math.round(width));
+        canvas.height = Math.max(1, Math.round(height));
+        clock = seconds;
+        phase = seconds * pace() * 2;
+        paint(compiled, 1);
+        params = null;
+        return true;
       },
       destroy() {
         destroyed = true;
@@ -1319,6 +1346,30 @@ void main() {
       }
     };
   }
+  var PREVIEW_SECONDS = 8;
+  var previewRenderer = null;
+  var previewCanvas = null;
+  function preview(target, settings, look, report) {
+    const context = target.getContext("2d");
+    if (!context) return false;
+    if (!previewRenderer) {
+      previewCanvas = document.createElement("canvas");
+      previewRenderer = createRenderer(previewCanvas, report);
+      if (!previewRenderer) {
+        previewCanvas = null;
+        return false;
+      }
+    }
+    const params = sanitizeParams(settings);
+    if (!previewRenderer.stillFrame(params, lutFromParams(params), lookById(look).id, target.width, target.height, PREVIEW_SECONDS)) {
+      previewRenderer.destroy();
+      previewRenderer = null;
+      previewCanvas = null;
+      return false;
+    }
+    context.drawImage(previewCanvas, 0, 0, target.width, target.height);
+    return true;
+  }
   var api = {
     start,
     sanitize: sanitizeParams,
@@ -1327,7 +1378,8 @@ void main() {
     /** The settings a look starts with in the editor. */
     lookParams: (look) => ({ ...defaultParams(), ...defaultPalette(lookById(look).id) }),
     /** A small CSS gradient that shows the colors of some settings. */
-    gradientCss: (settings) => lutToCss(lutFromParams(sanitizeParams(settings)), 8)
+    gradientCss: (settings) => lutToCss(lutFromParams(sanitizeParams(settings)), 8),
+    preview
   };
   window.__sparkNebula = api;
 })();

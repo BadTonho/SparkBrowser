@@ -35,7 +35,7 @@ Blizzard, Rain and Ripples have no Direction: running their time backwards would
 
 ## Using a preset as the new tab background
 
-A preset remembers which look it was made with. Every preset you save appears as a card in **Customize new tab → Background → Custom**, with a small preview of its colors. Click a card to use it as the background of the new tab page (it is drawn live, behind the clock and widgets); click the selected card again to go back to the picture or video background. While a custom background is chosen it replaces the picture or video one. Open new tab pages update on their own when you choose a preset, or when you save a new one in the editor. A copy of the settings is kept with your choice, so deleting the preset in the editor does not change the background.
+A preset remembers which look it was made with. Every preset you save appears as a card in **Customize new tab → Background → Custom**, with a still picture of it: one frame of its look with its own settings, a few seconds into its movement. One hidden WebGL canvas draws every picture (`__sparkNebula.preview`), and each is drawn once and copied afterwards; if WebGL is not available the card shows the preset's colors instead. Click a card to use it as the background of the new tab page (it is drawn live, behind the clock and widgets); click the selected card again to go back to the picture or video background. While a custom background is chosen it replaces the picture or video one. Open new tab pages update on their own when you choose a preset, or when you save a new one in the editor. A copy of the settings is kept with your choice, so deleting the preset in the editor does not change the background.
 
 ## Limits for now
 

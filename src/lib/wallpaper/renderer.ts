@@ -5,6 +5,10 @@ import type { EditorParams } from "./params";
 export interface Renderer {
   /** Sends new settings, the gradient strip (256 x 1 RGBA bytes) and the look to draw to the next frame. */
   update(params: EditorParams, lut: Uint8Array, look: string): void;
+  /** Draws one still frame of a look, `seconds` into its movement, at `width` x `height` pixels, right now and
+   *  without starting the animation. Copy it out before returning to the event loop. False when nothing could be
+   *  drawn (lost context or a look that does not compile). */
+  stillFrame(params: EditorParams, lut: Uint8Array, look: string, width: number, height: number, seconds: number): boolean;
   destroy(): void;
 }
 
@@ -99,6 +103,13 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
     return ratio;
   }
 
+  /** How fast the look moves: speed x direction. */
+  function pace(): number {
+    const definition = lookById(look), values = params!.shapes[definition.id] ?? {};
+    const speed = values[definition.speed] ?? 0, sign = definition.direction ? (values[definition.direction] ?? 1) : 1;
+    return speed * sign;
+  }
+
   function draw(now: number) {
     frame = 0;
     if (destroyed || lost || !params) return;
@@ -108,10 +119,15 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
     last = seconds;
     clock += delta;
     // The look advances by speed x direction x time, so changing either never makes it jump.
-    const definition = lookById(look), values = params.shapes[definition.id] ?? {};
-    const speed = values[definition.speed] ?? 0, sign = definition.direction ? (values[definition.direction] ?? 1) : 1;
-    phase += delta * speed * sign * 2;
-    const ratio = resize();
+    phase += delta * pace() * 2;
+    paint(compiled, resize());
+    // In performance mode one frame is drawn and the background stands still until the mode is turned off.
+    if (!still()) schedule();
+  }
+
+  /** Draws the current settings once into the canvas as it is sized now. */
+  function paint(compiled: Compiled, ratio: number) {
+    const definition = lookById(look), values = params!.shapes[definition.id] ?? {};
     gl!.viewport(0, 0, canvas.width, canvas.height);
     gl!.useProgram(compiled.program);
     if (lutDirty && lut) {
@@ -125,7 +141,7 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
     gl!.uniform2f(uniforms.u_res, canvas.width, canvas.height);
     gl!.uniform1i(uniforms.u_lut, 0);
     set("u_phase", phase); set("u_clock", clock); set("u_dpr", ratio);
-    const p = params, grain = p.effects.grain;
+    const p = params!, grain = p.effects.grain;
     shaderControls(definition).forEach((item, index) => set(`u_p${index}`, values[item.key] ?? item.default));
     set("u_bias", p.bias); set("u_sharp", p.sharpness);
     set("u_bright", p.grade.brightness); set("u_gcontrast", p.grade.contrast); set("u_sat", p.grade.saturation);
@@ -134,8 +150,6 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
     set("u_grainColor", grain.color); set("u_grainMid", grain.midtone); set("u_seed", grain.seed); set("u_grainAnimate", grain.animate ? 1 : 0);
     set("u_dither", p.effects.dither ? 1 : 0);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-    // In performance mode one frame is drawn and the background stands still until the mode is turned off.
-    if (!still()) schedule();
   }
 
   function schedule() {
@@ -166,6 +180,22 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
       look = lookById(id).id;
       if (strip !== lut) { lut = strip; lutDirty = true; }
       schedule();
+    },
+    stillFrame(next, strip, id, width, height, seconds) {
+      if (destroyed || lost) return false;
+      params = next;
+      look = lookById(id).id;
+      if (strip !== lut) { lut = strip; lutDirty = true; }
+      const compiled = programFor(look);
+      if (!compiled) { params = null; return false; }
+      canvas.width = Math.max(1, Math.round(width));
+      canvas.height = Math.max(1, Math.round(height));
+      clock = seconds;
+      phase = seconds * pace() * 2;
+      paint(compiled, 1);
+      // Nothing to animate afterwards: a tab shown again or the end of performance mode must not start drawing.
+      params = null;
+      return true;
     },
     destroy() {
       destroyed = true;
