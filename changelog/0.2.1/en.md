@@ -12,6 +12,7 @@
 
 ## Fixes
 
+- Fixed the audio equalizer and the other *Customize new tab* settings that could no longer be changed after the background music was set: the page kept saving the same settings again and left their controls disabled.
 - Fixed the choices of **Background music** in *Customize new tab → Wallpaper*: each round button now sits right beside its text instead of floating in the middle of the row, and the link field has a visible box.
 - Fixed Spark closing without any trace when started with an invalid `--profile`, `--erase-profile` or private window argument: it now writes the reason to the error log and exits.
 - Fixed freeze warnings in the error log that said nothing about what the app was doing when the interface stopped answering right after start-up: they now list the steps of start-up and the loading of the interface, and say so when it froze before its first command.

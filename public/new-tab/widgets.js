@@ -6,6 +6,15 @@
   const text = key => labels[`newtab.widgets.${key}`] ?? key;
   const send = (operation, data = {}) => window.dispatchEvent(new CustomEvent('spark-new-tab-action', { detail: { action: 'widgets', operation, data } }));
   const settings = () => desired ?? snapshot?.settings;
+  // Same settings whatever the order of their keys: Rust sends them sorted, the page builds some (the background
+  // music) in another order. Comparing text made a saved change look unsaved, so the page saved again forever
+  // and kept the controls disabled.
+  const sameValue = (a, b) => {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameValue(a[key], b[key]));
+  };
   const errorText = (code, operation = '') => (operation.startsWith('spotify_') ? labels[`newtab.widgets.error.spotify_${code}`] : null) ?? labels[`newtab.widgets.error.${code}`] ?? text('error');
   const cityName = city => city ? [city.name, city.region, city.country].filter(Boolean).join(', ') : text('noCity');
   const temperature = value => `${Math.round(settings().fahrenheit ? value * 9 / 5 + 32 : value)}°${settings().fahrenheit ? 'F' : 'C'}`;
@@ -267,7 +276,7 @@
       if (cityPending && snapshot.operation === 'cities') { cityPending = false; $('city-status').textContent = errorText(snapshot.action_error); }
     } else if (saving && snapshot.revision > saveRevision) {
       saving = false;
-      if (JSON.stringify(desired) === JSON.stringify(snapshot.settings)) desired = null;
+      if (sameValue(desired, snapshot.settings)) desired = null;
       flush();
     }
     if (snapshot.cities && snapshot.city_query?.trim() === $('city-query').value.trim()) {

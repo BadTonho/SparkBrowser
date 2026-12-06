@@ -40,6 +40,18 @@ test('audio preference edits share the save queue without losing nested fields o
   assert.equal(saved.audio_background.enabled,true);assert.equal(saved.audio_background.color,'#abcdef');assert.equal(saved.audio_background.intensity,1.5);
   assert.equal(saved.spotify_enabled,false);assert.equal(saved.gmail_enabled,false);
 });
+test('a saved change in another key order counts as saved, so the controls are not left waiting',()=>{
+  const f=fixture();
+  // The page builds the music in its own order; Rust sends it back sorted.
+  f.audio({enabled:true,music:{source:'video',playback:'new_tab',volume:70,link:null,tab_id:null}});
+  assert.equal(f.actions.filter(a=>a.operation==='save').length,1);
+  const audio={...f.settings.audio_background,enabled:true,music:{link:null,playback:'new_tab',source:'video',tab_id:null,volume:70}};
+  f.update({settings:{...f.settings,audio_background:Object.fromEntries(Object.entries(audio).sort(([a],[b])=>a.localeCompare(b)))},revision:1});
+  assert.equal(f.actions.filter(a=>a.operation==='save').length,1,'no second save of the same settings');
+  f.audio({enabled:false});
+  assert.equal(f.actions.filter(a=>a.operation==='save').length,2,'turning the equalizer off is saved');
+  assert.equal(f.actions.at(-1).data.settings.audio_background.enabled,false);
+});
 test('Spotify settings validate Client ID, save through the shared queue and preserve a draft',()=>{
   const f=fixture(),id=f.nodes.get('spotify-client-id');
   f.nodes.get('menu-item-spotify').click();assert.equal(f.nodes.get('spotify-section').hidden,false);
