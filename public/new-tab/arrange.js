@@ -7,21 +7,24 @@
   const NARROW = 720;
   const SNAP_DISTANCE = 16;
   const STEP = 10;
-  // `name` is a translation key under `newtab.widgets.`; `brand` is shown as it is.
+  // `name` is a translation key under `newtab.widgets.`; `brand` is shown as it is. `off` is the control in
+  // Customize new tab that turns the item off: its X sets that control the way the user would, so each item is
+  // turned off by its own code and saved where it always is. A select is set to `value`; a checkbox is unchecked.
+  // The search has none: it cannot be removed.
   const ITEMS = [
     { id: 'search-form', name: 'arrangeItemSearch' },
-    { id: 'shortcuts-block', name: 'shortcuts' },
-    { id: 'clock-top-widget', name: 'clock' },
-    { id: 'clock-bottom-widget', name: 'clock' },
-    { id: 'clock-card-widget', name: 'clock' },
-    { id: 'weather-widget', name: 'weather' },
-    { id: 'spotify-widget', brand: 'Spotify' },
-    { id: 'youtube-widget', brand: 'YouTube' },
-    { id: 'discord-widget', brand: 'Discord' },
-    { id: 'timer-widget', name: 'timer' },
-    { id: 'sysusage-widget', name: 'sysusage' },
-    { id: 'gmail-widget', brand: 'Gmail' },
-    { id: 'calendar-widget', name: 'calendar' },
+    { id: 'shortcuts-block', name: 'shortcuts', off: { id: 'shortcuts-source', value: 'off' } },
+    { id: 'clock-top-widget', name: 'clock', off: { id: 'clock-enabled' } },
+    { id: 'clock-bottom-widget', name: 'clock', off: { id: 'clock-enabled' } },
+    { id: 'clock-card-widget', name: 'clock', off: { id: 'clock-enabled' } },
+    { id: 'weather-widget', name: 'weather', off: { id: 'weather-enabled' } },
+    { id: 'spotify-widget', brand: 'Spotify', off: { id: 'spotify-enabled' } },
+    { id: 'youtube-widget', brand: 'YouTube', off: { id: 'youtube-new-tab' } },
+    { id: 'discord-widget', brand: 'Discord', off: { id: 'discord-new-tab' } },
+    { id: 'timer-widget', name: 'timer', off: { id: 'timer-enabled' } },
+    { id: 'sysusage-widget', name: 'sysusage', off: { id: 'sysusage-enabled' } },
+    { id: 'gmail-widget', brand: 'Gmail', off: { id: 'gmail-enabled' } },
+    { id: 'calendar-widget', name: 'calendar', off: { id: 'calendar-enabled' } },
   ];
 
   const $ = id => document.getElementById(id);
@@ -89,6 +92,8 @@
   let frame = 0;
   const offsets = new Map();
   const handles = new Map();
+  // What the X buttons turned off while editing, oldest first, so Cancel can turn it back on.
+  let removed = [];
 
   const view = () => ({ width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight });
   const narrow = () => view().width <= NARROW;
@@ -189,6 +194,40 @@
     return { left, top, width, height };
   }
 
+  /** Sets a control and lets its own code react, as a change by the user would. */
+  function set(control, value) {
+    if (control.type === 'checkbox') control.checked = value;
+    else control.value = value;
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /** Turns an item off with its X. False when there is no control to do it. */
+  function remove(item) {
+    const control = item.off && $(item.off.id);
+    if (!control) return false;
+    try {
+      const checkbox = control.type === 'checkbox';
+      const before = checkbox ? control.checked : control.value;
+      const after = checkbox ? false : item.off.value;
+      if (before === after) return false;
+      removed.push({ control, before });
+      set(control, after);
+      schedule();
+      return true;
+    } catch (error) {
+      log(new Error(`Arrange screen: removing ${item.id}: ${error?.message ?? error}`, { cause: error }));
+      return false;
+    }
+  }
+
+  /** Cancel: turns back on, newest first, what the X buttons turned off. */
+  function bringBack() {
+    for (const { control, before } of removed.reverse()) {
+      try { set(control, before); } catch (error) { log(new Error(`Arrange screen: bringing back ${control.id}: ${error?.message ?? error}`, { cause: error })); }
+    }
+    removed = [];
+  }
+
   function buildHandle(item) {
     const handle = document.createElement('div');
     handle.className = 'arrange-handle';
@@ -199,6 +238,22 @@
     const tag = document.createElement('span');
     tag.textContent = name;
     handle.append(tag);
+    if (item.off && $(item.off.id)) {
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'arrange-remove';
+      const label = (labels['newtab.widgets.arrangeRemove'] ?? 'Remove {item}').replace('{item}', name);
+      close.setAttribute('aria-label', label);
+      close.title = label;
+      close.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      // The X must not start a drag of the item under it.
+      close.addEventListener('pointerdown', event => event.stopPropagation());
+      close.addEventListener('click', event => {
+        event.stopPropagation();
+        if (remove(item)) [...handles.values()].find(other => other !== handle && !other.hidden)?.focus();
+      });
+      handle.append(close);
+    }
     handle.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
       event.preventDefault();
@@ -216,6 +271,11 @@
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(type, endDrag);
     handle.addEventListener('keydown', event => {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && event.target === handle) {
+        event.preventDefault();
+        if (remove(item)) [...handles.values()].find(other => other !== handle && !other.hidden)?.focus();
+        return;
+      }
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
       if (!direction) return;
       event.preventDefault();
@@ -241,7 +301,8 @@
 
   function finish(keep) {
     if (!draft) return;
-    if (keep) { saved = draft; store(saved); }
+    if (keep) { saved = draft; store(saved); removed = []; }
+    else bringBack();
     leave();
     apply();
     $('widget-settings')?.focus();
@@ -253,6 +314,7 @@
     try {
       $('settings-close')?.click();
       draft = { ...saved };
+      removed = [];
       layer.hidden = false;
       document.body.dataset.arranging = 'true';
       for (const element of inertTargets()) element.inert = true;

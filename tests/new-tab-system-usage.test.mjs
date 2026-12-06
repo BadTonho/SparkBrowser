@@ -123,7 +123,7 @@ test('the widget is wired into the page, its settings, arranging and the bridge'
   assert.ok(page.includes('<script src="/new-tab/system-usage.js" defer></script>'));
   assert.ok(read('public/new-tab/widgets.js').includes("'sysusage'"));
   assert.ok(read('public/new-tab/widgets.js').includes("if (event.detail?.operation === 'system_usage_read')"), 'other widgets do not redraw on every reading');
-  assert.ok(read('public/new-tab/arrange.js').includes("{ id: 'sysusage-widget', name: 'sysusage' }"));
+  assert.ok(read('public/new-tab/arrange.js').includes("{ id: 'sysusage-widget', name: 'sysusage', off: { id: 'sysusage-enabled' } }"));
   assert.ok(read('src-tauri/src/window/new_tab/message.rs').includes('"system_usage_read"'));
   assert.ok(read('src-tauri/src/window/new_tab/widgets/actions.rs').includes('crate::system_usage::read'));
 });

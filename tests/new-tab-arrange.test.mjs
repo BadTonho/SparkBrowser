@@ -18,7 +18,8 @@ function fixture({ stored, width = 1000 } = {}) {
       this.style = {}; this.dataset = {}; this.hidden = false; this.disabled = false; this.inert = false;
     }
     addEventListener(type, fn) { this.listeners[type] = fn; }
-    emit(type, event = {}) { this.listeners[type]?.({ preventDefault() {}, button: 0, pointerId: 1, shiftKey: false, ...event }); }
+    dispatchEvent(event) { this.listeners[event.type]?.(event); return true; }
+    emit(type, event = {}) { this.listeners[type]?.({ preventDefault() {}, stopPropagation() {}, button: 0, pointerId: 1, shiftKey: false, ...event }); }
     click() { this.emit('click'); }
     focus() {}
     setAttribute(key, value) { this.attributes[key] = value; }
@@ -38,6 +39,10 @@ function fixture({ stored, width = 1000 } = {}) {
   add('weather-widget', { left: 24, top: 24, width: 280, height: 200 });
   const hidden = add('gmail-widget', { left: 700, top: 24, width: 280, height: 300 });
   hidden.hidden = true;
+  // The weather's switch in Customize new tab: turning it off hides the widget, as widgets.js does.
+  const weatherSwitch = add('weather-enabled');
+  Object.assign(weatherSwitch, { type: 'checkbox', checked: true, changes: 0 });
+  weatherSwitch.addEventListener('change', () => { weatherSwitch.changes++; nodes.get('weather-widget').hidden = !weatherSwitch.checked; });
   for (const id of ['arrange-layer', 'arrange-guide-x', 'arrange-guide-y', 'arrange-start', 'arrange-reset', 'arrange-done', 'arrange-cancel', 'arrange-restore', 'settings-close', 'widget-settings']) add(id);
   const main = new Node('main');
 
@@ -63,7 +68,8 @@ function fixture({ stored, width = 1000 } = {}) {
     removeItem: key => storage.delete(key),
   };
   class Observer { observe() {} }
-  runInNewContext(readFileSync('public/new-tab/arrange.js', 'utf8'), { window, document, localStorage, ResizeObserver: Observer, MutationObserver: Observer });
+  class Event { constructor(type, init) { this.type = type; this.bubbles = Boolean(init?.bubbles); } }
+  runInNewContext(readFileSync('public/new-tab/arrange.js', 'utf8'), { window, document, localStorage, Event, ResizeObserver: Observer, MutationObserver: Observer });
 
   const handle = name => nodes.get('arrange-layer').children.find(child => child.attributes['aria-label'] === name);
   const drag = (name, dx, dy, shiftKey = false) => {
@@ -214,10 +220,55 @@ test('a failure while starting never leaves the page covered', () => {
 
 test('the page has the controls, and every movable item exists', () => {
   const html = readFileSync('public/new-tab.html', 'utf8');
-  const ids = [...readFileSync('public/new-tab/arrange.js', 'utf8').matchAll(/\{ id: '([^']+)'/g)].map(match => match[1]);
+  const source = readFileSync('public/new-tab/arrange.js', 'utf8');
+  const ids = [...source.matchAll(/^ {4}\{ id: '([^']+)'/gm)].map(match => match[1]);
   assert.equal(ids.length, 13);
-  for (const id of [...ids, 'arrange-layer', 'arrange-start', 'arrange-reset', 'arrange-done', 'arrange-cancel', 'arrange-restore']) {
+  // The controls the X buttons turn off: every item but the search has one.
+  const controls = [...source.matchAll(/off: \{ id: '([^']+)'/g)].map(match => match[1]);
+  assert.equal(controls.length, 12);
+  for (const id of [...ids, ...controls, 'arrange-layer', 'arrange-start', 'arrange-reset', 'arrange-done', 'arrange-cancel', 'arrange-restore']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
   assert.match(html, /<script src="\/new-tab\/arrange\.js" defer><\/script>/);
+});
+
+const removeButton = target => target.children.find(child => child.className === 'arrange-remove');
+
+test('the X of an item turns it off through its own switch, and Cancel turns it back on', () => {
+  const f = fixture();
+  f.nodes.get('arrange-start').click();
+  assert.equal(removeButton(f.handle('arrangeItemSearch')), undefined, 'the search cannot be removed');
+  const close = removeButton(f.handle('weather'));
+  assert.equal(close.attributes['aria-label'], 'Remove weather');
+  close.click();
+  const control = f.nodes.get('weather-enabled');
+  assert.equal(control.checked, false);
+  assert.equal(control.changes, 1);
+  assert.equal(f.handle('weather').hidden, true, 'its handle goes away with it');
+  f.nodes.get('arrange-cancel').click();
+  assert.equal(control.checked, true);
+  assert.equal(control.changes, 2);
+});
+
+test('Done keeps a removed item off, and Delete removes the focused one', () => {
+  const f = fixture();
+  f.nodes.get('arrange-start').click();
+  f.handle('weather').emit('keydown', { key: 'Delete', target: f.handle('weather') });
+  const control = f.nodes.get('weather-enabled');
+  assert.equal(control.checked, false);
+  f.nodes.get('arrange-done').click();
+  assert.equal(control.checked, false);
+  assert.equal(control.changes, 1);
+  // A later edit that is cancelled does not bring back what an earlier one removed.
+  f.nodes.get('arrange-start').click();
+  f.nodes.get('arrange-cancel').click();
+  assert.equal(control.checked, false);
+});
+
+test('pressing the X never starts dragging the item', () => {
+  const f = fixture();
+  f.nodes.get('arrange-start').click();
+  let stopped = false;
+  removeButton(f.handle('weather')).emit('pointerdown', { stopPropagation() { stopped = true; } });
+  assert.equal(stopped, true);
 });

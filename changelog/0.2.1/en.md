@@ -1,5 +1,9 @@
 # Spark 0.2.1
 
+## New features
+
+- In *Customize new tab → Arrange screen → Move items*, every item but the search has an **X** that removes it from the new tab; **Cancel** brings back what was removed.
+
 ## Improvements
 
 - The background presets in *Customize new tab → Wallpaper → Custom* now show a picture of how each one looks, instead of only its colors.

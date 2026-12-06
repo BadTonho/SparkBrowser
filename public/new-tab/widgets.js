@@ -128,8 +128,9 @@
     if (!settings()) return;
     change({ audio_background: { ...(settings().audio_background ?? { enabled:false, color:'#1db954', intensity:1, opacity:1, style:'bars' }), ...event.detail } });
   });
-  $('weather-enabled').addEventListener('change', event => { showCategory('weather'); change({ weather_enabled: event.target.checked }); });
-  $('gmail-enabled').addEventListener('change', event => { showCategory('gmail'); change({ gmail_enabled: event.target.checked }); });
+  // Turned off from elsewhere (the X of the arrange screen) the closed panel stays on its menu.
+  $('weather-enabled').addEventListener('change', event => { if (panel.open) showCategory('weather'); change({ weather_enabled: event.target.checked }); });
+  $('gmail-enabled').addEventListener('change', event => { if (panel.open) showCategory('gmail'); change({ gmail_enabled: event.target.checked }); });
   $('temperature-unit').addEventListener('change', event => change({ fahrenheit: event.target.value === 'fahrenheit' }));
   $('location-mode').addEventListener('change', event => change({ automatic_location: event.target.value === 'automatic' }));
   function searchCities() {

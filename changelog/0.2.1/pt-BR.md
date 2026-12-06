@@ -1,5 +1,9 @@
 # Spark 0.2.1
 
+## Novas funcionalidades
+
+- Em *Personalizar nova guia → Organizar tela → Mover itens*, todo item menos a busca tem um **X** que o remove da nova guia; **Cancelar** traz de volta o que foi removido.
+
 ## Melhorias
 
 - Os presets de plano de fundo em *Personalizar nova guia → Plano de fundo → Personalizado* agora mostram uma imagem de como cada um fica, em vez de só as cores.

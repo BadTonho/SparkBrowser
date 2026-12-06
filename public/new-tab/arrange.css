@@ -19,6 +19,13 @@ body[data-arranging] #widgets #media-widgets { overflow:visible; }
 .arrange-handle:focus-visible { outline:3px solid var(--nt-focus-ring); outline-offset:2px; }
 .arrange-handle span { position:absolute; top:4px; left:4px; max-width:calc(100% - 8px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 8px; border-radius:6px; background:rgba(10, 10, 12, 0.86); color:#fff; font-size:11px; font-weight:700; pointer-events:none; }
 body[data-dragging] .arrange-handle { cursor:grabbing; }
+/* The X that removes an item: a round button on its top right corner, over the dashed edge. */
+.arrange-remove { position:absolute; top:-11px; right:-11px; display:grid; place-items:center; width:24px; height:24px; padding:0; border:1px solid rgba(255, 255, 255, 0.28); border-radius:999px; background:rgba(10, 10, 12, 0.92); color:#fff; box-shadow:0 2px 8px rgba(0, 0, 0, 0.45); cursor:pointer; }
+.arrange-remove:hover { border-color:#f87171; background:#dc2626; }
+.arrange-remove:focus-visible { outline:2px solid var(--nt-focus-ring); outline-offset:2px; }
+body[data-dragging] .arrange-remove { display:none; }
+html[data-theme="light"] .arrange-remove { border-color:rgba(0, 0, 0, 0.2); background:#ffffff; color:#18181b; }
+html[data-theme="light"] .arrange-remove:hover { border-color:#dc2626; background:#dc2626; color:#fff; }
 
 .arrange-guide { position:fixed; z-index:1; background:var(--nt-accent); box-shadow:0 0 0 1px rgba(0, 0, 0, 0.45); pointer-events:none; }
 #arrange-guide-x { top:0; bottom:0; width:1px; }
