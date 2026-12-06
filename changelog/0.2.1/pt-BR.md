@@ -5,6 +5,8 @@
 - Em *Personalizar nova guia → Organizar tela → Mover itens*, todo item tem um **X** que o remove da nova guia; **Cancelar** traz de volta o que foi removido.
 - A barra de pesquisa da nova guia pode ser escondida: **Mostrar barra de pesquisa** em *Personalizar nova guia → Atalhos*, ou o X dela em *Organizar tela*.
 
+- **Presets de plano de fundo:** *Personalizar nova guia → Plano de fundo → Presets* salva com um nome tudo o que a página Plano de fundo define: a mídia de fundo e seu arquivo, o fundo personalizado, o fundo por horário, o equalizador de áudio e a música de fundo. Um preset pode ser aplicado, renomeado e excluído. **Exportar** gera um arquivo `.sparkwallpaper` em que você escolhe quais partes vão e se os arquivos de mídia vão junto, e **Importar** adiciona um arquivo desses à lista.
+
 ## Melhorias
 
 - Os presets de plano de fundo em *Personalizar nova guia → Plano de fundo → Personalizado* agora mostram uma imagem de como cada um fica, em vez de só as cores.
@@ -18,6 +20,7 @@
 
 ## Correções
 
+- Corrigido, no Windows, o nome dos arquivos que uma página cria e oferece para download (como uma exportação feita no próprio navegador): eles eram salvos com um id aleatório e sem extensão, e agora mantêm o nome que a página dá.
 - Corrigido o equalizador de áudio, e as outras configurações de *Personalizar nova guia*, que não podiam mais ser alteradas depois de configurar a música de fundo: a página ficava salvando as mesmas configurações sem parar e deixava os controles desativados.
 - Corrigidas as opções da **Música de fundo** em *Personalizar nova guia → Plano de fundo*: cada bolinha agora fica logo ao lado do seu texto, em vez de solta no meio da linha, e o campo do link tem uma caixa visível.
 - Corrigido o Spark fechando sem deixar rastro quando aberto com um argumento `--profile`, `--erase-profile` ou de janela privada inválido: agora ele grava o motivo no log de erros e fecha.

@@ -128,6 +128,11 @@
     if (!settings()) return;
     change({ audio_background: { ...(settings().audio_background ?? { enabled:false, color:'#1db954', intensity:1, opacity:1, style:'bars' }), ...event.detail } });
   });
+  // The audio equalizer and background music as saved (or about to be), for the wallpaper presets; null before the first answer.
+  window.__sparkAudioSettings = () => {
+    const audio = settings()?.audio_background;
+    return audio ? JSON.parse(JSON.stringify(audio)) : null;
+  };
   // Turned off from elsewhere (the X of the arrange screen) the closed panel stays on its menu.
   $('weather-enabled').addEventListener('change', event => { if (panel.open) showCategory('weather'); change({ weather_enabled: event.target.checked }); });
   $('gmail-enabled').addEventListener('change', event => { if (panel.open) showCategory('gmail'); change({ gmail_enabled: event.target.checked }); });

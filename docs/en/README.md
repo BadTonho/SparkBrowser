@@ -91,6 +91,7 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Tab menu, dividers and groups](features/tab-groups.md)
 - [Custom background editor](features/wallpaper-editor.md)
 - [New tab background from the desktop and Wallpaper Engine](features/system-wallpaper.md)
+- [Wallpaper presets: save, export and import the whole Wallpaper page](features/wallpaper-presets.md)
 - [Application security boundaries](security/application-boundaries.md)
 - [Network privacy: HTTPS-only mode and DNS over HTTPS](features/network-privacy.md)
 - [Network privacy investigation](security/network-privacy-investigation.md)

@@ -49,10 +49,20 @@ pub fn file_name(url: &Url) -> String {
 }
 
 /// The name the engine suggests (from the server) when it is usable, else the one from the address.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn suggested_name(suggested: &str, url: &Url) -> String {
     let base = suggested.rsplit(['/', '\\']).next().unwrap_or_default();
     safe_name(base).unwrap_or_else(|| file_name(url))
+}
+
+/// The name of a download the engine started. A `blob:` address has no file name of its own (its last part is a
+/// random id), so the one the page asked for (`<a download="...">`, which the engine suggests) is kept.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn engine_name(suggested: &str, url: &Url) -> String {
+    if url.scheme() == "blob" {
+        suggested_name(suggested, url)
+    } else {
+        file_name(url)
+    }
 }
 
 /// Keeps the name the server or the address gave: letters (any alphabet), digits, spaces and
@@ -235,6 +245,20 @@ mod tests {
         io::{Read, Write},
         net::TcpListener,
     };
+
+    #[test]
+    fn blob_downloads_keep_the_name_the_page_suggested() {
+        let blob =
+            Url::parse("blob:http://tauri.localhost/4f6c2a1e-0000-4000-8000-000000000000").unwrap();
+        assert_eq!(
+            engine_name(r"C:\Users\me\Downloads\Night.sparkwallpaper", &blob),
+            "Night.sparkwallpaper"
+        );
+        assert_eq!(engine_name("../../evil/../x.json", &blob), "x.json");
+        // Addresses with a name of their own keep it, whatever the engine suggests.
+        let http = Url::parse("https://example.com/files/report.pdf").unwrap();
+        assert_eq!(engine_name(r"C:\Downloads\other.exe", &http), "report.pdf");
+    }
 
     #[test]
     fn cancellation_removes_partial_files_and_client_pools_are_reused() {

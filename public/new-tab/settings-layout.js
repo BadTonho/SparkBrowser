@@ -35,9 +35,9 @@
   });
 })();
 
-// Plano de fundo: a vertical list of its groups (audio equalizer, background music, background media, custom), one panel shown at a time.
+// Plano de fundo: a vertical list of its groups (audio equalizer, background music, background media, custom, presets), one panel shown at a time.
 (() => {
-  const ids = [['wallpaper-tab-audio', 'audio-panel'], ['wallpaper-tab-music', 'music-panel'], ['wallpaper-tab-media', 'wallpaper-media-panel'], ['wallpaper-tab-custom', 'wallpaper-custom-panel']];
+  const ids = [['wallpaper-tab-audio', 'audio-panel'], ['wallpaper-tab-music', 'music-panel'], ['wallpaper-tab-media', 'wallpaper-media-panel'], ['wallpaper-tab-custom', 'wallpaper-custom-panel'], ['wallpaper-tab-presets', 'config-presets-panel']];
   const tabs = ids.map(([tab, panel]) => ({ tab: document.getElementById(tab), panel: document.getElementById(panel) }));
   if (tabs.some(({ tab, panel }) => !tab || !panel)) return;
   // Private windows have neither the audio equalizer nor background music.

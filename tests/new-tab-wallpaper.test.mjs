@@ -181,6 +181,8 @@ function createWallpaperFixture(initialStorage = {}, options = {}) {
     clearTimeout,
     parseInt,
     Math,
+    atob,
+    Blob,
     URL: {
       createObjectURL: blob => `blob:http://tauri.localhost/${blob?.id ?? 'test-blob'}`,
       revokeObjectURL: () => {}
@@ -758,4 +760,33 @@ test('the files of the time of day are kept beside the current background', asyn
   assert.equal(f.idbStore.has('schedule:night'), false);
   assert.equal(f.idbStore.has('current'), true);
   await assert.rejects(store.save('schedule:day', { ...video, size: 2 ** 31 }), error => error.code === 'wallpaperVideoTooLarge');
+});
+
+test('the current background keeps its own file name, and copies keep the file as it is', async () => {
+  const f = createWallpaperFixture({}, { opfs: true });
+  const store = f.window.__sparkWallpaperMedia;
+  const video = { type: 'video/mp4', name: 'clip.mp4', size: 10 };
+  await store.store('current', { mediaType: 'video', mime: 'video/mp4', blob: video });
+  // The Remove button and the reader use this name; a name of its own would leave the file behind.
+  assert.equal(f.idbStore.get('current').fileName, 'spark-wallpaper-media');
+  assert.equal(f.opfsFiles.get('spark-wallpaper-media'), video);
+  assert.equal((await store.load('current')).blob, video);
+  await store.store('preset:a:schedule:day', { mediaType: 'video', mime: 'video/mp4', blob: video });
+  assert.equal(f.idbStore.get('preset:a:schedule:day').fileName, 'spark-wallpaper-media-preset-a-schedule-day');
+  await store.remove('current');
+  assert.equal(f.opfsFiles.has('spark-wallpaper-media'), false);
+  assert.equal(f.idbStore.has('current'), false);
+  await assert.rejects(store.store('music', { mediaType: 'text', blob: video }));
+  await assert.rejects(store.store('music', { mediaType: 'audio', blob: { ...video, size: 2 ** 31 } }), error => error.code === 'musicFileTooLarge');
+});
+
+test('a picture saved by an old page as a data address can still be read', async () => {
+  const f = createWallpaperFixture({}, { opfs: true });
+  f.idbStore.set('current', 'data:image/png;base64,aGk=');
+  const media = await f.window.__sparkWallpaperMedia.load('current');
+  assert.equal(media.mediaType, 'image');
+  assert.equal(media.blob.type, 'image/png');
+  assert.equal(await media.blob.text(), 'hi');
+  f.idbStore.set('current', { mediaType: 'image', dataUrl: 'data:image/jpeg;base64,aGk=' });
+  assert.equal((await f.window.__sparkWallpaperMedia.load('current')).blob.type, 'image/jpeg');
 });

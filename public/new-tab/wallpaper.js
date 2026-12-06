@@ -269,8 +269,23 @@
     img.src = source;
   });
 
-  // Other backgrounds kept beside the current one (the ones of the time of day) are named by `slot`.
-  const slotFile = slot => `${OPFS_FILE}-${slot.replace(/[^a-z0-9]+/gi, '-')}`;
+  function blobOfDataUrl(url) {
+    const match = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(url);
+    if (!match) return null;
+    try {
+      const raw = match[2] ? atob(match[3]) : decodeURIComponent(match[3]);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      return new Blob([bytes], { type: match[1] || 'image/jpeg' });
+    } catch (error) {
+      logFailure('Wallpaper storage: read an old saved picture', error);
+      return null;
+    }
+  }
+
+  // Other backgrounds kept beside the current one (the ones of the time of day) are named by `slot`. The current
+  // one keeps the file name it always had, which the Remove button and older pages use.
+  const slotFile = slot => slot === KEY ? OPFS_FILE : `${OPFS_FILE}-${slot.replace(/[^a-z0-9]+/gi, '-')}`;
   window.__sparkWallpaperMedia = {
     // `audio` keeps the file as it is (the background music); otherwise it is an image or a video.
     async save(slot, file, { audio = false } = {}) {
@@ -286,10 +301,26 @@
     async load(slot) {
       const record = await readStoredWallpaper(slot);
       if (!record) return null;
+      // Old pages kept the picture as a data: address (alone or as `dataUrl`).
+      const dataUrl = typeof record === 'string' ? record : record.dataUrl;
+      if (!record.blob && record.storage !== 'opfs' && typeof dataUrl === 'string') {
+        const blob = blobOfDataUrl(dataUrl);
+        return blob ? { mediaType: blob.type.startsWith('video/') ? 'video' : 'image', blob, name: '' } : null;
+      }
       const blob = record.storage === 'opfs' ? await readOpfsFile(record.fileName, record.mime) : record.blob;
-      return blob ? { mediaType: record.mediaType, blob, name: record.name ?? '' } : null;
+      return blob ? { mediaType: record.mediaType || (blob.type?.startsWith('video/') ? 'video' : 'image'), blob, name: record.name ?? '' } : null;
     },
-    remove: slot => deleteRecord(slot, slotFile(slot)),
+    // Keeps a file as it was loaded (a copy between slots, a file from a preset), without scaling pictures again.
+    async store(slot, { mediaType, mime, blob, name }) {
+      if (!['image', 'video', 'audio'].includes(mediaType) || !blob) throw new Error(`Wallpaper media: nothing to keep in ${slot}`);
+      if (blob.size > MAX_MEDIA_SIZE) throw Object.assign(new Error('The file is over 1 GB'), { code: mediaType === 'audio' ? 'musicFileTooLarge' : mediaType === 'video' ? 'wallpaperVideoTooLarge' : 'wallpaperImageTooLarge' });
+      await writeRecord({ mediaType, mime: mime || blob.type || (mediaType === 'audio' ? 'audio/mpeg' : mediaType === 'video' ? 'video/mp4' : 'image/jpeg'), blob, ...(name ? { name: String(name).slice(0, 200) } : {}) }, slot, slotFile(slot));
+      if (slot === KEY) invalidateRecord();
+    },
+    async remove(slot) {
+      await deleteRecord(slot, slotFile(slot));
+      if (slot === KEY) invalidateRecord();
+    },
   };
 
   function notifyUpdated() {

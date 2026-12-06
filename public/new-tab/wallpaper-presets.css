@@ -1,0 +1,60 @@
+/* Plano de fundo > Presets (wallpaper-presets.js). The page-wide `form`, `input` and `p` rules (page.css) are for the
+   search box, so this panel undoes them. */
+#config-presets-panel p { text-align:left; }
+#config-presets-panel .config-preset-hint { margin:0 0 14px; font-size:12px; color:#a1a1aa; line-height:1.45; }
+/* With a wallpaper every form also gets a blurred backdrop (wallpaper.css), which would show as a band here. */
+#config-preset-form { display:block; min-height:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#config-preset-form:focus-within { box-shadow:none; }
+#settings-content #config-preset-form > label { display:block; margin:0 0 6px; }
+.config-preset-row { display:flex; gap:8px; }
+#config-presets-panel input[type="text"] { flex:1 1 auto; min-width:0; height:38px; padding:0 12px; border:1px solid rgba(255, 255, 255, 0.1); border-radius:10px; background:#202023; font-size:13px; }
+#config-presets-panel input[type="text"]:focus { border-color:rgba(255, 255, 255, 0.24); }
+.config-preset-row > button { flex:none; padding:0 14px; }
+.config-preset-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:22px 0 8px; }
+.config-preset-head h3 { margin:0; font-size:13px; font-weight:600; }
+#config-preset-import { padding:0 14px; }
+#config-preset-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; font-size:12px; color:#a1a1aa; }
+#config-preset-status:empty { display:none; }
+#config-preset-status .config-preset-apply-now { min-height:30px; padding:0 12px; font-size:12px; }
+#config-preset-list { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
+.config-preset { padding:10px 12px; border:1px solid rgba(255, 255, 255, 0.085); border-radius:11px; background:rgba(255, 255, 255, 0.035); }
+.config-preset-empty { padding:4px 2px; font-size:12px; color:#a1a1aa; }
+.config-preset-line { display:flex; align-items:center; gap:10px; }
+.config-preset-info { display:flex; flex-direction:column; gap:3px; flex:1 1 auto; min-width:0; }
+.config-preset-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
+.config-preset-info span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:#a1a1aa; }
+.config-preset-buttons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; flex:none; }
+.config-preset-buttons button { min-height:30px !important; padding:0 10px; font-size:12px; }
+.config-preset-delete.config-preset-confirm { border-color:#e5484d !important; color:#ff8589; }
+/* Narrow panel (the corner layout): the buttons go under the name. */
+#settings-panel:not([data-layout="center"]) .config-preset-line { flex-wrap:wrap; }
+#settings-panel:not([data-layout="center"]) .config-preset-buttons { justify-content:flex-start; }
+.config-preset-export { display:flex; flex-direction:column; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255, 255, 255, 0.085); }
+.config-preset-export .config-preset-export-title { margin:0 0 2px; font-size:12px; font-weight:600; color:inherit; }
+/* The settings' own label rule (widgets.css) would make each choice a block with wide margins. */
+#settings-content #config-presets-panel label.config-preset-check { display:flex; align-items:center; gap:10px; margin:0; padding:4px 2px; color:inherit; font-size:12px; font-weight:500; letter-spacing:0; cursor:pointer; }
+/* Undo the page-wide input rule so each box sits beside its text. */
+.config-preset-check input { flex:none; width:16px; height:16px; min-width:16px; margin:0; padding:0; accent-color:var(--nt-accent); }
+.config-preset-check:has(input:disabled) { opacity:.6; cursor:default; }
+.config-preset-export .config-preset-buttons { justify-content:flex-start; margin-top:4px; }
+
+html[data-theme="light"] #config-presets-panel input[type="text"] { border-color:rgba(0, 0, 0, 0.12); background:rgba(0, 0, 0, 0.035); color:#171717; }
+html[data-theme="light"] .config-preset { border-color:rgba(0, 0, 0, 0.09); background:rgba(0, 0, 0, 0.025); }
+html[data-theme="light"] .config-preset-export { border-color:rgba(0, 0, 0, 0.09); }
+html[data-theme="light"] :is(#config-presets-panel .config-preset-hint, #config-preset-status, .config-preset-empty, .config-preset-info span) { color:#62626b; }
+html[data-theme="light"] .config-preset-delete.config-preset-confirm { color:#c4252b; }
+
+/* Liquid glass: the rows and fields get the readable button surface, like the background music choices. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel :is(.config-preset, input[type="text"]) {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine); color:var(--nt-button-text);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine);
+  color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button:hover:not(:disabled) { border-color:var(--nt-accent); background:var(--nt-button-hover); }
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button:disabled { opacity:.6; }
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel :is(.config-preset-hint, #config-preset-form > label, .config-preset-head h3, #config-preset-status, .config-preset-empty, .config-preset-info span, .config-preset-check, .config-preset-export-title) {
+  color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel .config-preset-delete.config-preset-confirm { border-color:#e5484d; }

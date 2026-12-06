@@ -183,6 +183,15 @@ struct NativeDownloadStart<'a> {
     target: Option<std::path::PathBuf>,
 }
 
+/// The file name of a download: the address's, or for a `blob:` address the one the page suggested.
+fn download_name(args: &ICoreWebView2DownloadStartingEventArgs, parsed: &tauri::Url) -> String {
+    let mut suggested = Default::default();
+    if parsed.scheme() == "blob" {
+        crate::error_log::ignored(unsafe { args.ResultFilePath(&mut suggested) });
+    }
+    super::transfer::engine_name(&CoTaskMemPWSTR::from(suggested).to_string(), parsed)
+}
+
 fn remember_suggested_risk(
     app: &AppHandle,
     id: &str,
@@ -239,7 +248,7 @@ fn start_native_download(app: &AppHandle, start: NativeDownloadStart<'_>) -> Res
         Registration {
             tab_id: tab_id.to_owned(),
             url,
-            name: super::transfer::file_name(&parsed),
+            name: download_name(args, &parsed),
             native: true,
             selected_target: target,
             expected: None,
@@ -420,7 +429,7 @@ pub fn install(
                             let mut dialog = a
                                 .dialog()
                                 .file()
-                                .set_file_name(super::transfer::file_name(&parsed));
+                                .set_file_name(download_name(&args, &parsed));
                             if let Ok(start) = super::files::directory(&a) {
                                 dialog = dialog.set_directory(start);
                             }
@@ -459,7 +468,7 @@ pub fn install(
                             Registration {
                                 tab_id: tab_id.clone(),
                                 url,
-                                name: super::transfer::file_name(&parsed),
+                                name: download_name(&args, &parsed),
                                 native: true,
                                 selected_target: None,
                                 expected: None,

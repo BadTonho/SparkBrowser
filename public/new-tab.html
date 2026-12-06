@@ -36,6 +36,9 @@
   <script src="/new-tab/audio-background.js" defer></script>
   <script src="/new-tab/audio-style-picker.js" defer></script>
   <script src="/new-tab/background-music.js" defer></script>
+  <script src="/new-tab/wallpaper-presets-file.js" defer></script>
+  <script src="/new-tab/wallpaper-presets-store.js" defer></script>
+  <script src="/new-tab/wallpaper-presets.js" defer></script>
   <link rel="stylesheet" href="/new-tab/settings-layout.css">
   <link rel="stylesheet" href="/new-tab/clock.css">
   <link rel="stylesheet" href="/new-tab/calendar.css">
@@ -46,6 +49,7 @@
   <link rel="stylesheet" href="/new-tab/shortcuts.css">
   <link rel="stylesheet" href="/new-tab/arrange.css">
   <link rel="stylesheet" href="/new-tab/background-schedule.css">
+  <link rel="stylesheet" href="/new-tab/wallpaper-presets.css">
   <link rel="stylesheet" href="/new-tab/window-surface.css">
   <link rel="stylesheet" href="/new-tab/liquid-settings.css">
   <script src="/new-tab/settings-layout.js" defer></script>
@@ -525,6 +529,7 @@
         <button id="wallpaper-tab-music" type="button" role="tab" aria-selected="false" aria-controls="music-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tab-label" data-label="music"></span></button>
         <button id="wallpaper-tab-media" type="button" role="tab" aria-selected="false" aria-controls="wallpaper-media-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><span class="tab-label" data-label="wallpaperMedia"></span></button>
         <button id="wallpaper-tab-custom" type="button" role="tab" aria-selected="false" aria-controls="wallpaper-custom-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="tab-label" data-label="wallpaperCustom"></span></button>
+        <button id="wallpaper-tab-presets" type="button" role="tab" aria-selected="false" aria-controls="config-presets-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg></span><span class="tab-label" data-label="configPresets"></span></button>
       </div>
       <div id="audio-panel" role="tabpanel" aria-labelledby="wallpaper-tab-audio">
       <fieldset id="audio-background-settings">
@@ -673,6 +678,23 @@
           </div>
           <button id="wallpaper-customize" type="button" class="wallpaper-customize"><span data-label="wallpaperCustomize"></span></button>
         </div>
+      </div>
+      <div id="config-presets-panel" role="tabpanel" aria-labelledby="wallpaper-tab-presets" hidden>
+        <p class="config-preset-hint" data-label="configPresetsHint"></p>
+        <form id="config-preset-form">
+          <label for="config-preset-name" data-label="configPresetName"></label>
+          <div class="config-preset-row">
+            <input id="config-preset-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" required>
+            <button id="config-preset-save" type="submit" data-label="configPresetSave"></button>
+          </div>
+        </form>
+        <div class="config-preset-head">
+          <h3 id="config-preset-list-label" data-label="configPresetList"></h3>
+          <button id="config-preset-import" type="button" data-label="configPresetImport"></button>
+          <input id="config-preset-file" type="file" accept=".sparkwallpaper" hidden>
+        </div>
+        <p id="config-preset-status" role="status"></p>
+        <ul id="config-preset-list" aria-labelledby="config-preset-list-label"></ul>
       </div>
     </section>
     <section id="clock-section" class="settings-view" aria-labelledby="settings-heading" hidden>
