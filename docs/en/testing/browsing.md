@@ -50,6 +50,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Downloaded files keep the server's name | ⬜ | 🟡 0.2.0 | Rust download tests, `download-security` | Linux: `b17ee2c0` + working tree |
 | History keeps the title of a page whose title arrives after it loads | ⬜ | 🟡 0.2.0 | Rust history tests, `new-tab` | Linux: `b17ee2c0` + working tree |
 | New tab Audio equalizer following the sound of a tab | ⬜ | 🟡 0.2.0 | `audio-background`, Rust visualizer tests | Linux: `b17ee2c0` + working tree |
+| Readable buttons inside Customize new tab in the Liquid glass style | ⬜ | ⬜ | — | — |
 | New tab background music in its own Wallpaper group, with its choices and link field aligned | 🟡 0.2.1 | ⬜ | JavaScript tests | `c02e17b` + working tree |
 | New tab background music (file, page in a tab, background video) | 🟡 0.2.0 | ⬜ | `new-tab-background-music.test.mjs`, `audio-background.test.mjs`, Rust settings tests | `46f3046` + working tree |
 

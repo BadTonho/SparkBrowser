@@ -2,6 +2,7 @@
 
 ## Improvements
 
+- In the Liquid glass window style, the buttons inside *Customize new tab* (the groups of Wallpaper and Music and video, the action buttons, the open tabs to play from and the background music choices) now have a solid surface of their own, so they stay readable over any wallpaper.
 - In *Customize new tab → Wallpaper*, **Background music** now has a group of its own in the list on the left instead of sitting below the audio equalizer.
 - The history, bookmarks, address and new tab suggestions, notes and feeds no longer wait for a long save to finish, such as a backup or clearing the history: they are read alongside it.
 - The tab hover card and the video download panel no longer retry right away a picture that has just failed: hovering a busy tab again no longer waits for it, and broken poster pictures are no longer downloaded each time the panel opens.

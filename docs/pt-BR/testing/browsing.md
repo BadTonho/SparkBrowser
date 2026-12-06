@@ -50,6 +50,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Arquivos baixados ficam com o nome do servidor | ⬜ | 🟡 0.2.0 | Testes de download em Rust, `download-security` | Linux: `b17ee2c0` + alterações locais |
 | O histórico guarda o título de uma página cujo título chega depois do carregamento | ⬜ | 🟡 0.2.0 | Testes de histórico em Rust, `new-tab` | Linux: `b17ee2c0` + alterações locais |
 | Equalizador de áudio da nova guia seguindo o som de uma guia | ⬜ | 🟡 0.2.0 | `audio-background`, testes do visualizador em Rust | Linux: `b17ee2c0` + alterações locais |
+| Botões legíveis dentro de Personalizar nova guia no estilo Liquid glass | ⬜ | ⬜ | — | — |
 | Música de fundo da nova guia em um grupo próprio do Plano de fundo, com as opções e o campo do link alinhados | 🟡 0.2.1 | ⬜ | testes JavaScript | `c02e17b` + alterações locais |
 | Música de fundo da nova guia (arquivo, página em uma guia, vídeo de fundo) | 🟡 0.2.0 | ⬜ | `new-tab-background-music.test.mjs`, `audio-background.test.mjs`, testes de configuração em Rust | `46f3046` + alterações locais |
 

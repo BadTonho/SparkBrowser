@@ -2,6 +2,7 @@
 
 ## Melhorias
 
+- No estilo de janela Liquid glass, os botões dentro de *Personalizar nova guia* (os grupos de Plano de fundo e de Música e vídeo, os botões de ação, as guias abertas para tocar e as opções da música de fundo) agora têm uma superfície sólida própria, então continuam legíveis sobre qualquer papel de parede.
 - Em *Personalizar nova guia → Plano de fundo*, a **Música de fundo** agora tem um grupo próprio na lista à esquerda, em vez de ficar abaixo do equalizador de áudio.
 - O histórico, os favoritos, as sugestões do endereço e da nova aba, as notas e os feeds não esperam mais uma gravação longa terminar, como um backup ou a limpeza do histórico: eles são lidos ao mesmo tempo.
 - O cartão de prévia da guia e o painel de download de vídeos não tentam mais de novo, na hora, uma imagem que acabou de falhar: passar o mouse de novo sobre uma guia ocupada não espera mais por ela, e imagens de pôster quebradas não são mais baixadas cada vez que o painel abre.

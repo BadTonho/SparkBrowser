@@ -68,3 +68,49 @@ html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel > .
   border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine); color:var(--nt-button-text);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel > .widget-heading .icon-button:hover { border-color:var(--nt-accent); background:var(--nt-button-hover); }
+
+/* Inside the grouped pages (Wallpaper, Music and video, Weather, Gmail, Discord): the list of groups on the
+   left, the plain action buttons, the open tabs to play from and the background music choices. A plain
+   action button has no class and no role; buttons with a class have a look of their own. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button,
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-section, #spotify-section, #weather-section, #gmail-section, #discord-section) button:not([class]):not([role]),
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine);
+  color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button:hover,
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-section, #spotify-section, #weather-section, #gmail-section, #discord-section) button:not([class]):not([role]):hover:not(:disabled),
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab:hover {
+  border-color:var(--nt-accent); background:var(--nt-button-hover);
+}
+/* The chosen group and the chosen tab get the accent edge, as a chosen option does elsewhere. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button[aria-selected="true"],
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab[aria-selected="true"] {
+  border-color:var(--nt-accent); background:var(--nt-button-hover); outline:none;
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) .tab-icon {
+  border-color:var(--nt-button-edge); background:var(--nt-button-chip);
+}
+/* Unavailable actions stay visible as buttons, only dimmed. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-section, #spotify-section, #weather-section, #gmail-section, #discord-section) button:not([class]):not([role]):disabled {
+  opacity:.6; cursor:default;
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab-host { color:var(--nt-button-text); opacity:.75; }
+
+/* Background music: each choice is a row with a surface of its own, the chosen one with the accent edge,
+   and the labels above the fields are readable over the wallpaper. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings .music-choices label {
+  border:1px solid var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine);
+  color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings .music-choices label:hover { background:var(--nt-button-hover); }
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings .music-choices label:has(input:checked) {
+  border-color:var(--nt-accent); background:var(--nt-button-hover);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings .music-choices { gap:6px; }
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings :is(.music-choices > span, #music-options > label, #music-volume-value, #music-file-name, #music-video-hint, #music-continuous-hint, #music-status) {
+  color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings #music-link {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); color:var(--nt-button-text);
+}
