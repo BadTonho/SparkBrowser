@@ -22,7 +22,7 @@ Barras, Onda, Área / montanha, Linhas empilhadas, Linha de batimento, Pontos de
 
 ## Música de fundo
 
-Abaixo do equalizador, **Música de fundo** toca a sua própria música na nova guia. Escolha o que toca:
+**Personalizar nova guia → Plano de fundo → Música de fundo**, um grupo próprio ao lado do equalizador, toca a sua própria música na nova guia. Escolha o que toca:
 
 - **Um arquivo deste computador:** um arquivo de áudio (MP3, M4A, AAC, FLAC, WAV, OGG, Opus; até 1 GB). Ele fica guardado pela própria página da nova guia, como um vídeo de fundo, e nunca é copiado para outro lugar. Todas as novas guias normais o compartilham.
 - **Uma página em uma guia:** cole um link (YouTube, uma rádio, qualquer página) e **Abrir em uma guia** o abre em uma guia em segundo plano, sem trocar para ela, e começa a tocar. **Ou escolha uma guia aberta** lista as páginas abertas para escolher uma. Se essa guia for fechada, o link salvo é aberto de novo na próxima vez que a música for necessária.

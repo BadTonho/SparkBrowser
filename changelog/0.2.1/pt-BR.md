@@ -2,6 +2,7 @@
 
 ## Melhorias
 
+- Em *Personalizar nova guia → Plano de fundo*, a **Música de fundo** agora tem um grupo próprio na lista à esquerda, em vez de ficar abaixo do equalizador de áudio.
 - O histórico, os favoritos, as sugestões do endereço e da nova aba, as notas e os feeds não esperam mais uma gravação longa terminar, como um backup ou a limpeza do histórico: eles são lidos ao mesmo tempo.
 - O cartão de prévia da guia e o painel de download de vídeos não tentam mais de novo, na hora, uma imagem que acabou de falhar: passar o mouse de novo sobre uma guia ocupada não espera mais por ela, e imagens de pôster quebradas não são mais baixadas cada vez que o painel abre.
 - As conexões do próprio Spark (atualizações, sincronização, extensões, listas de filtros, feeds e widgets) agora confiam nos certificados instalados no sistema operacional, como as páginas, então também funcionam em redes cujos certificados foram adicionados por uma organização.

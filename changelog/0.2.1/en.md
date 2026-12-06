@@ -2,6 +2,7 @@
 
 ## Improvements
 
+- In *Customize new tab → Wallpaper*, **Background music** now has a group of its own in the list on the left instead of sitting below the audio equalizer.
 - The history, bookmarks, address and new tab suggestions, notes and feeds no longer wait for a long save to finish, such as a backup or clearing the history: they are read alongside it.
 - The tab hover card and the video download panel no longer retry right away a picture that has just failed: hovering a busy tab again no longer waits for it, and broken poster pictures are no longer downloaded each time the panel opens.
 - Spark's own connections (updates, sync, extensions, filter lists, feeds and widgets) now trust the certificates installed in the operating system, as pages do, so they also work on networks whose certificates were added by an organization.

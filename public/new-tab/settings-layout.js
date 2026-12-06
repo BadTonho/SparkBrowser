@@ -35,12 +35,14 @@
   });
 })();
 
-// Plano de fundo: a vertical list of its groups (audio equalizer, background media, custom), one panel shown at a time.
+// Plano de fundo: a vertical list of its groups (audio equalizer, background music, background media, custom), one panel shown at a time.
 (() => {
-  const ids = [['wallpaper-tab-audio', 'audio-panel'], ['wallpaper-tab-media', 'wallpaper-media-panel'], ['wallpaper-tab-custom', 'wallpaper-custom-panel']];
+  const ids = [['wallpaper-tab-audio', 'audio-panel'], ['wallpaper-tab-music', 'music-panel'], ['wallpaper-tab-media', 'wallpaper-media-panel'], ['wallpaper-tab-custom', 'wallpaper-custom-panel']];
   const tabs = ids.map(([tab, panel]) => ({ tab: document.getElementById(tab), panel: document.getElementById(panel) }));
   if (tabs.some(({ tab, panel }) => !tab || !panel)) return;
-  const available = () => tabs.filter(item => !(document.documentElement.dataset.private === 'true' && item.tab.id === 'wallpaper-tab-audio'));
+  // Private windows have neither the audio equalizer nor background music.
+  const privateOnly = new Set(['wallpaper-tab-audio', 'wallpaper-tab-music']);
+  const available = () => tabs.filter(item => !(document.documentElement.dataset.private === 'true' && privateOnly.has(item.tab.id)));
   function select(name) {
     const list = available();
     const chosen = list.find(item => item.tab.id === name) ?? list[0];
@@ -61,7 +63,7 @@
       select(next.tab.id); next.tab.focus();
     });
   }
-  // Private windows have no audio equalizer; page.js marks them after this script runs.
+  // page.js marks private windows after this script runs.
   new MutationObserver(() => select(tabs.find(item => item.tab.getAttribute('aria-selected') === 'true')?.tab.id)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-private'] });
   select('wallpaper-tab-audio');
 })();

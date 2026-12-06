@@ -63,9 +63,10 @@ html[data-theme="light"] .segmented input:checked + .seg-body { background:rgba(
 #settings-panel[data-layout="center"] #wallpaper-section > #wallpaper-tabs { grid-column:1; grid-row:1; margin:0; }
 #settings-panel[data-layout="center"] #wallpaper-section > [role="tabpanel"] { grid-column:2; grid-row:1; max-width:560px; }
 #wallpaper-section > [role="tabpanel"][hidden] { display:none; }
-#audio-panel #audio-background-settings { margin:0; padding:0; border:0; }
-#audio-panel #audio-background-settings legend { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-html[data-private="true"] :is(#wallpaper-tab-audio, #audio-panel) { display:none !important; }
+#audio-panel #audio-background-settings, #music-panel #music-settings { margin:0; padding:0; border:0; }
+:is(#audio-panel #audio-background-settings, #music-panel #music-settings) legend { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+#music-panel #music-settings > .music-choices:first-of-type { margin-top:0; }
+html[data-private="true"] :is(#wallpaper-tab-audio, #audio-panel, #wallpaper-tab-music, #music-panel) { display:none !important; }
 
 /* The on/off switch of each grouped panel (Music and video, Wallpaper) is nested in a tab panel, so it
    needs the same card as a switch placed directly in a settings view. */

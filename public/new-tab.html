@@ -521,6 +521,7 @@
     <section id="wallpaper-section" class="settings-view" aria-labelledby="settings-heading" hidden>
       <div id="wallpaper-tabs" role="tablist" aria-orientation="vertical">
         <button id="wallpaper-tab-audio" type="button" role="tab" aria-selected="true" aria-controls="audio-panel"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 11v2"/></svg></span><span class="tab-label" data-label="audioBackground"></span></button>
+        <button id="wallpaper-tab-music" type="button" role="tab" aria-selected="false" aria-controls="music-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tab-label" data-label="music"></span></button>
         <button id="wallpaper-tab-media" type="button" role="tab" aria-selected="false" aria-controls="wallpaper-media-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><span class="tab-label" data-label="wallpaperMedia"></span></button>
         <button id="wallpaper-tab-custom" type="button" role="tab" aria-selected="false" aria-controls="wallpaper-custom-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="tab-label" data-label="wallpaperCustom"></span></button>
       </div>
@@ -564,6 +565,8 @@
           <p id="audio-background-status" role="status"></p>
         </div>
       </fieldset>
+      </div>
+      <div id="music-panel" role="tabpanel" aria-labelledby="wallpaper-tab-music" hidden>
       <fieldset id="music-settings">
         <legend data-label="music"></legend>
         <div class="music-choices" role="radiogroup" aria-labelledby="music-source-label">

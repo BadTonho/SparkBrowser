@@ -22,7 +22,7 @@ Bars, Wave, Mountain area, Stacked lines, Heartbeat line, LED dots and Spectrogr
 
 ## Background music
 
-Below the equalizer, **Background music** plays your own music on the new tab. Choose what plays:
+**Customize new tab → Wallpaper → Background music**, a group of its own next to the equalizer, plays your own music on the new tab. Choose what plays:
 
 - **A file on this computer:** an audio file (MP3, M4A, AAC, FLAC, WAV, OGG, Opus; up to 1 GB). It is kept by the new tab page itself, like a background video, and never copied anywhere else. All normal new tabs share it.
 - **A page in a tab:** paste a link (YouTube, a radio, any page) and **Open in a tab** opens it in a background tab, without switching to it, and starts it. **Or choose an open tab** lists the open pages to pick one. If that tab is closed, the saved link is opened again the next time the music is needed.
