@@ -8,7 +8,7 @@ Em **Personalizar nova guia → Plano de fundo → Mídia de fundo**, com **Most
 |---|---|
 | **Arquivo** | Uma imagem ou um vídeo escolhido do computador, como antes. Só esta origem tem **Escolher imagem ou vídeo…** e **Remover mídia**. |
 | **Seguir papel de parede do sistema** | O que a área de trabalho mostra, atualizado sozinho quando ela muda. |
-| **Wallpaper Engine** | Um papel de parede instalado no Wallpaper Engine, escolhido numa grade com pesquisa. |
+| **Wallpaper Engine** | Um papel de parede instalado no Wallpaper Engine, escolhido numa grade com pesquisa. No painel centralizado, numa janela com pelo menos 1040 px de largura, a pesquisa e a grade abrem numa coluna que desliza de baixo do painel e volta para baixo dele quando outra origem ou outro grupo é escolhido (`wallpaper-engine-side.js`; sem movimento com movimento reduzido ou no modo Desempenho); no painel do canto ou numa janela mais estreita elas ficam dentro dele. |
 
 O escurecimento vale para todas as origens. O enquadramento (zoom e posição) fica separado: um arquivo tem o seu, e a área de trabalho e o Wallpaper Engine compartilham outro, que começa preenchendo a página inteira, como a área de trabalho. Um fundo da hora do dia e um fundo personalizado (**Personalizado**) continuam tendo prioridade, como já tinham sobre um arquivo.
 

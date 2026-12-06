@@ -28,4 +28,54 @@ html[data-theme="light"] .wallpaper-engine-item { border-color:rgba(0, 0, 0, 0.1
 html[data-theme="light"] .wallpaper-engine-item:hover:not(:disabled) { background:rgba(0, 0, 0, 0.07); }
 html[data-theme="light"] .wallpaper-engine-item[aria-pressed="true"] { background:rgba(0, 0, 0, 0.09); }
 html[data-theme="light"] .wallpaper-engine-thumb { background:#e4e4e7; }
+/* Wallpaper Engine picker in a column beside the centered panel (wallpaper-engine-side.js moves it there on a
+   wide window). It shows only while the Wallpaper Engine source is on screen; the panel narrows and moves left
+   so the panel and the column stay centered together.
+   Movement: the column slides out from under the panel and back under it. Closed, it sits right behind the
+   panel (356px = its width plus the gap) and everything left of the panel's edge is clipped, so it never shows
+   over the panel; the clip edge moves with the slide, and its other sides leave room for the shadow. Its look
+   and the panel's transition hold for as long as the Wallpaper page is open, so the way out can animate too;
+   leaving that page or changing layout does not. */
+#wallpaper-engine-side { display:none; }
+#settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) {
+  overflow:visible; transition:transform 320ms cubic-bezier(.2, .8, .2, 1), width 320ms cubic-bezier(.2, .8, .2, 1);
+}
+#settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden]) #wallpaper-media-panel:not([hidden]) #wallpaper-options:not([hidden]) input[name="wallpaper-source"][value="engine"]:checked):has(#wallpaper-engine-side #wallpaper-engine-picker) {
+  width:min(1200px, calc(100vw - 48px - 356px)); transform:translate(calc(-50% - 178px), -50%);
+}
+#settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side {
+  position:absolute; top:0; left:calc(100% + 16px); flex-direction:column; gap:8px; box-sizing:border-box;
+  width:340px; height:100%; padding:20px 16px 16px; border:1px solid #ffffff16; border-radius:16px; background:#171717;
+  box-shadow:0 24px 64px rgba(0, 0, 0, 0.65);
+  transform:translateX(-356px); clip-path:inset(-80px -80px -80px 340px);
+  /* The way out: display stays on until the slide ends (where allow-discrete is not supported it just hides). */
+  transition:transform 320ms cubic-bezier(.2, .8, .2, 1), clip-path 320ms cubic-bezier(.2, .8, .2, 1), display 320ms allow-discrete;
+}
+#settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden]) #wallpaper-media-panel:not([hidden]) #wallpaper-options:not([hidden]) input[name="wallpaper-source"][value="engine"]:checked):has(#wallpaper-engine-side #wallpaper-engine-picker) > #wallpaper-engine-side {
+  display:flex; transform:translateX(0); clip-path:inset(-80px -80px -80px -16px);
+  animation:wallpaper-engine-side-open 320ms cubic-bezier(.2, .8, .2, 1);
+}
+/* The way in, from the closed place to the open one. */
+@keyframes wallpaper-engine-side-open {
+  from { transform:translateX(-356px); clip-path:inset(-80px -80px -80px 340px); }
+  to { transform:translateX(0); clip-path:inset(-80px -80px -80px -16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { animation:none !important; transition:none; }
+  #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) { transition:none; }
+}
+#wallpaper-engine-side > h3 { margin:0 0 4px; font-size:15px; font-weight:650; }
+#wallpaper-engine-side > #wallpaper-engine-picker { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+#wallpaper-engine-side #wallpaper-engine-search { flex:none; margin-top:0; }
+#wallpaper-engine-side #wallpaper-engine-items { flex:1 1 auto; min-height:0; max-height:none; grid-template-columns:repeat(2, minmax(0, 1fr)); align-content:start; scrollbar-width:thin; }
+/* Glass styles: a blur inside the panel's own blur cannot see the page, so the column gets a firmer surface. */
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side {
+  border-color:var(--nt-surface-edge); background:rgb(18 18 24 / 0.88); box-shadow:var(--nt-surface-shadow, 0 24px 64px rgba(0, 0, 0, 0.5));
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side {
+  border-color:var(--nt-button-edge); background:var(--nt-button-hover); color:var(--nt-button-text);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #wallpaper-engine-side > h3 { color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow); }
+html[data-theme="light"] #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { border-color:rgba(0, 0, 0, 0.12); background:#fafafa; box-shadow:0 24px 64px rgba(0, 0, 0, 0.18); }
+html[data-theme="light"]:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { border-color:var(--nt-surface-edge); background:rgb(255 255 255 / 0.9); }
 @media (prefers-reduced-motion: reduce) { .wallpaper-source-option, .wallpaper-engine-item { transition:none; } }

@@ -28,6 +28,7 @@
   <script src="/new-tab/wallpaper.js" defer></script>
   <link rel="stylesheet" href="/new-tab/system-wallpaper.css">
   <script src="/new-tab/system-wallpaper.js" defer></script>
+  <script src="/new-tab/wallpaper-engine-side.js" defer></script>
   <script src="/new-tab/custom-background.js" defer></script>
 <script src="/new-tab/performance-media.js" defer></script>
   <link rel="stylesheet" href="/new-tab/audio-background.css">
@@ -853,6 +854,10 @@
       </div>
     </section>
     </div>
+    <!-- Wallpaper Engine picker beside the centered panel: wallpaper-engine-side.js moves #wallpaper-engine-picker here. -->
+    <aside id="wallpaper-engine-side" aria-labelledby="wallpaper-engine-side-title">
+      <h3 id="wallpaper-engine-side-title" data-label="wallpaperSourceEngine"></h3>
+    </aside>
   </dialog>
   <dialog id="calendar-day-dialog" aria-labelledby="calendar-day-dialog-title">
     <div class="widget-heading">

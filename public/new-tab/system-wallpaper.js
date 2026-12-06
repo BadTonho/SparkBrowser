@@ -125,7 +125,9 @@
     const fileActions = $('wallpaper-file-actions');
     if (fileActions) fileActions.hidden = current !== 'file';
     const picker = $('wallpaper-engine-picker');
-    if (picker) picker.hidden = current !== 'engine';
+    // In the column beside the panel the picker stays drawn, so the column can slide away with it after
+    // another source is chosen; the stylesheet shows that column only while Wallpaper Engine is chosen.
+    if (picker) picker.hidden = current !== 'engine' && !picker.closest?.('#wallpaper-engine-side');
     const search = $('wallpaper-engine-search');
     if (search) search.placeholder = text('wallpaperEngineSearch');
     renderStatus();
