@@ -114,3 +114,42 @@ html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #se
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-settings #music-link {
   border-color:var(--nt-button-edge); background:var(--nt-button-bg); color:var(--nt-button-text);
 }
+
+/* Background media: the source switch, its status line, the help button and the Wallpaper Engine picker (in the
+   panel or in its column beside it) get the same readable surfaces, in the dark and light variants. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #wallpaper-source {
+  border-color:var(--nt-button-edge); background:var(--nt-button-chip);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content label.wallpaper-source-option {
+  border:1px solid transparent; color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content label.wallpaper-source-option:hover { background:var(--nt-button-bg); }
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content label.wallpaper-source-option:has(input:checked) {
+  border-color:var(--nt-accent); background:var(--nt-button-hover); box-shadow:var(--nt-button-shine);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel :is(#wallpaper-source-status, #wallpaper-engine-message) {
+  color:var(--nt-button-text); font-weight:600; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #wallpaper-help-button {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine); color:var(--nt-button-text);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-search {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); color:var(--nt-button-text);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-search::placeholder {
+  color:color-mix(in srgb, var(--nt-button-text) 62%, transparent);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-items .wallpaper-engine-item {
+  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine); color:var(--nt-button-text);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-items .wallpaper-engine-item:hover:not(:disabled) {
+  border-color:var(--nt-accent); background:var(--nt-button-hover);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-items .wallpaper-engine-item[aria-pressed="true"] {
+  border-color:var(--nt-accent); background:var(--nt-button-hover); outline:1px solid var(--nt-accent); outline-offset:-2px;
+}
+/* An unsupported wallpaper stays readable, only quieter. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-items .wallpaper-engine-item:disabled { opacity:.62; }
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-items .wallpaper-engine-title {
+  color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
+}

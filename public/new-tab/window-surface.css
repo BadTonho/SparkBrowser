@@ -101,6 +101,15 @@ html:is([data-window-style="glass"], [data-window-style="frosted"]) .recent-site
   border-color: color-mix(in srgb, var(--nt-accent) 45%, var(--nt-surface-edge));
 }
 
+/* Liquid glass search bar: the glass stays as clear as the rest of the page, so its hint text, typed text and search
+   button are drawn stronger, with a soft halo that keeps them readable over bright and dark parts of the wallpaper. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #search { color: #ffffff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.55); }
+html[data-window-style="glass"][data-glass-variant="liquid"] #search::placeholder { color: rgb(255 255 255 / 0.86); text-shadow: 0 1px 3px rgb(0 0 0 / 0.55); }
+html[data-window-style="glass"][data-glass-variant="liquid"] #submit { color: #ffffff; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55)); }
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] #search { color: #0b0b0f; text-shadow: 0 0 6px rgb(255 255 255 / 0.85); }
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] #search::placeholder { color: #26262b; text-shadow: 0 0 6px rgb(255 255 255 / 0.85); }
+html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] #submit { color: #18181b; filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.85)); }
+
 /* Search suggestions dropdown keeps a higher-contrast frosted surface */
 html:is([data-window-style="glass"], [data-window-style="frosted"]) #suggestions {
   background: var(--nt-suggestions-bg);
