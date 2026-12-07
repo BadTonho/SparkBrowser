@@ -36,6 +36,7 @@
   <script src="/new-tab/audio-background.js" defer></script>
   <script src="/new-tab/audio-style-picker.js" defer></script>
   <script src="/new-tab/background-music.js" defer></script>
+  <script src="/new-tab/page-snapshot.js" defer></script>
   <script src="/new-tab/wallpaper-presets-file.js" defer></script>
   <script src="/new-tab/wallpaper-presets-store.js" defer></script>
   <script src="/new-tab/wallpaper-presets.js" defer></script>
@@ -695,6 +696,10 @@
         </div>
         <p id="config-preset-status" role="status"></p>
         <ul id="config-preset-list" aria-labelledby="config-preset-list-label"></ul>
+        <dialog id="config-preset-dialog" aria-labelledby="config-preset-dialog-title">
+          <div class="config-preset-dialog-art"></div>
+          <div class="config-preset-dialog-body"></div>
+        </dialog>
       </div>
     </section>
     <section id="clock-section" class="settings-view" aria-labelledby="settings-heading" hidden>

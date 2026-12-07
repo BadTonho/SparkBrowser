@@ -5,7 +5,7 @@
 - Em *Personalizar nova guia → Organizar tela → Mover itens*, todo item tem um **X** que o remove da nova guia; **Cancelar** traz de volta o que foi removido.
 - A barra de pesquisa da nova guia pode ser escondida: **Mostrar barra de pesquisa** em *Personalizar nova guia → Atalhos*, ou o X dela em *Organizar tela*.
 
-- **Presets de plano de fundo:** *Personalizar nova guia → Plano de fundo → Presets* salva com um nome tudo o que a página Plano de fundo define: a mídia de fundo e seu arquivo, o fundo personalizado, o fundo por horário, o equalizador de áudio e a música de fundo. Um preset pode ser aplicado, renomeado e excluído. **Exportar** gera um arquivo `.sparkwallpaper` em que você escolhe quais partes vão e se os arquivos de mídia vão junto, e **Importar** adiciona um arquivo desses à lista.
+- **Presets de plano de fundo:** *Personalizar nova guia → Plano de fundo → Presets* salva com um nome tudo o que a página Plano de fundo define: a mídia de fundo e seu arquivo, o fundo personalizado, o fundo por horário, o equalizador de áudio e a música de fundo. Os presets salvos aparecem como cards com uma imagem do seu fundo e da página por cima dele (o relógio, a barra de pesquisa e os widgets) e um botão **Aplicar**; clicar em um deles o abre em uma janela flutuante que cresce a partir do card, onde ele pode ser aplicado, exportado e excluído, e renomeado clicando no nome ou na caneta ao lado dele. **Exportar** gera um arquivo `.sparkwallpaper` em que você escolhe quais partes vão e se os arquivos de mídia vão junto, e **Importar** adiciona um arquivo desses à lista.
 
 ## Melhorias
 

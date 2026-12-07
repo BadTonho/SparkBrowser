@@ -16,20 +16,71 @@
 #config-preset-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; font-size:12px; color:#a1a1aa; }
 #config-preset-status:empty { display:none; }
 #config-preset-status .config-preset-apply-now { min-height:30px; padding:0 12px; font-size:12px; }
-#config-preset-list { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
-.config-preset { padding:10px 12px; border:1px solid rgba(255, 255, 255, 0.085); border-radius:11px; background:rgba(255, 255, 255, 0.035); }
-.config-preset-empty { padding:4px 2px; font-size:12px; color:#a1a1aa; }
-.config-preset-line { display:flex; align-items:center; gap:10px; }
-.config-preset-info { display:flex; flex-direction:column; gap:3px; flex:1 1 auto; min-width:0; }
-.config-preset-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
-.config-preset-info span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:#a1a1aa; }
-.config-preset-buttons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; flex:none; }
-.config-preset-buttons button { min-height:30px !important; padding:0 10px; font-size:12px; }
+/* The saved presets: portrait cards with a picture of their background, in a grid. */
+#config-preset-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:14px; margin:0; padding:0; list-style:none; }
+#settings-panel:not([data-layout="center"]) #config-preset-list { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+#settings-panel:not([data-layout="center"]) .config-preset-card .config-preset-art { height:150px; }
+/* The card is the item; inside it the picture (opens the window), Apply, and the name. */
+.config-preset { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.085); border-radius:14px; background:rgba(255, 255, 255, 0.035); transition:transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, box-shadow 180ms ease; }
+li.config-preset:hover { transform:translateY(-3px); border-color:rgba(255, 255, 255, 0.22); background:rgba(255, 255, 255, 0.06); box-shadow:0 12px 26px rgba(0, 0, 0, 0.35); }
+.config-preset-empty { grid-column:1 / -1; padding:4px 2px; font-size:12px; color:#a1a1aa; }
+#config-presets-panel .config-preset-card { display:block; width:100%; min-height:0; margin:0; padding:0; overflow:hidden; border:0; border-radius:0; background:none; box-shadow:none; color:inherit; cursor:pointer; transform:none; }
+#config-presets-panel .config-preset-card:hover { transform:none; background:none; }
+#config-presets-panel .config-preset-card:focus-visible { outline:2px solid var(--nt-focus-ring, var(--nt-accent)); outline-offset:-2px; }
+.config-preset-card-actions { padding:10px 10px 0; }
+#config-presets-panel .config-preset-card-apply { width:100%; min-height:32px; padding:0 10px; font-size:12px; }
+#config-presets-panel .config-preset-card-apply:hover:not(:disabled) { transform:none; border-color:var(--nt-accent); }
+/* A fixed height: a wider card grows sideways only, and the picture fills it. */
+.config-preset-card .config-preset-art { height:200px; border-radius:0; }
+.config-preset-card-text { display:flex; flex-direction:column; gap:2px; min-width:0; padding:8px 10px 10px; cursor:pointer; }
+.config-preset-card-text strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-weight:650; }
+.config-preset-card-text span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:#a1a1aa; }
+
+/* The picture of a preset: a drawn custom background, its image or video (with its dimming), or a tile. */
+.config-preset-art { position:relative; display:grid; place-items:center; width:100%; overflow:hidden; background:linear-gradient(160deg, #2a2a30, #121214); }
+.config-preset-art > :is(img, video, canvas) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.config-preset-art-file::after { content:""; position:absolute; inset:0; background:#000; opacity:var(--preset-dim, 0); pointer-events:none; }
+.config-preset-art-system { background:radial-gradient(120% 90% at 20% 10%, #3b4a6b, #15171d 70%); }
+.config-preset-art-engine { background:radial-gradient(120% 90% at 80% 10%, #4b3563, #141219 70%); }
+/* The page's own content (clock, search bar, widgets) over the picture, above its dimming. */
+.config-preset-page { position:absolute; inset:0; z-index:1; overflow:hidden; pointer-events:none; }
+.config-preset-art-label { position:absolute; left:50%; bottom:8px; z-index:2; transform:translateX(-50%); white-space:nowrap; max-width:85%; overflow:hidden; text-overflow:ellipsis; padding:4px 8px; border-radius:999px; background:rgba(0, 0, 0, 0.35); color:#e4e4e7; font-size:10.5px; font-weight:600; text-align:center; }
+
+/* The floating window of a preset, which grows out of its card. */
+#config-preset-dialog { width:min(460px, calc(100vw - 32px)); max-height:calc(100vh - 32px); margin:auto; padding:0; overflow:hidden auto; border:1px solid rgba(255, 255, 255, 0.14); border-radius:18px; background:#171717; color:inherit; box-shadow:0 28px 70px rgba(0, 0, 0, 0.6); transform-origin:var(--preset-origin-x, 50%) var(--preset-origin-y, 50%); }
+#config-preset-dialog:not([open]) { display:none; }
+#config-preset-dialog::backdrop { background:rgba(0, 0, 0, 0.32); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+.config-preset-dialog-art .config-preset-art { aspect-ratio:16 / 10; }
+.config-preset-dialog-body { display:flex; flex-direction:column; gap:10px; padding:14px 16px 16px; }
+.config-preset-dialog-head { display:flex; align-items:center; gap:10px; }
+.config-preset-dialog-head h3 { display:flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; margin:0; font-size:15px; font-weight:650; }
+.config-preset-dialog-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; border-radius:6px; }
+.config-preset-dialog-name:hover { text-decoration:underline dotted; text-underline-offset:3px; }
+#config-presets-panel .config-preset-rename-pen { flex:none; display:grid; place-items:center; width:26px; min-width:26px; height:26px; min-height:26px; padding:0; border-color:transparent; border-radius:8px; background:transparent; color:#a1a1aa; }
+#config-presets-panel .config-preset-rename-pen:hover:not(:disabled) { transform:none; color:inherit; background:rgba(255, 255, 255, 0.08); }
+html[data-theme="light"] #config-presets-panel .config-preset-rename-pen { color:#62626b; }
+.config-preset-rename-line { display:flex; flex:1 1 auto; gap:6px; min-width:0; }
+.config-preset-rename-line button { flex:none; padding:0 10px; }
+#config-presets-panel .config-preset-dialog-close { flex:none; width:32px; min-width:32px; height:32px; min-height:32px; padding:0; border-radius:999px; font-size:12px; line-height:1; }
+#config-presets-panel .config-preset-dialog-meta { margin:0; font-size:11.5px; line-height:1.45; color:#a1a1aa; }
+.config-preset-dialog-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; font-size:12px; color:#a1a1aa; }
+.config-preset-dialog-status:empty { display:none; }
+.config-preset-buttons { display:flex; flex-wrap:wrap; gap:6px; }
+.config-preset-buttons button { min-height:32px !important; padding:0 12px; font-size:12px; }
+.config-preset-dialog-body > .config-preset-buttons .config-preset-apply { border-color:var(--nt-accent) !important; }
 .config-preset-delete.config-preset-confirm { border-color:#e5484d !important; color:#ff8589; }
-/* Narrow panel (the corner layout): the buttons go under the name. */
-#settings-panel:not([data-layout="center"]) .config-preset-line { flex-wrap:wrap; }
-#settings-panel:not([data-layout="center"]) .config-preset-buttons { justify-content:flex-start; }
-.config-preset-export { display:flex; flex-direction:column; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255, 255, 255, 0.085); }
+@keyframes config-preset-pop-in { from { opacity:0; transform:scale(0.2); } to { opacity:1; transform:scale(1); } }
+@keyframes config-preset-pop-out { from { opacity:1; transform:scale(1); } to { opacity:0; transform:scale(0.2); } }
+@keyframes config-preset-fade { from { opacity:0; } to { opacity:1; } }
+#config-preset-dialog.is-opening[open] { animation:config-preset-pop-in 260ms cubic-bezier(0.22, 1.12, 0.36, 1) both; }
+#config-preset-dialog.is-opening[open]::backdrop { animation:config-preset-fade 200ms ease-out both; }
+#config-preset-dialog.is-closing[open] { animation:config-preset-pop-out 150ms cubic-bezier(0.4, 0, 1, 1) both; pointer-events:none; }
+#config-preset-dialog.is-closing[open]::backdrop { animation:config-preset-fade 150ms ease-in reverse both; }
+@media (prefers-reduced-motion: reduce) {
+  #config-preset-dialog.is-opening[open] { animation:config-preset-fade 120ms ease-out both; }
+  li.config-preset, li.config-preset:hover { transition:none; transform:none; }
+}
+.config-preset-export { display:flex; flex-direction:column; gap:6px; padding-top:10px; border-top:1px solid rgba(255, 255, 255, 0.085); }
 .config-preset-export .config-preset-export-title { margin:0 0 2px; font-size:12px; font-weight:600; color:inherit; }
 /* The settings' own label rule (widgets.css) would make each choice a block with wide margins. */
 #settings-content #config-presets-panel label.config-preset-check { display:flex; align-items:center; gap:10px; margin:0; padding:4px 2px; color:inherit; font-size:12px; font-weight:500; letter-spacing:0; cursor:pointer; }
@@ -39,13 +90,16 @@
 .config-preset-export .config-preset-buttons { justify-content:flex-start; margin-top:4px; }
 
 html[data-theme="light"] #config-presets-panel input[type="text"] { border-color:rgba(0, 0, 0, 0.12); background:rgba(0, 0, 0, 0.035); color:#171717; }
-html[data-theme="light"] .config-preset { border-color:rgba(0, 0, 0, 0.09); background:rgba(0, 0, 0, 0.025); }
+html[data-theme="light"] #config-presets-panel li.config-preset { border-color:rgba(0, 0, 0, 0.09); background:rgba(0, 0, 0, 0.025); }
+html[data-theme="light"] #config-presets-panel li.config-preset:hover { border-color:rgba(0, 0, 0, 0.2); box-shadow:0 12px 26px rgba(0, 0, 0, 0.14); }
+html[data-theme="light"] #config-preset-dialog { border-color:rgba(0, 0, 0, 0.1); background:#ffffff; color:#171717; box-shadow:0 28px 70px rgba(0, 0, 0, 0.2); }
+html[data-theme="light"] #config-preset-dialog::backdrop { background:rgba(255, 255, 255, 0.3); }
 html[data-theme="light"] .config-preset-export { border-color:rgba(0, 0, 0, 0.09); }
-html[data-theme="light"] :is(#config-presets-panel .config-preset-hint, #config-preset-status, .config-preset-empty, .config-preset-info span) { color:#62626b; }
+html[data-theme="light"] :is(#config-presets-panel .config-preset-hint, #config-preset-status, .config-preset-empty, .config-preset-card-text span, #config-presets-panel .config-preset-dialog-meta, .config-preset-dialog-status) { color:#62626b; }
 html[data-theme="light"] .config-preset-delete.config-preset-confirm { color:#c4252b; }
 
 /* Liquid glass: the rows and fields get the readable button surface, like the background music choices. */
-html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel :is(.config-preset, input[type="text"]) {
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel :is(li.config-preset, input[type="text"]) {
   border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine); color:var(--nt-button-text);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button {
@@ -54,7 +108,11 @@ html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #se
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button:hover:not(:disabled) { border-color:var(--nt-accent); background:var(--nt-button-hover); }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button:disabled { opacity:.6; }
-html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel :is(.config-preset-hint, #config-preset-form > label, .config-preset-head h3, #config-preset-status, .config-preset-empty, .config-preset-info span, .config-preset-check, .config-preset-export-title) {
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel :is(.config-preset-hint, #config-preset-form > label, .config-preset-head h3, #config-preset-status, .config-preset-empty, .config-preset-card-text span, .config-preset-check, .config-preset-export-title, .config-preset-dialog-meta, .config-preset-dialog-status) {
   color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel .config-preset-delete.config-preset-confirm { border-color:#e5484d; }
+/* The cards keep their own layout over the button surface; the window gets the panel's glass. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #config-presets-panel button.config-preset-card { padding:0; border:0; border-radius:0; background:none; box-shadow:none; font-weight:inherit; text-shadow:none; }
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #config-preset-dialog { background:rgba(23, 23, 23, 0.82); backdrop-filter:blur(24px) saturate(1.3); -webkit-backdrop-filter:blur(24px) saturate(1.3); }
+html:is([data-window-style="glass"], [data-window-style="frosted"])[data-theme="light"] #config-preset-dialog { background:rgba(255, 255, 255, 0.84); }

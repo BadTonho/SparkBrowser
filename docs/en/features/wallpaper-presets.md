@@ -26,7 +26,25 @@ instead, and Spark opens it again when the tab is gone.
 
 ## Using the list
 
-Each saved preset shows its name, the date it was saved and its parts.
+The saved presets are cards in a grid, newest first. Each card shows a picture of its background, an **Apply**
+button that applies the preset right away, and the name and the date it was saved. The picture is what the page would show:
+
+- the **custom background**, drawn as a still frame, when the preset has one (on the page it is drawn above the media);
+- otherwise the **picture or video** of the background media, with the preset's dimming (a video shows its first
+  frame);
+- otherwise a tile that says **System wallpaper**, **Wallpaper Engine** or **No background**, since those files are
+  not kept in the preset.
+
+Over the background, the picture also shows the page's own content as it is now (the clock, the search bar, the
+shortcuts and the widgets), so it looks like the new tab would after applying the preset. Presets do not keep the
+widgets, so this part is the same on every card. It is copied each time the Presets group shows.
+
+The files are read only while the Presets group is on screen, once per preset, and let go when it is left or the
+preset is deleted.
+
+Clicking a card opens the preset in a floating window that grows out of the card. It shows a larger picture, the name,
+the date and the parts, and the actions below. **Esc**, **✕** or a click outside close it, and the focus goes back to
+the card. If another new tab deletes the preset, the window closes.
 
 - **Apply** puts every part back right away, without reloading. Other open new tabs follow too. The equalizer and the
   music are saved by Spark like any change made on the page.
@@ -34,14 +52,15 @@ Each saved preset shows its name, the date it was saved and its parts.
   - A part whose file is missing still applies; a period of the time of day without its file keeps your own
     background.
   - If the preset uses a Wallpaper Engine wallpaper that is not installed, choose another one.
-- **Rename** changes the name; names stay unique.
+- To rename, click the name in the window or the pen beside it: it becomes a text box (**Enter** or **OK** keeps the
+  new name, **Esc** or **Cancel** leaves it). Names stay unique.
 - **Delete** asks you to confirm, then removes the preset and its copies of the files.
 
 There can be up to 50 presets.
 
 ## Export and import
 
-**Export** opens a box under the preset where you choose what goes into the file:
+**Export**, in the preset's window, opens a box where you choose what goes into the file:
 
 - one box for each part the preset has, all checked at first;
 - **Include the media files**, which shows how much they add. It is off when the chosen parts have no files.
@@ -97,11 +116,18 @@ reason to the [error log](error-log.md).
 - The scripts:
   - `public/new-tab/wallpaper-presets-file.js`: the parts, the checks and the file format;
   - `wallpaper-presets-store.js`: save, apply, rename, delete, export, import;
-  - `wallpaper-presets.js`: the panel.
+  - `wallpaper-presets.js`: the panel, the cards, their pictures and the floating window.
+- The page over the pictures comes from `public/new-tab/page-snapshot.js` (`window.__sparkPageSnapshot`): it copies
+  `#widgets` and `main`, leaves out scripts, sound, video, frames and hidden parts, copies canvases as pictures, and
+  shows the copy in an inert shadow root with the page's style sheets (`:root` rules read as rules of an `html`
+  stand-in that carries the page's attributes), scaled to cover the picture.
+- The picture of a custom background is drawn by `window.__sparkNebula.preview` (`nebula-background.js`), cached by
+  size and settings; the background file is read from the preset's own slot `preset:<id>:current`.
 - The download of the exported file:
   - **Windows:** a `blob:` address has no file name of its own (its last part is a random id), so Spark uses the name
     the page suggests (`transfer::engine_name`). It still goes through the usual checks.
   - **Linux:** WebKitGTK already gives Spark the suggested name. Downloading from the new tab there has not been
     tested yet.
-- Tests: `tests/new-tab-wallpaper-presets-file.test.mjs`, `tests/new-tab-wallpaper-presets.test.mjs` and the media
+- Tests: `tests/new-tab-wallpaper-presets-file.test.mjs`, `tests/new-tab-wallpaper-presets.test.mjs`,
+  `tests/new-tab-wallpaper-presets-panel.test.mjs` (cards, pictures and the window) and the media
   slot tests in `tests/new-tab-wallpaper.test.mjs`.

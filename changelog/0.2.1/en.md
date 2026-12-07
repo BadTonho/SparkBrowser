@@ -5,7 +5,7 @@
 - In *Customize new tab → Arrange screen → Move items*, every item has an **X** that removes it from the new tab; **Cancel** brings back what was removed.
 - The search bar of the new tab can be hidden: **Show the search bar** in *Customize new tab → Shortcuts*, or its X in *Arrange screen*.
 
-- **Wallpaper presets:** *Customize new tab → Wallpaper → Presets* saves everything the Wallpaper page sets under a name: the background media and its file, the custom background, the background by time of day, the audio equalizer and the background music. A preset can be applied, renamed and deleted. **Export** makes a `.sparkwallpaper` file where you choose which parts go in and whether the media files go too, and **Import** adds such a file to the list.
+- **Wallpaper presets:** *Customize new tab → Wallpaper → Presets* saves everything the Wallpaper page sets under a name: the background media and its file, the custom background, the background by time of day, the audio equalizer and the background music. The saved presets show as cards with a picture of their background and of the page over it (the clock, the search bar and the widgets) and an **Apply** button; clicking one opens it in a floating window that grows out of the card, where it can be applied, exported and deleted, and renamed by clicking its name or the pen beside it. **Export** makes a `.sparkwallpaper` file where you choose which parts go in and whether the media files go too, and **Import** adds such a file to the list.
 
 ## Improvements
 

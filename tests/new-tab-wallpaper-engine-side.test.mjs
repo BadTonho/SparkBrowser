@@ -69,7 +69,8 @@ test('the picker goes back to the same spot when the panel moves to the corner o
 test('the page loads the module and has the column inside the settings panel', () => {
   const html = readFileSync('public/new-tab.html', 'utf8');
   assert.match(html, /<script src="\/new-tab\/wallpaper-engine-side\.js" defer><\/script>/);
-  const panel = html.slice(html.indexOf('<dialog id="settings-panel"'), html.indexOf('</dialog>', html.indexOf('<dialog id="settings-panel"')));
+  // The panel ends at its own closing tag (at its indentation): it holds other dialogs, such as a preset's window.
+  const panel = html.slice(html.indexOf('<dialog id="settings-panel"'), html.indexOf('\n  </dialog>', html.indexOf('<dialog id="settings-panel"')));
   assert.match(panel, /<aside id="wallpaper-engine-side"/);
 });
 

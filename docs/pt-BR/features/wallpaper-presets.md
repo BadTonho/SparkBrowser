@@ -26,21 +26,40 @@ guarda o link, e o Spark o abre de novo quando a guia não existe mais.
 
 ## Usando a lista
 
-Cada preset salvo mostra o nome, a data em que foi salvo e as suas partes.
+Os presets salvos são cards em uma grade, do mais novo para o mais antigo. Cada card mostra uma imagem do seu
+fundo, um botão **Aplicar** que aplica o preset na hora, e o nome e a data em que foi salvo. A imagem é o que a página mostraria:
+
+- o **fundo personalizado**, desenhado como um quadro parado, quando o preset tem um (na página ele é desenhado por
+  cima da mídia);
+- senão, a **imagem ou o vídeo** da mídia de fundo, com o escurecimento do preset (um vídeo mostra o primeiro quadro);
+- senão, um bloco que diz **Papel de parede do sistema**, **Wallpaper Engine** ou **Sem plano de fundo**, já que esses
+  arquivos não ficam guardados no preset.
+
+Por cima do fundo, a imagem mostra também o conteúdo da própria página como ele está agora (o relógio, a barra de
+pesquisa, os atalhos e os widgets), então ela fica como a nova guia ficaria depois de aplicar o preset. Os presets não
+guardam os widgets, então essa parte é a mesma em todos os cards. Ela é copiada a cada vez que o grupo Presets aparece.
+
+Os arquivos só são lidos enquanto o grupo Presets está na tela, uma vez por preset, e são liberados quando você sai
+dele ou o preset é excluído.
+
+Clicar em um card abre o preset em uma janela flutuante que cresce a partir do card. Ela mostra uma imagem maior, o
+nome, a data e as partes, e as ações embaixo. **Esc**, **✕** ou um clique fora a fecham, e o foco volta para o card.
+Se outra nova guia excluir o preset, a janela fecha.
 
 - **Aplicar** traz todas as partes de volta na hora, sem recarregar. As outras novas guias abertas também mudam. O
   equalizador e a música são salvos pelo Spark como qualquer mudança feita na página.
   - Uma janela privada não tem equalizador nem música, então lá o preset é aplicado sem eles.
   - Uma parte cujo arquivo sumiu ainda é aplicada; um período do horário sem o seu arquivo mantém o seu próprio fundo.
   - Se o preset usa um papel de parede do Wallpaper Engine que não está instalado, escolha outro.
-- **Renomear** muda o nome; os nomes continuam únicos.
+- Para renomear, clique no nome na janela ou na caneta ao lado dele: ele vira uma caixa de texto (**Enter** ou **OK**
+  guarda o novo nome, **Esc** ou **Cancelar** desiste). Os nomes continuam únicos.
 - **Excluir** pede confirmação e então remove o preset e as cópias dos arquivos.
 
 Podem existir até 50 presets.
 
 ## Exportar e importar
 
-**Exportar** abre uma caixa embaixo do preset onde você escolhe o que vai no arquivo:
+**Exportar**, na janela do preset, abre uma caixa onde você escolhe o que vai no arquivo:
 
 - uma caixa para cada parte que o preset tem, todas marcadas no início;
 - **Incluir os arquivos de mídia**, que mostra quanto eles acrescentam. Fica desligada quando as partes escolhidas não
@@ -99,10 +118,17 @@ avisa na página e grava o motivo no [log de erros](error-log.md).
 - Os scripts:
   - `public/new-tab/wallpaper-presets-file.js`: as partes, as verificações e o formato do arquivo;
   - `wallpaper-presets-store.js`: salvar, aplicar, renomear, excluir, exportar, importar;
-  - `wallpaper-presets.js`: o painel.
+  - `wallpaper-presets.js`: o painel, os cards, as imagens deles e a janela flutuante.
+- A página por cima das imagens vem de `public/new-tab/page-snapshot.js` (`window.__sparkPageSnapshot`): ele copia
+  `#widgets` e `main`, deixa de fora scripts, som, vídeo, frames e partes ocultas, copia os canvas como imagens e mostra
+  a cópia em uma shadow root inerte com as folhas de estilo da página (as regras de `:root` valem para um substituto de
+  `html` que leva os atributos da página), ampliada para cobrir a imagem.
+- A imagem de um fundo personalizado é desenhada por `window.__sparkNebula.preview` (`nebula-background.js`), guardada
+  por tamanho e configurações; o arquivo do fundo é lido do espaço do próprio preset, `preset:<id>:current`.
 - O download do arquivo exportado:
   - **Windows:** um endereço `blob:` não tem nome de arquivo próprio (a última parte é um id aleatório), então o Spark
     usa o nome que a página sugere (`transfer::engine_name`). Ele ainda passa pelas verificações de sempre.
   - **Linux:** o WebKitGTK já entrega ao Spark o nome sugerido. Baixar a partir da nova guia lá ainda não foi testado.
-- Testes: `tests/new-tab-wallpaper-presets-file.test.mjs`, `tests/new-tab-wallpaper-presets.test.mjs` e os testes dos
+- Testes: `tests/new-tab-wallpaper-presets-file.test.mjs`, `tests/new-tab-wallpaper-presets.test.mjs`,
+  `tests/new-tab-wallpaper-presets-panel.test.mjs` (cards, imagens e a janela) e os testes dos
   espaços de mídia em `tests/new-tab-wallpaper.test.mjs`.
