@@ -479,6 +479,11 @@ void main() {
       gl.bindVertexArray(vao);
       return { vertexBuffer, indexBuffer, layout, stride, count: indices.length };
     }
+    function releaseMesh(item) {
+      if (!item) return;
+      gl.deleteBuffer(item.vertexBuffer);
+      gl.deleteBuffer(item.indexBuffer);
+    }
     // New vertices for a mesh that moves every frame (a puppet), with the same layout.
     function updateMesh(item, vertices) {
       gl.bindBuffer(gl.ARRAY_BUFFER, item.vertexBuffer);
@@ -718,7 +723,7 @@ void main() {}`);
 
     return {
       gl, maxSize, program, setUniform, texture, update, target, mipmap, release, bindTarget, clearTarget, copy,
-      blending, draw, bindTextures, drawComposite, drawParticles, mesh, updateMesh, drawMesh, bloom, bloomHdr, present, blank, shadowMap, clearShadow, drawDepth, bindShadow,
+      blending, draw, bindTextures, drawComposite, drawParticles, mesh, updateMesh, releaseMesh, drawMesh, bloom, bloomHdr, present, blank, shadowMap, clearShadow, drawDepth, bindShadow,
       lost: () => gl.isContextLost(),
     };
   }

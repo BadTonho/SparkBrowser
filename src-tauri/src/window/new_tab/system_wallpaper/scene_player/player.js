@@ -24,6 +24,7 @@
     }
     return out;
   }
+  const FLATTEN = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
   const ortho = (l, r, b, t) => [2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -1, 0, -(r + l) / (r - l), -(t + b) / (t - b), 0, 1];
   const translation = (x, y, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
   const scaling = (x, y, z = 1) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
@@ -827,7 +828,7 @@ void main() {
     const definition = extra.maxcount != null ? { ...read, maxcount: extra.maxcount } : read;
     const info = S.particles.parse(definition, S.particles.overrides(object, properties, userValue));
     for (const what of info.unknown) skip(what);
-    let texture = null, blending = 'translucent', overbright = 1;
+    let texture = null, blending = 'translucent', overbright = 1, ownPass = null;
     if (definition.material) {
       const material = await files.json(String(definition.material));
       const pass = material?.passes?.[0];
@@ -837,12 +838,19 @@ void main() {
         const constants = Object.fromEntries(Object.entries(pass.constantshadervalues ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
         overbright = scalar(constants.ui_editor_properties_overbright, 1, properties);
         const shader = String(pass.shader ?? 'genericparticle');
-        if (!/^generic(rope)?particle$/.test(shader)) skip(`particle shader ${shader} (drawn with the plain particle shader)`);
         const combos = pass.combos ?? {};
         if (Number(combos.REFRACT) || Number(combos.refract)) skip('particle refraction (drawn without it)');
         const name = pass.textures?.[0];
         if (name) {
           try { texture = await loadTexture(String(name)); } catch (error) { skip(`texture ${name}`, error); }
+        }
+        // A shader of the scene's own (not Wallpaper Engine's generic one) is run as it is, on four
+        // corners per particle; the plain particle shader stands in when it cannot be.
+        if (!/^generic(rope)?particle$/.test(shader)) {
+          try {
+            const own = { THICKFORMAT: 1, ...(info.renderer.trail ? { TRAILRENDERER: 1 } : {}), ...(texture?.sprite ? { SPRITESHEET: 1 } : {}) };
+            ownPass = await loadPass({ ...pass, combos: { ...combos, ...own, REFRACT: 0 } }, null, '');
+          } catch (error) { skip(`particle shader ${shader} (drawn with the plain particle shader)`, error); }
         }
       }
     }
@@ -853,7 +861,8 @@ void main() {
       ratio = ((v1 - v0) * texture.height) / Math.max(1e-6, (u1 - u0) * texture.width);
     }
     const system = S.particles.create(info, { frames, seed: seedOf(`${object.id}|${file}|${depth}|${extra.index ?? 0}`) });
-    const node = { file, system, texture, format: texture?.format ?? 0, blending, overbright, ratio, rows: null, children: [], spawnAt: undefined, emits: true,
+    const node = { file, system, texture, format: texture?.format ?? 0, blending, overbright, ratio, rows: null, pass: ownPass, corners: null, gpu: null, frames,
+      children: [], spawnAt: undefined, emits: true,
       type: extra.type ?? 'static', local: extra.local ?? null };
     if (depth < 3) {
       for (const [index, child] of (definition.children ?? []).entries()) {
@@ -904,11 +913,52 @@ void main() {
   function transformPoint(m, [x, y, z]) {
     return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
   }
-  function drawParticleNode(node, matrix, right, up) {
-    for (const child of node.children) drawParticleNode(child, child.local ? multiply(matrix, child.local) : matrix, right, up);
+  function drawParticleNode(node, projection, model, right, up, out) {
+    for (const child of node.children) drawParticleNode(child, projection, child.local ? multiply(model, child.local) : model, right, up, out);
+    if (node.pass) {
+      try { drawOwnParticles(node, projection, model, right, up, out); return; } catch (error) {
+        skip(`particle shader ${node.pass.shader} of ${node.file} (drawn with the plain particle shader)`, error);
+        node.pass = null;
+        renderer.bindTarget(out);
+      }
+    }
     const { data, count } = node.system.rows(node.rows);
     node.rows = data;
-    renderer.drawParticles(node.texture, matrix, data, count, node.blending, node.overbright, node.ratio, node.format, right, up);
+    renderer.drawParticles(node.texture, multiply(projection, model), data, count, node.blending, node.overbright, node.ratio, node.format, right, up);
+  }
+  // A system drawn with its material's own shader: four corners per particle, with the values
+  // Wallpaper Engine gives particle shaders (the facing directions, trail lengths, sprite frames).
+  const MAX_CORNER_PARTICLES = 16383;
+  function drawOwnParticles(node, projection, model, right, up, out) {
+    const { CORNER, CORNER_LAYOUT } = S.particles;
+    const { data, count } = node.system.corners(node.corners);
+    node.corners = data;
+    const shown = Math.min(count, MAX_CORNER_PARTICLES);
+    if (!shown) return;
+    if (!node.gpu || node.gpu.capacity < shown) {
+      renderer.releaseMesh(node.gpu);
+      const capacity = Math.min(MAX_CORNER_PARTICLES, Math.max(64, shown * 2));
+      const indices = new Uint16Array(capacity * 6);
+      for (let n = 0; n < capacity; n++) indices.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 2, n * 4 + 1, n * 4 + 3], n * 6);
+      node.gpu = renderer.mesh(new Float32Array(capacity * 4 * CORNER), CORNER_LAYOUT, CORNER, indices);
+      node.gpu.capacity = capacity;
+    }
+    renderer.updateMesh(node.gpu, data.subarray(0, shown * 4 * CORNER));
+    node.gpu.count = shown * 6;
+    const pass = node.pass;
+    const program = pass.program;
+    const forward = [right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]];
+    const trail = node.system.info.renderer;
+    const [u0, v0, u1, v1] = node.frames[0] ?? [0, 0, 1, 1];
+    runPass(pass, out, pass.slots, multiply(projection, model), model, null, null, () => {
+      const set = (name, values) => { if (program.uniforms[name]) renderer.setUniform(program.uniforms[name], values); };
+      set('g_OrientationRight', right);
+      set('g_OrientationUp', up);
+      set('g_OrientationForward', forward);
+      set('g_RenderVar0', [trail.length, trail.maxLength, trail.minLength, 0]);
+      set('g_RenderVar1', [u1 - u0, v1 - v0, Math.max(1, node.frames.length), node.ratio]);
+      renderer.drawMesh(program, node.gpu, { depthtest: 'disabled', depthwrite: 'disabled', cullmode: 'nocull' });
+    });
   }
   // Moves a particle system on and draws it into the scene; or, with `out`, draws it as it is into
   // another target (the reflection, before the scene: it shows the particles of the frame before).
@@ -928,7 +978,10 @@ void main() {
       right = transformDirection(back, camera.right);
       up = transformDirection(back, camera.up);
     }
-    drawParticleNode(layer.root, multiply(camera ? camera.viewProjection : ortho(0, sceneWidth, 0, sceneHeight), model), right, up);
+    // A flat scene has no depth: particles spread in z (a sphere emitter) stay in view instead of being
+    // cut off by the flat projection, as in Wallpaper Engine.
+    const projection = camera ? camera.viewProjection : multiply(ortho(0, sceneWidth, 0, sceneHeight), FLATTEN);
+    drawParticleNode(layer.root, projection, model, right, up, out ?? sceneTarget);
   }
   function transformDirection(m, [x, y, z]) {
     return [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];

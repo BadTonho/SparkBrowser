@@ -9,6 +9,18 @@
 (() => {
   const scene = (globalThis.SparkScene ??= {});
   const INSTANCE = 16;
+  // A corner of a particle as Wallpaper Engine's own particle shaders read it: a_Position (3),
+  // a_TexCoordVec4 (corner u and v, z turn, size), a_TexCoordC2 (x and y turns), a_Color (4) and
+  // a_TexCoordVec4C1 (speed, and how far through its life the particle is).
+  const CORNER = 17;
+  const CORNER_LAYOUT = [
+    { name: 'a_Position', size: 3, offset: 0 },
+    { name: 'a_TexCoordVec4', size: 4, offset: 3 },
+    { name: 'a_TexCoordC2', size: 2, offset: 7 },
+    { name: 'a_Color', size: 4, offset: 9 },
+    { name: 'a_TexCoordVec4C1', size: 4, offset: 13 },
+  ];
+  const CORNER_UV = [[0, 0], [1, 0], [0, 1], [1, 1]];
   const TAU = Math.PI * 2;
   // No more than this many particles in one system, whatever its file asks for.
   const MAX_PER_SYSTEM = 6000;
@@ -436,7 +448,23 @@
       return { data, count: i / INSTANCE };
     }
 
-    return { info, particles, update, burst, rows, get time() { return time; } };
+    // The living particles as four corners each (CORNER numbers a corner), for a material's own shader.
+    function corners(into) {
+      const needed = particles.length * CORNER * 4;
+      const data = into && into.length >= needed ? into : new Float32Array(Math.max(needed, CORNER * 4 * 64));
+      let i = 0;
+      for (const p of particles) {
+        if (p.alpha <= 0.001 || p.size <= 0) continue;
+        const life = Math.min(1, p.age / p.life);
+        for (const [u, v] of CORNER_UV) {
+          data.set([p.x, p.y, p.z, u, v, p.rz, p.size, p.rx, p.ry, p.r, p.g, p.b, p.alpha, p.vx, p.vy, p.vz, life], i);
+          i += CORNER;
+        }
+      }
+      return { data, count: i / (CORNER * 4) };
+    }
+
+    return { info, particles, update, burst, rows, corners, get time() { return time; } };
   }
 
   // A sprite sheet's frames as texture rectangles [u0, v0, u1, v1]; `sprite.frames` are
@@ -452,5 +480,5 @@
     }).filter(rect => rect.every(Number.isFinite));
   }
 
-  scene.particles = { INSTANCE, parse, create, overrides, spriteRects, noise, randomSource, ramp };
+  scene.particles = { INSTANCE, CORNER, CORNER_LAYOUT, parse, create, overrides, spriteRects, noise, randomSource, ramp };
 })();

@@ -249,6 +249,19 @@ test('particles are born at the emitter rate, live their lifetime and never pass
   assert.equal(count, system.particles.filter(p => p.alpha > 0.001 && p.size > 0).length);
   assert.equal(data.length % particles.INSTANCE, 0);
   assert.ok(Math.hypot(data[13], data[14]) > 0, 'a trail along its path');
+  // For a material's own shader: four corners per particle, as Wallpaper Engine's particle shaders read them.
+  const corners = system.corners();
+  assert.equal(corners.count, count);
+  const C = particles.CORNER;
+  assert.equal(particles.CORNER_LAYOUT.reduce((sum, part) => sum + part.size, 0), C);
+  const shown = system.particles.find(p => p.alpha > 0.001 && p.size > 0);
+  const corner = n => [...corners.data.subarray(n * C, (n + 1) * C)];
+  assert.deepEqual([0, 1, 2, 3].map(n => corner(n).slice(3, 5)), [[0, 0], [1, 0], [0, 1], [1, 1]]);
+  const first4 = corner(0);
+  assert.deepEqual(first4.slice(0, 3), [shown.x, shown.y, shown.z].map(Math.fround));
+  assert.equal(first4[6], Math.fround(shown.size));
+  assert.equal(first4[12], Math.fround(shown.alpha));
+  assert.equal(first4[16], Math.fround(Math.min(1, shown.age / shown.life)));
   // The same seed gives the same particles.
   const again = particles.create(TORCH, { seed: 7 });
   for (let i = 0; i < 30; i++) again.update(1 / 30);
