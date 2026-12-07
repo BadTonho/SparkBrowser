@@ -46,6 +46,56 @@ uniform sampler2D u_Texture;
 out vec4 color;
 void main() { color = vec4(texture(u_Texture, v_TexCoord).rgb, 1.0); }`;
 
+  // Particles: one quad per particle, from rows of numbers (see particles.js). A trail stretches the
+  // quad along the particle's path; otherwise it is turned by its rotation. As Wallpaper Engine's
+  // genericparticle shader does, the color is the texture times the particle's color, times overbright.
+  const PARTICLE_VS = `#version 300 es
+in vec2 a_Corner;
+in vec4 a_PositionSize;
+in vec4 a_RotationColor;
+in vec4 a_AlphaFrame;
+in vec4 a_FrameTrail;
+uniform mat4 u_Matrix;
+uniform float u_Ratio;
+out vec2 v_TexCoord;
+out vec4 v_Color;
+void main() {
+  vec3 position = a_PositionSize.xyz;
+  float size = a_PositionSize.w;
+  vec2 trail = a_FrameTrail.yz;
+  vec2 offset;
+  if (dot(trail, trail) > 0.0) {
+    vec2 along = normalize(trail);
+    vec2 across = vec2(along.y, -along.x);
+    offset = across * a_Corner.x * size + trail * a_Corner.y * size * u_Ratio;
+  } else {
+    float c = cos(a_RotationColor.x), s = sin(a_RotationColor.x);
+    vec2 local = vec2(a_Corner.x * size, a_Corner.y * size * u_Ratio);
+    offset = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
+  }
+  gl_Position = u_Matrix * vec4(position + vec3(offset, 0.0), 1.0);
+  gl_Position.y = -gl_Position.y;
+  vec2 t = vec2(a_Corner.x + 0.5, 0.5 - a_Corner.y);
+  v_TexCoord = vec2(mix(a_AlphaFrame.y, a_AlphaFrame.w, t.x), mix(a_AlphaFrame.z, a_FrameTrail.x, t.y));
+  v_Color = vec4(a_RotationColor.yzw, a_AlphaFrame.x);
+}`;
+  const PARTICLE_FS = `#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+in vec4 v_Color;
+uniform sampler2D u_Texture;
+uniform float u_Overbright;
+uniform int u_Format;
+out vec4 color;
+void main() {
+  vec4 sampled = texture(u_Texture, v_TexCoord);
+  // One- and two-channel textures, read as Wallpaper Engine reads them (ConvertTexture0Format).
+  if (u_Format == 9 || u_Format == 11) sampled = vec4(1.0, 1.0, 1.0, sampled.r);
+  else if (u_Format == 8 || u_Format == 10) sampled = sampled.rrrg;
+  color = v_Color * sampled;
+  color.rgb *= u_Overbright;
+}`;
+
   function createRenderer(canvas) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('this computer cannot use WebGL 2');
@@ -268,6 +318,48 @@ void main() { color = vec4(texture(u_Texture, v_TexCoord).rgb, 1.0); }`;
       draw(composite, corners);
     }
 
+    // Particles: `rows` holds `count` rows of 16 numbers (see particles.js); `matrix` takes the
+    // system's units to the target; `ratio` is the texture's height over its width.
+    const particle = program(PARTICLE_VS, PARTICLE_FS);
+    const particleVao = gl.createVertexArray();
+    const particleCorners = gl.createBuffer();
+    const particleRows = gl.createBuffer();
+    {
+      gl.bindVertexArray(particleVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, particleCorners);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+      const corner = gl.getAttribLocation(particle.object, 'a_Corner');
+      gl.enableVertexAttribArray(corner);
+      gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, particleRows);
+      ['a_PositionSize', 'a_RotationColor', 'a_AlphaFrame', 'a_FrameTrail'].forEach((name, i) => {
+        const location = gl.getAttribLocation(particle.object, name);
+        if (location < 0) return;
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, 4, gl.FLOAT, false, 64, i * 16);
+        gl.vertexAttribDivisor(location, 1);
+      });
+      gl.bindVertexArray(vao);
+    }
+    function drawParticles(item, matrix, rows, count, mode, overbright = 1, ratio = 1, format = 0) {
+      if (!count) return;
+      gl.useProgram(particle.object);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, item?.object ?? white.object);
+      gl.uniform1i(particle.uniforms.u_Texture.location, 0);
+      gl.uniformMatrix4fv(particle.uniforms.u_Matrix.location, false, matrix);
+      gl.uniform1f(particle.uniforms.u_Overbright.location, overbright);
+      gl.uniform1f(particle.uniforms.u_Ratio.location, ratio);
+      gl.uniform1i(particle.uniforms.u_Format.location, format);
+      blending(mode === 'additive' ? 'additive' : 'translucent');
+      gl.bindVertexArray(particleVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, particleRows);
+      gl.bufferData(gl.ARRAY_BUFFER, rows.subarray(0, count * 16), gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+      gl.bindVertexArray(vao);
+    }
+    const white = texture(1, 1, new Uint8Array([255, 255, 255, 255]), 2);
+
     // The scene target on the canvas, cropped to cover it.
     function present(item) {
       const width = canvas.width, height = canvas.height;
@@ -287,7 +379,7 @@ void main() { color = vec4(texture(u_Texture, v_TexCoord).rgb, 1.0); }`;
 
     return {
       gl, maxSize, program, setUniform, texture, update, target, release, bindTarget, clearTarget, copy,
-      blending, draw, bindTextures, drawComposite, present, blank,
+      blending, draw, bindTextures, drawComposite, drawParticles, present, blank,
       lost: () => gl.isContextLost(),
     };
   }

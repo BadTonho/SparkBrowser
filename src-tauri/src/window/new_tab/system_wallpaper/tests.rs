@@ -510,7 +510,15 @@ fn serves_the_scene_player_and_the_scene_files() {
     assert!(scene::is_scene(&dir) && scene::playable(&dir));
     let player = protocol::serve_scene(&dir, &[scene::PLAYER_DIR, "index.html"]);
     assert_eq!(player.status(), 200);
-    assert!(String::from_utf8_lossy(player.body()).contains("player.js"));
+    let page = String::from_utf8_lossy(player.body()).to_string();
+    assert!(page.contains("player.js"));
+    // Every script the page loads is served, as JavaScript.
+    for script in page.split("<script src=\"").skip(1) {
+        let name = &script[..script.find('"').unwrap()];
+        let file = protocol::serve_scene(&dir, &[scene::PLAYER_DIR, name]);
+        assert_eq!(file.status(), 200, "{name}");
+        assert_eq!(file.headers()["content-type"], "text/javascript", "{name}");
+    }
     assert_eq!(
         protocol::serve_scene(&dir, &[scene::PLAYER_DIR, "other.js"]).status(),
         404

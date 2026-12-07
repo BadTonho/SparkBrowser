@@ -1,9 +1,9 @@
 // Spark's Wallpaper Engine scene player: loads a scene and draws it, frame after frame.
 //
-// This first version draws the scene's pictures (layers) with their position, size, rotation,
-// opacity, color, sprite animation and mouse parallax, and runs their effects with Wallpaper Engine's
-// own shaders. Particles, text, 3D models and puppet animations are not drawn yet: the scene plays
-// without them and says so to the page. When the scene cannot be drawn at all, its preview picture
+// It draws the scene's pictures (layers) with their position, size, rotation, opacity, color, sprite
+// animation and mouse parallax, runs their effects with Wallpaper Engine's own shaders, and draws
+// particle systems (particles.js) and text layers (text.js). 3D models and puppet animations are not
+// drawn yet: the scene plays without them and says so to the page. When the scene cannot be drawn at all, its preview picture
 // shows instead. The page (Spark's new tab) is told either way, so the failure reaches the error log.
 (() => {
   const S = (globalThis.SparkScene ??= {});
@@ -167,7 +167,9 @@
   const state = { time: 0, frameTime: 0, pointer: [0.5, 0.5], lastPointer: [0.5, 0.5], parallax: [0, 0], bands: null };
   // What the player holds, for looking into a scene from the developer tools.
   S.inspect = () => ({ scene: [sceneWidth, sceneHeight], target: sceneTarget && [sceneTarget.width, sceneTarget.height], problems: [...problems],
-    layers: layers.map(layer => ({ name: layer.object.name, size: layer.size, failed: layer.failed, effects: layer.effects.map(effect => effect.name), shader: layer.base.shader, slots: layer.base.slots.map(slot => slot?.resolution ?? slot) })) });
+    layers: layers.map(layer => (layer.kind === 'particles'
+      ? { name: layer.object.name, kind: 'particles', failed: layer.failed, count: countParticles(layer.root) }
+      : { name: layer.object.name, kind: layer.kind, size: layer.size, failed: layer.failed, effects: layer.effects.map(effect => effect.name), shader: layer.base.shader, slots: layer.base.slots.map(slot => slot?.resolution ?? slot), text: layer.text?.source.value })) });
 
   // ---- Loading ----
   async function shaderSource(dir, name, extension) {
@@ -205,6 +207,9 @@
       }
       item.resolution = [item.width, item.height, meta.imageWidth || item.width, meta.imageHeight || item.height];
       item.sprite = meta.sprite ?? null;
+      // Wallpaper Engine's format number (8 = two channels, 9 = one): its shaders read such textures
+      // differently (ConvertTexture0Format), told by the TEX{n}FORMAT combos.
+      item.format = data.mime === 'rgba' ? Number(meta.format) || 0 : 0;
       return item;
     })());
     return textures.get(name);
@@ -261,11 +266,17 @@
       slots[index] = given ?? sampler.default ?? null;
     }
     names.forEach((name, i) => { if (slots[i] == null && name != null) slots[i] = name; });
+    const loaded = await Promise.all(slots.map(async name => {
+      // Render targets (_rt_...) and Wallpaper Engine's own aliases (_alias_...) are filled while drawing.
+      if (name == null || String(name).startsWith('_')) return name ?? null;
+      try { return await loadTexture(String(name)); } catch (error) { skip(`texture ${name}`, error); return null; }
+    }));
+    loaded.forEach((item, i) => { if (item?.format) defines[`TEX${i}FORMAT`] = item.format; });
     const key = `${dir}|${shaderName}|${JSON.stringify(Object.entries(defines).sort())}`;
     if (!programs.has(key)) programs.set(key, compile(vs, fs, defines, shaderName));
     const program = programs.get(key);
     // Texture slots the compiled shader does not read (its combo is off) are not filled.
-    slots.forEach((slot, i) => { if (!program.uniforms[`g_Texture${i}`]) slots[i] = null; });
+    loaded.forEach((slot, i) => { if (!program.uniforms[`g_Texture${i}`]) loaded[i] = null; });
     // Values the material sets, by uniform; the shader's own default when it sets none.
     const values = [];
     for (const [name, uniform] of Object.entries(info.uniforms)) {
@@ -274,11 +285,6 @@
       const list = S.shaders.numbers(userValue(given ?? uniform.default, properties)) ?? S.shaders.numbers(uniform.default);
       if (list) values.push([program.uniforms[name], list]);
     }
-    const loaded = await Promise.all(slots.map(async name => {
-      // Render targets (_rt_...) and Wallpaper Engine's own aliases (_alias_...) are filled while drawing.
-      if (name == null || String(name).startsWith('_')) return name ?? null;
-      try { return await loadTexture(String(name)); } catch (error) { skip(`texture ${name}`, error); return null; }
-    }));
     return { program, slots: loaded, values, blending: materialPass.blending ?? 'normal', shader: shaderName };
   }
   function compile(vs, fs, defines, name) {
@@ -355,21 +361,209 @@ void main() {
     let size = fullscreen ? [sceneWidth, sceneHeight] : vector(object.size, 2, [Number(model.width) || 0, Number(model.height) || 0], properties);
     if (!(size[0] > 0 && size[1] > 0) && first?.resolution) size = [first.resolution[2], first.resolution[3]];
     if (!(size[0] > 0 && size[1] > 0)) size = [sceneWidth, sceneHeight];
+    return finishLayer({
+      kind: 'image', id: object.id, object, base, size, fullscreen, passthrough: Boolean(model.passthrough),
+      blending: material.passes[0].blending ?? 'translucent',
+    });
+  }
+
+  // What image and text layers share: their effects, their blend mode and their render targets.
+  async function finishLayer(layer) {
+    const { object, base } = layer;
     const effects = [];
     for (const effect of object.effects ?? []) {
       if (!visible(effect.visible, properties)) continue;
       try { effects.push(await loadEffect(effect)); } catch (error) { skip(`effect ${effect.file}`, error); }
     }
-    const layer = {
-      id: object.id, object, base, effects, size, fullscreen, passthrough: Boolean(model.passthrough),
-      blending: material.passes[0].blending ?? 'translucent', targets: null, named: new Map(), output: null, failed: false,
-    };
+    Object.assign(layer, { effects, targets: null, named: new Map(), output: null, failed: false });
     const blendMode = Math.round(Number(userValue(object.colorBlendMode, properties)) || 0);
     if (blendMode > 0) {
       try { layer.blend = await blendProgram(blendMode); } catch (error) { skip(`layer blend mode ${blendMode} (drawn as normal)`, error); }
     }
     layer.needsFrame = Boolean(layer.blend) || [base, ...effects.flatMap(effect => effect.passes)].some(pass => (pass.slots ?? []).some(slot => typeof slot === 'string' && /^_rt_(FullFrameBuffer|MipMappedFrameBuffer)$/.test(slot)));
     return layer;
+  }
+
+  // ---- Text layers ----
+  // The text's picture goes through the same steps as an image: this pass only puts it in place.
+  const TEXT_VS = `uniform mat4 g_ModelViewProjectionMatrix;
+attribute vec3 a_Position;
+attribute vec2 a_TexCoord;
+varying vec2 v_TexCoord;
+void main() {
+	gl_Position = mul(vec4(a_Position, 1.0), g_ModelViewProjectionMatrix);
+	v_TexCoord = a_TexCoord;
+}`;
+  const TEXT_FS = `varying vec2 v_TexCoord;
+uniform sampler2D g_Texture0;
+void main() {
+	gl_FragColor = texSample2D(g_Texture0, v_TexCoord);
+}`;
+  let textProgram = null;
+  const fonts = new Map();
+  // The CSS family for a scene font: a system font by name, or a font file of the scene, loaded once.
+  function fontFor(font) {
+    const system = S.text.fontFamily(font);
+    if (system || !font) return Promise.resolve(system ?? 'Arial');
+    const name = String(font);
+    if (!fonts.has(name)) fonts.set(name, (async () => {
+      const family = `spark-scene-font-${fonts.size}`;
+      try {
+        const face = new FontFace(family, `url("${files.url(name)}")`);
+        await face.load();
+        document.fonts.add(face);
+        return family;
+      } catch (error) {
+        skip(`font ${name} (drawn with Arial)`, error);
+        return 'Arial';
+      }
+    })());
+    return fonts.get(name);
+  }
+  // Draws the text into its picture (again, after a script changed it); a new size makes a new texture.
+  function paintText(layer) {
+    const text = layer.text;
+    const drawn = S.text.draw(text.context, layer.object, text.source.value, { width: text.box[0], height: text.box[1], k: 1, maxSize: MAX_LAYER, family: text.family, userValue, properties });
+    const anchor = S.text.anchorOffset(userValue(layer.object.anchor, properties), text.box[0], text.box[1]);
+    layer.size = [drawn.width, drawn.height];
+    layer.offset = [anchor[0] + drawn.shift[0], anchor[1] + drawn.shift[1]];
+    if (text.item && text.item.width === text.canvas.width && text.item.height === text.canvas.height) {
+      renderer.update(text.item, text.canvas);
+      return;
+    }
+    renderer.release(text.item);
+    text.item = renderer.texture(text.canvas.width, text.canvas.height, text.canvas, 2, false);
+    text.item.resolution = [text.item.width, text.item.height, text.item.width, text.item.height];
+    if (layer.base) layer.base.slots[0] = text.item;
+  }
+  async function loadText(object) {
+    const size = vector(object.size, 2, [512, 128], properties).map(value => Math.max(1, value));
+    const family = await fontFor(userValue(object.font, properties));
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('this computer cannot draw text into a picture');
+    const name = object.name ?? object.id;
+    const source = S.text.createSource(object, { userValue, properties, state: textState, report: error => skip(`the text script of ${name} (its text stays as it is)`, error) });
+    const layer = { kind: 'text', id: object.id, object, base: null, size, offset: [0, 0], fullscreen: false, passthrough: false, blending: 'translucent' };
+    layer.text = { source, canvas, context, item: null, family, box: size };
+    paintText(layer);
+    textProgram ??= compile(TEXT_VS, TEXT_FS, {}, 'text');
+    layer.base = { program: textProgram, slots: [layer.text.item], values: [], blending: 'normal', shader: 'text' };
+    return finishLayer(layer);
+  }
+  const textState = {
+    get time() { return state.time; },
+    get frameTime() { return state.frameTime; },
+    get width() { return sceneWidth; },
+    get height() { return sceneHeight; },
+    get userProperties() { return Object.fromEntries(Object.entries(properties).map(([key, item]) => [key, item?.value])); },
+  };
+
+  // ---- Particle systems ----
+  const particleFiles = new Map();
+  function seedOf(text) {
+    let hash = 2166136261;
+    for (const char of String(text)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+    return hash || 1;
+  }
+  // A particle system with its material, texture and children (systems of their own, up to 3 deep).
+  async function loadParticleSystem(file, object, extra = {}, depth = 0) {
+    if (!particleFiles.has(file)) particleFiles.set(file, files.json(file));
+    const read = await particleFiles.get(file);
+    if (!read) throw new Error(`${file} was not found`);
+    const definition = extra.maxcount != null ? { ...read, maxcount: extra.maxcount } : read;
+    const info = S.particles.parse(definition, S.particles.overrides(object, properties, userValue));
+    for (const what of info.unknown) skip(what);
+    let texture = null, blending = 'translucent', overbright = 1;
+    if (definition.material) {
+      const material = await files.json(String(definition.material));
+      const pass = material?.passes?.[0];
+      if (!pass) skip(`particle material ${definition.material} (drawn as plain dots)`);
+      else {
+        blending = String(pass.blending ?? 'translucent');
+        const constants = Object.fromEntries(Object.entries(pass.constantshadervalues ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
+        overbright = scalar(constants.ui_editor_properties_overbright, 1, properties);
+        const shader = String(pass.shader ?? 'genericparticle');
+        if (!/^generic(rope)?particle$/.test(shader)) skip(`particle shader ${shader} (drawn with the plain particle shader)`);
+        const combos = pass.combos ?? {};
+        if (Number(combos.REFRACT) || Number(combos.refract)) skip('particle refraction (drawn without it)');
+        const name = pass.textures?.[0];
+        if (name) {
+          try { texture = await loadTexture(String(name)); } catch (error) { skip(`texture ${name}`, error); }
+        }
+      }
+    }
+    const frames = texture?.sprite ? S.particles.spriteRects(texture.sprite, texture.width, texture.height) : [];
+    let ratio = texture ? texture.height / texture.width : 1;
+    if (frames.length && texture) {
+      const [u0, v0, u1, v1] = frames[0];
+      ratio = ((v1 - v0) * texture.height) / Math.max(1e-6, (u1 - u0) * texture.width);
+    }
+    const system = S.particles.create(info, { frames, seed: seedOf(`${object.id}|${file}|${depth}|${extra.index ?? 0}`) });
+    const node = { file, system, texture, format: texture?.format ?? 0, blending, overbright, ratio, rows: null, children: [], spawnAt: undefined, emits: true,
+      type: extra.type ?? 'static', local: extra.local ?? null };
+    if (depth < 3) {
+      for (const [index, child] of (definition.children ?? []).entries()) {
+        if (!child?.name) continue;
+        const type = String(child.type ?? 'static');
+        const origin = vector(child.origin, 3, [0, 0, 0], properties);
+        const local = type === 'static'
+          ? multiply(translation(origin[0], origin[1], origin[2]), multiply(rotation(vector(child.angles, 3, [0, 0, 0], properties)), scaling(...vector(child.scale, 3, [1, 1, 1], properties))))
+          : null;
+        try {
+          const childNode = await loadParticleSystem(String(child.name), object, { maxcount: child.maxcount, type, local, index }, depth + 1);
+          if (type === 'eventspawn' || type === 'eventdeath') childNode.emits = false;
+          node.children.push(childNode);
+        } catch (error) { skip(`child particles ${child.name}`, error); }
+      }
+    }
+    return node;
+  }
+  async function loadParticles(object) {
+    const root = await loadParticleSystem(String(object.particle), object);
+    const layer = { kind: 'particles', id: object.id, object, root, failed: false };
+    // Wallpaper Engine starts a system `starttime` seconds in, so it opens already going.
+    const warm = Math.min(20, Math.max(0, ...collect(root).map(node => node.system.info.startTime)));
+    for (let t = 0; t < warm; t += 1 / 30) stepParticles(root, 1 / 30, null);
+    return layer;
+  }
+  const collect = node => [node, ...node.children.flatMap(collect)];
+  const countParticles = node => collect(node).reduce((sum, item) => sum + item.system.particles.length, 0);
+  // One step of a system and its children. Children that follow (eventfollow) start from a living
+  // particle of their parent; eventspawn and eventdeath ones burst where a particle is born or dies.
+  function stepParticles(node, dt, pointer) {
+    const { born, died } = node.system.update(dt, { pointer, spawnAt: node.spawnAt, emit: node.emits });
+    for (const child of node.children) {
+      if (child.type === 'eventfollow') {
+        child.spawnAt = () => {
+          const list = node.system.particles;
+          if (!list.length) return null;
+          const p = list[Math.floor(Math.random() * list.length)];
+          return [p.x, p.y, p.z];
+        };
+      } else if (child.type === 'eventspawn' || child.type === 'eventdeath') {
+        for (const p of child.type === 'eventspawn' ? born : died) child.system.burst([p.x, p.y, p.z]);
+      }
+      const childPointer = pointer && child.local ? transformPoint(invert(child.local), pointer) : pointer;
+      stepParticles(child, dt, childPointer);
+    }
+  }
+  function transformPoint(m, [x, y, z]) {
+    return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+  }
+  function drawParticleNode(node, matrix) {
+    for (const child of node.children) drawParticleNode(child, child.local ? multiply(matrix, child.local) : matrix);
+    const { data, count } = node.system.rows(node.rows);
+    node.rows = data;
+    renderer.drawParticles(node.texture, matrix, data, count, node.blending, node.overbright, node.ratio, node.format);
+  }
+  function drawParticleLayer(layer) {
+    const model = modelOf(layer.object, state.parallax);
+    // The pointer in the system's own units, for control points that follow it.
+    const pointer = transformPoint(invert(model), [state.pointer[0] * sceneWidth, (1 - state.pointer[1]) * sceneHeight, 0]);
+    stepParticles(layer.root, state.frameTime, pointer);
+    renderer.bindTarget(sceneTarget);
+    drawParticleNode(layer.root, multiply(ortho(0, sceneWidth, 0, sceneHeight), model));
   }
 
   // ---- Drawing ----
@@ -480,7 +674,9 @@ void main() {
     const [w, h] = layer.size;
     const targets = layerTargets(layer);
     const sceneProjection = ortho(0, sceneWidth, 0, sceneHeight);
-    const model = layer.fullscreen ? translation(sceneWidth / 2, sceneHeight / 2) : modelOf(object, state.parallax);
+    let model = layer.fullscreen ? translation(sceneWidth / 2, sceneHeight / 2) : modelOf(object, state.parallax);
+    // A text box whose middle is not at its origin (an anchor, or a box grown to fit its text).
+    if (layer.offset) model = multiply(model, translation(layer.offset[0], layer.offset[1]));
     const local = ortho(-w / 2, w / 2, -h / 2, h / 2);
     if (layer.needsFrame) {
       if (!frameCopy || frameCopy.width !== sceneTarget.width || frameCopy.height !== sceneTarget.height) {
@@ -596,7 +792,14 @@ void main() {
     let drawn = 0;
     for (const layer of layers) {
       if (layer.failed || !visible(layer.object.visible, properties)) continue;
-      try { drawLayer(layer); drawn++; } catch (error) {
+      try {
+        if (layer.kind === 'particles') drawParticleLayer(layer);
+        else {
+          if (layer.text?.source.tick(state.time)) paintText(layer);
+          drawLayer(layer);
+        }
+        drawn++;
+      } catch (error) {
         layer.failed = true;
         skip(`layer ${layer.object.name ?? layer.id}`, error);
       }
@@ -674,9 +877,15 @@ void main() {
         } catch (error) {
           skip(`layer ${object.name ?? object.id}`, error);
         }
-      } else if (object.particle) skip('particles');
-      else if (object.text) skip('text');
-      else if (object.model) skip('3D models');
+      } else if (object.particle) {
+        try { layers.push(await loadParticles(object)); } catch (error) { skip(`particles ${object.name ?? object.id}`, error); }
+      } else if (object.text != null && object.text !== '') {
+        try {
+          const layer = await loadText(object);
+          layers.push(layer);
+          layerById.set(layer.id, layer);
+        } catch (error) { skip(`text ${object.name ?? object.id}`, error); }
+      } else if (object.model) skip('3D models');
     }
     if (!layers.length) throw new Error(problems.size ? `nothing of the scene could be drawn (${[...problems].slice(0, 5).join('; ')})` : 'the scene has no pictures to draw');
     started = performance.now();

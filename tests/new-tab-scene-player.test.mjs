@@ -6,12 +6,12 @@ import { runInNewContext } from 'node:vm';
 const DIR = 'src-tauri/src/window/new_tab/system_wallpaper/scene_player/';
 
 function load() {
-  const context = { URL, TextDecoder, console };
+  const context = { URL, TextDecoder, console, setTimeout, clearTimeout, setInterval, clearInterval };
   context.globalThis = context;
-  for (const file of ['shaders.js', 'files.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
+  for (const file of ['shaders.js', 'files.js', 'particles.js', 'text.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
   return context.SparkScene;
 }
-const { shaders, player, readTexture, createFiles } = load();
+const { shaders, player, readTexture, createFiles, particles, text } = load();
 
 const VERTEX = `
 // [COMBO] {"material":"ui_spritesheet","combo":"SPRITESHEET","default":0}
@@ -183,5 +183,136 @@ test('the new tab passes the pointer to a scene and logs what the scene player c
   assert.match(source, /event\.source !== webFrame\.contentWindow/);
   assert.match(source, /showing its preview picture instead/);
   const html = readFileSync(DIR + 'index.html', 'utf8');
-  for (const file of ['files.js', 'shaders.js', 'render.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
+  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'text.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
+});
+
+const TORCH = {
+  maxcount: 50,
+  starttime: 1,
+  emitter: [{ name: 'sphererandom', distancemax: 0, distancemin: 0, rate: 10 }],
+  initializer: [
+    { name: 'lifetimerandom', min: 2, max: 3 },
+    { name: 'sizerandom', min: 250, max: 350 },
+    { name: 'colorrandom', min: '255 0 0', max: '255 255 0' },
+    { name: 'velocityrandom', min: '0 100 0', max: '0 100 0' },
+  ],
+  operator: [
+    { name: 'movement', gravity: '0 -50 0' },
+    { name: 'alphafade', fadeintime: 0.1, fadeouttime: 0.8 },
+    { name: 'sizechange', starttime: 0, endtime: 0.2, startvalue: 0, endvalue: 1 },
+    { name: 'mystery' },
+  ],
+  renderer: [{ name: 'spritetrail', length: 0.1, maxlength: 5 }],
+};
+
+test('reads a particle file with Wallpaper Engine defaults and the object overrides', () => {
+  const info = particles.parse(TORCH, particles.overrides({ instanceoverride: { rate: 2, count: 0.5, colorn: '1 0 0' } }, {}));
+  assert.equal(info.maxCount, 25);
+  assert.equal(info.emitters[0].rate, 20);
+  assert.deepEqual([...info.override.color], [1, 0, 0]);
+  assert.equal(info.renderer.trail, true);
+  assert.deepEqual([...info.unknown], ['particle operator mystery']);
+  // An emitter without a rate makes five a second; a burst-only one makes none after its burst.
+  const plain = particles.parse({ emitter: [{ name: 'boxrandom' }, { name: 'sphererandom', instantaneous: 7 }] });
+  assert.equal(plain.emitters[0].rate, 5);
+  assert.deepEqual([...plain.emitters[0].distanceMax], [128, 128, 0]);
+  assert.equal(plain.emitters[1].continuous, false);
+  assert.equal(plain.emitters[1].instantaneous, 7);
+});
+
+test('particles are born at the emitter rate, live their lifetime and never pass the maximum', () => {
+  const system = particles.create(TORCH, { seed: 7 });
+  let born = 0, died = 0;
+  for (let i = 0; i < 30; i++) { const step = system.update(1 / 30); born += step.born.length; died += step.died.length; }
+  // One second at 10 a second.
+  assert.ok(born >= 9 && born <= 10, `born ${born}`);
+  assert.equal(died, 0);
+  const young = system.particles[system.particles.length - 1];
+  assert.ok(young.size < young.baseSize, 'grows in its first fifth of life');
+  assert.ok(system.particles[0].y > 0, 'moves up with its speed');
+  for (let i = 0; i < 300; i++) system.update(1 / 30);
+  assert.ok(system.particles.length <= 50);
+  assert.ok(system.particles.every(p => p.age < p.life));
+  // The rows to draw: position, size, rotation, color, alpha, frame and trail per particle.
+  const { data, count } = system.rows();
+  assert.equal(count, system.particles.filter(p => p.alpha > 0.001 && p.size > 0).length);
+  assert.equal(data.length % particles.INSTANCE, 0);
+  assert.ok(Math.hypot(data[13], data[14]) > 0, 'a trail along its path');
+  // The same seed gives the same particles.
+  const again = particles.create(TORCH, { seed: 7 });
+  for (let i = 0; i < 30; i++) again.update(1 / 30);
+  const first = particles.create(TORCH, { seed: 7 });
+  for (let i = 0; i < 30; i++) first.update(1 / 30);
+  assert.equal(again.particles[0].x, first.particles[0].x);
+});
+
+test('fades, size changes and control points that follow the pointer', () => {
+  assert.equal(particles.ramp(0.1, 0, 0.2, 0, 1), 0.5);
+  assert.equal(particles.ramp(0.9, 0, 0.2, 0, 1), 1);
+  const attract = particles.create({
+    maxcount: 1,
+    emitter: [{ name: 'sphererandom', distancemax: 0, distancemin: 0, instantaneous: 1 }],
+    initializer: [{ name: 'lifetimerandom', min: 10, max: 10 }],
+    operator: [{ name: 'movement' }, { name: 'controlpointattract', controlpoint: 1, scale: 1000, threshold: 500 }],
+    controlpoint: [{ id: 0 }, { id: 1, flags: 1 }],
+  });
+  for (let i = 0; i < 10; i++) attract.update(1 / 30, { pointer: [100, 0, 0] });
+  assert.ok(attract.particles[0].x > 0, 'pulled towards the pointer');
+  // Children that burst where their parent's particles are born.
+  const child = particles.create({ maxcount: 10, emitter: [{ name: 'sphererandom', distancemax: 0, distancemin: 0, instantaneous: 2 }] });
+  assert.equal(child.burst([5, 6, 0]).length, 2);
+  assert.equal(child.particles[0].x, 5);
+});
+
+test('sprite sheets become texture rectangles for particles', () => {
+  const rects = particles.spriteRects({ frames: [[0, 0, 0, 0, 128, 0, 0, 128], [0, 0, 128, 0, 128, 0, 0, 128]] }, 256, 128);
+  assert.deepEqual(rects.map(rect => [...rect]), [[0, 0, 0.5, 1], [0.5, 0, 1, 1]]);
+  const system = particles.create({ maxcount: 5, animationmode: 'randomframe', emitter: [{ name: 'sphererandom', instantaneous: 5 }] }, { frames: rects, seed: 3 });
+  system.update(1 / 30);
+  assert.ok(system.particles.every(p => p.frame === 0 || p.frame === 1));
+});
+
+test('text: fonts, line breaks and the box anchor', () => {
+  assert.equal(text.fontFamily('systemfont_arial'), 'Arial');
+  assert.equal(text.fontFamily('systemfont_consolas'), 'Consolas');
+  assert.equal(text.fontFamily('fonts/Segment7.otf'), null);
+  const measure = value => value.length * 10;
+  assert.deepEqual([...text.wrap('one two three', measure, 75)], ['one two', 'three']);
+  assert.deepEqual([...text.wrap('a\nb\nc', measure, Infinity, 2, true)], ['a', 'b…']);
+  assert.deepEqual([...text.anchorOffset('topright', 100, 40)], [-50, -20]);
+  assert.deepEqual([...text.anchorOffset('none', 100, 40)], [0, 0]);
+});
+
+test('text scripts run with their own settings and the user ones, and a broken one keeps the text', () => {
+  const object = {
+    text: {
+      value: '12:34',
+      script: `'use strict';
+export var scriptProperties = createScriptProperties()
+  .addCheckbox({ name: 'use24hFormat', value: true })
+  .addText({ name: 'delimiter', value: ':' })
+  .finish();
+export function update(value) {
+  return (scriptProperties.use24hFormat ? '24' : '12') + scriptProperties.delimiter + engine.runtime;
+}`,
+      scriptproperties: { delimiter: '-', use24hFormat: { user: 'clock24', value: true } },
+    },
+  };
+  const state = { time: 3 };
+  const source = text.createSource(object, { userValue: player.userValue, properties: { clock24: { value: false } }, state });
+  assert.equal(source.value, '12:34');
+  assert.equal(source.scripted, true);
+  assert.equal(source.tick(1), true);
+  assert.equal(source.value, '12-3');
+  // Not again until a quarter second passed.
+  assert.equal(source.tick(1.1), false);
+  const errors = [];
+  const broken = text.createSource({ text: { value: 'kept', script: 'export function update() { throw new Error("no"); }' } }, { report: error => errors.push(error.message) });
+  assert.equal(broken.tick(1), false);
+  assert.equal(broken.value, 'kept');
+  assert.deepEqual(errors, ['no']);
+  const imports = [];
+  text.createSource({ text: { value: 'x', script: "import * as WEMath from 'WEMath';" } }, { report: error => imports.push(error.message) });
+  assert.match(imports[0], /imports modules/);
+  assert.equal(text.createSource({ text: 'plain' }).value, 'plain');
 });
