@@ -511,6 +511,25 @@ test('puppet bone physics: settings, springs, gravity and limits', () => {
   assert.ok(angle(lagging[1]) > 0 && angle(lagging[1]) < angle(free[1]), `${angle(lagging[1])} < ${angle(free[1])}`);
 });
 
+test('reflections: the plane a flat mesh lies in, and the mirror across it', () => {
+  const round = list => Array.from(list, value => Math.round(value * 1000) / 1000 + 0);
+  // The quad of the model file lies flat at z = 0, its corners turning towards +z.
+  const plane = models.planeOf(models.parse(modelFile('0023')).meshes[0]);
+  assert.deepEqual(round(plane.point), [0, 0, 0]);
+  assert.deepEqual(round(plane.normal).map(Math.abs), [0, 0, 1]);
+  // A floor at y = 2 (two triangles), and a bent one that is not flat.
+  const mesh = positions => ({ layout: [{ name: 'a_Position', size: 3, offset: 0 }], stride: 3, vertices: Float32Array.from(positions.flat()), indices: Uint16Array.from([0, 1, 2, 2, 1, 3]) });
+  const floor = models.planeOf(mesh([[0, 2, 0], [0, 2, 4], [4, 2, 0], [4, 2, 4]]));
+  assert.deepEqual(round(floor.point), [2, 2, 2]);
+  assert.deepEqual(round(floor.normal), [0, 1, 0]);
+  assert.equal(models.planeOf(mesh([[0, 2, 0], [0, 2, 4], [4, 2, 0], [4, 3, 4]])), null);
+  // The mirror takes a point above the floor to as far below it, and twice gives it back.
+  const flip = models.mirror(floor.point, floor.normal);
+  const apply = (m, [x, y, z]) => [0, 1, 2].map(r => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+  assert.deepEqual(round(apply(flip, [1, 5, 3])), [1, -1, 3]);
+  assert.deepEqual(round(models.multiply(flip, flip)), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+});
+
 test('vertex layouts: four texture coordinates are also read as two', () => {
   const plain = models.layoutOf(1 | 2 | 8);
   assert.equal(plain.stride, 8);

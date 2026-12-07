@@ -337,7 +337,10 @@ vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector
       const list = S.shaders.numbers(userValue(given ?? uniform.default, properties)) ?? S.shaders.numbers(uniform.default);
       if (list) values.push([program.uniforms[name], list]);
     }
-    return { program, slots: loaded, values, dynamic, blending: materialPass.blending ?? 'normal', shader: shaderName };
+    // Newer shaders turn their screen position the Direct3D way (v_ScreenPos.y = -v_ScreenPos.y); older
+    // ones (and the reflections they read) do not.
+    const screenTurned = /v_ScreenPos\.y\s*=\s*-\s*v_ScreenPos\.y/.test(vs);
+    return { program, slots: loaded, values, dynamic, blending: materialPass.blending ?? 'normal', shader: shaderName, screenTurned };
   }
   function compile(vs, fs, defines, name) {
     const errors = [];
@@ -834,8 +837,12 @@ void main() {
         const pass = material?.passes?.[0];
         if (!pass) throw new Error(`the material ${item.material} was not found`);
         const loaded = await loadPass(pass, null, '', { lit: true });
+        // A mesh that shows reflections is a mirror: the scene is seen across the plane it lies in.
+        const reflective = (loaded.slots ?? []).includes('_rt_Reflection');
+        const plane = reflective ? S.models.planeOf(item) : null;
+        if (reflective && !plane) skip(`reflections on ${item.material}, which is not flat (drawn without them)`);
         meshes.push({
-          pass: loaded,
+          pass: loaded, reflective, plane,
           gpu: renderer.mesh(item.vertices, item.layout, item.stride, item.indices),
           state: { depthtest: pass.depthtest ?? pass.depthtesting, depthwrite: pass.depthwrite ?? pass.depthwriting, cullmode: pass.cullmode },
         });
@@ -862,7 +869,9 @@ void main() {
     const projection = S.models.perspective(fov, sceneWidth / sceneHeight, distance / 100, distance + depth);
     return { eye, right: view.right, up: view.up, view: view.matrix, viewProjection: multiply(projection, view.matrix) };
   }
-  function drawModelLayer(layer) {
+  // Draws a model into the scene, or into `out`, the reflection: seen by the mirrored camera, without
+  // the mirrors themselves, and with its faces turned the other way when `mirrored`.
+  function drawModelLayer(layer, out = sceneTarget, mirrored = false) {
     const sceneCamera = state.camera;
     const camera = sceneCamera ?? flatCamera(Boolean(userValue(layer.object.perspective, properties)));
     const model = modelOf(layer.object, sceneCamera ? [0, 0] : state.parallax);
@@ -871,13 +880,67 @@ void main() {
     state.camera = camera;
     try {
       for (const item of layer.meshes) {
+        if (out !== sceneTarget && item.reflective) continue;
         const slots = item.pass.slots.map(slot => slotTexture(slot, layer, null, null));
-        runPass(item.pass, sceneTarget, slots, mvp, model, null, layer, () => renderer.drawMesh(item.pass.program, item.gpu, item.state));
+        const meshState = mirrored ? { ...item.state, mirrored: true } : item.state;
+        runPass(item.pass, out, slots, mvp, model, null, layer, () => renderer.drawMesh(item.pass.program, item.gpu, meshState));
       }
     } finally {
       state.camera = sceneCamera;
     }
   }
+  // ---- Reflections ----
+  // Wallpaper Engine's reflective materials read `_rt_Reflection` where they land on the screen: the
+  // scene as seen in the mirror. Its plane is the one the first visible mirror mesh lies in; each
+  // frame the models are drawn into it by the camera mirrored across that plane, and smaller copies
+  // are made so that rough surfaces read it blurred. Particles and pictures are not reflected.
+  let reflection = null;
+  function mirrorPlane() {
+    for (const layer of layers) {
+      if (layer.kind !== 'model' || layer.failed || !visible(layer.object.visible, properties)) continue;
+      const item = layer.meshes.find(mesh => mesh.plane);
+      if (!item) continue;
+      const model = modelOf(layer.object, [0, 0]);
+      const point = transformPoint(model, item.plane.point);
+      const back = invert(model);
+      // Directions across a surface turn with the inverse of its model, transposed.
+      const n = item.plane.normal;
+      const normal = [0, 1, 2].map(r => back[r * 4] * n[0] + back[r * 4 + 1] * n[1] + back[r * 4 + 2] * n[2]);
+      const length = Math.hypot(...normal) || 1;
+      return { point, normal: normal.map(value => value / length), turned: Boolean(item.pass.screenTurned) };
+    }
+    return null;
+  }
+  function drawReflection(clearColor) {
+    const camera = state.camera;
+    const plane = camera ? mirrorPlane() : null;
+    if (!plane) return;
+    if (reflection?.width !== sceneTarget.width || reflection?.height !== sceneTarget.height) {
+      renderer.release(reflection);
+      reflection = renderer.target(sceneTarget.width, sceneTarget.height, { depth: true, mipmaps: true });
+    }
+    renderer.clearTarget(reflection, [...clearColor, 1]);
+    const flip = S.models.mirror(plane.point, plane.normal);
+    const turn = direction => transformDirection(flip, direction);
+    // A mirror whose shader does not turn its screen position reads the reflection upside down, as
+    // Wallpaper Engine draws it for them: it is drawn so (which turns its faces back the other way).
+    const viewProjection = multiply(camera.viewProjection, flip);
+    if (!plane.turned) for (const k of [1, 5, 9, 13]) viewProjection[k] = -viewProjection[k];
+    state.camera = {
+      eye: transformPoint(flip, camera.eye), right: turn(camera.right), up: turn(camera.up),
+      view: camera.view && multiply(camera.view, flip), viewProjection,
+    };
+    try {
+      for (const layer of drawOrder()) {
+        if (layer.kind !== 'model' || layer.failed || !visible(layer.object.visible, properties)) continue;
+        drawModelLayer(layer, reflection, plane.turned);
+      }
+    } finally {
+      state.camera = camera;
+    }
+    renderer.mipmap(reflection);
+  }
+
   // The layers in the order they are drawn. Of models next to each other in the scene, the solid ones
   // come first, in the scene's order; then the see-through ones, from the farthest to the nearest, so
   // that what lies behind them is already there.
@@ -989,8 +1052,8 @@ void main() {
     if (slot === 'previous') return previous;
     if (slot.startsWith('_alias_')) return null;
     if (/^_rt_(FullFrameBuffer|MipMappedFrameBuffer)$/.test(slot)) return frameCopy;
-    // Mirror-like floors and water read the scene seen from below; they are drawn without it.
-    if (slot === '_rt_Reflection') { skip('reflections (drawn without them)'); return null; }
+    // Mirror-like floors and water read the scene seen across them (see drawReflection).
+    if (slot === '_rt_Reflection') return reflection;
     const other = /^_rt_imageLayerComposite_(\d+)_[ab]$/.exec(slot);
     if (other) return layerById.get(Number(other[1]))?.output ?? null;
     const item = named(layer, effect, slot);
@@ -1045,6 +1108,8 @@ void main() {
     set('g_Texture0Translation', [0, 0]);
     for (const size of [16, 32, 64]) for (const side of ['Left', 'Right']) set(`g_AudioSpectrum${size}${side}`, spectrum(state.bands, size));
     slots.forEach((item, i) => { if (item) set(`g_Texture${i}Resolution`, item.resolution ?? [item.width, item.height, item.width, item.height]); });
+    // How many smaller copies a target has (the reflection), for reads blurred by roughness.
+    slots.forEach((item, i) => { if (item?.levels) set(`g_Texture${i}MipMapInfo`, [item.levels]); });
     for (const [info, list] of pass.values) renderer.setUniform(info, list);
     for (const [info, owner, key] of pass.dynamic ?? []) {
       const list = S.shaders.numbers(userValue(owner[key], properties));
@@ -1185,6 +1250,12 @@ void main() {
     resize();
     updateCamera();
     const clearColor = vector(general.clearcolor, 3, [0, 0, 0], properties);
+    try { drawReflection(clearColor); } catch (error) {
+      for (const layer of layers) if (layer.kind === 'model') layer.meshes.forEach(item => { item.plane = null; });
+      renderer.release(reflection);
+      reflection = null;
+      skip('reflections (drawn without them)', error);
+    }
     renderer.clearTarget(sceneTarget, [...clearColor, 1]);
     let drawn = 0;
     for (const layer of drawOrder()) {

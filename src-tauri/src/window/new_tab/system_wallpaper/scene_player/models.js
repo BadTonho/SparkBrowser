@@ -189,6 +189,49 @@
     return animations;
   }
 
+  // ---- Mirrors ----
+  // The plane a flat mesh lies in (a floor, a water surface), as a point and the direction it faces,
+  // in the model's own space; null when the mesh is not flat.
+  function planeOf(mesh) {
+    const at = mesh.layout.find(part => part.name === 'a_Position')?.offset ?? 0;
+    const v = mesh.vertices, stride = mesh.stride;
+    const point = k => [v[k * stride + at], v[k * stride + at + 1], v[k * stride + at + 2]];
+    const normal = [0, 0, 0];
+    for (let t = 0; t + 2 < mesh.indices.length; t += 3) {
+      const [a, b, c] = [point(mesh.indices[t]), point(mesh.indices[t + 1]), point(mesh.indices[t + 2])];
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      normal[0] += u[1] * w[2] - u[2] * w[1];
+      normal[1] += u[2] * w[0] - u[0] * w[2];
+      normal[2] += u[0] * w[1] - u[1] * w[0];
+    }
+    const length = Math.hypot(...normal);
+    const count = v.length / stride;
+    if (!(length > 0) || !count) return null;
+    const n = normal.map(value => value / length);
+    const center = [0, 0, 0], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < count; k++) {
+      point(k).forEach((value, i) => { center[i] += value / count; low[i] = Math.min(low[i], value); high[i] = Math.max(high[i], value); });
+    }
+    // Flat: no vertex is farther from the plane than a hundredth of the mesh's size.
+    const size = Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
+    for (let k = 0; k < count; k++) {
+      const p = point(k);
+      if (Math.abs((p[0] - center[0]) * n[0] + (p[1] - center[1]) * n[1] + (p[2] - center[2]) * n[2]) > size / 100) return null;
+    }
+    return { point: center, normal: n };
+  }
+  // The matrix that mirrors space across the plane through `point` facing `normal` (unit length).
+  function mirror(point, normal) {
+    const [x, y, z] = normal;
+    const d = point[0] * x + point[1] * y + point[2] * z;
+    return [
+      1 - 2 * x * x, -2 * x * y, -2 * x * z, 0,
+      -2 * x * y, 1 - 2 * y * y, -2 * y * z, 0,
+      -2 * x * z, -2 * y * z, 1 - 2 * z * z, 0,
+      2 * d * x, 2 * d * y, 2 * d * z, 1,
+    ];
+  }
+
   // ---- Puppet poses ----
   const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   function multiply(a, b) {
@@ -371,5 +414,5 @@
     return keys[keys.length - 1];
   }
 
-  scene.models = { parse, layoutOf, lookAt, perspective, cameraAt, rig, pose, skin, compose, decompose, multiply };
+  scene.models = { parse, layoutOf, lookAt, perspective, cameraAt, rig, pose, skin, compose, decompose, multiply, planeOf, mirror };
 })();

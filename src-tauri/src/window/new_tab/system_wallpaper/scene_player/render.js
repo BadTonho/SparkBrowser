@@ -254,7 +254,8 @@ void main() {
     }
 
     // A render target: a texture to draw into, with a depth buffer when 3D models are drawn into it.
-    function target(width, height, { depth = false } = {}) {
+    // With `mipmaps`, smaller copies of it are made on demand (`mipmap`), for blurred reads.
+    function target(width, height, { depth = false, mipmaps = false } = {}) {
       width = Math.max(1, Math.min(maxSize, Math.round(width)));
       height = Math.max(1, Math.min(maxSize, Math.round(height)));
       const made = texture(width, height, null, 2);
@@ -269,7 +270,18 @@ void main() {
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthbuffer);
       }
       clear(made.width, made.height, [0, 0, 0, 0]);
-      return { ...made, framebuffer, depthbuffer };
+      const item = { ...made, framebuffer, depthbuffer };
+      if (mipmaps) {
+        item.levels = Math.floor(Math.log2(Math.max(made.width, made.height)));
+        mipmap(item);
+      }
+      return item;
+    }
+    // Makes the smaller copies of a target after drawing into it.
+    function mipmap(item) {
+      gl.bindTexture(gl.TEXTURE_2D, item.object);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
     function release(item) {
       if (!item) return;
@@ -444,7 +456,8 @@ void main() {
       return programInfo.attributes.get(name);
     }
     // Draws a mesh with a program whose uniforms and textures are already set. `state` holds
-    // Wallpaper Engine's depthtest, depthwrite and cullmode ("normal" hides back faces, "nocull").
+    // Wallpaper Engine's depthtest, depthwrite and cullmode ("normal" hides back faces, "nocull"), and
+    // `mirrored` for a mesh seen in a mirror, whose faces turn the other way.
     function drawMesh(programInfo, item, state = {}) {
       gl.bindVertexArray(meshVao);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indexBuffer);
@@ -463,7 +476,7 @@ void main() {
       if (on(state.depthtest)) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST);
       gl.depthMask(on(state.depthwrite));
       if (String(state.cullmode ?? 'normal').toLowerCase() === 'nocull') gl.disable(gl.CULL_FACE);
-      else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CW); }
+      else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(state.mirrored ? gl.CCW : gl.CW); }
       gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
@@ -535,7 +548,7 @@ void main() {
     }
 
     return {
-      gl, maxSize, program, setUniform, texture, update, target, release, bindTarget, clearTarget, copy,
+      gl, maxSize, program, setUniform, texture, update, target, mipmap, release, bindTarget, clearTarget, copy,
       blending, draw, bindTextures, drawComposite, drawParticles, mesh, updateMesh, drawMesh, bloom, present, blank,
       lost: () => gl.isContextLost(),
     };
