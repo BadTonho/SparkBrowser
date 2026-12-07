@@ -162,11 +162,13 @@ pub(super) fn project_fields(value: &Value) -> (Option<String>, String, Option<S
             .filter(|s| !s.is_empty())
             .map(String::from)
     };
-    (
-        text("title"),
-        text("type").unwrap_or_default().to_lowercase(),
-        text("preview"),
-    )
+    // Old scenes say no type; the JSON file they name is the scene.
+    let kind = match text("type") {
+        Some(kind) => kind.to_lowercase(),
+        None if super::scene::scene_file(value).is_some() => "scene".into(),
+        None => String::new(),
+    };
+    (text("title"), kind, text("preview"))
 }
 
 /// `name` inside `folder`, only when it exists and does not leave the folder.
@@ -245,6 +247,19 @@ pub(super) fn resolve(item: &Item, media: Option<&Path>) -> Option<Resolved> {
         if let Some(entry) = entry {
             return Some(shown(Kind::Web, entry, None));
         }
+    }
+    // A scene Spark's player can open: the page is the player, served from the scene's own address.
+    if item.kind == "scene" && super::scene::playable(&item.folder) {
+        return Some(Resolved {
+            preview: best_preview(item).or_else(|| item.preview.clone()),
+            ..shown(
+                Kind::Web,
+                item.folder
+                    .join(super::scene::PLAYER_DIR)
+                    .join("index.html"),
+                None,
+            )
+        });
     }
     let preview = best_preview(item)?;
     let kind = Kind::of(&preview).filter(|kind| *kind != Kind::Web)?;

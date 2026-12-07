@@ -9,8 +9,10 @@ mod engine;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod linux;
 pub(crate) mod protocol;
+mod scene;
 #[cfg(test)]
 mod tests;
+mod tex;
 #[cfg(windows)]
 mod windows;
 
@@ -401,6 +403,8 @@ pub(crate) fn list(app: &AppHandle) -> Value {
                 "title": item.title,
                 "kind": item.kind,
                 "supported": matches!(item.kind.as_str(), "video" | "scene" | "web"),
+                // Scenes Spark's scene player cannot open (no scene file to be found) show their preview.
+                "previewOnly": item.kind == "scene" && !scene::playable(&item.folder),
                 "preview": item.preview.as_deref().map(|path| service.address(path)),
             })
         })

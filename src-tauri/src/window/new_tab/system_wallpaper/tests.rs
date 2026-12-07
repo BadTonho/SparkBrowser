@@ -1,4 +1,4 @@
-use super::{engine, linux, protocol, valid_id, Kind, Note, Source};
+use super::{engine, linux, protocol, scene, tex, valid_id, Kind, Note, Source};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -326,4 +326,209 @@ fn web_wallpapers_more_videos_and_animated_scene_previews() {
         String::from_utf8(protocol::with_we_api(b"<p>hi</p>", &serde_json::json!({}))).unwrap();
     assert!(bare.starts_with("<script>") && bare.ends_with("<p>hi</p>"));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A Wallpaper Engine texture: one image with one mipmap of `width` x `height`.
+fn texture_file(
+    format: u32,
+    flags: u32,
+    size: (u32, u32),
+    image: (u32, u32),
+    container: &str,
+    lz4: Option<u32>,
+    data: &[u8],
+) -> Vec<u8> {
+    let mut out = Vec::new();
+    let number = |out: &mut Vec<u8>, value: u32| out.extend_from_slice(&value.to_le_bytes());
+    out.extend_from_slice(b"TEXV0005\0TEXI0001\0");
+    for value in [format, flags, size.0, size.1, image.0, image.1, 0] {
+        number(&mut out, value);
+    }
+    out.extend_from_slice(container.as_bytes());
+    out.push(0);
+    number(&mut out, 1);
+    if container == "TEXB0003" {
+        number(&mut out, u32::MAX);
+    }
+    number(&mut out, 1);
+    number(&mut out, size.0);
+    number(&mut out, size.1);
+    if container != "TEXB0001" {
+        number(&mut out, u32::from(lz4.is_some()));
+        number(&mut out, lz4.unwrap_or(data.len() as u32));
+    }
+    number(&mut out, data.len() as u32);
+    out.extend_from_slice(data);
+    out
+}
+
+#[test]
+fn decodes_wallpaper_engine_textures_to_rgba() {
+    let rgba: Vec<u8> = (0..16).collect();
+    let texture =
+        tex::decode(&texture_file(0, 2, (2, 2), (2, 1), "TEXB0003", None, &rgba)).unwrap();
+    assert_eq!((texture.width, texture.height), (2, 2));
+    assert_eq!(texture.meta["imageHeight"], 1);
+    assert_eq!(texture.meta["flags"], 2);
+    assert!(matches!(texture.body, tex::Body::Rgba(ref pixels) if *pixels == rgba));
+    // One channel (masks) and two channels (normal maps) become RGBA.
+    let r8 = tex::decode(&texture_file(
+        9,
+        0,
+        (2, 1),
+        (2, 1),
+        "TEXB0002",
+        None,
+        &[7, 9],
+    ))
+    .unwrap();
+    assert!(
+        matches!(r8.body, tex::Body::Rgba(ref pixels) if *pixels == [7, 0, 0, 255, 9, 0, 0, 255])
+    );
+    let rg = tex::decode(&texture_file(
+        8,
+        0,
+        (1, 1),
+        (1, 1),
+        "TEXB0001",
+        None,
+        &[3, 4],
+    ))
+    .unwrap();
+    assert!(matches!(rg.body, tex::Body::Rgba(ref pixels) if *pixels == [3, 4, 0, 255]));
+    // DXT1: one block, red and blue, every pixel the first color.
+    let block = [0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0];
+    let dxt = tex::decode(&texture_file(
+        7,
+        0,
+        (4, 4),
+        (4, 4),
+        "TEXB0002",
+        None,
+        &block,
+    ))
+    .unwrap();
+    let tex::Body::Rgba(pixels) = dxt.body else {
+        panic!("DXT1 should decode to pixels")
+    };
+    assert_eq!(pixels.len(), 64);
+    assert!(pixels.chunks(4).all(|pixel| pixel == [255, 0, 0, 255]));
+}
+
+#[test]
+fn decodes_lz4_textures_and_keeps_picture_files_whole() {
+    // "abcd", then 8 bytes copied from 4 back, then "x".
+    let block = [0x44, b'a', b'b', b'c', b'd', 4, 0, 0x10, b'x'];
+    assert_eq!(tex::lz4_block(&block, 13).unwrap(), b"abcdabcdabcdx");
+    assert!(tex::lz4_block(&[0x40, b'a'], 4).is_err());
+    let rgba = tex::decode(&texture_file(
+        0,
+        0,
+        (2, 1),
+        (2, 1),
+        "TEXB0003",
+        Some(8),
+        &[0x80, 1, 2, 3, 4, 5, 6, 7, 8],
+    ))
+    .unwrap();
+    assert!(
+        matches!(rgba.body, tex::Body::Rgba(ref pixels) if *pixels == [1, 2, 3, 4, 5, 6, 7, 8])
+    );
+    let png = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+    let file = tex::decode(&texture_file(0, 0, (4, 4), (3, 3), "TEXB0003", None, &png)).unwrap();
+    assert!(matches!(
+        file.body,
+        tex::Body::File {
+            mime: "image/png",
+            ..
+        }
+    ));
+    assert!(tex::decode(b"TEXV0005\0TEXI0001\0").is_err());
+    assert!(tex::decode(b"not a texture").is_err());
+}
+
+#[test]
+fn reads_the_index_of_a_scene_package() {
+    let mut bytes = Vec::new();
+    let text = |out: &mut Vec<u8>, value: &str| {
+        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(value.as_bytes());
+    };
+    text(&mut bytes, "PKGV0019");
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    for (name, offset, size) in [("scene.json", 0u32, 2u32), (r"materials\a.tex", 2, 3)] {
+        text(&mut bytes, name);
+        bytes.extend_from_slice(&offset.to_le_bytes());
+        bytes.extend_from_slice(&size.to_le_bytes());
+    }
+    let base = bytes.len() as u64;
+    bytes.extend_from_slice(b"{}abc");
+    let len = bytes.len() as u64;
+    let (found, entries) = scene::parse_index(&mut std::io::Cursor::new(&bytes), len).unwrap();
+    assert_eq!(found, base);
+    assert_eq!(entries["scene.json"], (0, 2));
+    assert_eq!(entries["materials/a.tex"], (2, 3));
+    // A file past the end, or something that is not a package, is refused.
+    assert!(scene::parse_index(&mut std::io::Cursor::new(&bytes), len - 1).is_err());
+    assert!(scene::parse_index(&mut std::io::Cursor::new(b"\x04\0\0\0ABCD"), 8).is_err());
+}
+
+#[test]
+fn knows_scenes_including_old_ones_without_a_type() {
+    assert_eq!(
+        scene::scene_file(&json!({"type": "Scene", "file": "scene.json"})).as_deref(),
+        Some("scene.json")
+    );
+    assert_eq!(
+        scene::scene_file(&json!({"file": "gifscene.json"})).as_deref(),
+        Some("gifscene.json")
+    );
+    assert_eq!(scene::scene_file(&json!({"file": "index.html"})), None);
+    assert_eq!(
+        scene::scene_file(&json!({"type": "video", "file": "a.json"})),
+        None
+    );
+    assert_eq!(scene::scene_file(&json!({"type": "scene"})), None);
+}
+
+#[test]
+fn serves_the_scene_player_and_the_scene_files() {
+    let dir = std::env::temp_dir().join(format!("spark-wallpaper-scene-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("materials")).unwrap();
+    std::fs::write(
+        dir.join("project.json"),
+        r#"{"type":"scene","file":"scene.json"}"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("scene.json"), "{}").unwrap();
+    std::fs::write(
+        dir.join("materials/a.tex"),
+        texture_file(0, 0, (1, 1), (1, 1), "TEXB0003", None, &[1, 2, 3, 4]),
+    )
+    .unwrap();
+    assert!(scene::is_scene(&dir) && scene::playable(&dir));
+    let player = protocol::serve_scene(&dir, &[scene::PLAYER_DIR, "index.html"]);
+    assert_eq!(player.status(), 200);
+    assert!(String::from_utf8_lossy(player.body()).contains("player.js"));
+    assert_eq!(
+        protocol::serve_scene(&dir, &[scene::PLAYER_DIR, "other.js"]).status(),
+        404
+    );
+    let json = protocol::serve_scene(&dir, &["scene.json"]);
+    assert_eq!(json.body(), b"{}");
+    // A texture: its head's length, the head, then the pixels.
+    let texture = protocol::serve_scene(&dir, &["materials", "a.tex"]);
+    let body = texture.body();
+    let head = u32::from_le_bytes(body[..4].try_into().unwrap()) as usize;
+    let info: serde_json::Value = serde_json::from_slice(&body[4..4 + head]).unwrap();
+    assert_eq!(info["mime"], "rgba");
+    assert_eq!(&body[4 + head..], [1, 2, 3, 4]);
+    assert_eq!(protocol::serve_scene(&dir, &["missing.json"]).status(), 404);
+    assert_eq!(protocol::serve_scene(&dir, &[]).status(), 404);
+    assert_eq!(
+        protocol::serve_scene(&dir, &["..", "project.json"]).status(),
+        404
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene</title>
+<style>
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#000; }
+  canvas, img { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  img { object-fit:cover; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<img id="fallback" alt="" hidden>
+<script src="files.js"></script>
+<script src="shaders.js"></script>
+<script src="render.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

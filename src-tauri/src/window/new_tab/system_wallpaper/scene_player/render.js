@@ -1,0 +1,296 @@
+// Spark's Wallpaper Engine scene player: the WebGL 2 side (programs, textures, render targets, drawing).
+//
+// Everything is drawn the way Direct3D sees it: in every texture and render target the first row is
+// the top of the picture (the translated vertex shaders turn their output upside down for this), and
+// only the last step, drawing the scene on the canvas, turns it back.
+(() => {
+  const scene = (globalThis.SparkScene ??= {});
+
+  // Draws a texture where a matrix puts it, with a color and opacity: the last step of every layer.
+  const COMPOSITE_VS = `#version 300 es
+in vec3 a_Position;
+in vec2 a_TexCoord;
+uniform mat4 u_Matrix;
+out vec2 v_TexCoord;
+void main() {
+  gl_Position = u_Matrix * vec4(a_Position, 1.0);
+  gl_Position.y = -gl_Position.y;
+  v_TexCoord = a_TexCoord;
+}`;
+  const COMPOSITE_FS = `#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+uniform sampler2D u_Texture;
+uniform vec4 u_Color;
+uniform float u_Brightness;
+out vec4 color;
+void main() {
+  color = texture(u_Texture, v_TexCoord);
+  color.rgb *= u_Color.rgb * u_Brightness;
+  color.a *= u_Color.a;
+}`;
+  // The scene on the canvas: the right part of it (covering the window) and the right way up.
+  const SCREEN_VS = `#version 300 es
+in vec2 a_Position;
+uniform vec4 u_Crop;
+out vec2 v_TexCoord;
+void main() {
+  gl_Position = vec4(a_Position, 0.0, 1.0);
+  vec2 t = vec2(a_Position.x, -a_Position.y) * 0.5 + 0.5;
+  v_TexCoord = u_Crop.xy + t * u_Crop.zw;
+}`;
+  const SCREEN_FS = `#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+uniform sampler2D u_Texture;
+out vec4 color;
+void main() { color = vec4(texture(u_Texture, v_TexCoord).rgb, 1.0); }`;
+
+  function createRenderer(canvas) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('this computer cannot use WebGL 2');
+    const maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192);
+    const quad = gl.createBuffer();
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+
+    function shader(type, source) {
+      const object = gl.createShader(type);
+      gl.shaderSource(object, source);
+      gl.compileShader(object);
+      if (!gl.getShaderParameter(object, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(object) || 'unknown error';
+        gl.deleteShader(object);
+        throw new Error(log.trim().slice(0, 600));
+      }
+      return object;
+    }
+
+    // A linked program with what it reads: its uniforms (name -> { location, type, size }) and attributes.
+    function program(vertex, fragment) {
+      const vs = shader(gl.VERTEX_SHADER, vertex);
+      let fs;
+      try { fs = shader(gl.FRAGMENT_SHADER, fragment); } catch (error) { gl.deleteShader(vs); throw error; }
+      const object = gl.createProgram();
+      gl.attachShader(object, vs);
+      gl.attachShader(object, fs);
+      gl.linkProgram(object);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(object, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(object) || 'unknown error';
+        gl.deleteProgram(object);
+        throw new Error(log.trim().slice(0, 600));
+      }
+      const uniforms = {};
+      const count = gl.getProgramParameter(object, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < count; i++) {
+        const info = gl.getActiveUniform(object, i);
+        const name = info.name.replace(/\[0\]$/, '');
+        uniforms[name] = { location: gl.getUniformLocation(object, info.name), type: info.type, size: info.size };
+      }
+      return {
+        object,
+        uniforms,
+        position: gl.getAttribLocation(object, 'a_Position'),
+        texCoord: gl.getAttribLocation(object, 'a_TexCoord'),
+      };
+    }
+
+    const SAMPLERS = new Set([gl.SAMPLER_2D, gl.INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_2D]);
+    // Sets a uniform from a list of numbers, whatever its type; shorter lists are padded with zeros.
+    function setUniform(info, values) {
+      const { location, type, size } = info;
+      const need = { [gl.FLOAT]: 1, [gl.FLOAT_VEC2]: 2, [gl.FLOAT_VEC3]: 3, [gl.FLOAT_VEC4]: 4, [gl.INT]: 1, [gl.BOOL]: 1,
+        [gl.INT_VEC2]: 2, [gl.INT_VEC3]: 3, [gl.INT_VEC4]: 4, [gl.FLOAT_MAT3]: 9, [gl.FLOAT_MAT4]: 16, [gl.FLOAT_MAT2]: 4 }[type];
+      if (!need || SAMPLERS.has(type)) return;
+      const data = new Float32Array(need * size);
+      for (let i = 0; i < data.length && i < values.length; i++) data[i] = Number(values[i]) || 0;
+      switch (type) {
+        case gl.FLOAT: gl.uniform1fv(location, data); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(location, data); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(location, data); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(location, data); break;
+        case gl.FLOAT_MAT2: gl.uniformMatrix2fv(location, false, data); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(location, false, data); break;
+        case gl.FLOAT_MAT4: gl.uniformMatrix4fv(location, false, data); break;
+        case gl.INT: case gl.BOOL: gl.uniform1iv(location, Int32Array.from(data, Math.round)); break;
+        case gl.INT_VEC2: gl.uniform2iv(location, Int32Array.from(data, Math.round)); break;
+        case gl.INT_VEC3: gl.uniform3iv(location, Int32Array.from(data, Math.round)); break;
+        case gl.INT_VEC4: gl.uniform4iv(location, Int32Array.from(data, Math.round)); break;
+      }
+    }
+
+    // flags (Wallpaper Engine): 1 = no smoothing, 2 = clamp at the edges (otherwise the picture repeats).
+    function textureParameters(flags, mipmaps) {
+      const nearest = flags & 1;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, nearest ? gl.NEAREST : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, nearest ? gl.NEAREST : mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      const wrap = flags & 2 ? gl.CLAMP_TO_EDGE : gl.REPEAT;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    }
+
+    // A texture of `width` x `height` holding `source` (RGBA bytes, a picture or a video frame) at its top left.
+    function texture(width, height, source, flags = 0, mipmapsWanted = true) {
+      const object = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, object);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (source instanceof Uint8Array) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        if (source) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      }
+      const mipmaps = mipmapsWanted && Boolean(source) && !(flags & 1);
+      if (mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
+      textureParameters(flags, mipmaps);
+      return { object, width, height, flags, mipmaps };
+    }
+    function update(target, source) {
+      gl.bindTexture(gl.TEXTURE_2D, target.object);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      if (target.mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
+    // A render target: a texture to draw into.
+    function target(width, height) {
+      width = Math.max(1, Math.min(maxSize, Math.round(width)));
+      height = Math.max(1, Math.min(maxSize, Math.round(height)));
+      const made = texture(width, height, null, 2);
+      const framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made.object, 0);
+      clear(made.width, made.height, [0, 0, 0, 0]);
+      return { ...made, framebuffer };
+    }
+    function release(item) {
+      if (!item) return;
+      if (item.framebuffer) gl.deleteFramebuffer(item.framebuffer);
+      if (item.object) gl.deleteTexture(item.object);
+    }
+    function bindTarget(item) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, item?.framebuffer ?? null);
+      gl.viewport(0, 0, item ? item.width : canvas.width, item ? item.height : canvas.height);
+    }
+    function clear(width, height, rgba) {
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(rgba[0], rgba[1], rgba[2], rgba[3]);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    function clearTarget(item, rgba) {
+      bindTarget(item);
+      clear(item.width, item.height, rgba);
+    }
+    // Copies a whole target into another of any size.
+    function copy(from, to) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.framebuffer);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.framebuffer);
+      gl.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    }
+
+    // Wallpaper Engine's blending names: normal (none), translucent, additive.
+    function blending(mode) {
+      switch (String(mode || 'normal').toLowerCase()) {
+        case 'translucent':
+          gl.enable(gl.BLEND);
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          break;
+        case 'additive':
+          gl.enable(gl.BLEND);
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE);
+          break;
+        case 'normal-over':
+          gl.enable(gl.BLEND);
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          break;
+        default:
+          gl.disable(gl.BLEND);
+      }
+    }
+
+    // Draws a quad: four corners (x, y) with their texture coordinates (u, v), in strip order.
+    function draw(programInfo, corners) {
+      const data = new Float32Array(corners.length * 5);
+      corners.forEach(([x, y, u, v], i) => data.set([x, y, 0, u, v], i * 5));
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+      for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+      if (programInfo.position >= 0) {
+        gl.enableVertexAttribArray(programInfo.position);
+        gl.vertexAttribPointer(programInfo.position, 3, gl.FLOAT, false, 20, 0);
+      }
+      if (programInfo.texCoord >= 0) {
+        gl.enableVertexAttribArray(programInfo.texCoord);
+        gl.vertexAttribPointer(programInfo.texCoord, 2, gl.FLOAT, false, 20, 12);
+      }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, corners.length);
+    }
+
+    // Binds textures to their units: `list[i]` goes to g_Texture{i}.
+    function bindTextures(programInfo, list) {
+      list.forEach((item, unit) => {
+        const info = programInfo.uniforms[`g_Texture${unit}`];
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, item?.object ?? blank.object);
+        if (info) gl.uniform1i(info.location, unit);
+      });
+      for (const [name, info] of Object.entries(programInfo.uniforms)) {
+        const unit = /^g_Texture(\d+)$/.exec(name)?.[1];
+        if (unit != null && Number(unit) >= list.length && SAMPLERS.has(info.type)) {
+          gl.activeTexture(gl.TEXTURE0 + Number(unit));
+          gl.bindTexture(gl.TEXTURE_2D, blank.object);
+          gl.uniform1i(info.location, Number(unit));
+        }
+      }
+    }
+
+    const blank = texture(1, 1, new Uint8Array([0, 0, 0, 0]), 2);
+    const composite = program(COMPOSITE_VS, COMPOSITE_FS);
+    const screen = program(SCREEN_VS, SCREEN_FS);
+
+    // Draws a texture with a matrix (a_Position in the matrix's space), a color and a blending.
+    function drawComposite(item, matrix, corners, color, brightness, mode) {
+      gl.useProgram(composite.object);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, item.object);
+      gl.uniform1i(composite.uniforms.u_Texture.location, 0);
+      gl.uniformMatrix4fv(composite.uniforms.u_Matrix.location, false, matrix);
+      gl.uniform4fv(composite.uniforms.u_Color.location, color);
+      gl.uniform1f(composite.uniforms.u_Brightness.location, brightness);
+      blending(mode);
+      draw(composite, corners);
+    }
+
+    // The scene target on the canvas, cropped to cover it.
+    function present(item) {
+      const width = canvas.width, height = canvas.height;
+      bindTarget(null);
+      gl.disable(gl.BLEND);
+      const sceneRatio = item.width / item.height, screenRatio = width / height;
+      let crop = [0, 0, 1, 1];
+      if (screenRatio > sceneRatio) { const h = sceneRatio / screenRatio; crop = [0, (1 - h) / 2, 1, h]; }
+      else if (screenRatio < sceneRatio) { const w = screenRatio / sceneRatio; crop = [(1 - w) / 2, 0, w, 1]; }
+      gl.useProgram(screen.object);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, item.object);
+      gl.uniform1i(screen.uniforms.u_Texture.location, 0);
+      gl.uniform4fv(screen.uniforms.u_Crop.location, crop);
+      draw(screen, [[-1, -1, 0, 0], [1, -1, 0, 0], [-1, 1, 0, 0], [1, 1, 0, 0]]);
+    }
+
+    return {
+      gl, maxSize, program, setUniform, texture, update, target, release, bindTarget, clearTarget, copy,
+      blending, draw, bindTextures, drawComposite, present, blank,
+      lost: () => gl.isContextLost(),
+    };
+  }
+
+  scene.createRenderer = createRenderer;
+})();

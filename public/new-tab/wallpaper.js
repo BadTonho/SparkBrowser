@@ -368,6 +368,28 @@
     if (webFrame && Array.isArray(bands) && bands.length === 32) postToWeb({ type: 'spark-we-audio', bands: event.detail.status === 'ready' ? bands : Array(32).fill(0) });
   });
   window.addEventListener('spark-performance-mode', () => postToWeb({ type: 'spark-we-paused', paused: Boolean(window.__sparkPerformanceMode?.()) }));
+  // A Wallpaper Engine scene (Spark's scene player) follows the pointer for its parallax and effects;
+  // the pointer itself stays on the page. Once a frame is enough.
+  const isScene = () => /\/__spark_scene\//.test(webFrame?.getAttribute('src') ?? '');
+  let pointerFrame = 0, pointerAt = null;
+  window.addEventListener('pointermove', event => {
+    if (!isScene()) return;
+    pointerAt = { x: event.clientX / Math.max(1, window.innerWidth), y: event.clientY / Math.max(1, window.innerHeight) };
+    if (pointerFrame) return;
+    pointerFrame = requestAnimationFrame(() => {
+      pointerFrame = 0;
+      if (pointerAt) postToWeb({ type: 'spark-we-pointer', ...pointerAt });
+    });
+  }, { passive: true });
+  // The scene player says what it could not draw: the scene shows its preview picture instead, or
+  // plays without some of its parts (particles, text...). Both go to the error log.
+  window.addEventListener('message', event => {
+    const data = event.data;
+    if (!webFrame || event.source !== webFrame.contentWindow || data?.type !== 'spark-scene') return;
+    const problems = Array.isArray(data.problems) ? data.problems.map(String).slice(0, 20).join('; ') : '';
+    if (data.status === 'fallback') logFailure('Wallpaper Engine scene: showing its preview picture instead', `${String(data.reason ?? 'unknown reason')}${problems ? ` (${problems})` : ''}`);
+    else if (data.status === 'partial') logFailure('Wallpaper Engine scene: some of its parts are not drawn', problems || 'unknown parts');
+  });
 
   function stopVideoElement(node) {
     if (!node) return;

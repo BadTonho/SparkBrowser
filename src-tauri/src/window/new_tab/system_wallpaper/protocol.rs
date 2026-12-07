@@ -92,6 +92,11 @@ fn serve<R: Runtime>(
     else {
         return status(StatusCode::NOT_FOUND);
     };
+    // A scene: the table holds its folder; the rest of the address names the player's files or the
+    // scene's (loose, in its package or in Wallpaper Engine's assets).
+    if !rest.is_empty() && entry.is_dir() && super::scene::is_scene(&entry) {
+        return serve_scene(&entry, &rest);
+    }
     // A web wallpaper: the table holds its folder, and the rest of the address names a file in it.
     if !rest.is_empty() {
         let Some(file) = in_folder(&entry, &rest) else {
@@ -136,6 +141,82 @@ fn read(path: &Path, range: Option<&str>) -> Result<Response<Vec<u8>>, String> {
         .header(header::CACHE_CONTROL, "private, max-age=3600")
         .header("X-Content-Type-Options", "nosniff");
     read_with(path, builder, kind == Kind::Image, range)
+}
+
+/// A file for the scene player. Textures (`.tex`) go as `application/x-spark-texture`: a 4-byte
+/// little-endian length, that many bytes of JSON (`meta`, `width`, `height`, `mime`), then either the
+/// RGBA pixels or the picture or video file the texture carries.
+pub(super) fn serve_scene(folder: &Path, rest: &[&str]) -> Response<Vec<u8>> {
+    let builder = || {
+        Response::builder()
+            .header(header::CACHE_CONTROL, "no-cache")
+            .header("X-Content-Type-Options", "nosniff")
+    };
+    if rest.is_empty() {
+        return status(StatusCode::NOT_FOUND);
+    }
+    if rest[0] == super::scene::PLAYER_DIR {
+        let file = (rest.len() == 2)
+            .then(|| super::scene::player_file(rest[1]))
+            .flatten();
+        let Some((mime, text)) = file else {
+            return status(StatusCode::NOT_FOUND);
+        };
+        return builder()
+            .header(header::CONTENT_TYPE, mime)
+            .body(text.as_bytes().to_vec())
+            .unwrap_or_else(|_| status(StatusCode::INTERNAL_SERVER_ERROR));
+    }
+    let name = rest.join("/");
+    let failed = |what: &str, error: &str| {
+        crate::error_log::report(
+            crate::error_log::Level::Warning,
+            "wallpaper",
+            what,
+            &format!("{} / {name}: {error}", folder.display()),
+        );
+        status(StatusCode::NOT_FOUND)
+    };
+    let bytes = match super::scene::read(folder, rest) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return status(StatusCode::NOT_FOUND),
+        Err(error) => return failed("Wallpaper Engine scene: a file could not be read", &error),
+    };
+    let last = rest.last().copied().unwrap_or_default();
+    if !last.to_lowercase().ends_with(".tex") {
+        return builder()
+            .header(header::CONTENT_TYPE, web_mime(Path::new(last)).0)
+            .body(bytes)
+            .unwrap_or_else(|_| status(StatusCode::INTERNAL_SERVER_ERROR));
+    }
+    let texture = match super::tex::decode(&bytes) {
+        Ok(texture) => texture,
+        Err(error) => {
+            return failed(
+                "Wallpaper Engine scene: a texture could not be decoded",
+                &error,
+            )
+        }
+    };
+    let (mime, payload) = match texture.body {
+        super::tex::Body::Rgba(pixels) => ("rgba", pixels),
+        super::tex::Body::File { mime, bytes } => (mime, bytes),
+    };
+    let head = serde_json::json!({
+        "meta": texture.meta,
+        "width": texture.width,
+        "height": texture.height,
+        "mime": mime,
+    })
+    .to_string();
+    let mut body = Vec::with_capacity(4 + head.len() + payload.len());
+    body.extend_from_slice(&(head.len() as u32).to_le_bytes());
+    body.extend_from_slice(head.as_bytes());
+    body.extend_from_slice(&payload);
+    builder()
+        .header(header::CONTENT_TYPE, "application/x-spark-texture")
+        .body(body)
+        .unwrap_or_else(|_| status(StatusCode::INTERNAL_SERVER_ERROR))
 }
 
 /// Pages larger than this are not web wallpaper pages.
@@ -280,6 +361,11 @@ pub(super) fn encode_segment(part: &str) -> String {
         }
     }
     out
+}
+
+/// A segment of an address back to its text.
+pub(super) fn decode(part: &str) -> Option<String> {
+    decode_segment(part)
 }
 
 fn decode_segment(part: &str) -> Option<String> {

@@ -1,0 +1,686 @@
+// Spark's Wallpaper Engine scene player: loads a scene and draws it, frame after frame.
+//
+// This first version draws the scene's pictures (layers) with their position, size, rotation,
+// opacity, color, sprite animation and mouse parallax, and runs their effects with Wallpaper Engine's
+// own shaders. Particles, text, 3D models and puppet animations are not drawn yet: the scene plays
+// without them and says so to the page. When the scene cannot be drawn at all, its preview picture
+// shows instead. The page (Spark's new tab) is told either way, so the failure reaches the error log.
+(() => {
+  const S = (globalThis.SparkScene ??= {});
+  const FRAME_MS = 1000 / 30;
+  const MAX_LAYER = 4096;
+  // A quad over a whole render target, top row first: x, y, u, v.
+  const FULL = [[-1, -1, 0, 1], [1, -1, 1, 1], [-1, 1, 0, 0], [1, 1, 1, 0]];
+
+  // ---- Matrices (4x4, column-major, as WebGL takes them) ----
+  const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  function multiply(a, b) {
+    const out = new Array(16).fill(0);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += a[k * 4 + r] * b[c * 4 + k];
+      out[c * 4 + r] = sum;
+    }
+    return out;
+  }
+  const ortho = (l, r, b, t) => [2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -1, 0, -(r + l) / (r - l), -(t + b) / (t - b), 0, 1];
+  const translation = (x, y, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+  const scaling = (x, y, z = 1) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+  function rotation([x, y, z]) {
+    const rx = [1, 0, 0, 0, 0, Math.cos(x), Math.sin(x), 0, 0, -Math.sin(x), Math.cos(x), 0, 0, 0, 0, 1];
+    const ry = [Math.cos(y), 0, -Math.sin(y), 0, 0, 1, 0, 0, Math.sin(y), 0, Math.cos(y), 0, 0, 0, 0, 1];
+    const rz = [Math.cos(z), Math.sin(z), 0, 0, -Math.sin(z), Math.cos(z), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    return multiply(rz, multiply(ry, rx));
+  }
+  function invert(m) {
+    const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+    const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10;
+    const b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+    const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30;
+    const b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det) return identity();
+    const d = 1 / det;
+    return [
+      (a11 * b11 - a12 * b10 + a13 * b09) * d, (a02 * b10 - a01 * b11 - a03 * b09) * d, (a31 * b05 - a32 * b04 + a33 * b03) * d, (a22 * b04 - a21 * b05 - a23 * b03) * d,
+      (a12 * b08 - a10 * b11 - a13 * b07) * d, (a00 * b11 - a02 * b08 + a03 * b07) * d, (a32 * b02 - a30 * b05 - a33 * b01) * d, (a20 * b05 - a22 * b02 + a23 * b01) * d,
+      (a10 * b10 - a11 * b08 + a13 * b06) * d, (a01 * b08 - a00 * b10 - a03 * b06) * d, (a30 * b04 - a31 * b02 + a33 * b00) * d, (a21 * b02 - a20 * b04 - a23 * b00) * d,
+      (a11 * b07 - a10 * b09 - a12 * b06) * d, (a00 * b09 - a01 * b07 + a02 * b06) * d, (a31 * b01 - a30 * b03 - a32 * b00) * d, (a20 * b03 - a21 * b01 + a22 * b00) * d,
+    ];
+  }
+
+  // ---- Scene values ----
+  // A value that may be tied to a user setting: `{ "user": "name", "value": ... }`. The project's
+  // setting wins when it has one; `{ "user": { "name": ..., "condition": ... } }` compares with it.
+  function userValue(value, properties = {}) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    if (!('value' in value) && !('user' in value)) return value;
+    const user = value.user;
+    const name = typeof user === 'string' ? user : user?.name;
+    const setting = name != null ? properties?.[name]?.value : undefined;
+    if (setting === undefined) return value.value;
+    if (user && typeof user === 'object' && 'condition' in user) return String(setting) === String(user.condition);
+    return setting;
+  }
+  function vector(value, size, fallback, properties) {
+    const list = S.shaders.numbers(userValue(value, properties)) ?? [];
+    return Array.from({ length: size }, (_, i) => (Number.isFinite(list[i]) ? list[i] : fallback[i]));
+  }
+  function scalar(value, fallback, properties) {
+    const resolved = userValue(value, properties);
+    if (typeof resolved === 'boolean') return resolved ? 1 : 0;
+    const list = S.shaders.numbers(resolved);
+    return list?.length ? list[0] : fallback;
+  }
+  const visible = (value, properties) => {
+    const resolved = userValue(value ?? true, properties);
+    return !(resolved === false || resolved === 0 || resolved === 'false');
+  };
+
+  // The sprite frame shown at `time` seconds: where it lies in the sheet, as the base shaders read it
+  // (g_Texture0Rotation, g_Texture0Translation). Frames hold [image, seconds, x, y, w1, w2, h2, h1], in pixels of
+  // the whole sheet (the `sheet` size is one frame's) or already as fractions of it.
+  function spriteFrame(sprite, width, height, time) {
+    const frames = sprite?.frames ?? [];
+    if (!frames.length) return null;
+    const total = frames.reduce((sum, frame) => sum + Math.max(0, Number(frame[1]) || 0), 0);
+    let at = total > 0 ? time % total : 0, frame = frames[0];
+    for (const item of frames) {
+      const length = Math.max(0, Number(item[1]) || 0);
+      if (at < length) { frame = item; break; }
+      at -= length;
+    }
+    const [, , x, y, w1, w2, h2, h1] = frame.map(Number);
+    const normalized = [x, y, w1, w2, h2, h1].every(value => Math.abs(value) <= 1.0001);
+    const [sw, sh] = normalized ? [1, 1] : [width, height];
+    return { rotation: [w1 / sw, w2 / sh, h2 / sw, h1 / sh], translation: [x / sw, y / sh] };
+  }
+
+  // Sound levels as Wallpaper Engine's shaders read them: 16, 32 or 64 bands a side, from Spark's 32.
+  function spectrum(bands, size) {
+    const list = Array.from({ length: 32 }, (_, i) => Math.min(1, Math.max(0, Number(bands?.[i]) || 0)));
+    if (size === 32) return list;
+    if (size === 64) return list.flatMap(value => [value, value]);
+    return Array.from({ length: 16 }, (_, i) => (list[i * 2] + list[i * 2 + 1]) / 2);
+  }
+
+  // How the pointer (0..1 across the window) falls on the scene when the scene covers the window.
+  function coverCrop(sceneWidth, sceneHeight, width, height) {
+    const sceneRatio = sceneWidth / sceneHeight, screenRatio = width / height;
+    if (screenRatio > sceneRatio) { const h = sceneRatio / screenRatio; return [0, (1 - h) / 2, 1, h]; }
+    if (screenRatio < sceneRatio) { const w = screenRatio / sceneRatio; return [(1 - w) / 2, 0, w, 1]; }
+    return [0, 0, 1, 1];
+  }
+
+  S.player = { multiply, ortho, invert, rotation, userValue, vector, scalar, visible, spriteFrame, spectrum, coverCrop };
+
+  if (typeof document === 'undefined' || !document.getElementById('scene')) return;
+
+  // ---- The player ----
+  const root = new URL('../', location.href);
+  const files = S.createFiles(root);
+  const canvas = document.getElementById('scene');
+  const problems = new Set();
+  let project = null;
+  let failed = false;
+  let shown = false;
+
+  const tell = message => {
+    try { window.parent.postMessage({ type: 'spark-scene', ...message }, '*'); } catch (error) { console.error(error); }
+  };
+  let partialTimer = 0;
+  // Something of the scene is not drawn: the page hears it once things settle.
+  function skip(what, error) {
+    const text = error ? `${what}: ${error.message ?? error}` : what;
+    if (problems.has(text)) return;
+    problems.add(text);
+    if (error) console.warn(`Spark scene player: ${text}`);
+    clearTimeout(partialTimer);
+    partialTimer = setTimeout(() => tell({ status: 'partial', problems: [...problems].slice(0, 20) }), 1500);
+  }
+  // The scene cannot be drawn: its preview shows instead.
+  function fallBack(reason) {
+    if (failed) return;
+    failed = true;
+    console.warn(`Spark scene player: showing the preview: ${reason?.message ?? reason}`);
+    stop();
+    canvas.hidden = true;
+    const image = document.getElementById('fallback');
+    if (project?.preview && image) {
+      image.src = files.url(project.preview);
+      image.hidden = false;
+    }
+    tell({ status: 'fallback', reason: String(reason?.message ?? reason).slice(0, 500), problems: [...problems].slice(0, 20) });
+  }
+
+  let renderer = null;
+  let general = {};
+  let properties = {};
+  let sceneWidth = 1920, sceneHeight = 1080;
+  let sceneTarget = null, frameCopy = null;
+  const layers = [];
+  const layerById = new Map();
+  const objectById = new Map();
+  const programs = new Map();
+  const textures = new Map();
+  const videos = [];
+  const state = { time: 0, frameTime: 0, pointer: [0.5, 0.5], lastPointer: [0.5, 0.5], parallax: [0, 0], bands: null };
+  // What the player holds, for looking into a scene from the developer tools.
+  S.inspect = () => ({ scene: [sceneWidth, sceneHeight], target: sceneTarget && [sceneTarget.width, sceneTarget.height], problems: [...problems],
+    layers: layers.map(layer => ({ name: layer.object.name, size: layer.size, failed: layer.failed, effects: layer.effects.map(effect => effect.name), shader: layer.base.shader, slots: layer.base.slots.map(slot => slot?.resolution ?? slot) })) });
+
+  // ---- Loading ----
+  async function shaderSource(dir, name, extension) {
+    const [, text] = await files.first(files.text, [...(dir ? [`${dir}shaders/${name}${extension}`] : []), `shaders/${name}${extension}`]);
+    if (text == null) throw new Error(`the shader ${name}${extension} was not found`);
+    return text;
+  }
+  async function includesFor(source, dir, includes) {
+    for (const name of S.shaders.includesOf(source)) {
+      if (name in includes) continue;
+      const [, text] = await files.first(files.text, [...(dir ? [`${dir}shaders/${name}`] : []), `shaders/${name}`]);
+      if (text == null) throw new Error(`the shader include ${name} was not found`);
+      includes[name] = text;
+      await includesFor(text, dir, includes);
+    }
+    return includes;
+  }
+
+  // A texture the scene names (`masks/foo` is materials/masks/foo.tex), as a WebGL texture.
+  function loadTexture(name) {
+    if (!textures.has(name)) textures.set(name, (async () => {
+      const data = await files.texture(name);
+      if (!data) throw new Error(`the texture ${name} was not found`);
+      const meta = data.meta ?? {};
+      const flags = Number(meta.flags) || 0;
+      let item;
+      if (data.mime === 'rgba') {
+        item = renderer.texture(data.width, data.height, data.payload, flags);
+      } else if (String(data.mime).startsWith('video/')) {
+        item = await videoTexture(data, flags);
+      } else {
+        const bitmap = await createImageBitmap(new Blob([data.payload], { type: data.mime }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        item = renderer.texture(Math.max(meta.textureWidth || 0, bitmap.width), Math.max(meta.textureHeight || 0, bitmap.height), bitmap, flags);
+        bitmap.close?.();
+      }
+      item.resolution = [item.width, item.height, meta.imageWidth || item.width, meta.imageHeight || item.height];
+      item.sprite = meta.sprite ?? null;
+      return item;
+    })());
+    return textures.get(name);
+  }
+  async function videoTexture(data, flags) {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.src = URL.createObjectURL(new Blob([data.payload], { type: data.mime }));
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('the video texture did not load')), 15000);
+      video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, { once: true });
+      video.addEventListener('error', () => { clearTimeout(timer); reject(new Error('the video texture could not be played')); }, { once: true });
+    });
+    video.play().catch(error => skip('a video texture did not start', error));
+    const meta = data.meta ?? {};
+    const item = renderer.texture(Math.max(meta.textureWidth || 0, video.videoWidth), Math.max(meta.textureHeight || 0, video.videoHeight), video, flags, false);
+    item.video = video;
+    videos.push(item);
+    return item;
+  }
+
+  // One pass of a material, ready to draw: its program, textures (names or WebGL textures) and values.
+  async function loadPass(materialPass, instancePass, dir) {
+    const shaderName = String(materialPass?.shader ?? '');
+    if (!shaderName) throw new Error('a material without a shader');
+    const names = [...(materialPass.textures ?? [])];
+    (instancePass?.textures ?? []).forEach((name, i) => { if (name != null) names[i] = name; });
+    const combos = { ...(materialPass.combos ?? {}), ...(instancePass?.combos ?? {}) };
+    const constants = {};
+    for (const source of [materialPass.constantshadervalues, instancePass?.constantshadervalues]) {
+      for (const [key, value] of Object.entries(source ?? {})) constants[key.toLowerCase()] = value;
+    }
+    // Values the material ties to a project setting ("usershadervalues": { value: setting }).
+    for (const [key, setting] of Object.entries(materialPass.usershadervalues ?? {})) {
+      if (typeof setting === 'string' && properties?.[setting]?.value !== undefined) constants[key.toLowerCase()] = properties[setting].value;
+    }
+    const vertex = await shaderSource(dir, shaderName, '.vert');
+    const fragment = await shaderSource(dir, shaderName, '.frag');
+    const includes = {};
+    await includesFor(vertex, dir, includes);
+    await includesFor(fragment, dir, includes);
+    const vs = S.shaders.inline(vertex, includes), fs = S.shaders.inline(fragment, includes);
+    const info = S.shaders.analyze(vs, fs);
+    const defines = { ...info.combos };
+    for (const [key, value] of Object.entries(combos)) defines[key.toUpperCase()] = Number(value) || 0;
+    // Scene lights are not drawn yet; their lighting code needs functions Wallpaper Engine adds itself.
+    if (defines.LIGHTING) { defines.LIGHTING = 0; skip("scene lighting"); }
+    const slots = [];
+    for (const [index, sampler] of Object.entries(info.samplers)) {
+      const given = names[index];
+      if (given != null && sampler.combo) defines[sampler.combo] = 1;
+      slots[index] = given ?? sampler.default ?? null;
+    }
+    names.forEach((name, i) => { if (slots[i] == null && name != null) slots[i] = name; });
+    const key = `${dir}|${shaderName}|${JSON.stringify(Object.entries(defines).sort())}`;
+    if (!programs.has(key)) programs.set(key, compile(vs, fs, defines, shaderName));
+    const program = programs.get(key);
+    // Texture slots the compiled shader does not read (its combo is off) are not filled.
+    slots.forEach((slot, i) => { if (!program.uniforms[`g_Texture${i}`]) slots[i] = null; });
+    // Values the material sets, by uniform; the shader's own default when it sets none.
+    const values = [];
+    for (const [name, uniform] of Object.entries(info.uniforms)) {
+      if (!program.uniforms[name]) continue;
+      const given = uniform.material != null ? constants[String(uniform.material).toLowerCase()] : undefined;
+      const list = S.shaders.numbers(userValue(given ?? uniform.default, properties)) ?? S.shaders.numbers(uniform.default);
+      if (list) values.push([program.uniforms[name], list]);
+    }
+    const loaded = await Promise.all(slots.map(async name => {
+      // Render targets (_rt_...) and Wallpaper Engine's own aliases (_alias_...) are filled while drawing.
+      if (name == null || String(name).startsWith('_')) return name ?? null;
+      try { return await loadTexture(String(name)); } catch (error) { skip(`texture ${name}`, error); return null; }
+    }));
+    return { program, slots: loaded, values, blending: materialPass.blending ?? 'normal', shader: shaderName };
+  }
+  function compile(vs, fs, defines, name) {
+    const errors = [];
+    for (const floats of [false, true]) {
+      try {
+        return renderer.program(S.shaders.translate(vs, 'vertex', defines, { floats }), S.shaders.translate(fs, 'fragment', defines, { floats }));
+      } catch (error) { errors.push(String(error?.message ?? error).slice(0, 300)); }
+    }
+    throw new Error(`the shader ${name} did not compile: ${errors.join(' / with float numbers: ')}`);
+  }
+
+  // The last step of a layer with a blend mode (multiply, screen, add...), with Wallpaper Engine's own
+  // blending functions (common_blending.h) over a copy of the scene below the layer.
+  const BLEND_VS = `uniform mat4 g_ModelViewProjectionMatrix;
+attribute vec3 a_Position;
+attribute vec2 a_TexCoord;
+varying vec2 v_TexCoord;
+varying vec3 v_ScreenCoord;
+void main() {
+	gl_Position = mul(vec4(a_Position, 1.0), g_ModelViewProjectionMatrix);
+	v_TexCoord = a_TexCoord;
+	v_ScreenCoord = gl_Position.xyw;
+}`;
+  const BLEND_FS = `#include "common_blending.h"
+varying vec2 v_TexCoord;
+varying vec3 v_ScreenCoord;
+uniform sampler2D g_Texture0;
+uniform sampler2D g_Texture1;
+uniform vec4 u_Color;
+uniform float u_Brightness;
+void main() {
+	vec4 color = texSample2D(g_Texture0, v_TexCoord);
+	color.rgb *= u_Color.rgb * u_Brightness;
+	color.a *= u_Color.a;
+	vec2 screenCoord = v_ScreenCoord.xy / v_ScreenCoord.z * 0.5 + 0.5;
+	vec4 below = texSample2D(g_Texture1, vec2(screenCoord.x, 1.0 - screenCoord.y));
+	gl_FragColor = vec4(ApplyBlending(BLENDMODE, below.rgb, color.rgb, color.a), below.a);
+}`;
+  const blends = new Map();
+  function blendProgram(mode) {
+    if (!blends.has(mode)) blends.set(mode, (async () => {
+      const includes = await includesFor(BLEND_FS, '', {});
+      return compile(BLEND_VS, S.shaders.inline(BLEND_FS, includes), { BLENDMODE: mode }, `blend mode ${mode}`);
+    })());
+    return blends.get(mode);
+  }
+
+  async function loadEffect(effect) {
+    const file = String(effect.file ?? '');
+    const definition = await files.json(file);
+    if (!definition) throw new Error(`${file} was not found`);
+    const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
+    const passes = [];
+    for (const [index, pass] of (definition.passes ?? []).entries()) {
+      if (pass.command) { passes.push({ command: String(pass.command), source: pass.source, target: pass.target }); continue; }
+      const [, material] = await files.first(files.json, [`${dir}${pass.material}`, String(pass.material)]);
+      if (!material?.passes?.[0]) throw new Error(`the material ${pass.material} was not found`);
+      const loaded = await loadPass(material.passes[0], effect.passes?.[index], dir);
+      passes.push({ ...loaded, target: pass.target ?? null, bind: pass.bind ?? null });
+    }
+    return { name: file, passes, fbos: definition.fbos ?? [] };
+  }
+
+  async function loadImage(object) {
+    const model = await files.json(object.image);
+    if (!model) throw new Error(`${object.image} was not found`);
+    if (model.puppet) skip('puppet animation (drawn still)');
+    const material = await files.json(model.material);
+    if (!material?.passes?.[0]) throw new Error(`the material ${model.material} was not found`);
+    const base = await loadPass(material.passes[0], null, '');
+    const first = base.slots[0];
+    const fullscreen = Boolean(model.fullscreen);
+    let size = fullscreen ? [sceneWidth, sceneHeight] : vector(object.size, 2, [Number(model.width) || 0, Number(model.height) || 0], properties);
+    if (!(size[0] > 0 && size[1] > 0) && first?.resolution) size = [first.resolution[2], first.resolution[3]];
+    if (!(size[0] > 0 && size[1] > 0)) size = [sceneWidth, sceneHeight];
+    const effects = [];
+    for (const effect of object.effects ?? []) {
+      if (!visible(effect.visible, properties)) continue;
+      try { effects.push(await loadEffect(effect)); } catch (error) { skip(`effect ${effect.file}`, error); }
+    }
+    const layer = {
+      id: object.id, object, base, effects, size, fullscreen, passthrough: Boolean(model.passthrough),
+      blending: material.passes[0].blending ?? 'translucent', targets: null, named: new Map(), output: null, failed: false,
+    };
+    const blendMode = Math.round(Number(userValue(object.colorBlendMode, properties)) || 0);
+    if (blendMode > 0) {
+      try { layer.blend = await blendProgram(blendMode); } catch (error) { skip(`layer blend mode ${blendMode} (drawn as normal)`, error); }
+    }
+    layer.needsFrame = Boolean(layer.blend) || [base, ...effects.flatMap(effect => effect.passes)].some(pass => (pass.slots ?? []).some(slot => typeof slot === 'string' && /^_rt_(FullFrameBuffer|MipMappedFrameBuffer)$/.test(slot)));
+    return layer;
+  }
+
+  // ---- Drawing ----
+  // The object's place in the scene (with its parents'), in scene units, y up.
+  function modelOf(object, parallax, depth = 0) {
+    if (!object || depth > 32) return identity();
+    const origin = vector(object.origin, 3, [0, 0, 0], properties);
+    const scale = vector(object.scale, 3, [1, 1, 1], properties);
+    const angles = vector(object.angles, 3, [0, 0, 0], properties);
+    const parallaxDepth = vector(object.parallaxDepth, 2, [0, 0], properties);
+    const shift = object.parent == null ? [parallax[0] * parallaxDepth[0] * sceneWidth, parallax[1] * parallaxDepth[1] * sceneHeight] : [0, 0];
+    const local = multiply(translation(origin[0] + shift[0], origin[1] + shift[1], 0), multiply(rotation(angles), scaling(scale[0], scale[1], scale[2])));
+    return object.parent != null ? multiply(modelOf(objectById.get(object.parent), parallax, depth + 1), local) : local;
+  }
+
+  function layerTargets(layer) {
+    const k = sceneTarget.width / sceneWidth;
+    const width = Math.min(MAX_LAYER, Math.max(1, Math.round(layer.size[0] * k)));
+    const height = Math.min(MAX_LAYER, Math.max(1, Math.round(layer.size[1] * k)));
+    if (layer.targets?.width !== width || layer.targets?.height !== height) {
+      releaseLayer(layer);
+      layer.targets = { width, height, a: renderer.target(width, height), b: renderer.target(width, height) };
+    }
+    return layer.targets;
+  }
+  function releaseLayer(layer) {
+    if (!layer.targets) return;
+    renderer.release(layer.targets.a);
+    renderer.release(layer.targets.b);
+    for (const item of layer.named.values()) renderer.release(item);
+    layer.named.clear();
+    layer.targets = null;
+  }
+  // A render target an effect names, sized as its definition says.
+  function named(layer, effect, name) {
+    if (layer.named.has(name)) return layer.named.get(name);
+    const fbo = effect?.fbos.find(item => item.name === name);
+    if (!fbo) return null;
+    const { width, height } = layer.targets;
+    let w = width, h = height;
+    if (Number(fbo.scale) > 0) { w = width / Number(fbo.scale); h = height / Number(fbo.scale); }
+    if (Number(fbo.fit) > 0) { const f = Number(fbo.fit) / Math.max(w, h); if (f < 1) { w *= f; h *= f; } }
+    if (Number(fbo.width) > 0 && Number(fbo.height) > 0) { w = Number(fbo.width); h = Number(fbo.height); }
+    const item = renderer.target(w, h);
+    layer.named.set(name, item);
+    return item;
+  }
+  // A texture slot's content at draw time.
+  function slotTexture(slot, layer, effect, previous) {
+    if (slot == null || typeof slot === 'object') return slot;
+    if (slot === 'previous') return previous;
+    if (slot.startsWith('_alias_')) return null;
+    if (/^_rt_(FullFrameBuffer|MipMappedFrameBuffer)$/.test(slot)) return frameCopy;
+    const other = /^_rt_imageLayerComposite_(\d+)_[ab]$/.exec(slot);
+    if (other) return layerById.get(Number(other[1]))?.output ?? null;
+    const item = named(layer, effect, slot);
+    if (!item) skip(`render target ${slot}`);
+    return item;
+  }
+
+  function runPass(pass, out, slots, mvp, model, corners, layer) {
+    const { gl } = renderer;
+    const program = pass.program;
+    renderer.bindTarget(out);
+    gl.useProgram(program.object);
+    renderer.bindTextures(program, slots);
+    const u = program.uniforms;
+    const set = (name, values) => { if (u[name]) renderer.setUniform(u[name], values); };
+    const now = new Date();
+    set('g_Time', [state.time]);
+    set('g_Frametime', [state.frameTime]);
+    set('g_Daytime', [(now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400]);
+    set('g_PointerPosition', state.pointer);
+    set('g_PointerPositionLast', state.lastPointer);
+    set('g_ParallaxPosition', [0.5 + state.parallax[0], 0.5 + state.parallax[1]]);
+    set('g_Screen', [sceneWidth, sceneHeight, sceneWidth / sceneHeight]);
+    set('g_TexelSize', [1 / out.width, 1 / out.height]);
+    set('g_TexelSizeHalf', [0.5 / out.width, 0.5 / out.height]);
+    set('g_ModelViewProjectionMatrix', mvp);
+    set('g_ModelViewProjectionMatrixInverse', invert(mvp));
+    set('g_ModelMatrix', model);
+    set('g_ModelMatrixInverse', invert(model));
+    set('g_ViewProjectionMatrix', ortho(0, sceneWidth, 0, sceneHeight));
+    set('g_EffectTextureProjectionMatrix', identity());
+    set('g_EffectTextureProjectionMatrixInverse', identity());
+    set('g_EyePosition', [sceneWidth / 2, sceneHeight / 2, 1]);
+    set('g_Color', [1, 1, 1]);
+    set('g_Color4', [1, 1, 1, 1]);
+    set('g_Alpha', [1]);
+    set('g_Brightness', [1]);
+    set('g_UserAlpha', [1]);
+    set('g_LightAmbientColor', vector(general.ambientcolor, 3, [0.3, 0.3, 0.3], properties));
+    set('g_Texture0Rotation', [1, 0, 0, 1]);
+    set('g_Texture0Translation', [0, 0]);
+    for (const size of [16, 32, 64]) for (const side of ['Left', 'Right']) set(`g_AudioSpectrum${size}${side}`, spectrum(state.bands, size));
+    slots.forEach((item, i) => { if (item) set(`g_Texture${i}Resolution`, item.resolution ?? [item.width, item.height, item.width, item.height]); });
+    for (const [info, list] of pass.values) renderer.setUniform(info, list);
+    if (pass.sprite) {
+      set('g_Texture0Rotation', pass.sprite.rotation);
+      set('g_Texture0Translation', pass.sprite.translation);
+    }
+    renderer.blending(pass.blending === 'normal' ? 'disabled' : pass.blending);
+    renderer.draw(program, corners);
+  }
+
+  function drawLayer(layer) {
+    const object = layer.object;
+    const [w, h] = layer.size;
+    const targets = layerTargets(layer);
+    const sceneProjection = ortho(0, sceneWidth, 0, sceneHeight);
+    const model = layer.fullscreen ? translation(sceneWidth / 2, sceneHeight / 2) : modelOf(object, state.parallax);
+    const local = ortho(-w / 2, w / 2, -h / 2, h / 2);
+    if (layer.needsFrame) {
+      if (!frameCopy || frameCopy.width !== sceneTarget.width || frameCopy.height !== sceneTarget.height) {
+        renderer.release(frameCopy);
+        frameCopy = renderer.target(sceneTarget.width, sceneTarget.height);
+      }
+      renderer.copy(sceneTarget, frameCopy);
+    }
+    // The layer's own picture, in its own target.
+    const first = layer.base.slots[0];
+    const sprite = first?.sprite ? spriteFrame(first.sprite, first.width, first.height, state.time) : null;
+    const uMax = !sprite && first?.resolution ? Math.min(1, first.resolution[2] / first.resolution[0]) : 1;
+    const vMax = !sprite && first?.resolution ? Math.min(1, first.resolution[3] / first.resolution[1]) : 1;
+    const corners = (u, v) => [[-w / 2, -h / 2, 0, v], [w / 2, -h / 2, u, v], [-w / 2, h / 2, 0, 0], [w / 2, h / 2, u, 0]];
+    renderer.clearTarget(targets.a, [0, 0, 0, 0]);
+    const baseSlots = layer.base.slots.map(slot => slotTexture(slot, layer, null, null));
+    // A full-screen layer covers the whole scene, and its shader (passthrough) takes its corners as they
+    // land (-1 to 1); compose layers use the matrix to find the part of the scene below them.
+    const baseMvp = layer.fullscreen ? identity() : layer.passthrough ? multiply(sceneProjection, model) : local;
+    const baseCorners = layer.fullscreen ? FULL : corners(uMax, vMax);
+    runPass({ ...layer.base, sprite, blending: 'normal' }, targets.a, baseSlots, baseMvp, model, baseCorners, layer);
+    let current = targets.a, spare = targets.b;
+    for (const effect of layer.effects) {
+      const input = current;
+      for (const pass of effect.passes) {
+        if (pass.command === 'copy') {
+          const from = pass.source === 'previous' ? current : slotTexture(pass.source, layer, effect, input);
+          const to = slotTexture(pass.target, layer, effect, input);
+          if (from && to && from !== to) renderer.copy(from, to);
+          continue;
+        }
+        if (pass.command === 'swap') {
+          const a = slotTexture(pass.source, layer, effect, input), b = slotTexture(pass.target, layer, effect, input);
+          if (a && b) { layer.named.set(pass.source, b); layer.named.set(pass.target, a); }
+          continue;
+        }
+        if (pass.command) continue;
+        const out = pass.target ? slotTexture(pass.target, layer, effect, input) : spare;
+        if (!out) continue;
+        const slots = pass.slots.map(slot => slotTexture(slot, layer, effect, input));
+        slots[0] ??= current;
+        for (const bind of pass.bind ?? []) slots[Number(bind.index) || 0] = bind.name === 'previous' ? input : slotTexture(bind.name, layer, effect, input);
+        renderer.clearTarget(out, [0, 0, 0, 0]);
+        // Effect passes draw the whole target: their corners are already where they land (-1 to 1), as
+        // in Wallpaper Engine, and some of their shaders use them without the matrix.
+        runPass(pass, out, slots, identity(), model, FULL, layer);
+        if (!pass.target) [current, spare] = [out, current];
+      }
+    }
+    layer.output = current;
+    // The result, where the layer lies in the scene.
+    const color = vector(object.color, 3, [1, 1, 1], properties);
+    const alpha = scalar(object.alpha, 1, properties);
+    const brightness = scalar(object.brightness, 1, properties);
+    renderer.bindTarget(sceneTarget);
+    const matrix = multiply(sceneProjection, model);
+    if (layer.blend) {
+      // A blend mode mixes the layer with what is below it (the copy taken before drawing it).
+      const { gl } = renderer;
+      gl.useProgram(layer.blend.object);
+      renderer.bindTextures(layer.blend, [current, frameCopy]);
+      const u = layer.blend.uniforms;
+      if (u.g_ModelViewProjectionMatrix) renderer.setUniform(u.g_ModelViewProjectionMatrix, matrix);
+      if (u.u_Color) renderer.setUniform(u.u_Color, [...color, alpha]);
+      if (u.u_Brightness) renderer.setUniform(u.u_Brightness, [brightness]);
+      renderer.blending('disabled');
+      renderer.draw(layer.blend, corners(1, 1));
+    } else {
+      renderer.drawComposite(current, matrix, corners(1, 1), [...color, alpha], brightness, layer.blending === 'additive' ? 'additive' : 'translucent');
+    }
+  }
+
+  // ---- The frame loop ----
+  let frameRequest = 0, lastFrame = 0, started = 0, paused = false, pausedByPage = false;
+  function resize() {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.min(renderer.maxSize, Math.round(canvas.clientWidth * ratio)));
+    const height = Math.max(1, Math.min(renderer.maxSize, Math.round(canvas.clientHeight * ratio)));
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    // The scene is drawn no larger than it needs to be to cover the window.
+    const k = Math.min(1, Math.max(width / sceneWidth, height / sceneHeight));
+    const sw = Math.max(1, Math.round(sceneWidth * k)), sh = Math.max(1, Math.round(sceneHeight * k));
+    if (sceneTarget?.width !== sw || sceneTarget?.height !== sh) {
+      renderer.release(sceneTarget);
+      sceneTarget = renderer.target(sw, sh);
+    }
+  }
+  function frame(now) {
+    frameRequest = 0;
+    if (failed || paused) return;
+    frameRequest = requestAnimationFrame(frame);
+    if (now - lastFrame < FRAME_MS - 2) return;
+    const previous = lastFrame || now;
+    lastFrame = now;
+    if (renderer.lost()) { fallBack('the graphics card stopped drawing the scene (WebGL context lost)'); return; }
+    state.frameTime = Math.min(0.1, (now - previous) / 1000);
+    state.time = (now - started) / 1000;
+    for (const item of videos) {
+      if (item.video.readyState >= 2) {
+        try { renderer.update(item, item.video); } catch (error) { skip('a video texture', error); }
+      }
+    }
+    if (general.cameraparallax) {
+      const amount = scalar(general.cameraparallaxamount, 0.5, properties);
+      const delay = Math.max(0.01, scalar(general.cameraparallaxdelay, 0.1, properties));
+      const goal = [(state.pointer[0] - 0.5) * amount * 0.2, (0.5 - state.pointer[1]) * amount * 0.2];
+      const step = Math.min(1, state.frameTime / delay);
+      state.parallax = state.parallax.map((value, i) => value + (goal[i] - value) * step);
+    }
+    resize();
+    const clearColor = vector(general.clearcolor, 3, [0, 0, 0], properties);
+    renderer.clearTarget(sceneTarget, [...clearColor, 1]);
+    let drawn = 0;
+    for (const layer of layers) {
+      if (layer.failed || !visible(layer.object.visible, properties)) continue;
+      try { drawLayer(layer); drawn++; } catch (error) {
+        layer.failed = true;
+        skip(`layer ${layer.object.name ?? layer.id}`, error);
+      }
+    }
+    renderer.present(sceneTarget);
+    if (drawn && !shown) {
+      shown = true;
+      const poster = document.getElementById('fallback');
+      if (poster) { poster.hidden = true; poster.removeAttribute('src'); }
+    }
+    state.lastPointer = state.pointer;
+    if (!drawn && layers.length) fallBack('no layer of the scene could be drawn');
+  }
+  function start() {
+    if (failed || paused || frameRequest) return;
+    frameRequest = requestAnimationFrame(frame);
+  }
+  function stop() {
+    if (frameRequest) cancelAnimationFrame(frameRequest);
+    frameRequest = 0;
+    for (const item of videos) item.video.pause();
+  }
+  // Spark pauses the wallpaper (performance mode), and a hidden tab does not draw.
+  function setPaused(value) {
+    pausedByPage = value;
+    paused = pausedByPage || document.hidden;
+    if (paused) stop();
+    else {
+      for (const item of videos) item.video.play().catch(error => skip('a video texture did not resume', error));
+      start();
+    }
+  }
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    const data = event.data;
+    if (data?.type === 'spark-we-paused') setPaused(Boolean(data.paused));
+    else if (data?.type === 'spark-we-audio' && Array.isArray(data.bands)) state.bands = data.bands;
+    else if (data?.type === 'spark-we-pointer' && Number.isFinite(data.x) && Number.isFinite(data.y) && sceneTarget) {
+      const [cx, cy, cw, ch] = coverCrop(sceneWidth, sceneHeight, canvas.clientWidth || 1, canvas.clientHeight || 1);
+      state.pointer = [cx + Math.min(1, Math.max(0, data.x)) * cw, cy + Math.min(1, Math.max(0, data.y)) * ch];
+    }
+  });
+  document.addEventListener('visibilitychange', () => setPaused(pausedByPage));
+  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fallBack('the graphics card stopped drawing the scene (WebGL context lost)'); });
+
+  async function load() {
+    project = await files.json('project.json');
+    if (!project?.file) throw new Error('the project does not name its scene');
+    properties = project.general?.properties ?? {};
+    // The preview shows while the scene loads (a large scene takes a few seconds), until its first frame.
+    const poster = document.getElementById('fallback');
+    if (project.preview && poster) {
+      poster.src = files.url(project.preview);
+      poster.hidden = false;
+    }
+    const description = await files.json(project.file);
+    if (!description) throw new Error(`the scene file ${project.file} was not found`);
+    general = description.general ?? {};
+    const projection = general.orthogonalprojection;
+    if (!projection) throw new Error('3D scenes (perspective camera) are not supported yet');
+    if (Number(projection.width) > 0 && Number(projection.height) > 0) {
+      sceneWidth = Number(projection.width);
+      sceneHeight = Number(projection.height);
+    }
+    renderer = S.createRenderer(canvas);
+    for (const object of description.objects ?? []) if (object?.id != null) objectById.set(object.id, object);
+    for (const object of description.objects ?? []) {
+      if (!object || typeof object !== 'object') continue;
+      if (object.image) {
+        try {
+          const layer = await loadImage(object);
+          layers.push(layer);
+          layerById.set(layer.id, layer);
+        } catch (error) {
+          skip(`layer ${object.name ?? object.id}`, error);
+        }
+      } else if (object.particle) skip('particles');
+      else if (object.text) skip('text');
+      else if (object.model) skip('3D models');
+    }
+    if (!layers.length) throw new Error(problems.size ? `nothing of the scene could be drawn (${[...problems].slice(0, 5).join('; ')})` : 'the scene has no pictures to draw');
+    started = performance.now();
+    setPaused(false);
+  }
+  load().catch(error => fallBack(error));
+})();

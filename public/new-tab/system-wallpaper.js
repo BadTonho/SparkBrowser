@@ -104,7 +104,7 @@
         image.src = item.preview;
         frame.append(image);
       }
-      const badge = item.kind === 'scene' ? 'wallpaperEnginePreviewBadge' : item.supported ? '' : 'wallpaperEngineUnsupported';
+      const badge = item.previewOnly ? 'wallpaperEnginePreviewBadge' : item.supported ? '' : 'wallpaperEngineUnsupported';
       if (badge) {
         const tag = document.createElement('span');
         tag.className = 'wallpaper-engine-badge';
