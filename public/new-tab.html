@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/new-tab/system-wallpaper.css">
   <script src="/new-tab/system-wallpaper.js" defer></script>
   <script src="/new-tab/wallpaper-engine-side.js" defer></script>
+  <script src="/new-tab/clock-preview-side.js" defer></script>
   <script src="/new-tab/custom-background.js" defer></script>
 <script src="/new-tab/performance-media.js" defer></script>
   <link rel="stylesheet" href="/new-tab/audio-background.css">
@@ -705,8 +706,8 @@
     <section id="clock-section" class="settings-view" aria-labelledby="settings-heading" hidden>
       <label class="toggle"><span data-label="showClock"></span><input id="clock-enabled" type="checkbox"></label>
       <div id="clock-options" hidden>
-        <div class="clock-preview-pane">
-          <h3 class="clock-group-title" data-label="clockPreview"></h3>
+        <div id="clock-preview-pane" class="clock-preview-pane">
+          <h3 id="clock-preview-title" class="clock-group-title" data-label="clockPreview"></h3>
           <div id="clock-preview" class="clock-widget clock-preview">
             <p id="clock-preview-greeting" class="clock-greeting" hidden></p>
             <div id="clock-preview-dial" class="clock-dial" hidden></div>
@@ -886,6 +887,8 @@
     <aside id="wallpaper-engine-side" aria-labelledby="wallpaper-engine-side-title">
       <h3 id="wallpaper-engine-side-title" data-label="wallpaperSourceEngine"></h3>
     </aside>
+    <!-- Clock preview beside the centered panel: clock-preview-side.js moves #clock-preview-pane here. -->
+    <aside id="clock-preview-side" aria-labelledby="clock-preview-title"></aside>
   </dialog>
   <dialog id="calendar-day-dialog" aria-labelledby="calendar-day-dialog-title">
     <div class="widget-heading">

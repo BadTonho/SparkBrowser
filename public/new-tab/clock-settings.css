@@ -3,8 +3,9 @@
 #clock-options { display:grid; gap:14px; }
 .clock-groups { display:grid; align-content:start; gap:12px; min-width:0; }
 #clock-section .clock-group,
-#clock-section .clock-preview-pane { min-width:0; padding:14px; border:1px solid rgba(255, 255, 255, 0.12); border-radius:14px; background:rgba(0, 0, 0, 0.28); }
-#settings-content #clock-section .clock-group-title { display:block; margin:0 0 10px; color:#f4f4f5; font-size:13px; font-weight:700; letter-spacing:.2px; }
+:is(#clock-section, #clock-preview-side) .clock-preview-pane { min-width:0; padding:14px; border:1px solid rgba(255, 255, 255, 0.12); border-radius:14px; background:rgba(0, 0, 0, 0.28); }
+#settings-content #clock-section .clock-group-title,
+#clock-preview-side .clock-group-title { display:block; margin:0 0 10px; color:#f4f4f5; font-size:13px; font-weight:700; letter-spacing:.2px; }
 #clock-section .clock-group label:not(.toggle, .clock-group-title) { margin:12px 0 6px; color:#d4d4d8; font-size:11.5px; }
 #clock-section .clock-group h3 + label:not(.toggle) { margin-top:0; }
 
@@ -28,7 +29,7 @@
 
 .clock-preview { gap:2px; min-height:150px; padding:6px 4px; color:#f4f4f5; }
 .clock-preview .clock-time { font-size:42px; font-weight:300; line-height:1.1; }
-#clock-section .clock-preview p { margin:2px 0; text-align:center; }
+:is(#clock-section, #clock-preview-side) .clock-preview p { margin:2px 0; text-align:center; }
 .clock-preview :is(.clock-date, .clock-greeting) { color:inherit; }
 .clock-preview .clock-date { font-size:12px; opacity:.85; text-transform:capitalize; }
 .clock-preview .clock-greeting { font-size:13.5px; font-weight:500; }
@@ -42,13 +43,52 @@
 }
 
 html[data-theme="light"] #clock-section .clock-group,
-html[data-theme="light"] #clock-section .clock-preview-pane { border-color:rgba(0, 0, 0, 0.12); background:rgba(255, 255, 255, 0.72); }
+html[data-theme="light"] :is(#clock-section, #clock-preview-side) .clock-preview-pane { border-color:rgba(0, 0, 0, 0.12); background:rgba(255, 255, 255, 0.72); }
 html[data-theme="light"] #settings-content #clock-section .clock-group-title,
+html[data-theme="light"] #clock-preview-side .clock-group-title,
 html[data-theme="light"] #clock-section .clock-group .toggle { color:#18181b; }
 html[data-theme="light"] #clock-section .clock-group label:not(.toggle, .clock-group-title) { color:#3f3f46; }
 html[data-theme="light"] #clock-section .clock-group .toggle ~ .toggle { border-top-color:rgba(0, 0, 0, 0.1); }
 html[data-theme="light"] #clock-section .choice { border-color:rgba(0, 0, 0, 0.14); background:rgba(0, 0, 0, 0.04); color:#27272a; }
 html[data-theme="light"] #clock-section .choice:hover:not(:disabled) { border-color:rgba(0, 0, 0, 0.3); background:rgba(0, 0, 0, 0.08); }
 html[data-theme="light"] #clock-section .choice[aria-checked="true"] { border-color:var(--nt-accent); background:var(--nt-selected-bg); color:#111; }
-html[data-theme="light"] #clock-section .clock-preview,
-html[data-theme="light"] body #clock-section .clock-preview :is(.clock-time, .clock-date, .clock-greeting) { color:#18181b; }
+html[data-theme="light"] :is(#clock-section, #clock-preview-side) .clock-preview,
+html[data-theme="light"] body :is(#clock-section, #clock-preview-side) .clock-preview :is(.clock-time, .clock-date, .clock-greeting) { color:#18181b; }
+
+/* The floating preview beside the centered panel (clock-preview-side.js moves the preview there when the window has
+   room at the panel's right). It slides out from under the panel when the Clock page opens with the clock on, and
+   back under it when the page is left or the clock is turned off. The panel stays where it is. */
+#clock-preview-side { display:none; }
+#settings-panel[data-layout="center"] > #clock-preview-side {
+  position:absolute; top:0; left:calc(100% + 16px); flex-direction:column; box-sizing:border-box;
+  width:320px; max-height:100%; padding:16px; overflow:hidden auto;
+  border:1px solid #ffffff16; border-radius:16px; background:#171717; box-shadow:0 24px 64px rgba(0, 0, 0, 0.65);
+  transform:translateX(-336px); clip-path:inset(-80px -80px -80px 320px);
+  /* The way out: display stays on until the slide ends (where allow-discrete is not supported it just hides). */
+  transition:transform 320ms cubic-bezier(.2, .8, .2, 1), clip-path 320ms cubic-bezier(.2, .8, .2, 1), display 320ms allow-discrete;
+}
+/* The column lies outside the panel's box, so the panel must not clip it while it shows or slides back. */
+#settings-panel[data-layout="center"]:is(:has(#clock-section:not([hidden])), [data-side-motion="clock"]) { overflow:visible; }
+#settings-panel[data-layout="center"]:has(#clock-section:not([hidden]) #clock-options:not([hidden])):has(#clock-preview-side #clock-preview-pane) > #clock-preview-side {
+  display:flex; transform:translateX(0); clip-path:inset(-80px -80px -80px -16px);
+  animation:clock-preview-side-open 320ms cubic-bezier(.2, .8, .2, 1);
+}
+/* The way in, from under the panel to its place. */
+@keyframes clock-preview-side-open {
+  from { transform:translateX(-336px); clip-path:inset(-80px -80px -80px 320px); }
+  to { transform:translateX(0); clip-path:inset(-80px -80px -80px -16px); }
+}
+/* In the column the preview has the column's surface and more room; the options take the whole panel. */
+#clock-preview-side .clock-preview-pane { padding:0; border:0; background:none; box-shadow:none; }
+#clock-preview-side .clock-preview { min-height:200px; }
+#settings-panel[data-layout="center"] #clock-options:not(:has(> .clock-preview-pane)) { grid-template-columns:minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) {
+  #settings-panel[data-layout="center"] > #clock-preview-side { animation:none !important; transition:none; }
+}
+html[data-theme="light"] #settings-panel[data-layout="center"] > #clock-preview-side { border-color:rgba(0, 0, 0, 0.12); background:#fafafa; box-shadow:0 24px 64px rgba(0, 0, 0, 0.18); }
+/* Glass styles: the same glass as the panel (it draws its own on an inner layer, so the column can blur the page). */
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"] > #clock-preview-side {
+  border-color:var(--nt-surface-edge); background:var(--nt-surface-bg); box-shadow:var(--nt-surface-shadow, 0 24px 64px rgba(0, 0, 0, 0.5));
+  backdrop-filter:var(--nt-surface-filter); -webkit-backdrop-filter:var(--nt-surface-filter);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #clock-preview-side .clock-group-title { color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow); }

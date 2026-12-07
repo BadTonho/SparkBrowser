@@ -23,6 +23,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Remover itens com o X do modo de organizar a tela | ✅ 0.2.1 | ⬜ | `new-tab-arrange.test.mjs`, verificação nativa | `e7c3f42` + alterações locais |
 | Imagens dos presets de plano de fundo em *Personalizar nova guia → Plano de fundo → Personalizado* | ✅ 0.2.1 | ⬜ | `nebula-background.test.mjs`, verificação nativa | `e7c3f42` + alterações locais |
 | Seletor do Wallpaper Engine numa coluna ao lado do painel centralizado | 🟡 0.2.1 | ➖ | `new-tab-wallpaper-engine-side.test.mjs` | `9c7c62e` + alterações locais |
+| Prévia do relógio numa coluna flutuante ao lado do painel centralizado, deslizando na entrada e na saída | ⬜ | ⬜ | `new-tab-clock-preview-side.test.mjs` | `ff59be8` + alterações locais (só testes automatizados) |
 | Escolher um papel de parede instalado do Wallpaper Engine para a nova guia | 🟡 0.2.0 | ⬜ | `system-wallpaper` | `1c80008` + alterações locais |
 | Papéis de parede web do Wallpaper Engine, vídeos MOV/MKV e prévias animadas de cenas na nova guia | 🟡 0.2.0 | ⬜ | testes `system_wallpaper` em Rust, `new-tab-system-wallpaper.test.mjs` | `70efe25` + alterações locais |
 | Sites não conseguem carregar os arquivos de fundo da nova guia (`spark-wallpaper`) | ✅ 0.2.0 | ⬜ | `system-wallpaper` | `1c80008` + alterações locais |

@@ -23,6 +23,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Removing items with the X of the arrange screen | ✅ 0.2.1 | ⬜ | `new-tab-arrange.test.mjs`, native check | `e7c3f42` + working tree |
 | Pictures of the background presets in *Customize new tab → Wallpaper → Custom* | ✅ 0.2.1 | ⬜ | `nebula-background.test.mjs`, native check | `e7c3f42` + working tree |
 | Wallpaper Engine picker in a column beside the centered panel | 🟡 0.2.1 | ➖ | `new-tab-wallpaper-engine-side.test.mjs` | `9c7c62e` + working tree |
+| Clock preview in a floating column beside the centered panel, sliding in and out | ⬜ | ⬜ | `new-tab-clock-preview-side.test.mjs` | `ff59be8` + working tree (automated tests only) |
 | Choosing an installed Wallpaper Engine wallpaper for the new tab | 🟡 0.2.0 | ⬜ | `system-wallpaper` | `1c80008` + working tree |
 | Wallpaper Engine web wallpapers, MOV/MKV videos and animated scene previews on the new tab | 🟡 0.2.0 | ⬜ | Rust `system_wallpaper` tests, `new-tab-system-wallpaper.test.mjs` | `70efe25` + working tree |
 | Websites cannot load the new tab's wallpaper files (`spark-wallpaper`) | ✅ 0.2.0 | ⬜ | `system-wallpaper` | `1c80008` + working tree |
