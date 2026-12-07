@@ -145,9 +145,9 @@
       const size = r.u32();
       if (size !== 64) throw new Error(`a bone of the puppet has a matrix of ${size} bytes`);
       const matrix = r.floats(16);
-      // Settings of the bone's physics simulation (JSON), which Spark does not run.
-      r.string();
-      bones.push({ name, parent: parent >= 0 && parent < i ? parent : -1, matrix });
+      // The settings of the bone's physics (JSON, see physics.js), empty when it has none.
+      const simulation = r.string();
+      bones.push({ name, parent: parent >= 0 && parent < i ? parent : -1, matrix, simulation });
     }
     return { bones, end };
   }
@@ -264,7 +264,8 @@
   // The matrix that takes each bone's vertices from rest to where the animation layers put it at
   // `time` seconds. A layer plays one animation at its rate; the first that is not additive takes the
   // bones towards its places by its blend, and an additive one adds how far its places are from rest.
-  function pose(puppet, animations, layers, time) {
+  // `physics` (physics.js), when given, then moves its bones by the `seconds` since the last pose.
+  function pose(puppet, animations, layers, time, physics = null, seconds = 0) {
     const { bones, rest, inverse } = puppet;
     const playing = (layers ?? [])
       .filter(layer => layer?.visible !== false)
@@ -281,6 +282,7 @@
           ? place.map((v, k) => v + (frame[k] - rest[i][k]) * blend)
           : place.map((v, k) => v + (frame[k] - v) * blend);
       }
+      if (physics) place = physics.adjust(i, place, bone.parent >= 0 ? world[bone.parent] : null, seconds);
       const local = compose(place);
       world[i] = bone.parent >= 0 ? multiply(world[bone.parent], local) : local;
       return multiply(world[i], inverse[i]);
@@ -369,5 +371,5 @@
     return keys[keys.length - 1];
   }
 
-  scene.models = { parse, layoutOf, lookAt, perspective, cameraAt, rig, pose, skin, compose, decompose };
+  scene.models = { parse, layoutOf, lookAt, perspective, cameraAt, rig, pose, skin, compose, decompose, multiply };
 })();

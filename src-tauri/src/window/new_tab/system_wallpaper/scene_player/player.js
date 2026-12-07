@@ -438,7 +438,11 @@ void main() {
       const out = S.models.skin(mesh, rest);
       return { mesh, out, gpu: renderer.mesh(out, PUPPET_LAYOUT, 5, mesh.indices) };
     });
-    return { rig, animations: parsed.animations, parts };
+    // Bones that swing by themselves; one whose settings cannot be followed keeps its animation.
+    const problems = [];
+    const physics = S.physics.create(rig, problems);
+    for (const problem of problems) skip(`the physics of the puppet ${file}, ${problem} (it moves with its animation only)`);
+    return { rig, animations: parsed.animations, parts, physics };
   }
   // The animations a layer plays on its puppet, with their settings as they are now.
   function puppetLayers(object) {
@@ -453,7 +457,7 @@ void main() {
   // Draws the puppet in the pass being run: its vertices where its bones are at this moment.
   function drawPuppet(layer, uv) {
     const puppet = layer.puppet;
-    const matrices = S.models.pose(puppet.rig, puppet.animations, puppetLayers(layer.object), state.time);
+    const matrices = S.models.pose(puppet.rig, puppet.animations, puppetLayers(layer.object), state.time, puppet.physics, state.frameTime);
     for (const part of puppet.parts) {
       part.out = S.models.skin(part.mesh, matrices, uv, part.out);
       renderer.updateMesh(part.gpu, part.out);

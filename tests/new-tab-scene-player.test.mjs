@@ -8,10 +8,10 @@ const DIR = 'src-tauri/src/window/new_tab/system_wallpaper/scene_player/';
 function load() {
   const context = { URL, TextDecoder, console, setTimeout, clearTimeout, setInterval, clearInterval };
   context.globalThis = context;
-  for (const file of ['shaders.js', 'files.js', 'particles.js', 'scripts.js', 'timeline.js', 'text.js', 'models.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
+  for (const file of ['shaders.js', 'files.js', 'particles.js', 'scripts.js', 'timeline.js', 'text.js', 'models.js', 'physics.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
   return context.SparkScene;
 }
-const { shaders, player, readTexture, createFiles, particles, text, models, scripts, timeline } = load();
+const { shaders, player, readTexture, createFiles, particles, text, models, physics, scripts, timeline } = load();
 
 const VERTEX = `
 // [COMBO] {"material":"ui_spritesheet","combo":"SPRITESHEET","default":0}
@@ -194,7 +194,7 @@ test('the new tab passes the pointer to a scene and logs what the scene player c
   assert.match(source, /event\.source !== webFrame\.contentWindow/);
   assert.match(source, /showing its preview picture instead/);
   const html = readFileSync(DIR + 'index.html', 'utf8');
-  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'scripts.js', 'timeline.js', 'text.js', 'models.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
+  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'scripts.js', 'timeline.js', 'text.js', 'models.js', 'physics.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
 });
 
 const TORCH = {
@@ -376,7 +376,7 @@ test('reads Wallpaper Engine models, old and new, and refuses broken ones', () =
 
 // A puppet as Wallpaper Engine writes it: a quad whose lower vertices follow the root bone and the
 // upper ones a bone above it; the animations turn that upper bone a quarter and back.
-function puppetFile() {
+function puppetFile(simulations = ['', '']) {
   const parts = [];
   const raw = (size, fill) => { const view = new DataView(new ArrayBuffer(size)); fill(view); parts.push(new Uint8Array(view.buffer)); };
   const text = value => parts.push(new TextEncoder().encode(`${value}\0`));
@@ -405,13 +405,13 @@ function puppetFile() {
   text('MDLS0004');
   u32(0);
   parts.push(new Uint8Array(new Uint16Array([2, 0]).buffer));
-  for (const [name, parent, y] of [['root', -1, 0], ['tip', 0, 1]]) {
+  for (const [k, [name, parent, y]] of [['root', -1, 0], ['tip', 0, 1]].entries()) {
     text(name);
     u32(1);
     parts.push(new Uint8Array(new Int32Array([parent]).buffer));
     u32(64);
     f32(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, y, 0, 1);
-    text('');
+    text(simulations[k]);
   }
   text('MDLA0006');
   u32(0, 2);
@@ -461,6 +461,54 @@ test('puppets: bones, animations, poses and the vertices they move', () => {
   assert.deepEqual(Array.from(models.decompose(models.compose(place)), value => Math.round(value * 1e5) / 1e5), place);
   // A model without a skeleton has no animations.
   assert.equal(models.parse(modelFile('0023')).skeleton, null);
+});
+
+test('puppet bone physics: settings, springs, gravity and limits', () => {
+  // Wallpaper Engine's defaults fill what the settings leave out; bones without a simulation are left alone.
+  assert.equal(physics.settingsOf(''), null);
+  assert.equal(physics.settingsOf('{"se":false,"re":false}'), null);
+  const spring = physics.settingsOf('{"se":true}');
+  assert.deepEqual([spring.spring, spring.rotate, spring.stiffness, spring.friction, spring.inertia], [true, true, 200, 20, 1]);
+  assert.deepEqual(Array.from(physics.settingsOf('{"re":true,"ge":true,"m":10,"gd":"0 -2 0"}').gravity), [0, -500]);
+  assert.deepEqual(Array.from(physics.settingsOf('{"re":true,"la":true,"lamin":"0 0 -0.5","lamax":"0 0 0.25"}').limits), [-0.5, 0.25]);
+  assert.throws(() => physics.settingsOf('{"ik":true}'), /inverse kinematics/);
+  assert.throws(() => physics.settingsOf('{se:'), /not valid JSON/);
+
+  // A rigid tip bone with gravity, lying flat to the right of its joint (0, 1): it falls and hangs down.
+  const hanging = (settings, seconds) => {
+    const puppet = models.parse(puppetFile(['', settings]));
+    const rig = models.rig(puppet.skeleton);
+    const problems = [];
+    const simulation = physics.create(rig, problems);
+    let matrices;
+    for (let t = 0; t < seconds; t += 1 / 60) matrices = models.pose(rig, puppet.animations, [], t, simulation, 1 / 60);
+    // Where the tip bone puts a point one unit to the right of its joint.
+    const m = matrices[1];
+    return { problems, tip: [m[0] + m[4] + m[12], m[1] + m[5] + m[13]].map(value => Math.round(value * 100) / 100 + 0) };
+  };
+  const tip = { s: 1, a: '1 0 0' };
+  assert.deepEqual(hanging(JSON.stringify({ re: true, ge: true, ...tip }), 8).tip, [0, 0]);
+  // Limited to a quarter turn either way it cannot go past straight down... nor past an eighth.
+  const limited = hanging(JSON.stringify({ re: true, ge: true, la: true, lamin: '0 0 -0.7853981634', lamax: '0 0 0.7853981634', ...tip }), 8).tip;
+  assert.deepEqual(limited, [0.71, 0.29]);
+  // Without gravity a rigid bone keeps still, and a spring brings it back to its animation.
+  assert.deepEqual(hanging(JSON.stringify({ re: true, ...tip }), 2).tip, [1, 1]);
+  // A spring holding a bone of 100 pixels against gravity lets it sag only a little (about g / k).
+  const sag = hanging(JSON.stringify({ se: true, ge: true, s: 100 }), 8).tip;
+  assert.ok(sag[0] > 0.99 && sag[1] < 1 && sag[1] > 0.9, String(sag));
+  // A bone asking for inverse kinematics keeps its animation, and the problem is told.
+  const ik = hanging(JSON.stringify({ ik: true }), 1);
+  assert.match(ik.problems[0], /bone tip: inverse kinematics is not run/);
+  assert.deepEqual(ik.tip, [1, 1]);
+  // A bone on a spring lags behind its animation: halfway through the quarter turn it has turned less.
+  const puppet = models.parse(puppetFile(['', JSON.stringify({ se: true, rs: 50, s: 100 })]));
+  const rig = models.rig(puppet.skeleton);
+  const simulation = physics.create(rig);
+  let lagging;
+  for (let t = 0; t <= 0.5; t += 1 / 60) lagging = models.pose(rig, puppet.animations, [{ animation: 7 }], t, simulation, 1 / 60);
+  const free = models.pose(rig, puppet.animations, [{ animation: 7 }], 0.5);
+  const angle = m => Math.atan2(m[1], m[0]);
+  assert.ok(angle(lagging[1]) > 0 && angle(lagging[1]) < angle(free[1]), `${angle(lagging[1])} < ${angle(free[1])}`);
 });
 
 test('vertex layouts: four texture coordinates are also read as two', () => {
