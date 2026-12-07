@@ -68,14 +68,14 @@ html[data-theme="light"] .wallpaper-engine-thumb { background:#e4e4e7; }
 #wallpaper-engine-side > #wallpaper-engine-picker { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
 #wallpaper-engine-side #wallpaper-engine-search { flex:none; margin-top:0; }
 #wallpaper-engine-side #wallpaper-engine-items { flex:1 1 auto; min-height:0; max-height:none; grid-template-columns:repeat(2, minmax(0, 1fr)); align-content:start; scrollbar-width:thin; }
-/* Glass styles: a blur inside the panel's own blur cannot see the page, so the column gets a firmer surface. */
+/* Glass styles: the same glass as the panel. The panel draws its glass on an inner layer (window-surface.css), so it
+   does not stop this column from blurring the page behind it. */
 html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side {
-  border-color:var(--nt-surface-edge); background:rgb(18 18 24 / 0.88); box-shadow:var(--nt-surface-shadow, 0 24px 64px rgba(0, 0, 0, 0.5));
+  border-color:var(--nt-surface-edge); background:var(--nt-surface-bg); box-shadow:var(--nt-surface-shadow, 0 24px 64px rgba(0, 0, 0, 0.5));
+  backdrop-filter:var(--nt-surface-filter); -webkit-backdrop-filter:var(--nt-surface-filter);
 }
-html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side {
-  border-color:var(--nt-button-edge); background:var(--nt-button-hover); color:var(--nt-button-text);
-}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { color:var(--nt-button-text); }
 html[data-window-style="glass"][data-glass-variant="liquid"] #wallpaper-engine-side > h3 { color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow); }
 html[data-theme="light"] #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { border-color:rgba(0, 0, 0, 0.12); background:#fafafa; box-shadow:0 24px 64px rgba(0, 0, 0, 0.18); }
-html[data-theme="light"]:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { border-color:var(--nt-surface-edge); background:rgb(255 255 255 / 0.9); }
+html[data-theme="light"]:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side { border-color:var(--nt-surface-edge); background:var(--nt-surface-bg); }
 @media (prefers-reduced-motion: reduce) { .wallpaper-source-option, .wallpaper-engine-item { transition:none; } }

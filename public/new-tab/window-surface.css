@@ -109,13 +109,28 @@ html:is([data-window-style="glass"], [data-window-style="frosted"]) #suggestions
   border-color: var(--nt-surface-edge);
 }
 
-/* Customize New Tab panel (compact and centered layouts) */
+/* Customize New Tab panel (compact and centered layouts). The glass is drawn by a layer inside the panel, not by the
+   panel itself: an element with a backdrop-filter becomes the backdrop root of everything in it, so a part shown
+   outside the panel (the Wallpaper Engine column) could otherwise not blur the page behind it. */
 html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: var(--nt-surface-edge);
+  box-shadow: var(--nt-surface-shadow);
+}
+
+html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background: var(--nt-surface-bg);
   backdrop-filter: var(--nt-surface-filter);
   -webkit-backdrop-filter: var(--nt-surface-filter);
-  border-color: var(--nt-surface-edge);
-  box-shadow: var(--nt-surface-shadow);
+  box-shadow: var(--nt-liquid-inner-glow, none);
+  pointer-events: none;
 }
 
 html:is([data-window-style="glass"], [data-window-style="frosted"]) #settings-panel[data-layout="center"]::backdrop {

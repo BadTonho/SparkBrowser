@@ -10,7 +10,7 @@
 ## Melhorias
 
 - Os presets de plano de fundo em *Personalizar nova guia → Plano de fundo → Personalizado* agora mostram uma imagem de como cada um fica, em vez de só as cores.
-- Em *Personalizar nova guia → Plano de fundo → Mídia de fundo*, os papéis de parede do Wallpaper Engine agora abrem numa coluna própria que desliza de baixo do painel centralizado, e volta para baixo dele quando outra origem é escolhida, com mais espaço para a grade, em vez de uma pequena área com rolagem dentro dele.
+- Em *Personalizar nova guia → Plano de fundo → Mídia de fundo*, os papéis de parede do Wallpaper Engine agora abrem numa coluna própria que desliza de baixo do painel centralizado, e volta para baixo dele quando outra origem é escolhida, com mais espaço para a grade, em vez de uma pequena área com rolagem dentro dele. Nos estilos de janela Vidro, Liquid glass e Gelo, a coluna tem o mesmo vidro translúcido do painel.
 - No estilo de janela Liquid glass, os botões dentro de *Personalizar nova guia* (os grupos de Plano de fundo e de Música e vídeo, os botões de ação, as guias abertas para tocar e as opções da música de fundo) agora têm uma superfície sólida própria, então continuam legíveis sobre qualquer papel de parede.
 - Em *Personalizar nova guia → Plano de fundo*, a **Música de fundo** agora tem um grupo próprio na lista à esquerda, em vez de ficar abaixo do equalizador de áudio.
 - O histórico, os favoritos, as sugestões do endereço e da nova aba, as notas e os feeds não esperam mais uma gravação longa terminar, como um backup ou a limpeza do histórico: eles são lidos ao mesmo tempo.
