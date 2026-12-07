@@ -20,7 +20,7 @@ const MAX_ENTRIES: u32 = 65_536;
 const MAX_FILE: u64 = 512 * 1024 * 1024;
 
 /// The player's own files: name, content type, text.
-const PLAYER: [(&str, &str, &str); 8] = [
+const PLAYER: [(&str, &str, &str); 10] = [
     (
         "index.html",
         "text/html",
@@ -45,6 +45,16 @@ const PLAYER: [(&str, &str, &str); 8] = [
         "particles.js",
         "text/javascript",
         include_str!("scene_player/particles.js"),
+    ),
+    (
+        "scripts.js",
+        "text/javascript",
+        include_str!("scene_player/scripts.js"),
+    ),
+    (
+        "timeline.js",
+        "text/javascript",
+        include_str!("scene_player/timeline.js"),
     ),
     (
         "text.js",

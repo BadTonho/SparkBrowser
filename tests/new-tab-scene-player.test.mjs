@@ -8,10 +8,10 @@ const DIR = 'src-tauri/src/window/new_tab/system_wallpaper/scene_player/';
 function load() {
   const context = { URL, TextDecoder, console, setTimeout, clearTimeout, setInterval, clearInterval };
   context.globalThis = context;
-  for (const file of ['shaders.js', 'files.js', 'particles.js', 'text.js', 'models.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
+  for (const file of ['shaders.js', 'files.js', 'particles.js', 'scripts.js', 'timeline.js', 'text.js', 'models.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
   return context.SparkScene;
 }
-const { shaders, player, readTexture, createFiles, particles, text, models } = load();
+const { shaders, player, readTexture, createFiles, particles, text, models, scripts, timeline } = load();
 
 const VERTEX = `
 // [COMBO] {"material":"ui_spritesheet","combo":"SPRITESHEET","default":0}
@@ -194,7 +194,7 @@ test('the new tab passes the pointer to a scene and logs what the scene player c
   assert.match(source, /event\.source !== webFrame\.contentWindow/);
   assert.match(source, /showing its preview picture instead/);
   const html = readFileSync(DIR + 'index.html', 'utf8');
-  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'text.js', 'models.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
+  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'scripts.js', 'timeline.js', 'text.js', 'models.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
 });
 
 const TORCH = {
@@ -323,8 +323,15 @@ export function update(value) {
   assert.equal(broken.value, 'kept');
   assert.deepEqual(errors, ['no']);
   const imports = [];
-  text.createSource({ text: { value: 'x', script: "import * as WEMath from 'WEMath';" } }, { report: error => imports.push(error.message) });
-  assert.match(imports[0], /imports modules/);
+  text.createSource({ text: { value: 'x', script: "import * as Other from 'OtherModule';" } }, { report: error => imports.push(error.message) });
+  assert.match(imports[0], /imports OtherModule, which Spark does not have/);
+  // Wallpaper Engine's own modules are there.
+  const clock = text.createSource({ text: { value: 'x', script: "import * as WEMath from 'WEMath';\nexport function update() { return String(WEMath.mix(0, 10, 0.5)); }" } });
+  assert.equal(clock.tick(1), true);
+  assert.equal(clock.value, '5');
+  clock.setValue('set by another script');
+  assert.equal(clock.tick(1.01), true);
+  assert.equal(clock.value, 'set by another script');
   assert.equal(text.createSource({ text: 'plain' }).value, 'plain');
 });
 
@@ -409,4 +416,74 @@ test('models get the scene lights through the lighting function Wallpaper Engine
   // Without Wallpaper Engine's light functions, or without a call, the shader stays unlit.
   assert.equal(player.withLighting('void main() { vec3 l = PerformLighting_V1(p); }'), null);
   assert.equal(player.withLighting(`${pbr}void main() {}`), null);
+});
+
+test('scripts: vectors, Wallpaper Engine modules and imports', () => {
+  const { Vec3, WEMath, WEColor } = scripts;
+  const v = new Vec3(1, 2, 3);
+  assert.deepEqual(Array.from(v.add(1).toArray()), [2, 3, 4]);
+  assert.deepEqual(Array.from(v.multiply(new Vec3(2, 0, 1)).toArray()), [2, 0, 3]);
+  assert.equal(new Vec3('3 4 0').length(), 5);
+  assert.equal(v.toString(), '1 2 3');
+  assert.deepEqual(Array.from(new Vec3(1, 0, 0).cross(new Vec3(0, 1, 0)).toArray()), [0, 0, 1]);
+  assert.equal(WEMath.mix(0, 10, 0.25), 2.5);
+  assert.equal(WEMath.smoothStep(0, 1, 0.5), 0.5);
+  assert.deepEqual(Array.from(WEColor.normalizeColor(new Vec3(255, 0, 51)).toArray()), [1, 0, 0.2]);
+  assert.deepEqual(Array.from(WEColor.hsv2rgb(new Vec3(0, 1, 1)).toArray()), [1, 0, 0]);
+  assert.deepEqual(Array.from(WEColor.rgb2hsv(new Vec3(0, 0, 1)).toArray()).map(n => Math.round(n * 1000) / 1000), [0.667, 1, 1]);
+  assert.match(scripts.withoutImports("import * as WEMath from 'WEMath';"), /const WEMath = __modules\["WEMath"\];/);
+  assert.match(scripts.withoutImports("import { mix, smoothStep as ease } from 'WEMath';"), /const \{ mix, smoothStep : ease \} = __modules\["WEMath"\];/);
+  assert.throws(() => scripts.withoutImports("import x from 'fs';"), /imports fs/);
+});
+
+test('scripts: a value script runs with its layer, the scene, shared values and its settings', () => {
+  const layer = { origin: new scripts.Vec3(0, 0, 0), name: 'me' };
+  const shared = {};
+  const hooks = scripts.compile(`'use strict';
+import * as WEMath from 'WEMath';
+export var scriptProperties = createScriptProperties().addSlider({ name: 'speed', value: 1 }).finish();
+export function init(value) { shared.started = true; return value; }
+export function update(value) {
+  thisLayer.origin = new Vec3(scriptProperties.speed * engine.runtime, 0, 0);
+  return value.multiply(WEMath.mix(1, 3, 0.5));
+}`, { speed: { user: 'fast', value: 1 } }, {
+    userValue: player.userValue,
+    properties: { fast: { value: 4 } },
+    context: { engine: scripts.engineFor({ time: 2 }), thisLayer: layer, shared },
+  });
+  assert.equal(String(hooks.init(new scripts.Vec3(1, 1, 1))), '1 1 1');
+  assert.equal(shared.started, true);
+  const next = hooks.update(scripts.scriptValue('1 2 3'));
+  assert.deepEqual(Array.from(scripts.sceneValue(next)), [2, 4, 6]);
+  assert.equal(layer.origin.x, 8);
+  // Values the scene keeps: three numbers are a vector for the script, a list again for the scene.
+  assert.ok(scripts.scriptValue([1, 2, 3]) instanceof scripts.Vec3);
+  assert.equal(scripts.scriptValue(0.5), 0.5);
+  assert.equal(scripts.scriptValue('hello world'), 'hello world');
+});
+
+test('timeline animations: curves between keys, loops, single plays and relative values', () => {
+  const linear = { back: { enabled: false }, front: { enabled: false } };
+  const looping = timeline.create({
+    c0: [{ frame: 0, value: 0, ...linear }, { frame: 30, value: 10, ...linear }],
+    options: { fps: 30, length: 60, mode: 'loop' },
+  });
+  assert.equal(Math.round(looping.step(0.5)[0]), 5);
+  assert.equal(looping.step(0.5)[0], 10);
+  // After its length (two seconds) it starts again.
+  assert.ok(Math.abs(looping.step(1.25)[0] - 2.5) < 0.2);
+  const once = timeline.create({ c0: [{ frame: 0, value: 1 }, { frame: 15, value: 0 }], options: { fps: 30, length: 15, mode: 'single' } });
+  assert.equal(once.step(2)[0], 0);
+  assert.equal(once.isPlaying(), false);
+  once.play();
+  assert.equal(once.step(0)[0], 1);
+  const paused = timeline.create({ c0: [{ frame: 0, value: 1 }, { frame: 15, value: 0 }], options: { fps: 30, length: 15, mode: 'single', startpaused: true } });
+  assert.equal(paused.step(1)[0], 1);
+  // Eased keys (flat handles) move slower at their ends than in the middle.
+  const eased = timeline.create({ c0: [{ frame: 0, value: 0, front: { x: 10, y: 0 } }, { frame: 30, value: 30, back: { x: -10, y: 0 } }], options: { fps: 30, length: 30, mode: 'single' } });
+  const early = eased.step(1 / 30)[0];
+  assert.ok(early < 1 && early > 0, `eased start moved ${early}`);
+  assert.deepEqual(Array.from(timeline.apply([100, 200, 0], [5, null, 1], true)), [105, 200, 1]);
+  assert.deepEqual(Array.from(timeline.apply([100, 200, 0], [5, null, 1], false)), [5, 200, 1]);
+  assert.equal(timeline.apply(0.5, [0.25], false), 0.25);
 });

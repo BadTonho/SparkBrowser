@@ -200,7 +200,7 @@ vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector
   const lights = [];
   // What the player holds, for looking into a scene from the developer tools.
   S.inspect = () => ({ scene: [sceneWidth, sceneHeight], target: sceneTarget && [sceneTarget.width, sceneTarget.height], problems: [...problems],
-    camera: state.camera && { eye: state.camera.eye }, lights: lights.length,
+    camera: state.camera && { eye: state.camera.eye }, lights: lights.length, bound: bindings.length,
     layers: layers.map(layer => (layer.kind === 'particles'
       ? { name: layer.object.name, kind: 'particles', failed: layer.failed, count: countParticles(layer.root) }
       : layer.kind === 'model' ? { name: layer.object.name, kind: 'model', failed: layer.failed, meshes: layer.meshes.map(item => item.pass.shader) }
@@ -277,8 +277,14 @@ vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector
     (instancePass?.textures ?? []).forEach((name, i) => { if (name != null) names[i] = name; });
     const combos = { ...(materialPass.combos ?? {}), ...(instancePass?.combos ?? {}) };
     const constants = {};
+    // Values a script or an animation changes while the scene plays: where to read them each frame.
+    const moving = {};
     for (const source of [materialPass.constantshadervalues, instancePass?.constantshadervalues]) {
-      for (const [key, value] of Object.entries(source ?? {})) constants[key.toLowerCase()] = value;
+      for (const [key, value] of Object.entries(source ?? {})) {
+        constants[key.toLowerCase()] = value;
+        if (scripted(value)) moving[key.toLowerCase()] = [source, key];
+        else delete moving[key.toLowerCase()];
+      }
     }
     // Values the material ties to a project setting ("usershadervalues": { setting: value }, such as
     // { "schemecolor": "tint" }; a few scenes write it the other way round).
@@ -322,14 +328,16 @@ vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector
     // Texture slots the compiled shader does not read (its combo is off) are not filled.
     loaded.forEach((slot, i) => { if (!program.uniforms[`g_Texture${i}`]) loaded[i] = null; });
     // Values the material sets, by uniform; the shader's own default when it sets none.
-    const values = [];
+    const values = [], dynamic = [];
     for (const [name, uniform] of Object.entries(info.uniforms)) {
       if (!program.uniforms[name]) continue;
-      const given = uniform.material != null ? constants[String(uniform.material).toLowerCase()] : undefined;
+      const material = uniform.material != null ? String(uniform.material).toLowerCase() : null;
+      if (material && moving[material]) dynamic.push([program.uniforms[name], ...moving[material]]);
+      const given = material ? constants[material] : undefined;
       const list = S.shaders.numbers(userValue(given ?? uniform.default, properties)) ?? S.shaders.numbers(uniform.default);
       if (list) values.push([program.uniforms[name], list]);
     }
-    return { program, slots: loaded, values, blending: materialPass.blending ?? 'normal', shader: shaderName };
+    return { program, slots: loaded, values, dynamic, blending: materialPass.blending ?? 'normal', shader: shaderName };
   }
   function compile(vs, fs, defines, name) {
     const errors = [];
@@ -487,7 +495,7 @@ void main() {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('this computer cannot draw text into a picture');
     const name = object.name ?? object.id;
-    const source = S.text.createSource(object, { userValue, properties, state: textState, report: error => skip(`the text script of ${name} (its text stays as it is)`, error) });
+    const source = S.text.createSource(object, { userValue, properties, state: textState, context: contextFor(object), report: error => skip(`the text script of ${name} (its text stays as it is)`, error) });
     const layer = { kind: 'text', id: object.id, object, base: null, size, offset: [0, 0], fullscreen: false, passthrough: false, blending: 'translucent' };
     layer.text = { source, canvas, context, item: null, family, box: size };
     paintText(layer);
@@ -502,6 +510,151 @@ void main() {
     get height() { return sceneHeight; },
     get userProperties() { return Object.fromEntries(Object.entries(properties).map(([key, item]) => [key, item?.value])); },
   };
+
+  // ---- Scripts and timeline animations ----
+  // A value with a script or an animation is "bound": from then on the scene keeps its plain value,
+  // which the animation and the script change every frame, and which drawing reads as before.
+  const SLOW_SCRIPT_MS = 100;
+  const shared = {};
+  const storage = S.scripts.createStorage();
+  const bindings = [];
+  const proxies = new Map();
+  let engine = null;
+  const scripted = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && (typeof value.script === 'string' || (Boolean(value.animation) && typeof value.animation === 'object'));
+  // An animation for scripts that ask for one where there is none.
+  const STILL = { play() {}, pause() {}, stop() {}, isPlaying: () => false, getFrame: () => 0, setFrame() {}, setRate() {} };
+
+  // An object as a script sees it: its values (vectors as Vec2/Vec3), which it may change, and `extra`.
+  function proxyFor(owner, extra = {}) {
+    return new Proxy(extra, {
+      get(target, key) {
+        if (key in target) return target[key];
+        if (typeof key !== 'string' || !(key in owner)) return undefined;
+        return S.scripts.scriptValue(userValue(owner[key], properties));
+      },
+      set(target, key, value) {
+        if (key in target) return Reflect.set(target, key, value);
+        owner[key] = S.scripts.sceneValue(value);
+        return true;
+      },
+    });
+  }
+  // What a layer (scene object) offers scripts besides its values.
+  function layerExtras(object, animation = () => STILL) {
+    const textLayer = () => layers.find(layer => layer.object === object && layer.text);
+    return {
+      getParent: () => (object.parent != null ? layerProxy(objectById.get(object.parent)) : null),
+      // Its place in the scene (with its parents'), as Wallpaper Engine's Mat4: `m`, column by column.
+      getTransformMatrix: () => {
+        const m = Array.from(modelOf(object, state.parallax));
+        return { m, translation: () => new S.scripts.Vec3(m[12], m[13], m[14]) };
+      },
+      getTextureAnimation: () => STILL,
+      getAnimation: animation,
+      play() {}, pause() {}, stop() {}, isPlaying: () => true,
+      get text() { return textLayer()?.text.source.value ?? userValue(object.text, properties) ?? ''; },
+      set text(value) { textLayer()?.text.source.setValue(value); },
+    };
+  }
+  // A layer as scripts see it, the same one for every script.
+  function layerProxy(object) {
+    if (!object) return null;
+    if (!proxies.has(object)) proxies.set(object, proxyFor(object, layerExtras(object)));
+    return proxies.get(object);
+  }
+  const unsupported = what => () => { throw new Error(`${what} cannot be done here`); };
+  const sceneProxy = {
+    getLayer: name => layerProxy([...objectById.values()].find(object => object.name === name)),
+    getLayerCount: () => objectById.size,
+    enumerateLayers: () => [...objectById.values()].map(layerProxy),
+    getLayerIndex: layer => [...objectById.values()].map(layerProxy).indexOf(layer),
+    createLayer: unsupported('creating layers'),
+    destroyLayer: unsupported('removing layers'),
+    sortLayer: unsupported('reordering layers'),
+  };
+  // What a script of `object` sees; `thisObject` is the value's own owner when it is not a layer.
+  function contextFor(object, thisObject) {
+    engine ??= S.scripts.engineFor(textState);
+    const input = {
+      get cursorWorldPosition() { return new S.scripts.Vec3(state.pointer[0] * sceneWidth, (1 - state.pointer[1]) * sceneHeight, 0); },
+      get cursorScreenPosition() { return new S.scripts.Vec2(state.pointer[0], state.pointer[1]); },
+    };
+    const thisLayer = layerProxy(object) ?? thisObject;
+    return { engine, input, thisLayer, thisObject: thisObject ?? thisLayer, thisScene: sceneProxy, shared, localStorage: storage };
+  }
+
+  // Binds `owner[key]` when it has a script or an animation; `object` is the layer it belongs to.
+  function bind(owner, key, object, label) {
+    const raw = owner?.[key];
+    if (!scripted(raw)) return;
+    // A vector tied to a user setting that is one number (a slider) keeps its saved vector: the
+    // script is what reads the setting.
+    const resolved = userValue(raw, properties);
+    const many = value => (S.shaders.numbers(value)?.length ?? 0) > 1;
+    const base = many(raw.value) && !many(resolved) ? raw.value : resolved;
+    owner[key] = base;
+    const binding = { owner, key, base, label, animation: null, script: null };
+    if (raw.animation && typeof raw.animation === 'object') {
+      try { binding.animation = S.timeline.create(raw.animation); } catch (error) { skip(`the animation of ${label}`, error); }
+    }
+    if (typeof raw.script === 'string' && raw.script.trim()) {
+      const animation = () => binding.animation ?? STILL;
+      const thisObject = proxyFor(object ?? owner, object ? layerExtras(object, animation) : { getAnimation: animation });
+      try {
+        binding.script = S.scripts.compile(raw.script, raw.scriptproperties, { userValue, properties, context: contextFor(object, thisObject) });
+        if (binding.script.init) {
+          const first = binding.script.init(S.scripts.scriptValue(owner[key]));
+          if (first !== undefined) owner[key] = S.scripts.sceneValue(first);
+        }
+        binding.script.applyUserProperties?.(textState.userProperties);
+      } catch (error) {
+        skip(`the script of ${label} (its value stays as saved)`, error);
+        binding.script = null;
+      }
+    }
+    if (binding.animation || binding.script?.update) bindings.push(binding);
+  }
+  // Every scripted or animated value of the scene: of its objects, their effects' settings and its
+  // general settings (bloom and the like). Text scripts belong to their text layer.
+  function bindAll(objects) {
+    for (const object of objects) {
+      const name = object.name ?? object.id;
+      for (const key of Object.keys(object)) {
+        if (key === 'effects' || key === 'instanceoverride' || (key === 'text' && layers.some(layer => layer.object === object && layer.text))) continue;
+        bind(object, key, object, `${name} (${key})`);
+      }
+      for (const effect of Array.isArray(object.effects) ? object.effects : []) {
+        for (const pass of Array.isArray(effect?.passes) ? effect.passes : []) {
+          for (const key of Object.keys(pass?.constantshadervalues ?? {})) bind(pass.constantshadervalues, key, object, `${name} (${effect.file ?? 'effect'}: ${key})`);
+        }
+      }
+    }
+    for (const key of Object.keys(general)) bind(general, key, null, `the scene (${key})`);
+  }
+  // Moves every animation on and runs every script, once a frame.
+  function stepBindings(seconds) {
+    for (const binding of bindings) {
+      let value = binding.owner[binding.key];
+      if (binding.animation) {
+        const list = S.shaders.numbers(binding.base) ?? [0];
+        value = S.timeline.apply(list.length > 1 ? list : list[0], binding.animation.step(seconds), binding.animation.relative);
+      }
+      if (binding.script?.update) {
+        try {
+          const begun = performance.now();
+          const next = binding.script.update(S.scripts.scriptValue(value));
+          if (next !== undefined) value = S.scripts.sceneValue(next);
+          // A script that holds a frame this long would make the whole scene stutter.
+          if (performance.now() - begun > SLOW_SCRIPT_MS) throw new Error(`it took over ${SLOW_SCRIPT_MS} ms for one frame`);
+        } catch (error) {
+          skip(`the script of ${binding.label} (it stopped)`, error);
+          binding.script = null;
+        }
+      }
+      binding.owner[binding.key] = value;
+    }
+  }
 
   // ---- Particle systems ----
   const particleFiles = new Map();
@@ -847,6 +1000,10 @@ void main() {
     for (const size of [16, 32, 64]) for (const side of ['Left', 'Right']) set(`g_AudioSpectrum${size}${side}`, spectrum(state.bands, size));
     slots.forEach((item, i) => { if (item) set(`g_Texture${i}Resolution`, item.resolution ?? [item.width, item.height, item.width, item.height]); });
     for (const [info, list] of pass.values) renderer.setUniform(info, list);
+    for (const [info, owner, key] of pass.dynamic ?? []) {
+      const list = S.shaders.numbers(userValue(owner[key], properties));
+      if (list) renderer.setUniform(info, list);
+    }
     if (pass.sprite) {
       set('g_Texture0Rotation', pass.sprite.rotation);
       set('g_Texture0Translation', pass.sprite.translation);
@@ -977,6 +1134,7 @@ void main() {
       const step = Math.min(1, state.frameTime / delay);
       state.parallax = state.parallax.map((value, i) => value + (goal[i] - value) * step);
     }
+    stepBindings(state.frameTime);
     resize();
     updateCamera();
     const clearColor = vector(general.clearcolor, 3, [0, 0, 0], properties);
@@ -1112,6 +1270,7 @@ void main() {
       } else if (object.light) lights.push({ object });
     }
     if (!layers.length) throw new Error(problems.size ? `nothing of the scene could be drawn (${[...problems].slice(0, 5).join('; ')})` : 'the scene has no pictures to draw');
+    bindAll(description.objects ?? []);
     started = performance.now();
     setPaused(false);
   }

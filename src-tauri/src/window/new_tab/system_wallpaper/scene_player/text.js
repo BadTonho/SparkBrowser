@@ -46,69 +46,23 @@
   }
 
   // ---- Text scripts ----
-  // Wallpaper Engine's SceneScript is JavaScript with `export` and a few objects of its own. Simple
-  // scripts (clocks, dates, counters) only need `createScriptProperties` and `engine`.
-  function scriptProperties(given = {}, userValue = v => v, properties = {}) {
-    const values = {};
-    const add = options => {
-      const name = String(options?.name ?? '');
-      if (name) {
-        const override = given?.[name];
-        values[name] = override !== undefined ? userValue(override && typeof override === 'object' && 'value' in override ? override : { value: override }, properties) : options.value;
-      }
-      return builder;
-    };
-    const builder = { addCheckbox: add, addSlider: add, addText: add, addTextInput: add, addCombo: add, addColor: add, addFile: add, addDirectory: add, finish: () => values };
-    return builder;
-  }
-
-  // A text script, ready to run: `update(value)` gives the text to show. Throws when it cannot run here.
-  function compileScript(source, given, { userValue, properties, engine } = {}) {
-    const text = String(source ?? '');
-    if (/^\s*import\b/m.test(text)) throw new Error('the text script imports modules, which Spark does not have');
-    const body = text
-      .replace(/^\s*export\s+default\s+/gm, '')
-      .replace(/^(\s*)export\s+(?=(?:var|let|const|function|async|class)\b)/gm, '$1');
-    const make = new Function('createScriptProperties', 'engine', 'input', 'thisLayer', 'thisScene', 'shared', 'localStorage',
-      `${body}\n;return { update: typeof update === 'function' ? update : null, init: typeof init === 'function' ? init : null };`);
-    const layer = { text: '', visible: true, alpha: 1 };
-    const hooks = make(() => scriptProperties(given, userValue, properties), engine ?? {}, { cursorWorldPosition: { x: 0, y: 0, z: 0 } }, layer, {}, {}, null);
-    return { ...hooks, layer };
-  }
-
-  // The engine object scripts read: time, screen and the user's settings.
-  function engineFor(state) {
-    return {
-      get frametime() { return state.frameTime ?? 0; },
-      get runtime() { return state.time ?? 0; },
-      get timeOfDay() { const d = new Date(); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; },
-      get screenResolution() { return { x: state.width ?? 1920, y: state.height ?? 1080 }; },
-      get canvasSize() { return { x: state.width ?? 1920, y: state.height ?? 1080 }; },
-      get userProperties() { return state.userProperties ?? {}; },
-      isDesktopDevice: () => true,
-      isMobileDevice: () => false,
-      isWallpaper: () => true,
-      isScreensaver: () => false,
-      isRunningInEditor: () => false,
-      registerAudioBuffers: size => ({ left: new Float32Array(size || 16), right: new Float32Array(size || 16), average: new Float32Array(size || 16) }),
-      setTimeout: (fn, ms) => setTimeout(fn, ms),
-      setInterval: (fn, ms) => setInterval(fn, ms),
-      clearTimeout: id => clearTimeout(id),
-      clearInterval: id => clearInterval(id),
-    };
+  // A text script runs with the scene's script runtime (scripts.js); `context` holds what it sees
+  // (thisLayer, thisScene, shared, input), as for any other script of the scene.
+  function compileScript(source, given, { userValue, properties, engine, context = {} } = {}) {
+    return scene.scripts.compile(source, given, { userValue, properties, context: { engine, ...context } });
   }
 
   // What a text object shows and how it keeps it up to date. `report(error)` hears a script failure
   // once; the text then stays as it last was.
   const plainValue = value => (value && typeof value === 'object' && 'value' in value ? value.value : value);
-  function createSource(object, { userValue = plainValue, properties = {}, state = {}, report = () => {} } = {}) {
+  function createSource(object, { userValue = plainValue, properties = {}, state = {}, report = () => {}, context = {} } = {}) {
     const given = object?.text;
     const plain = given && typeof given === 'object' ? ('value' in given || 'user' in given ? userValue(given, properties) : '') : given;
     let value = plain == null || typeof plain === 'object' ? '' : String(plain);
     let script = null;
     if (given && typeof given === 'object' && typeof given.script === 'string' && given.script.trim()) {
       try {
-        script = compileScript(given.script, given.scriptproperties, { userValue, properties, engine: engineFor(state) });
+        script = compileScript(given.script, given.scriptproperties, { userValue, properties, engine: context.engine ?? scene.scripts.engineFor(state), context });
         if (script.init) {
           const first = script.init(value);
           if (first !== undefined && first !== null) value = String(first);
@@ -116,11 +70,18 @@
       } catch (error) { report(error); script = null; }
     }
     let last = -Infinity;
+    let changed = false;
     return {
       get value() { return value; },
+      // Another script set the text (thisScene.getLayer(...).text = ...).
+      setValue(next) {
+        const text = next == null ? '' : String(next);
+        if (text !== value) { value = text; changed = true; }
+      },
       scripted: Boolean(script?.update),
       // Runs the script when it is time; true when the text changed.
       tick(time) {
+        if (changed) { changed = false; return true; }
         if (!script?.update || time - last < SCRIPT_INTERVAL) return false;
         last = time;
         try {
@@ -196,5 +157,5 @@
     return { width: fullWidth, height: fullHeight, shift };
   }
 
-  scene.text = { PIXELS_PER_POINT, fontFamily, wrap, scriptProperties, compileScript, createSource, engineFor, anchorOffset, draw };
+  scene.text = { PIXELS_PER_POINT, fontFamily, wrap, compileScript, createSource, anchorOffset, draw };
 })();
