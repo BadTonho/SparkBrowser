@@ -433,6 +433,11 @@ void main() {
       gl.bindVertexArray(vao);
       return { vertexBuffer, indexBuffer, layout, stride, count: indices.length };
     }
+    // New vertices for a mesh that moves every frame (a puppet), with the same layout.
+    function updateMesh(item, vertices) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.vertexBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW);
+    }
     const meshVao = gl.createVertexArray();
     function attribute(programInfo, name) {
       if (!programInfo.attributes.has(name)) programInfo.attributes.set(name, gl.getAttribLocation(programInfo.object, name));
@@ -447,6 +452,8 @@ void main() {
       const count = gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
       for (let i = 0; i < Math.min(count, 16); i++) gl.disableVertexAttribArray(i);
       for (const part of item.layout) {
+        // Bone indices are whole numbers, used only where the vertices are computed (puppets).
+        if (part.integer) continue;
         const location = attribute(programInfo, part.name);
         if (location < 0) continue;
         gl.enableVertexAttribArray(location);
@@ -529,7 +536,7 @@ void main() {
 
     return {
       gl, maxSize, program, setUniform, texture, update, target, release, bindTarget, clearTarget, copy,
-      blending, draw, bindTextures, drawComposite, drawParticles, mesh, drawMesh, bloom, present, blank,
+      blending, draw, bindTextures, drawComposite, drawParticles, mesh, updateMesh, drawMesh, bloom, present, blank,
       lost: () => gl.isContextLost(),
     };
   }

@@ -5,12 +5,19 @@
 // its triangles (16-bit indices). From version 0023 a mesh also carries its bounds. Vertices are
 // floats: position (flag 1), normal (2), tangent with its sign (4), and texture coordinates, two
 // (8) or four (32, the second pair for a light map).
+//
+// A puppet (an image layer's `_puppet.mdl`) is a model too: its mesh's own flags add bone indices
+// and weights to each vertex, and after the meshes come its skeleton (`MDLS`) and its animations
+// (`MDLA`). `rig`, `pose` and `skin` work out where its vertices are at a moment.
 (() => {
   const scene = (globalThis.SparkScene ??= {});
   const PARTS = [
     { flag: 1, name: 'a_Position', size: 3 },
     { flag: 2, name: 'a_Normal', size: 3 },
     { flag: 4, name: 'a_Tangent4', size: 4 },
+    // A puppet's vertices also name up to four bones (whole numbers) and how much each moves them.
+    { flag: 0x800000, name: 'a_BlendIndices', size: 4, integer: true },
+    { flag: 0x1000000, name: 'a_BlendWeights', size: 4 },
     { flag: 8, name: 'a_TexCoord', size: 2, unless: 32 },
     { flag: 32, name: 'a_TexCoordVec4', size: 4, also: 'a_TexCoord' },
   ];
@@ -22,7 +29,7 @@
     let offset = 0;
     for (const part of PARTS) {
       if (!(flags & part.flag) || (part.unless && flags & part.unless)) continue;
-      layout.push({ name: part.name, size: part.size, offset });
+      layout.push({ name: part.name, size: part.size, offset, ...(part.integer ? { integer: true } : {}) });
       if (part.also) layout.push({ name: part.also, size: 2, offset });
       offset += part.size;
     }
@@ -50,8 +57,8 @@
     u32('head');
     const count = u32('head');
     if (count > 256) throw new Error(`the model says it has ${count} meshes`);
-    const { layout, stride } = layoutOf(flags);
-    if (!stride || !(flags & 1)) throw new Error(`the model's vertices (flags ${flags}) have no position`);
+    const shared = layoutOf(flags);
+    if (!shared.stride || !(flags & 1)) throw new Error(`the model's vertices (flags ${flags}) have no position`);
     const meshes = [];
     for (let i = 0; i < count; i++) {
       // Between meshes some versions keep a few zero bytes (data of bones, when there are none).
@@ -60,15 +67,18 @@
       // A mesh may name more materials; the first is the one drawn.
       while (at < bytes.length && bytes[at] > 32 && bytes[at] < 127) string('material name');
       u32('mesh');
-      let bounds = null;
+      let bounds = null, own = 0;
       if (version >= 23) {
         need(24, 'bounds');
         bounds = [0, 1, 2, 3, 4, 5].map(k => view.getFloat32(at + k * 4, true));
         at += 24;
-        u32('mesh');
+        // The parts of this mesh's vertices, which may be more than the model's (a puppet's bones).
+        own = u32('mesh');
       }
       const vertexBytes = u32('vertices');
       need(vertexBytes, 'vertices');
+      const mine = own & 1 ? layoutOf(own) : null;
+      const { layout, stride } = mine?.stride && vertexBytes % (mine.stride * 4) === 0 ? mine : shared;
       if (vertexBytes % (stride * 4)) throw new Error(`the model's vertices do not fit their layout (flags ${flags})`);
       const vertices = new Float32Array(buffer.slice(at, at + vertexBytes));
       at += vertexBytes;
@@ -80,7 +90,234 @@
       if (indices.some(index => index >= vertexCount)) throw new Error('the model has a triangle past its vertices');
       meshes.push({ material, vertices, indices, layout, stride, bounds });
     }
-    return { version, flags, meshes };
+    const skeleton = readSkeleton(bytes, view, at);
+    const animations = skeleton ? readAnimations(bytes, view, skeleton.end, skeleton.bones.length) : [];
+    return { version, flags, meshes, skeleton, animations };
+  }
+
+  // The first place of `tag` (MDLS, MDLA) in `bytes` from `from`, or -1.
+  function find(bytes, tag, from) {
+    const codes = [...tag].map(c => c.charCodeAt(0));
+    for (let i = Math.max(0, from); i + codes.length <= bytes.length; i++) {
+      if (codes.every((code, k) => bytes[i + k] === code)) return i;
+    }
+    return -1;
+  }
+  function reader(bytes, view, at, what) {
+    const r = {
+      get at() { return at; },
+      need(count) { if (at + count > bytes.length) throw new Error(`the puppet ends inside its ${what}`); },
+      u8() { r.need(1); return bytes[at++]; },
+      u16() { r.need(2); const v = view.getUint16(at, true); at += 2; return v; },
+      u32() { r.need(4); const v = view.getUint32(at, true); at += 4; return v; },
+      i32() { r.need(4); const v = view.getInt32(at, true); at += 4; return v; },
+      f32() { r.need(4); const v = view.getFloat32(at, true); at += 4; return v; },
+      floats(count) { r.need(count * 4); const list = Array.from({ length: count }, (_, k) => view.getFloat32(at + k * 4, true)); at += count * 4; return list; },
+      skip(count) { r.need(count); at += count; },
+      string() {
+        const end = bytes.indexOf(0, at);
+        if (end < 0) throw new Error(`the puppet ends inside its ${what}`);
+        const text = new TextDecoder().decode(bytes.subarray(at, end));
+        at = end + 1;
+        return text;
+      },
+    };
+    return r;
+  }
+
+  // A puppet's skeleton (`MDLS`): its bones, each with its parent and its resting place (a matrix,
+  // column by column, relative to its parent). Null for a model without one.
+  function readSkeleton(bytes, view, from) {
+    const start = find(bytes, 'MDLS', from);
+    if (start < 0) return null;
+    const r = reader(bytes, view, start, 'skeleton');
+    const head = r.string();
+    if (!/^MDLS\d{4}$/.test(head)) throw new Error('the puppet has a broken skeleton');
+    const end = r.u32();
+    const count = r.u16();
+    r.u16();
+    if (count > 1024) throw new Error(`the puppet says it has ${count} bones`);
+    const bones = [];
+    for (let i = 0; i < count; i++) {
+      const name = r.string();
+      r.u32();
+      const parent = r.i32();
+      const size = r.u32();
+      if (size !== 64) throw new Error(`a bone of the puppet has a matrix of ${size} bytes`);
+      const matrix = r.floats(16);
+      // Settings of the bone's physics simulation (JSON), which Spark does not run.
+      r.string();
+      bones.push({ name, parent: parent >= 0 && parent < i ? parent : -1, matrix });
+    }
+    return { bones, end };
+  }
+
+  // A puppet's animations (`MDLA`): for each, its id (what the scene's animation layers name), how
+  // it plays (loop, mirror or single), its frames per second and length in frames, and for each bone
+  // one place per frame (length + 1 of them): position, angles and scale, relative to its parent.
+  function readAnimations(bytes, view, from, boneCount) {
+    const start = find(bytes, 'MDLA', from);
+    if (start < 0) return [];
+    const r = reader(bytes, view, start, 'animations');
+    const head = r.string();
+    if (!/^MDLA\d{4}$/.test(head)) throw new Error('the puppet has broken animations');
+    r.u32();
+    const count = r.u32();
+    if (count > 256) throw new Error(`the puppet says it has ${count} animations`);
+    const animations = [];
+    for (let i = 0; i < count; i++) {
+      const id = r.i32();
+      r.i32();
+      const name = r.string();
+      const mode = r.string().toLowerCase() || 'loop';
+      const fps = r.f32();
+      const length = r.i32();
+      r.i32();
+      const bones = r.u32();
+      if (!(fps > 0) || length < 0 || length > 1e6 || bones > Math.max(boneCount, 1024)) throw new Error(`the puppet's animation ${name || id} cannot be read`);
+      const frames = [];
+      for (let b = 0; b < bones; b++) {
+        r.u32();
+        const size = r.u32();
+        if (size !== (length + 1) * 36) throw new Error(`the puppet's animation ${name || id} has frames of an unknown size`);
+        frames.push(Float32Array.from(r.floats((length + 1) * 9)));
+      }
+      // What follows each animation (events and the like, empty in every puppet seen so far).
+      if (i < count - 1) r.skip(35);
+      animations.push({ id, name, mode, fps, length, frames });
+    }
+    return animations;
+  }
+
+  // ---- Puppet poses ----
+  const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  function multiply(a, b) {
+    const out = new Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+    return out;
+  }
+  // A matrix from position, angles (radians, turned x, then y, then z) and scale.
+  function compose([px, py, pz, ax, ay, az, sx, sy, sz]) {
+    const [cx, sxn, cy, syn, cz, szn] = [Math.cos(ax), Math.sin(ax), Math.cos(ay), Math.sin(ay), Math.cos(az), Math.sin(az)];
+    const r00 = cz * cy, r10 = szn * cy, r20 = -syn;
+    const r01 = cz * syn * sxn - szn * cx, r11 = szn * syn * sxn + cz * cx, r21 = cy * sxn;
+    const r02 = cz * syn * cx + szn * sxn, r12 = szn * syn * cx - cz * sxn, r22 = cy * cx;
+    return [r00 * sx, r10 * sx, r20 * sx, 0, r01 * sy, r11 * sy, r21 * sy, 0, r02 * sz, r12 * sz, r22 * sz, 0, px, py, pz, 1];
+  }
+  // The position, angles and scale of a matrix made by `compose`.
+  function decompose(m) {
+    const sx = Math.hypot(m[0], m[1], m[2]) || 1, sy = Math.hypot(m[4], m[5], m[6]) || 1, sz = Math.hypot(m[8], m[9], m[10]) || 1;
+    const ay = Math.asin(Math.max(-1, Math.min(1, -m[2] / sx)));
+    const ax = Math.atan2(m[6] / sy, m[10] / sz);
+    const az = Math.atan2(m[1] / sx, m[0] / sx);
+    return [m[12], m[13], m[14], ax, ay, az, sx, sy, sz];
+  }
+  function invert(m) {
+    const inv = new Array(16);
+    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
+    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10];
+    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9];
+    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14] - m[8] * m[6] * m[13] - m[12] * m[5] * m[10] + m[12] * m[6] * m[9];
+    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15] - m[9] * m[3] * m[14] - m[13] * m[2] * m[11] + m[13] * m[3] * m[10];
+    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15] + m[8] * m[3] * m[14] + m[12] * m[2] * m[11] - m[12] * m[3] * m[10];
+    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15] - m[8] * m[3] * m[13] - m[12] * m[1] * m[11] + m[12] * m[3] * m[9];
+    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14] + m[8] * m[2] * m[13] + m[12] * m[1] * m[10] - m[12] * m[2] * m[9];
+    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15] + m[5] * m[3] * m[14] + m[13] * m[2] * m[7] - m[13] * m[3] * m[6];
+    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15] - m[4] * m[3] * m[14] - m[12] * m[2] * m[7] + m[12] * m[3] * m[6];
+    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15] + m[4] * m[3] * m[13] + m[12] * m[1] * m[7] - m[12] * m[3] * m[5];
+    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14] - m[4] * m[2] * m[13] - m[12] * m[1] * m[6] + m[12] * m[2] * m[5];
+    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11] - m[5] * m[3] * m[10] - m[9] * m[2] * m[7] + m[9] * m[3] * m[6];
+    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11] + m[4] * m[3] * m[10] + m[8] * m[2] * m[7] - m[8] * m[3] * m[6];
+    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
+    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
+    const det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+    return det ? inv.map(v => v / det) : IDENTITY.slice();
+  }
+
+  // A puppet ready to move: its bones' resting places, worked out once.
+  function rig(skeleton) {
+    const bones = skeleton?.bones ?? [];
+    const rest = bones.map(bone => decompose(bone.matrix));
+    const world = [];
+    bones.forEach((bone, i) => { world[i] = bone.parent >= 0 ? multiply(world[bone.parent], bone.matrix) : bone.matrix.slice(); });
+    return { bones, rest, inverse: world.map(invert) };
+  }
+
+  // A bone's place in an animation at `frame` (between two of its frames), or null when the
+  // animation does not move that bone.
+  function frameOf(animation, bone, frame) {
+    const frames = animation.frames[bone];
+    if (!frames) return null;
+    const length = animation.length;
+    let at = frame;
+    if (animation.mode === 'single') at = Math.min(Math.max(frame, 0), length);
+    else if (animation.mode === 'mirror' && length > 0) {
+      const turn = ((frame % (2 * length)) + 2 * length) % (2 * length);
+      at = turn > length ? 2 * length - turn : turn;
+    } else if (length > 0) at = ((frame % length) + length) % length;
+    const a = Math.floor(at), b = Math.min(a + 1, length), k = at - a;
+    return Array.from({ length: 9 }, (_, i) => frames[a * 9 + i] + (frames[b * 9 + i] - frames[a * 9 + i]) * k);
+  }
+
+  // The matrix that takes each bone's vertices from rest to where the animation layers put it at
+  // `time` seconds. A layer plays one animation at its rate; the first that is not additive takes the
+  // bones towards its places by its blend, and an additive one adds how far its places are from rest.
+  function pose(puppet, animations, layers, time) {
+    const { bones, rest, inverse } = puppet;
+    const playing = (layers ?? [])
+      .filter(layer => layer?.visible !== false)
+      .map(layer => ({ layer, animation: animations.find(animation => animation.id === Number(layer.animation)) }))
+      .filter(item => item.animation);
+    const world = [];
+    return bones.map((bone, i) => {
+      let place = rest[i].slice();
+      for (const { layer, animation } of playing) {
+        const frame = frameOf(animation, i, time * animation.fps * (Number(layer.rate) || 1));
+        if (!frame) continue;
+        const blend = Math.min(Math.max(Number(layer.blend ?? 1), 0), 1);
+        place = layer.additive
+          ? place.map((v, k) => v + (frame[k] - rest[i][k]) * blend)
+          : place.map((v, k) => v + (frame[k] - v) * blend);
+      }
+      const local = compose(place);
+      world[i] = bone.parent >= 0 ? multiply(world[bone.parent], local) : local;
+      return multiply(world[i], inverse[i]);
+    });
+  }
+
+  // A puppet mesh's vertices where the bones put them, as positions and texture coordinates (five
+  // numbers each), with its texture coordinates scaled by `uv` (a picture padded in its texture).
+  function skin(mesh, matrices, uv = [1, 1], into = null) {
+    const parts = Object.fromEntries(mesh.layout.map(part => [part.name, part.offset]));
+    const words = new Uint32Array(mesh.vertices.buffer, mesh.vertices.byteOffset, mesh.vertices.length);
+    const count = mesh.vertices.length / mesh.stride;
+    const out = into?.length === count * 5 ? into : new Float32Array(count * 5);
+    const v = mesh.vertices;
+    for (let i = 0; i < count; i++) {
+      const base = i * mesh.stride;
+      const px = v[base + parts.a_Position], py = v[base + parts.a_Position + 1], pz = v[base + parts.a_Position + 2];
+      let x = 0, y = 0, z = 0, total = 0;
+      if (parts.a_BlendIndices != null && parts.a_BlendWeights != null) {
+        for (let k = 0; k < 4; k++) {
+          const weight = v[base + parts.a_BlendWeights + k];
+          const m = matrices[words[base + parts.a_BlendIndices + k]];
+          if (!(weight > 0) || !m) continue;
+          x += (m[0] * px + m[4] * py + m[8] * pz + m[12]) * weight;
+          y += (m[1] * px + m[5] * py + m[9] * pz + m[13]) * weight;
+          z += (m[2] * px + m[6] * py + m[10] * pz + m[14]) * weight;
+          total += weight;
+        }
+      }
+      if (!(total > 0)) { x = px; y = py; z = pz; total = 1; }
+      out[i * 5] = x / total;
+      out[i * 5 + 1] = y / total;
+      out[i * 5 + 2] = z / total;
+      out[i * 5 + 3] = parts.a_TexCoord != null ? v[base + parts.a_TexCoord] * uv[0] : 0;
+      out[i * 5 + 4] = parts.a_TexCoord != null ? v[base + parts.a_TexCoord + 1] * uv[1] : 0;
+    }
+    return out;
   }
 
   // ---- The camera ----
@@ -132,5 +369,5 @@
     return keys[keys.length - 1];
   }
 
-  scene.models = { parse, layoutOf, lookAt, perspective, cameraAt };
+  scene.models = { parse, layoutOf, lookAt, perspective, cameraAt, rig, pose, skin, compose, decompose };
 })();

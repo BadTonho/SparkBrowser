@@ -374,6 +374,95 @@ test('reads Wallpaper Engine models, old and new, and refuses broken ones', () =
   assert.throws(() => models.parse(modelFile('0014', 11)), /do not fit|ends inside/);
 });
 
+// A puppet as Wallpaper Engine writes it: a quad whose lower vertices follow the root bone and the
+// upper ones a bone above it; the animations turn that upper bone a quarter and back.
+function puppetFile() {
+  const parts = [];
+  const raw = (size, fill) => { const view = new DataView(new ArrayBuffer(size)); fill(view); parts.push(new Uint8Array(view.buffer)); };
+  const text = value => parts.push(new TextEncoder().encode(`${value}\0`));
+  const u32 = (...values) => parts.push(new Uint8Array(new Uint32Array(values).buffer));
+  const f32 = (...values) => parts.push(new Uint8Array(new Float32Array(values).buffer));
+  text('MDLV0023');
+  u32(9, 1, 1);
+  text('materials/puppet.json');
+  u32(0);
+  f32(-1, 0, 0, 1, 1, 0);
+  // Position, bone indices, weights, texture coordinates: 13 numbers a vertex.
+  u32(1 | 8 | 0x800000 | 0x1000000);
+  const corners = [[-1, 0, 0, 0, 1], [1, 0, 0, 1, 1], [-1, 1, 1, 0, 0], [1, 1, 1, 1, 0]];
+  u32(corners.length * 52);
+  raw(corners.length * 52, view => corners.forEach(([x, y, bone, u, v], i) => {
+    const at = i * 52;
+    [x, y, 0].forEach((value, k) => view.setFloat32(at + k * 4, value, true));
+    view.setUint32(at + 12, bone, true);
+    view.setFloat32(at + 28, 1, true);
+    view.setFloat32(at + 44, u, true);
+    view.setFloat32(at + 48, v, true);
+  }));
+  u32(12);
+  parts.push(new Uint8Array(new Uint16Array([0, 1, 2, 2, 1, 3]).buffer));
+  parts.push(new Uint8Array(26));
+  text('MDLS0004');
+  u32(0);
+  parts.push(new Uint8Array(new Uint16Array([2, 0]).buffer));
+  for (const [name, parent, y] of [['root', -1, 0], ['tip', 0, 1]]) {
+    text(name);
+    u32(1);
+    parts.push(new Uint8Array(new Int32Array([parent]).buffer));
+    u32(64);
+    f32(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, y, 0, 1);
+    text('');
+  }
+  text('MDLA0006');
+  u32(0, 2);
+  for (const [id, mode] of [[7, 'loop'], [8, 'single']]) {
+    parts.push(new Uint8Array(new Int32Array([id, 0]).buffer));
+    text(`turn ${id}`);
+    text(mode);
+    f32(1);
+    parts.push(new Uint8Array(new Int32Array([2, 0]).buffer));
+    u32(2);
+    const rest = y => [0, y, 0, 0, 0, 0, 1, 1, 1];
+    u32(0, 108); f32(...rest(0), ...rest(0), ...rest(0));
+    u32(0, 108); f32(...rest(1), 0, 1, 0, 0, 0, Math.PI / 2, 1, 1, 1, ...rest(1));
+    if (id === 7) parts.push(new Uint8Array(35));
+  }
+  const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.length; }
+  return bytes.buffer;
+}
+
+test('puppets: bones, animations, poses and the vertices they move', () => {
+  const puppet = models.parse(puppetFile());
+  const [mesh] = puppet.meshes;
+  assert.equal(mesh.stride, 13);
+  assert.deepEqual(Array.from(puppet.skeleton.bones, bone => [bone.name, bone.parent]), [['root', -1], ['tip', 0]]);
+  assert.deepEqual(Array.from(puppet.animations, item => [item.id, item.mode, item.fps, item.length]), [[7, 'loop', 1, 2], [8, 'single', 1, 2]]);
+  const rig = models.rig(puppet.skeleton);
+  const at = (layers, time, uv) => Array.from(models.skin(mesh, models.pose(rig, puppet.animations, layers, time), uv), value => Math.round(value * 1000) / 1000 + 0);
+  // At rest the vertices stay where they are; texture coordinates are scaled for a padded picture.
+  assert.deepEqual(at([], 0, [0.5, 0.25]), [-1, 0, 0, 0, 0.25, 1, 0, 0, 0.5, 0.25, -1, 1, 0, 0, 0, 1, 1, 0, 0.5, 0]);
+  // A quarter turn of the upper bone around its joint (0, 1) stands the top edge up.
+  const turned = [-1, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0];
+  assert.deepEqual(at([{ animation: 7 }], 1), turned);
+  assert.deepEqual(at([{ animation: 7 }], 3), turned, 'a loop starts again');
+  assert.deepEqual(at([{ animation: 8 }], 10), at([], 0), 'a single play stays on its last frame');
+  assert.deepEqual(at([{ animation: 7, rate: 2 }], 0.5), turned);
+  // Halfway in time, by blend or by rate is an eighth of a turn.
+  const eighth = at([{ animation: 7 }], 0.5);
+  assert.deepEqual(at([{ animation: 7, blend: 0.5 }], 1), eighth);
+  assert.deepEqual(eighth.slice(15, 17), [Math.round(1000 * Math.SQRT1_2) / 1000, Math.round(1000 * (1 + Math.SQRT1_2)) / 1000]);
+  // An additive layer adds its turn to the one before it; a hidden layer plays nothing.
+  assert.deepEqual(at([{ animation: 7, blend: 0.5 }, { animation: 7, blend: 0.5, additive: true }], 1), turned);
+  assert.deepEqual(at([{ animation: 7, visible: false }], 1), at([], 0));
+  // Angles and matrices go both ways.
+  const place = [1, 2, 3, 0.1, -0.2, 0.3, 1, 2, 3];
+  assert.deepEqual(Array.from(models.decompose(models.compose(place)), value => Math.round(value * 1e5) / 1e5), place);
+  // A model without a skeleton has no animations.
+  assert.equal(models.parse(modelFile('0023')).skeleton, null);
+});
+
 test('vertex layouts: four texture coordinates are also read as two', () => {
   const plain = models.layoutOf(1 | 2 | 8);
   assert.equal(plain.stride, 8);

@@ -404,7 +404,10 @@ void main() {
   async function loadImage(object) {
     const model = await files.json(object.image);
     if (!model) throw new Error(`${object.image} was not found`);
-    if (model.puppet) skip('puppet animation (drawn still)');
+    let puppet = null;
+    if (model.puppet && !model.fullscreen) {
+      try { puppet = await loadPuppet(String(model.puppet)); } catch (error) { skip(`the puppet ${model.puppet} (drawn still)`, error); }
+    }
     const material = await files.json(model.material);
     if (!material?.passes?.[0]) throw new Error(`the material ${model.material} was not found`);
     const base = await loadPass(material.passes[0], null, '');
@@ -415,8 +418,47 @@ void main() {
     if (!(size[0] > 0 && size[1] > 0)) size = [sceneWidth, sceneHeight];
     return finishLayer({
       kind: 'image', id: object.id, object, base, size, fullscreen, passthrough: Boolean(model.passthrough),
-      blending: material.passes[0].blending ?? 'translucent',
+      blending: material.passes[0].blending ?? 'translucent', puppet,
     });
+  }
+
+  // ---- Puppets ----
+  // A puppet is an image cut into triangles that bones move: Spark works out where its vertices
+  // are each frame (models.js) and draws the picture on them instead of on a plain rectangle.
+  const PUPPET_LAYOUT = [{ name: 'a_Position', size: 3, offset: 0 }, { name: 'a_TexCoord', size: 2, offset: 3 }];
+  async function loadPuppet(file) {
+    const buffer = await files.bytes(file);
+    if (!buffer) throw new Error(`${file} was not found`);
+    const parsed = S.models.parse(buffer);
+    // Without bones nothing moves it: the picture is drawn as it is.
+    if (!parsed.skeleton?.bones.length) return null;
+    const rig = S.models.rig(parsed.skeleton);
+    const rest = S.models.pose(rig, [], [], 0);
+    const parts = parsed.meshes.map(mesh => {
+      const out = S.models.skin(mesh, rest);
+      return { mesh, out, gpu: renderer.mesh(out, PUPPET_LAYOUT, 5, mesh.indices) };
+    });
+    return { rig, animations: parsed.animations, parts };
+  }
+  // The animations a layer plays on its puppet, with their settings as they are now.
+  function puppetLayers(object) {
+    return (object.animationlayers ?? []).map(item => ({
+      animation: userValue(item?.animation, properties),
+      rate: scalar(item?.rate, 1, properties),
+      blend: scalar(item?.blend, 1, properties),
+      additive: Boolean(userValue(item?.additive, properties)),
+      visible: visible(item?.visible, properties),
+    }));
+  }
+  // Draws the puppet in the pass being run: its vertices where its bones are at this moment.
+  function drawPuppet(layer, uv) {
+    const puppet = layer.puppet;
+    const matrices = S.models.pose(puppet.rig, puppet.animations, puppetLayers(layer.object), state.time);
+    for (const part of puppet.parts) {
+      part.out = S.models.skin(part.mesh, matrices, uv, part.out);
+      renderer.updateMesh(part.gpu, part.out);
+      renderer.drawMesh(layer.base.program, part.gpu, { depthtest: 'disabled', depthwrite: 'disabled', cullmode: 'nocull' });
+    }
   }
 
   // What image and text layers share: their effects, their blend mode and their render targets.
@@ -1043,7 +1085,8 @@ void main() {
     // land (-1 to 1); compose layers use the matrix to find the part of the scene below them.
     const baseMvp = layer.fullscreen ? identity() : layer.passthrough ? multiply(sceneProjection, model) : local;
     const baseCorners = layer.fullscreen ? FULL : corners(uMax, vMax);
-    runPass({ ...layer.base, sprite, blending: 'normal' }, targets.a, baseSlots, baseMvp, model, baseCorners, layer);
+    const puppet = layer.puppet && !layer.fullscreen && !layer.passthrough ? () => drawPuppet(layer, sprite ? [1, 1] : [uMax, vMax]) : null;
+    runPass({ ...layer.base, sprite, blending: 'normal' }, targets.a, baseSlots, baseMvp, model, baseCorners, layer, puppet);
     let current = targets.a, spare = targets.b;
     for (const effect of layer.effects) {
       const input = current;
