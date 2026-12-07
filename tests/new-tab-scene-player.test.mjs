@@ -8,10 +8,10 @@ const DIR = 'src-tauri/src/window/new_tab/system_wallpaper/scene_player/';
 function load() {
   const context = { URL, TextDecoder, console, setTimeout, clearTimeout, setInterval, clearInterval };
   context.globalThis = context;
-  for (const file of ['shaders.js', 'files.js', 'particles.js', 'text.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
+  for (const file of ['shaders.js', 'files.js', 'particles.js', 'text.js', 'models.js', 'player.js']) runInNewContext(readFileSync(DIR + file, 'utf8'), context);
   return context.SparkScene;
 }
-const { shaders, player, readTexture, createFiles, particles, text } = load();
+const { shaders, player, readTexture, createFiles, particles, text, models } = load();
 
 const VERTEX = `
 // [COMBO] {"material":"ui_spritesheet","combo":"SPRITESHEET","default":0}
@@ -106,10 +106,21 @@ test('can write whole numbers as decimals for shaders that mix them, without tou
   // Integer variables read in float code become float(...); a shader without any keeps its numbers.
   assert.equal(shaders.floatLiterals('const int n = 5;\nfloat d = n - 1;'), 'const int n = 5;\nfloat d = float(n) - 1.0;');
   assert.equal(shaders.floatLiterals('vec4 p = vec4(a, 1);'), 'vec4 p = vec4(a, 1.0);');
+  // Inside int(...) a number is a float again, even within an index.
+  assert.equal(shaders.floatLiterals('float h = bars[int(v.x * 16)];'), 'float h = bars[int(v.x * 16.0)];');
+});
+
+test('smoothstep takes its edges in either order, as Direct3D does', () => {
+  const fragment = shaders.translate('void main() { gl_FragColor = vec4(smoothstep(1.0, 0.0, 0.25)); }', 'fragment');
+  assert.match(fragment, /float _sp_smoothstep\(float a, float b, float x\)/);
+  assert.match(fragment, /vec3 _sp_smoothstep\(float a, float b, vec3 x\)/);
+  assert.match(fragment, /#define smoothstep _sp_smoothstep/);
 });
 
 test('reads loose JSON and material values', () => {
   assert.equal(JSON.stringify(shaders.parseJson('{"a": [1, 2,], }')), '{"a":[1,2]}');
+  // Some materials carry comments; a // inside a string stays.
+  assert.equal(JSON.stringify(shaders.parseJson('{\n  // the pass\n  "a": "x//y", /* note */ "b": 1,\n}')), '{"a":"x//y","b":1}');
   assert.deepEqual([...shaders.numbers('1 0.5 0')], [1, 0.5, 0]);
   assert.deepEqual([...shaders.numbers({ user: 'x', value: 0.3 })], [0.3]);
   assert.deepEqual([...shaders.numbers(true)], [1]);
@@ -183,7 +194,7 @@ test('the new tab passes the pointer to a scene and logs what the scene player c
   assert.match(source, /event\.source !== webFrame\.contentWindow/);
   assert.match(source, /showing its preview picture instead/);
   const html = readFileSync(DIR + 'index.html', 'utf8');
-  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'text.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
+  for (const file of ['files.js', 'shaders.js', 'render.js', 'particles.js', 'text.js', 'models.js', 'player.js']) assert.match(html, new RegExp(`<script src="${file.replace('.', '\\.')}"></script>`));
 });
 
 const TORCH = {
@@ -315,4 +326,87 @@ export function update(value) {
   text.createSource({ text: { value: 'x', script: "import * as WEMath from 'WEMath';" } }, { report: error => imports.push(error.message) });
   assert.match(imports[0], /imports modules/);
   assert.equal(text.createSource({ text: 'plain' }).value, 'plain');
+});
+
+// A model file as Wallpaper Engine writes it: one mesh, a quad of positions and texture coordinates.
+function modelFile(version, flags = 9) {
+  const parts = [];
+  const text = value => parts.push(new TextEncoder().encode(`${value}\0`));
+  const u32 = (...values) => parts.push(new Uint8Array(new Uint32Array(values).buffer));
+  text(`MDLV${version}`);
+  u32(flags, 1, 1);
+  text('materials/quad.json');
+  u32(0);
+  if (Number(version) >= 23) { parts.push(new Uint8Array(new Float32Array([-1, -1, 0, 1, 1, 0]).buffer)); u32(0); }
+  const vertices = new Float32Array([-1, -1, 0, 0, 1, 1, -1, 0, 1, 1, -1, 1, 0, 0, 0, 1, 1, 0, 1, 0]);
+  u32(vertices.byteLength);
+  parts.push(new Uint8Array(vertices.buffer));
+  const indices = new Uint16Array([0, 1, 2, 2, 1, 3]);
+  u32(indices.byteLength);
+  parts.push(new Uint8Array(indices.buffer));
+  const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.length; }
+  return bytes.buffer;
+}
+
+test('reads Wallpaper Engine models, old and new, and refuses broken ones', () => {
+  for (const version of ['0014', '0023']) {
+    const model = models.parse(modelFile(version));
+    assert.equal(model.meshes.length, 1);
+    const [mesh] = model.meshes;
+    assert.equal(mesh.material, 'materials/quad.json');
+    assert.equal(mesh.stride, 5);
+    assert.equal(mesh.vertices.length, 20);
+    assert.deepEqual([...mesh.indices], [0, 1, 2, 2, 1, 3]);
+    assert.equal(mesh.bounds == null, version === '0014');
+  }
+  assert.throws(() => models.parse(new TextEncoder().encode('PKGV0001\0').buffer), /not a Wallpaper Engine model/);
+  assert.throws(() => models.parse(modelFile('0014').slice(0, 60)), /ends inside/);
+  // Flags 2 (normals) say each vertex is longer than the file's: the layout does not fit.
+  assert.throws(() => models.parse(modelFile('0014', 11)), /do not fit|ends inside/);
+});
+
+test('vertex layouts: four texture coordinates are also read as two', () => {
+  const plain = models.layoutOf(1 | 2 | 8);
+  assert.equal(plain.stride, 8);
+  assert.deepEqual(JSON.parse(JSON.stringify(plain.layout)), [
+    { name: 'a_Position', size: 3, offset: 0 }, { name: 'a_Normal', size: 3, offset: 3 }, { name: 'a_TexCoord', size: 2, offset: 6 },
+  ]);
+  const lightmapped = models.layoutOf(1 | 2 | 4 | 32);
+  assert.equal(lightmapped.stride, 14);
+  const names = Array.from(lightmapped.layout, part => `${part.name}@${part.offset}`);
+  assert.deepEqual(names, ['a_Position@0', 'a_Normal@3', 'a_Tangent4@6', 'a_TexCoordVec4@10', 'a_TexCoord@10']);
+});
+
+test('the camera looks where it is told and follows its paths in turn', () => {
+  const view = models.lookAt([0, 0, 5], [0, 0, 0], [0, 1, 0]);
+  assert.deepEqual(Array.from(view.forward, v => v + 0), [0, 0, -1]);
+  assert.deepEqual(Array.from(view.right, v => v + 0), [1, 0, 0]);
+  assert.equal(view.matrix[14], -5);
+  const projection = models.perspective(90, 2, 1, 100);
+  assert.ok(Math.abs(projection[5] - 1) < 1e-9);
+  assert.ok(Math.abs(projection[0] - 0.5) < 1e-9);
+  const read = (value, fallback) => (Array.isArray(value) ? value : fallback);
+  const base = { eye: [0, 0, 1], center: [0, 0, 0], up: [0, 1, 0] };
+  assert.deepEqual(Array.from(models.cameraAt(base, [], 3, read).eye), [0, 0, 1]);
+  const paths = [
+    { duration: 2, transforms: [{ timestamp: 0, eye: [0, 0, 0] }, { timestamp: 2, eye: [10, 0, 0], zoom: 2 }] },
+    { duration: 1, transforms: [{ timestamp: 0, eye: [5, 5, 5] }] },
+  ];
+  // Halfway along the first path (eased), then the second, then the first again.
+  assert.deepEqual(Array.from(models.cameraAt(base, paths, 1, read).eye), [5, 0, 0]);
+  assert.equal(models.cameraAt(base, paths, 1, read).zoom, 1.5);
+  assert.deepEqual(Array.from(models.cameraAt(base, paths, 2.5, read).eye), [5, 5, 5]);
+  assert.deepEqual(Array.from(models.cameraAt(base, paths, 4, read).eye), [5, 0, 0]);
+});
+
+test('models get the scene lights through the lighting function Wallpaper Engine writes itself', () => {
+  const pbr = 'vec3 ComputePBRLightShadowInfinite(vec3 N) { return N; }\n';
+  const shader = `${pbr}void main() { vec3 l = PerformLighting_V1(p, a, n, v, t, f, r, m); }`;
+  const lit = player.withLighting(shader);
+  assert.match(lit, /uniform vec4 g_LightsColorRadius\[4\];[\s\S]*vec3 PerformLighting_V1\([\s\S]*void main\(\)/);
+  // Without Wallpaper Engine's light functions, or without a call, the shader stays unlit.
+  assert.equal(player.withLighting('void main() { vec3 l = PerformLighting_V1(p); }'), null);
+  assert.equal(player.withLighting(`${pbr}void main() {}`), null);
 });

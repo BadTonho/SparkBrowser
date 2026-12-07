@@ -16,6 +16,14 @@
   const DEFINED =/defined\s*(?:\(\s*\w+\s*\)|\w+)/g;
   const RESERVED_RE =new RegExp(`(?<![.\\w])(${RESERVED.join('|')})(?!\\w)`, 'g');
 
+  // smoothstep as Direct3D computes it: GLSL ES leaves it undefined when the first edge is not below
+  // the second, and Wallpaper Engine's shaders often swap them to fade the other way.
+  const SMOOTHSTEP = ['float', 'vec2', 'vec3', 'vec4'].map(type => {
+    const body = `{ ${type} t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }`;
+    const mixed = type === 'float' ? '' : `${type} _sp_smoothstep(float a, float b, ${type} x) ${body}\n`;
+    return `${type} _sp_smoothstep(${type} a, ${type} b, ${type} x) ${body}\n${mixed}`;
+  }).join('') + '#define smoothstep _sp_smoothstep\n';
+
   const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -35,12 +43,16 @@ precision highp int;
 #define ddx dFdx
 #define ddy dFdy
 #define log10(x) (log2(x) * 0.30102999566398)
-`;
+` + SMOOTHSTEP;
 
   // Loose JSON: Wallpaper Engine's files sometimes keep a comma before a closing bracket.
   function parseJson(text) {
-    try { return JSON.parse(text); } catch { /* tried again without trailing commas below */ }
-    return JSON.parse(String(text).replace(/,(\s*[\]}])/g, '$1'));
+    try { return JSON.parse(text); } catch { /* tried again without comments and trailing commas below */ }
+    return JSON.parse(withoutComments(String(text)).replace(/,(\s*[\]}])/g, '$1'));
+  }
+  // The text without `//` and `/* */` comments (outside strings), which some scene files keep.
+  function withoutComments(text) {
+    return text.replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, match => (match[0] === '"' ? match : ''));
   }
 
   // The files a shader includes (`#include "common.h"`), in order.
@@ -87,23 +99,30 @@ precision highp int;
   }
 
   // Integer literals as float ones, for shaders written for desktop GLSL that mixes them freely. Only used
-  // when the shader as written does not compile: it skips preprocessor lines, indexes and integer code.
+  // when the shader as written does not compile: it skips preprocessor lines, integer declarations and
+  // integer code, and indexes, except what an index converts with int(...).
   // Integer variables read on those lines become float(...) too, unless they are being assigned.
   function floatLiterals(source) {
     const text = String(source);
     const ints = [...new Set([...text.matchAll(/\b(?:int|uint)\s+(\w+)\s*[=;,)]/g)].map(match => match[1]))];
-    const tokens = ints.length
-      ? new RegExp(`${NUMBER.source}|(?<![\\w.])(${ints.join('|')})(?!\\w|\\s*(?:[-+*/]?=(?!=)|\\+\\+|--|\\())`, 'g')
-      : NUMBER;
+    const names = ints.length ? `|(?<![\\w.])(${ints.join('|')})(?!\\w|\\s*(?:[-+*/]?=(?!=)|\\+\\+|--|\\())` : '';
+    const tokens = new RegExp(`\\bint\\s*\\(|\\(|\\)|${NUMBER.source}${names}`, 'g');
     return text.split('\n').map(line => {
-      if (/^\s*#/.test(line) || /\b(int|uint|ivec\d|uvec\d|for)\b|[%&|^]|<<|>>/.test(line)) return line;
-      let depth = 0;
+      if (/^\s*#/.test(line) || /\b(?:int|uint)\s+[A-Za-z_]|\b(?:ivec\d|uvec\d|for)\b|[%&|^]|<<|>>/.test(line)) return line;
+      // What encloses the token: '[' an index, 'f' an int(...) conversion, '(' whatever is around it.
+      const stack = [];
+      const inIndex = () => {
+        for (let i = stack.length - 1; i >= 0; i--) if (stack[i] !== '(') return stack[i] === '[';
+        return false;
+      };
       return line.replace(tokens, (match, number, name) => {
-        if (match === '[') { depth++; return match; }
-        if (match === ']') { depth = Math.max(0, depth - 1); return match; }
-        if (depth) return match;
+        if (match === '[') { stack.push('['); return match; }
+        if (/^int\s*\($/.test(match)) { stack.push('f'); return match; }
+        if (match === '(') { stack.push('('); return match; }
+        if (match === ']' || match === ')') { stack.pop(); return match; }
+        if (inIndex()) return match;
         if (typeof name === 'string') return `float(${name})`;
-        return /^\d+$/.test(number) ? `${number}.0` : match;
+        return typeof number === 'string' && /^\d+$/.test(number) ? `${number}.0` : match;
       });
     }).join('\n');
   }

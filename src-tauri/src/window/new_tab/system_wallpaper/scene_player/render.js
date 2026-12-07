@@ -57,6 +57,8 @@ in vec4 a_AlphaFrame;
 in vec4 a_FrameTrail;
 uniform mat4 u_Matrix;
 uniform float u_Ratio;
+uniform vec3 u_Right;
+uniform vec3 u_Up;
 out vec2 v_TexCoord;
 out vec4 v_Color;
 void main() {
@@ -73,7 +75,7 @@ void main() {
     vec2 local = vec2(a_Corner.x * size, a_Corner.y * size * u_Ratio);
     offset = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
   }
-  gl_Position = u_Matrix * vec4(position + vec3(offset, 0.0), 1.0);
+  gl_Position = u_Matrix * vec4(position + u_Right * offset.x + u_Up * offset.y, 1.0);
   gl_Position.y = -gl_Position.y;
   vec2 t = vec2(a_Corner.x + 0.5, 0.5 - a_Corner.y);
   v_TexCoord = vec2(mix(a_AlphaFrame.y, a_AlphaFrame.w, t.x), mix(a_AlphaFrame.z, a_FrameTrail.x, t.y));
@@ -94,6 +96,50 @@ void main() {
   else if (u_Format == 8 || u_Format == 10) sampled = sampled.rrrg;
   color = v_Color * sampled;
   color.rgb *= u_Overbright;
+}`;
+
+  // Bloom, as Wallpaper Engine draws it without HDR: the bright parts of the scene, a quarter of its
+  // size (downsample_quarter_bloom), blurred across and down (blur_h_bloom, blur_v), added back on top.
+  const PASS_VS = `#version 300 es
+in vec3 a_Position;
+in vec2 a_TexCoord;
+out vec2 v_TexCoord;
+void main() {
+  gl_Position = vec4(a_Position, 1.0);
+  v_TexCoord = a_TexCoord;
+}`;
+  const BRIGHT_FS = `#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+uniform sampler2D u_Texture;
+uniform vec2 u_Texel;
+uniform float u_Strength;
+uniform float u_Threshold;
+uniform vec3 u_Tint;
+out vec4 color;
+void main() {
+  vec3 albedo = (texture(u_Texture, v_TexCoord - u_Texel).rgb + texture(u_Texture, v_TexCoord + u_Texel).rgb +
+    texture(u_Texture, v_TexCoord + vec2(-u_Texel.x, u_Texel.y)).rgb + texture(u_Texture, v_TexCoord + vec2(u_Texel.x, -u_Texel.y)).rgb) * 0.25;
+  float scale = max(max(albedo.x, albedo.y), albedo.z);
+  albedo *= clamp(scale - u_Threshold, 0.0, 1.0);
+  float grey = dot(vec3(0.2989, 0.5870, 0.1140), albedo);
+  albedo = albedo * 2.0 - grey;
+  color = vec4(max(vec3(0.0), albedo * u_Strength * u_Tint), 1.0);
+}`;
+  const BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+uniform sampler2D u_Texture;
+uniform vec2 u_Step;
+out vec4 color;
+const float WEIGHTS[7] = float[7](0.171834, 0.156756, 0.119007, 0.075189, 0.039533, 0.017298, 0.006299);
+void main() {
+  vec3 sum = texture(u_Texture, v_TexCoord).rgb * WEIGHTS[0];
+  for (int i = 1; i < 7; i++) {
+    sum += texture(u_Texture, v_TexCoord + u_Step * float(i)).rgb * WEIGHTS[i];
+    sum += texture(u_Texture, v_TexCoord - u_Step * float(i)).rgb * WEIGHTS[i];
+  }
+  color = vec4(sum, 1.0);
 }`;
 
   function createRenderer(canvas) {
@@ -145,6 +191,7 @@ void main() {
         uniforms,
         position: gl.getAttribLocation(object, 'a_Position'),
         texCoord: gl.getAttribLocation(object, 'a_TexCoord'),
+        attributes: new Map(),
       };
     }
 
@@ -206,19 +253,27 @@ void main() {
       if (target.mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
     }
 
-    // A render target: a texture to draw into.
-    function target(width, height) {
+    // A render target: a texture to draw into, with a depth buffer when 3D models are drawn into it.
+    function target(width, height, { depth = false } = {}) {
       width = Math.max(1, Math.min(maxSize, Math.round(width)));
       height = Math.max(1, Math.min(maxSize, Math.round(height)));
       const made = texture(width, height, null, 2);
       const framebuffer = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made.object, 0);
+      let depthbuffer = null;
+      if (depth) {
+        depthbuffer = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, depthbuffer);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, made.width, made.height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthbuffer);
+      }
       clear(made.width, made.height, [0, 0, 0, 0]);
-      return { ...made, framebuffer };
+      return { ...made, framebuffer, depthbuffer };
     }
     function release(item) {
       if (!item) return;
+      if (item.depthbuffer) gl.deleteRenderbuffer(item.depthbuffer);
       if (item.framebuffer) gl.deleteFramebuffer(item.framebuffer);
       if (item.object) gl.deleteTexture(item.object);
     }
@@ -226,14 +281,15 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, item?.framebuffer ?? null);
       gl.viewport(0, 0, item ? item.width : canvas.width, item ? item.height : canvas.height);
     }
-    function clear(width, height, rgba) {
+    function clear(width, height, rgba, depth = false) {
       gl.viewport(0, 0, width, height);
       gl.clearColor(rgba[0], rgba[1], rgba[2], rgba[3]);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (depth) { gl.depthMask(true); gl.clearDepth(1); }
+      gl.clear(gl.COLOR_BUFFER_BIT | (depth ? gl.DEPTH_BUFFER_BIT : 0));
     }
     function clearTarget(item, rgba) {
       bindTarget(item);
-      clear(item.width, item.height, rgba);
+      clear(item.width, item.height, rgba, Boolean(item.depthbuffer));
     }
     // Copies a whole target into another of any size.
     function copy(from, to) {
@@ -341,7 +397,9 @@ void main() {
       });
       gl.bindVertexArray(vao);
     }
-    function drawParticles(item, matrix, rows, count, mode, overbright = 1, ratio = 1, format = 0) {
+    // `right` and `up` are the screen's directions in the system's units (in a 3D scene particles face
+    // the camera).
+    function drawParticles(item, matrix, rows, count, mode, overbright = 1, ratio = 1, format = 0, right = [1, 0, 0], up = [0, 1, 0]) {
       if (!count) return;
       gl.useProgram(particle.object);
       gl.activeTexture(gl.TEXTURE0);
@@ -351,6 +409,8 @@ void main() {
       gl.uniform1f(particle.uniforms.u_Overbright.location, overbright);
       gl.uniform1f(particle.uniforms.u_Ratio.location, ratio);
       gl.uniform1i(particle.uniforms.u_Format.location, format);
+      gl.uniform3fv(particle.uniforms.u_Right.location, right);
+      gl.uniform3fv(particle.uniforms.u_Up.location, up);
       blending(mode === 'additive' ? 'additive' : 'translucent');
       gl.bindVertexArray(particleVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, particleRows);
@@ -359,6 +419,96 @@ void main() {
       gl.bindVertexArray(vao);
     }
     const white = texture(1, 1, new Uint8Array([255, 255, 255, 255]), 2);
+
+    // ---- 3D models ----
+    // A mesh on the graphics card: its vertices (with their layout, see models.js) and triangles.
+    function mesh(vertices, layout, stride, indices) {
+      const vertexBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      const indexBuffer = gl.createBuffer();
+      gl.bindVertexArray(meshVao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(vao);
+      return { vertexBuffer, indexBuffer, layout, stride, count: indices.length };
+    }
+    const meshVao = gl.createVertexArray();
+    function attribute(programInfo, name) {
+      if (!programInfo.attributes.has(name)) programInfo.attributes.set(name, gl.getAttribLocation(programInfo.object, name));
+      return programInfo.attributes.get(name);
+    }
+    // Draws a mesh with a program whose uniforms and textures are already set. `state` holds
+    // Wallpaper Engine's depthtest, depthwrite and cullmode ("normal" hides back faces, "nocull").
+    function drawMesh(programInfo, item, state = {}) {
+      gl.bindVertexArray(meshVao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indexBuffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.vertexBuffer);
+      const count = gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
+      for (let i = 0; i < Math.min(count, 16); i++) gl.disableVertexAttribArray(i);
+      for (const part of item.layout) {
+        const location = attribute(programInfo, part.name);
+        if (location < 0) continue;
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, part.size, gl.FLOAT, false, item.stride * 4, part.offset * 4);
+      }
+      const on = value => !/^disabled$/i.test(String(value ?? 'enabled'));
+      if (on(state.depthtest)) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(on(state.depthwrite));
+      if (String(state.cullmode ?? 'normal').toLowerCase() === 'nocull') gl.disable(gl.CULL_FACE);
+      else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CW); }
+      gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(true);
+      gl.bindVertexArray(vao);
+    }
+
+    // Bloom on `item` (a render target): its bright parts, blurred, added back on top of it.
+    const brightPass = program(PASS_VS, BRIGHT_FS);
+    const blurPass = program(PASS_VS, BLUR_FS);
+    const FULL = [[-1, -1, 0, 0], [1, -1, 1, 0], [-1, 1, 0, 1], [1, 1, 1, 1]];
+    let bloomTargets = null;
+    function bloom(item, { strength = 2, threshold = 0.65, tint = [1, 1, 1] } = {}) {
+      const width = Math.max(1, Math.round(item.width / 4)), height = Math.max(1, Math.round(item.height / 4));
+      if (bloomTargets?.[0].width !== width || bloomTargets?.[0].height !== height) {
+        bloomTargets?.forEach(release);
+        bloomTargets = [target(width, height), target(width, height)];
+      }
+      const [a, b] = bloomTargets;
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.activeTexture(gl.TEXTURE0);
+      bindTarget(a);
+      gl.useProgram(brightPass.object);
+      gl.bindTexture(gl.TEXTURE_2D, item.object);
+      gl.uniform1i(brightPass.uniforms.u_Texture.location, 0);
+      gl.uniform2f(brightPass.uniforms.u_Texel.location, 1 / item.width, 1 / item.height);
+      gl.uniform1f(brightPass.uniforms.u_Strength.location, strength);
+      gl.uniform1f(brightPass.uniforms.u_Threshold.location, threshold);
+      gl.uniform3fv(brightPass.uniforms.u_Tint.location, tint);
+      draw(brightPass, FULL);
+      gl.useProgram(blurPass.object);
+      gl.uniform1i(blurPass.uniforms.u_Texture.location, 0);
+      for (const [from, to, step] of [[a, b, [1 / width, 0]], [b, a, [0, 1 / height]]]) {
+        bindTarget(to);
+        gl.bindTexture(gl.TEXTURE_2D, from.object);
+        gl.uniform2fv(blurPass.uniforms.u_Step.location, step);
+        draw(blurPass, FULL);
+      }
+      bindTarget(item);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+      gl.useProgram(composite.object);
+      gl.bindTexture(gl.TEXTURE_2D, a.object);
+      gl.uniform1i(composite.uniforms.u_Texture.location, 0);
+      gl.uniformMatrix4fv(composite.uniforms.u_Matrix.location, false, [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      gl.uniform4fv(composite.uniforms.u_Color.location, [1, 1, 1, 1]);
+      gl.uniform1f(composite.uniforms.u_Brightness.location, 1);
+      draw(composite, FULL);
+      gl.disable(gl.BLEND);
+    }
 
     // The scene target on the canvas, cropped to cover it.
     function present(item) {
@@ -379,7 +529,7 @@ void main() {
 
     return {
       gl, maxSize, program, setUniform, texture, update, target, release, bindTarget, clearTarget, copy,
-      blending, draw, bindTextures, drawComposite, drawParticles, present, blank,
+      blending, draw, bindTextures, drawComposite, drawParticles, mesh, drawMesh, bloom, present, blank,
       lost: () => gl.isContextLost(),
     };
   }

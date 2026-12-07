@@ -39,10 +39,17 @@
     // A decoded texture: { meta, width, height, mime, payload } (`mime` is "rgba" for pixels).
     const texture = name => once(`tex:${name}`, async () => {
       const response = await get(`materials/${name}.tex`);
-      if (!response) return null;
-      return readTexture(await response.arrayBuffer(), name);
+      if (response) return readTexture(await response.arrayBuffer(), name);
+      // Some scenes keep only the picture the texture is made from (Wallpaper Engine converts it itself).
+      for (const [extension, mime] of [['png', 'image/png'], ['jpg', 'image/jpeg']]) {
+        const picture = await get(`materials/${name}.${extension}`);
+        if (picture) return { meta: {}, width: 0, height: 0, mime, payload: new Uint8Array(await picture.arrayBuffer()) };
+      }
+      return null;
     });
-    return { url, text, json, first, texture };
+    // A file's bytes (a model), or null when the scene has no such file.
+    const bytes = path => once(`bytes:${path}`, async () => (await get(path))?.arrayBuffer() ?? null);
+    return { url, text, json, first, texture, bytes };
   }
 
   function readTexture(buffer, name = 'texture') {

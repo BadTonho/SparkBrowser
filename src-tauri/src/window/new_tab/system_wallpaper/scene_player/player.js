@@ -2,8 +2,9 @@
 //
 // It draws the scene's pictures (layers) with their position, size, rotation, opacity, color, sprite
 // animation and mouse parallax, runs their effects with Wallpaper Engine's own shaders, and draws
-// particle systems (particles.js) and text layers (text.js). 3D models and puppet animations are not
-// drawn yet: the scene plays without them and says so to the page. When the scene cannot be drawn at all, its preview picture
+// particle systems (particles.js) and text layers (text.js), and 3D scenes: their models, lights and
+// moving camera (models.js). Puppet animations are not drawn yet: the scene plays without them and
+// says so to the page. When the scene cannot be drawn at all, its preview picture
 // shows instead. The page (Spark's new tab) is told either way, so the failure reaches the error log.
 (() => {
   const S = (globalThis.SparkScene ??= {});
@@ -112,7 +113,36 @@
     return [0, 0, 1, 1];
   }
 
-  S.player = { multiply, ortho, invert, rotation, userValue, vector, scalar, visible, spriteFrame, spectrum, coverCrop };
+  // Scene lights on a model: Wallpaper Engine writes the shaders' PerformLighting_V1 itself, from its
+  // light functions (common_pbr_2.h); this is the same sum over the four lights the scene passes.
+  const LIGHTING_CODE = `
+uniform vec4 g_LightsColorRadius[4];
+uniform vec3 g_LightsPosition[4];
+uniform vec4 g_SparkLightsDirection[4];
+uniform vec4 g_SparkLightsExponent;
+vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector, vec3 specularTint, vec3 f0, float roughness, float metallic) {
+	vec3 light = CAST3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec4 colorRadius = g_LightsColorRadius[i];
+		if (dot(colorRadius.rgb, colorRadius.rgb) <= 0.0) continue;
+		if (g_SparkLightsDirection[i].w > 0.5) {
+			light += ComputePBRLightShadowInfinite(normal, g_SparkLightsDirection[i].xyz, viewVector, albedo, colorRadius.rgb, specularTint, f0, roughness, metallic, 1.0);
+		} else {
+			light += ComputePBRLightShadow(normal, g_LightsPosition[i] - worldPos, viewVector, albedo, colorRadius.rgb, max(colorRadius.w, 0.001), g_SparkLightsExponent[i], specularTint, f0, roughness, metallic, 1.0);
+		}
+	}
+	return light;
+}
+`;
+  // The fragment shader with the lighting function, or null when it cannot have it.
+  function withLighting(fragment) {
+    if (!/\bPerformLighting_V1\s*\(/.test(fragment) || /\bPerformLighting_V1\s*\([^)]*\)\s*\{/.test(fragment)) return null;
+    if (!/\bvec3\s+ComputePBRLightShadowInfinite\s*\(/.test(fragment)) return null;
+    const main = /\bvoid\s+main\s*\(/.exec(fragment);
+    return main ? fragment.slice(0, main.index) + LIGHTING_CODE + fragment.slice(main.index) : null;
+  }
+
+  S.player = { multiply, ortho, invert, rotation, userValue, vector, scalar, visible, spriteFrame, spectrum, coverCrop, withLighting };
 
   if (typeof document === 'undefined' || !document.getElementById('scene')) return;
 
@@ -164,11 +194,16 @@
   const programs = new Map();
   const textures = new Map();
   const videos = [];
-  const state = { time: 0, frameTime: 0, pointer: [0.5, 0.5], lastPointer: [0.5, 0.5], parallax: [0, 0], bands: null };
+  const state = { time: 0, frameTime: 0, pointer: [0.5, 0.5], lastPointer: [0.5, 0.5], parallax: [0, 0], bands: null, camera: null };
+  // A 3D scene: its camera (with the paths it follows) and its lights.
+  let threeD = null;
+  const lights = [];
   // What the player holds, for looking into a scene from the developer tools.
   S.inspect = () => ({ scene: [sceneWidth, sceneHeight], target: sceneTarget && [sceneTarget.width, sceneTarget.height], problems: [...problems],
+    camera: state.camera && { eye: state.camera.eye }, lights: lights.length,
     layers: layers.map(layer => (layer.kind === 'particles'
       ? { name: layer.object.name, kind: 'particles', failed: layer.failed, count: countParticles(layer.root) }
+      : layer.kind === 'model' ? { name: layer.object.name, kind: 'model', failed: layer.failed, meshes: layer.meshes.map(item => item.pass.shader) }
       : { name: layer.object.name, kind: layer.kind, size: layer.size, failed: layer.failed, effects: layer.effects.map(effect => effect.name), shader: layer.base.shader, slots: layer.base.slots.map(slot => slot?.resolution ?? slot), text: layer.text?.source.value })) });
 
   // ---- Loading ----
@@ -234,7 +269,8 @@
   }
 
   // One pass of a material, ready to draw: its program, textures (names or WebGL textures) and values.
-  async function loadPass(materialPass, instancePass, dir) {
+  // `lit`: the pass draws a model, which the scene's lights light.
+  async function loadPass(materialPass, instancePass, dir, { lit = false } = {}) {
     const shaderName = String(materialPass?.shader ?? '');
     if (!shaderName) throw new Error('a material without a shader');
     const names = [...(materialPass.textures ?? [])];
@@ -244,21 +280,29 @@
     for (const source of [materialPass.constantshadervalues, instancePass?.constantshadervalues]) {
       for (const [key, value] of Object.entries(source ?? {})) constants[key.toLowerCase()] = value;
     }
-    // Values the material ties to a project setting ("usershadervalues": { value: setting }).
-    for (const [key, setting] of Object.entries(materialPass.usershadervalues ?? {})) {
-      if (typeof setting === 'string' && properties?.[setting]?.value !== undefined) constants[key.toLowerCase()] = properties[setting].value;
+    // Values the material ties to a project setting ("usershadervalues": { setting: value }, such as
+    // { "schemecolor": "tint" }; a few scenes write it the other way round).
+    for (const [key, other] of Object.entries(materialPass.usershadervalues ?? {})) {
+      if (typeof other !== 'string') continue;
+      if (properties?.[key]?.value !== undefined) constants[other.toLowerCase()] = properties[key].value;
+      else if (properties?.[other]?.value !== undefined) constants[key.toLowerCase()] = properties[other].value;
     }
     const vertex = await shaderSource(dir, shaderName, '.vert');
     const fragment = await shaderSource(dir, shaderName, '.frag');
     const includes = {};
     await includesFor(vertex, dir, includes);
     await includesFor(fragment, dir, includes);
-    const vs = S.shaders.inline(vertex, includes), fs = S.shaders.inline(fragment, includes);
+    const vs = S.shaders.inline(vertex, includes);
+    let fs = S.shaders.inline(fragment, includes);
     const info = S.shaders.analyze(vs, fs);
     const defines = { ...info.combos };
     for (const [key, value] of Object.entries(combos)) defines[key.toUpperCase()] = Number(value) || 0;
-    // Scene lights are not drawn yet; their lighting code needs functions Wallpaper Engine adds itself.
-    if (defines.LIGHTING) { defines.LIGHTING = 0; skip("scene lighting"); }
+    // Lights reach models only; pictures and particles are drawn as their colors are.
+    if (defines.LIGHTING) {
+      const lighted = lit ? withLighting(fs) : null;
+      if (lighted) fs = lighted;
+      else defines.LIGHTING = 0;
+    }
     const slots = [];
     for (const [index, sampler] of Object.entries(info.samplers)) {
       const given = names[index];
@@ -551,19 +595,148 @@ void main() {
   function transformPoint(m, [x, y, z]) {
     return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
   }
-  function drawParticleNode(node, matrix) {
-    for (const child of node.children) drawParticleNode(child, child.local ? multiply(matrix, child.local) : matrix);
+  function drawParticleNode(node, matrix, right, up) {
+    for (const child of node.children) drawParticleNode(child, child.local ? multiply(matrix, child.local) : matrix, right, up);
     const { data, count } = node.system.rows(node.rows);
     node.rows = data;
-    renderer.drawParticles(node.texture, matrix, data, count, node.blending, node.overbright, node.ratio, node.format);
+    renderer.drawParticles(node.texture, matrix, data, count, node.blending, node.overbright, node.ratio, node.format, right, up);
   }
   function drawParticleLayer(layer) {
     const model = modelOf(layer.object, state.parallax);
-    // The pointer in the system's own units, for control points that follow it.
-    const pointer = transformPoint(invert(model), [state.pointer[0] * sceneWidth, (1 - state.pointer[1]) * sceneHeight, 0]);
+    const camera = state.camera;
+    // The pointer in the system's own units, for control points that follow it (2D scenes).
+    const pointer = camera ? null : transformPoint(invert(model), [state.pointer[0] * sceneWidth, (1 - state.pointer[1]) * sceneHeight, 0]);
     stepParticles(layer.root, state.frameTime, pointer);
     renderer.bindTarget(sceneTarget);
-    drawParticleNode(layer.root, multiply(ortho(0, sceneWidth, 0, sceneHeight), model));
+    let right = [1, 0, 0], up = [0, 1, 0];
+    if (camera) {
+      // In a 3D scene particles face the camera: its directions in the system's own units.
+      const back = invert(model);
+      right = transformDirection(back, camera.right);
+      up = transformDirection(back, camera.up);
+    }
+    drawParticleNode(layer.root, multiply(camera ? camera.viewProjection : ortho(0, sceneWidth, 0, sceneHeight), model), right, up);
+  }
+  function transformDirection(m, [x, y, z]) {
+    return [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
+  }
+
+  // ---- 3D models ----
+  // A model's meshes, each with its material's pass and how it meets the others (depth, faces).
+  async function loadModel(object) {
+    const file = String(userValue(object.model, properties));
+    const buffer = await files.bytes(file);
+    if (!buffer) throw new Error(`${file} was not found`);
+    const parsed = S.models.parse(buffer);
+    const meshes = [];
+    for (const item of parsed.meshes) {
+      try {
+        const material = await files.json(item.material);
+        const pass = material?.passes?.[0];
+        if (!pass) throw new Error(`the material ${item.material} was not found`);
+        const loaded = await loadPass(pass, null, '', { lit: true });
+        meshes.push({
+          pass: loaded,
+          gpu: renderer.mesh(item.vertices, item.layout, item.stride, item.indices),
+          state: { depthtest: pass.depthtest ?? pass.depthtesting, depthwrite: pass.depthwrite ?? pass.depthwriting, cullmode: pass.cullmode },
+        });
+      } catch (error) { skip(`a mesh of ${file} (${item.material})`, error); }
+    }
+    if (!meshes.length) throw new Error(`no mesh of ${file} could be drawn`);
+    return { kind: 'model', id: object.id, object, meshes, named: new Map(), targets: null, failed: false };
+  }
+  // The camera a flat scene sees a model with: straight on, in scene units, as it sees its pictures,
+  // deep enough for a model as large as the scene (a planet); or, for a model marked "perspective",
+  // a camera with perspective that sees the scene's plane (z = 0) exactly as the flat view does.
+  function flatCamera(perspective) {
+    const center = [sceneWidth / 2, sceneHeight / 2];
+    const depth = 4 * Math.max(sceneWidth, sceneHeight);
+    if (!perspective) {
+      const viewProjection = ortho(0, sceneWidth, 0, sceneHeight);
+      viewProjection[10] = -1 / depth;
+      return { eye: [...center, depth / 2], right: [1, 0, 0], up: [0, 1, 0], viewProjection };
+    }
+    const fov = Number(userValue(general.perspectiveoverridefov, properties)) || Number(userValue(general.fov, properties)) || 50;
+    const distance = sceneHeight / 2 / Math.tan((fov * Math.PI) / 360);
+    const eye = [...center, distance];
+    const view = S.models.lookAt(eye, [...center, 0], [0, 1, 0]);
+    const projection = S.models.perspective(fov, sceneWidth / sceneHeight, distance / 100, distance + depth);
+    return { eye, right: view.right, up: view.up, view: view.matrix, viewProjection: multiply(projection, view.matrix) };
+  }
+  function drawModelLayer(layer) {
+    const sceneCamera = state.camera;
+    const camera = sceneCamera ?? flatCamera(Boolean(userValue(layer.object.perspective, properties)));
+    const model = modelOf(layer.object, sceneCamera ? [0, 0] : state.parallax);
+    const mvp = multiply(camera.viewProjection, model);
+    // The passes read the camera from the state (g_ViewProjectionMatrix, g_EyePosition).
+    state.camera = camera;
+    try {
+      for (const item of layer.meshes) {
+        const slots = item.pass.slots.map(slot => slotTexture(slot, layer, null, null));
+        runPass(item.pass, sceneTarget, slots, mvp, model, null, layer, () => renderer.drawMesh(item.pass.program, item.gpu, item.state));
+      }
+    } finally {
+      state.camera = sceneCamera;
+    }
+  }
+  // The layers in the order they are drawn. Of models next to each other in the scene, the solid ones
+  // come first, in the scene's order; then the see-through ones, from the farthest to the nearest, so
+  // that what lies behind them is already there.
+  function drawOrder() {
+    if (!state.camera) return layers;
+    const eye = state.camera.eye;
+    const distance = layer => {
+      const m = modelOf(layer.object, [0, 0]);
+      return Math.hypot(m[12] - eye[0], m[13] - eye[1], m[14] - eye[2]);
+    };
+    const order = [];
+    for (let i = 0; i < layers.length;) {
+      if (layers[i].kind !== 'model') { order.push(layers[i++]); continue; }
+      const run = [];
+      while (i < layers.length && layers[i].kind === 'model') run.push(layers[i++]);
+      const blended = layer => !/^(normal|disabled)?$/i.test(String(layer.meshes[0]?.pass.blending ?? 'normal'));
+      order.push(...run.filter(layer => !blended(layer)));
+      order.push(...run.filter(blended).map(layer => [distance(layer), layer]).sort((a, b) => b[0] - a[0]).map(([, layer]) => layer));
+    }
+    return order;
+  }
+
+  // The camera at this moment: where it looks from, its matrices and its directions.
+  function updateCamera() {
+    if (!threeD) return;
+    const at = S.models.cameraAt(threeD.base, threeD.paths, state.time, (value, fallback) => vector(value, 3, fallback, properties));
+    const view = S.models.lookAt(at.eye, at.center, at.up);
+    const fov = threeD.fov / Math.max(0.05, at.zoom || 1);
+    const projection = S.models.perspective(fov, sceneWidth / sceneHeight, threeD.near, threeD.far);
+    state.camera = { eye: at.eye, right: view.right, up: view.up, view: view.matrix, viewProjection: multiply(projection, view.matrix) };
+  }
+  // Lights for the shaders: up to four, as positions and as color times intensity with radius.
+  function setLights(set, u) {
+    if (!lights.length) return;
+    const list = lights.filter(light => visible(light.object.visible, properties)).slice(0, 4);
+    const positions = [], colors = [], directions = [], exponents = [];
+    for (let i = 0; i < 4; i++) {
+      const light = list[i];
+      const place = light ? modelOf(light.object, [0, 0]) : null;
+      positions.push(place ? [place[12], place[13], place[14]] : [0, 0, 0]);
+      const color = light ? vector(light.object.color, 3, [1, 1, 1], properties) : [0, 0, 0];
+      const intensity = light ? scalar(light.object.intensity, 1, properties) : 0;
+      colors.push([...color.map(c => c * intensity), light ? scalar(light.object.radius, 10, properties) : 0]);
+      // A directional light shines one way everywhere: towards its turned forward axis.
+      const directional = /directional/i.test(String(light?.object.light ?? ''));
+      directions.push(directional && place ? [...transformDirection(place, [0, 0, 1]).map((v, _, all) => v / (Math.hypot(...all) || 1)), 1] : [0, 0, 0, 0]);
+      exponents.push(light ? scalar(light.object.exponent, 1, properties) : 1);
+    }
+    const spread = (name, items) => {
+      const info = u[name];
+      if (!info) return;
+      const width = { [renderer.gl.FLOAT_VEC3]: 3, [renderer.gl.FLOAT_VEC4]: 4 }[info.type] ?? 4;
+      set(name, items.flatMap(item => Array.from({ length: width }, (_, i) => item[i] ?? 0)));
+    };
+    spread('g_LightsPosition', positions);
+    spread('g_LightsColorRadius', colors);
+    spread('g_SparkLightsDirection', directions);
+    set('g_SparkLightsExponent', exponents);
   }
 
   // ---- Drawing ----
@@ -575,7 +748,7 @@ void main() {
     const angles = vector(object.angles, 3, [0, 0, 0], properties);
     const parallaxDepth = vector(object.parallaxDepth, 2, [0, 0], properties);
     const shift = object.parent == null ? [parallax[0] * parallaxDepth[0] * sceneWidth, parallax[1] * parallaxDepth[1] * sceneHeight] : [0, 0];
-    const local = multiply(translation(origin[0] + shift[0], origin[1] + shift[1], 0), multiply(rotation(angles), scaling(scale[0], scale[1], scale[2])));
+    const local = multiply(translation(origin[0] + shift[0], origin[1] + shift[1], origin[2]), multiply(rotation(angles), scaling(scale[0], scale[1], scale[2])));
     return object.parent != null ? multiply(modelOf(objectById.get(object.parent), parallax, depth + 1), local) : local;
   }
 
@@ -617,6 +790,8 @@ void main() {
     if (slot === 'previous') return previous;
     if (slot.startsWith('_alias_')) return null;
     if (/^_rt_(FullFrameBuffer|MipMappedFrameBuffer)$/.test(slot)) return frameCopy;
+    // Mirror-like floors and water read the scene seen from below; they are drawn without it.
+    if (slot === '_rt_Reflection') { skip('reflections (drawn without them)'); return null; }
     const other = /^_rt_imageLayerComposite_(\d+)_[ab]$/.exec(slot);
     if (other) return layerById.get(Number(other[1]))?.output ?? null;
     const item = named(layer, effect, slot);
@@ -624,7 +799,8 @@ void main() {
     return item;
   }
 
-  function runPass(pass, out, slots, mvp, model, corners, layer) {
+  // Draws one pass into `out`: a quad with `corners`, or what `drawMesh` draws (a 3D mesh).
+  function runPass(pass, out, slots, mvp, model, corners, layer, drawMesh = null) {
     const { gl } = renderer;
     const program = pass.program;
     renderer.bindTarget(out);
@@ -646,10 +822,20 @@ void main() {
     set('g_ModelViewProjectionMatrixInverse', invert(mvp));
     set('g_ModelMatrix', model);
     set('g_ModelMatrixInverse', invert(model));
-    set('g_ViewProjectionMatrix', ortho(0, sceneWidth, 0, sceneHeight));
+    if (u.g_NormalModelMatrix) {
+      // Normals turn with the model, without its stretching: the inverse of the model, transposed.
+      const back = invert(model);
+      set('g_NormalModelMatrix', [back[0], back[4], back[8], back[1], back[5], back[9], back[2], back[6], back[10]]);
+    }
+    const camera = state.camera;
+    set('g_ViewProjectionMatrix', camera ? camera.viewProjection : ortho(0, sceneWidth, 0, sceneHeight));
     set('g_EffectTextureProjectionMatrix', identity());
     set('g_EffectTextureProjectionMatrixInverse', identity());
-    set('g_EyePosition', [sceneWidth / 2, sceneHeight / 2, 1]);
+    set('g_EyePosition', camera ? camera.eye : [sceneWidth / 2, sceneHeight / 2, 1]);
+    set('g_ViewRight', camera ? camera.right : [1, 0, 0]);
+    set('g_ViewUp', camera ? camera.up : [0, 1, 0]);
+    set('g_LightSkylightColor', vector(general.skylightcolor, 3, [0.3, 0.3, 0.3], properties));
+    setLights(set, u);
     set('g_Color', [1, 1, 1]);
     set('g_Color4', [1, 1, 1, 1]);
     set('g_Alpha', [1]);
@@ -666,11 +852,14 @@ void main() {
       set('g_Texture0Translation', pass.sprite.translation);
     }
     renderer.blending(pass.blending === 'normal' ? 'disabled' : pass.blending);
-    renderer.draw(program, corners);
+    if (drawMesh) drawMesh();
+    else renderer.draw(program, corners);
   }
 
   function drawLayer(layer) {
     const object = layer.object;
+    // A full-screen layer covers the scene, whose width follows the window in a 3D scene.
+    if (layer.fullscreen) layer.size = [sceneWidth, sceneHeight];
     const [w, h] = layer.size;
     const targets = layerTargets(layer);
     const sceneProjection = ortho(0, sceneWidth, 0, sceneHeight);
@@ -756,12 +945,14 @@ void main() {
     const width = Math.max(1, Math.min(renderer.maxSize, Math.round(canvas.clientWidth * ratio)));
     const height = Math.max(1, Math.min(renderer.maxSize, Math.round(canvas.clientHeight * ratio)));
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    // A 3D scene takes the window's shape (its camera sees more or less to the sides).
+    if (threeD) sceneWidth = Math.round(sceneHeight * (width / height));
     // The scene is drawn no larger than it needs to be to cover the window.
     const k = Math.min(1, Math.max(width / sceneWidth, height / sceneHeight));
     const sw = Math.max(1, Math.round(sceneWidth * k)), sh = Math.max(1, Math.round(sceneHeight * k));
     if (sceneTarget?.width !== sw || sceneTarget?.height !== sh) {
       renderer.release(sceneTarget);
-      sceneTarget = renderer.target(sw, sh);
+      sceneTarget = renderer.target(sw, sh, { depth: Boolean(threeD) || layers.some(layer => layer.kind === 'model') });
     }
   }
   function frame(now) {
@@ -787,13 +978,15 @@ void main() {
       state.parallax = state.parallax.map((value, i) => value + (goal[i] - value) * step);
     }
     resize();
+    updateCamera();
     const clearColor = vector(general.clearcolor, 3, [0, 0, 0], properties);
     renderer.clearTarget(sceneTarget, [...clearColor, 1]);
     let drawn = 0;
-    for (const layer of layers) {
+    for (const layer of drawOrder()) {
       if (layer.failed || !visible(layer.object.visible, properties)) continue;
       try {
         if (layer.kind === 'particles') drawParticleLayer(layer);
+        else if (layer.kind === 'model') drawModelLayer(layer);
         else {
           if (layer.text?.source.tick(state.time)) paintText(layer);
           drawLayer(layer);
@@ -802,6 +995,18 @@ void main() {
       } catch (error) {
         layer.failed = true;
         skip(`layer ${layer.object.name ?? layer.id}`, error);
+      }
+    }
+    if (drawn && general.bloom && visible(general.bloom, properties)) {
+      try {
+        renderer.bloom(sceneTarget, {
+          strength: scalar(general.bloomstrength, 2, properties),
+          threshold: scalar(general.bloomthreshold, 0.65, properties),
+          tint: vector(general.bloomtint, 3, [1, 1, 1], properties),
+        });
+      } catch (error) {
+        general.bloom = false;
+        skip('bloom', error);
       }
     }
     renderer.present(sceneTarget);
@@ -860,10 +1065,27 @@ void main() {
     if (!description) throw new Error(`the scene file ${project.file} was not found`);
     general = description.general ?? {};
     const projection = general.orthogonalprojection;
-    if (!projection) throw new Error('3D scenes (perspective camera) are not supported yet');
-    if (Number(projection.width) > 0 && Number(projection.height) > 0) {
+    if (projection && Number(projection.width) > 0 && Number(projection.height) > 0) {
       sceneWidth = Number(projection.width);
       sceneHeight = Number(projection.height);
+    }
+    if (!projection) {
+      // A 3D scene: a camera with perspective, which may follow paths (scripts/camera_*.json).
+      const camera = description.camera ?? {};
+      const paths = [];
+      for (const name of Array.isArray(camera.paths) ? camera.paths : []) {
+        try {
+          const file = await files.json(String(name));
+          if (Array.isArray(file?.paths)) paths.push(...file.paths);
+          else skip(`camera path ${name}`);
+        } catch (error) { skip(`camera path ${name}`, error); }
+      }
+      threeD = {
+        base: camera, paths,
+        fov: Number(userValue(general.fov, properties)) || 50,
+        near: Number(general.nearz) > 0 ? Number(general.nearz) : 0.01,
+        far: Number(general.farz) > 0 ? Number(general.farz) : 10000,
+      };
     }
     renderer = S.createRenderer(canvas);
     for (const object of description.objects ?? []) if (object?.id != null) objectById.set(object.id, object);
@@ -885,7 +1107,9 @@ void main() {
           layers.push(layer);
           layerById.set(layer.id, layer);
         } catch (error) { skip(`text ${object.name ?? object.id}`, error); }
-      } else if (object.model) skip('3D models');
+      } else if (object.model) {
+        try { layers.push(await loadModel(object)); } catch (error) { skip(`model ${object.name ?? object.id}`, error); }
+      } else if (object.light) lights.push({ object });
     }
     if (!layers.length) throw new Error(problems.size ? `nothing of the scene could be drawn (${[...problems].slice(0, 5).join('; ')})` : 'the scene has no pictures to draw');
     started = performance.now();
