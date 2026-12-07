@@ -1530,9 +1530,28 @@ void main() {
       shown = true;
       const poster = document.getElementById('fallback');
       if (poster) { poster.hidden = true; poster.removeAttribute('src'); }
+      // Once the scene has settled, the new tab gets a picture of it for its panel's preview.
+      setTimeout(() => { snapshotWanted = true; }, 1500);
+    }
+    if (drawn && snapshotWanted) {
+      snapshotWanted = false;
+      try { sendSnapshot(); } catch (error) { skip('a picture of the scene for the new tab panel', error); }
     }
     state.lastPointer = state.pointer;
     if (!drawn && layers.length) fallBack('no layer of the scene could be drawn');
+  }
+  // A small picture of the scene as it is drawn now (read right after drawing, in the same frame),
+  // for the preview in the new tab's panel: the scene's own preview picture often shows another
+  // part or shape of it.
+  let snapshotWanted = false;
+  function sendSnapshot() {
+    const width = Math.max(1, Math.min(640, canvas.width));
+    const height = Math.max(1, Math.round((canvas.height * width) / Math.max(1, canvas.width)));
+    const small = document.createElement('canvas');
+    small.width = width;
+    small.height = height;
+    small.getContext('2d').drawImage(canvas, 0, 0, width, height);
+    tell({ status: 'snapshot', url: small.toDataURL('image/jpeg', 0.85) });
   }
   function start() {
     if (failed || paused || frameRequest) return;
@@ -1558,6 +1577,7 @@ void main() {
     if (event.source !== window.parent) return;
     const data = event.data;
     if (data?.type === 'spark-we-paused') setPaused(Boolean(data.paused));
+    else if (data?.type === 'spark-we-snapshot') snapshotWanted = shown;
     else if (data?.type === 'spark-we-audio' && Array.isArray(data.bands)) state.bands = data.bands;
     else if (data?.type === 'spark-we-pointer' && Number.isFinite(data.x) && Number.isFinite(data.y) && sceneTarget) {
       const [cx, cy, cw, ch] = coverCrop(sceneWidth, sceneHeight, canvas.clientWidth || 1, canvas.clientHeight || 1);
@@ -1603,6 +1623,9 @@ void main() {
         far: Number(general.farz) > 0 ? Number(general.farz) : 10000,
       };
     }
+    // The new tab frames a flat scene by its size (its zoom and position, like a picture); a 3D scene
+    // takes the window's shape, so it has none and fills the page.
+    tell(threeD ? { status: 'size' } : { status: 'size', width: sceneWidth, height: sceneHeight });
     renderer = S.createRenderer(canvas);
     for (const object of description.objects ?? []) {
       if (!object || typeof object !== 'object') continue;

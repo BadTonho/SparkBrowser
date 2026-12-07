@@ -59,6 +59,11 @@ function createWallpaperFixture(initialStorage = {}, options = {}) {
     releasePointerCapture() { this.pointer = undefined; }
     getBoundingClientRect() { return { width: this.clientWidth ?? 0, height: this.clientHeight ?? 0 }; }
     click() { this.listeners.click?.({ target: this }); }
+    append(child) { this.children.push(child); child.parentNode = this; if (child.id) nodes.set(child.id, child); }
+    remove() {
+      if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(item => item !== this);
+      if (nodes.get(this.id) === this) nodes.delete(this.id);
+    }
   }
 
   const nodes = new Map();
@@ -74,6 +79,7 @@ function createWallpaperFixture(initialStorage = {}, options = {}) {
     readyState: 'complete',
     body: new ElementNode('body'),
     getElementById: id => nodes.get(id) ?? null,
+    createElement: tag => Object.assign(new ElementNode(''), { tagName: tag.toUpperCase(), dataset: {}, contentWindow: { postMessage() {} } }),
     querySelectorAll: selector => {
       if (selector === '[data-label]') {
         return [...nodes.values()].filter(n => n.dataset && n.dataset.label);
@@ -478,6 +484,46 @@ test('panel and widget layout choices are segmented radios, validated, persisted
   const group=html.slice(start,html.indexOf('</section>',html.indexOf('id="youtube-widget"')));
   assert.ok(start>0&&group.includes('id="spotify-widget"')&&group.includes('id="youtube-widget"'),'both music cards are grouped');
   assert.ok(!group.includes('weather-widget')&&!group.includes('gmail-widget')&&!group.includes('clock-card-widget'),'other widgets stay put');
+});
+
+test('a flat Wallpaper Engine scene is framed by its size like a picture, and a 3D one fills the page', async () => {
+  const f = createWallpaperFixture({ spark_wallpaper_enabled: 'true', spark_wallpaper_system_zoom: '50', spark_wallpaper_system_pos: '100,0' });
+  const external = { media: { mediaType: 'web', url: 'http://127.0.0.1:1/__spark_scene/index.html', preview: 'http://127.0.0.1:1/preview.jpg' } };
+  // The first look for a saved file ends before the Wallpaper Engine source answers.
+  await flushWallpaper();
+  f.window.__sparkWallpaperExternal = () => external;
+  const container = f.nodes.get('wallpaper-container'), wrap = f.nodes.get('wallpaper-preview-wrap');
+  const preview = Object.assign(f.nodes.get('wallpaper-preview'), { dataset: {}, naturalWidth: 300, naturalHeight: 300 });
+  Object.assign(container, { clientWidth: 1000, clientHeight: 500 });
+  Object.assign(wrap, { clientWidth: 200, clientHeight: 100 });
+  f.window.dispatchEvent({ type: 'spark-wallpaper-source' });
+  await flushWallpaper();
+  const frame = container.children.find(node => node.id === 'wallpaper-web');
+  assert.ok(frame, 'the scene plays in a frame');
+  // Until the scene says its size, the frame and the preview picture fill their box, with no zoom shown.
+  assert.ok('fill' in preview.dataset);
+  assert.equal(frame.style.width, '');
+  assert.equal(preview.style.width, '');
+  assert.equal(f.nodes.get('wallpaper-zoom-val').textContent, '');
+  const say = data => { for (const listener of f.listeners.get('message')) listener({ source: frame.contentWindow, data: { type: 'spark-scene', ...data } }); };
+  say({ status: 'size', width: 1000, height: 1000 });
+  // A square scene of 1000 covers 1000x500 at 100%; at 50% it is 500x500, aligned right.
+  assert.deepEqual([frame.style.width, frame.style.height, frame.style.left, frame.style.top], ['500px', '500px', '500px', '0px']);
+  // The preview picture (another shape) is framed as the scene and covers its place.
+  assert.deepEqual([preview.style.width, preview.style.height, preview.style.left, preview.style.top], ['100px', '100px', '100px', '0px']);
+  assert.equal(preview.style.objectFit, 'cover');
+  assert.equal(f.nodes.get('wallpaper-zoom-val').textContent, '50%');
+  // The panel shows a picture of the scene as it is drawn, once the player sends one.
+  assert.equal(preview.src, external.media.preview);
+  say({ status: 'snapshot', url: 'data:image/jpeg;base64,AAAA' });
+  assert.equal(preview.src, 'data:image/jpeg;base64,AAAA');
+  say({ status: 'snapshot', url: 'http://elsewhere/picture.jpg' });
+  assert.equal(preview.src, 'data:image/jpeg;base64,AAAA', 'only pictures sent as data');
+  // A 3D scene takes the window's shape: it says no size, and both fill again.
+  say({ status: 'size' });
+  assert.equal(frame.style.width, '');
+  assert.ok('fill' in preview.dataset);
+  assert.equal(preview.style.width, '');
 });
 
 test('saved alignment applies to both spare space and overflow at different zoom levels', async () => {

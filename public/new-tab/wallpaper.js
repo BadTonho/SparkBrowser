@@ -345,6 +345,8 @@
   function showWebFrame(container, url) {
     if (webFrame?.getAttribute('src') === url) return;
     stopWebFrame();
+    sceneSize = null;
+    sceneSnapshot = null;
     webFrame = document.createElement('iframe');
     webFrame.id = 'wallpaper-web';
     webFrame.title = '';
@@ -361,6 +363,36 @@
     webFrame.remove();
     webFrame = null;
   }
+  // The size of the flat scene the frame plays, once its player says it: the frame and the preview
+  // picture are then framed like a picture of that size. Until then, and for web wallpapers and 3D
+  // scenes, both fill their box.
+  let sceneSize = null;
+  // A picture of the scene as the background shows it, which its player sends: the panel's preview
+  // shows it instead of the scene's own preview picture.
+  let sceneSnapshot = null;
+  function syncSceneFraming() {
+    const preview = $('wallpaper-preview');
+    if (preview && currentMedia?.mediaType === 'web') {
+      const shown = sceneSnapshot ?? currentMedia.preview;
+      preview.hidden = !shown;
+      if (shown && preview.getAttribute('src') !== shown) preview.src = shown;
+    }
+    for (const node of [webFrame, preview]) {
+      if (!node?.dataset) continue;
+      const web = node === webFrame || currentMedia?.mediaType === 'web';
+      if (web && sceneSize) {
+        node.dataset.sceneWidth = String(sceneSize.width);
+        node.dataset.sceneHeight = String(sceneSize.height);
+        delete node.dataset.fill;
+      } else {
+        delete node.dataset.sceneWidth;
+        delete node.dataset.sceneHeight;
+        if (web) node.dataset.fill = '';
+        else delete node.dataset.fill;
+      }
+    }
+    framing.render();
+  }
   // The Audio equalizer's levels, and pausing, reach the wallpaper the way Wallpaper Engine sends them.
   const postToWeb = message => { try { webFrame?.contentWindow?.postMessage(message, '*'); } catch (error) { logFailure('Wallpaper: message the web wallpaper', error); } };
   window.addEventListener('spark-audio-frame', event => {
@@ -374,7 +406,9 @@
   let pointerFrame = 0, pointerAt = null;
   window.addEventListener('pointermove', event => {
     if (!isScene()) return;
-    pointerAt = { x: event.clientX / Math.max(1, window.innerWidth), y: event.clientY / Math.max(1, window.innerHeight) };
+    // Where the pointer is on the scene, which a zoom or a position may move off the page's edges.
+    const box = webFrame.getBoundingClientRect();
+    pointerAt = { x: (event.clientX - box.left) / Math.max(1, box.width), y: (event.clientY - box.top) / Math.max(1, box.height) };
     if (pointerFrame) return;
     pointerFrame = requestAnimationFrame(() => {
       pointerFrame = 0;
@@ -386,6 +420,19 @@
   window.addEventListener('message', event => {
     const data = event.data;
     if (!webFrame || event.source !== webFrame.contentWindow || data?.type !== 'spark-scene') return;
+    if (data.status === 'snapshot') {
+      if (typeof data.url === 'string' && data.url.startsWith('data:image/')) {
+        sceneSnapshot = data.url;
+        syncSceneFraming();
+      }
+      return;
+    }
+    if (data.status === 'size') {
+      const width = Number(data.width), height = Number(data.height);
+      sceneSize = width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height) ? { width, height } : null;
+      syncSceneFraming();
+      return;
+    }
     const problems = Array.isArray(data.problems) ? data.problems.map(String).slice(0, 20).join('; ') : '';
     if (data.status === 'fallback') logFailure('Wallpaper Engine scene: showing its preview picture instead', `${String(data.reason ?? 'unknown reason')}${problems ? ` (${problems})` : ''}`);
     else if (data.status === 'partial') logFailure('Wallpaper Engine scene: some of its parts are not drawn', problems || 'unknown parts');
@@ -401,6 +448,8 @@
   }
 
   function syncVideoPreview() {
+    // A fresh picture of a scene each time the panel shows its preview.
+    if (currentMedia?.mediaType === 'web' && isScene() && isPreviewVisible()) postToWeb({ type: 'spark-we-snapshot' });
     const videoPreview = $('wallpaper-video-preview');
     if (!videoPreview) return;
     if (currentMedia?.mediaType === 'video' && currentMedia.url && isPreviewVisible()) {
@@ -610,9 +659,11 @@
             stopVideoElement(videoPreview);
           }
           if (preview) {
-            preview.hidden = !currentMedia.preview;
-            if (!currentMedia.preview) preview.removeAttribute('src');
-            else if (preview.getAttribute('src') !== currentMedia.preview) preview.src = currentMedia.preview;
+            // A picture of a scene as it is drawn, once its player sends one.
+            const shown = sceneSnapshot ?? currentMedia.preview;
+            preview.hidden = !shown;
+            if (!shown) preview.removeAttribute('src');
+            else if (preview.getAttribute('src') !== shown) preview.src = shown;
           }
         } else if (currentMedia.mediaType === 'video') {
           if (preview) {
@@ -643,7 +694,7 @@
         }
       }
     }
-    framing.render();
+    syncSceneFraming();
   }
 
   function initFramingHelp() {

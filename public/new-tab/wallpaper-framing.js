@@ -19,9 +19,11 @@
     return canMove(room) && distance <= Math.min(CENTER_SNAP_DISTANCE, travel / 4);
   }
 
+  // A Wallpaper Engine scene says its own size (data-scene-width and -height, on its frame and on
+  // the preview picture, which has another shape); a frame without one fills the page, unframed.
   function mediaGeometry(node, box, position, zoom) {
-    const naturalWidth = node.naturalWidth || node.videoWidth;
-    const naturalHeight = node.naturalHeight || node.videoHeight;
+    const naturalWidth = Number(node.dataset?.sceneWidth) || node.naturalWidth || node.videoWidth;
+    const naturalHeight = Number(node.dataset?.sceneHeight) || node.naturalHeight || node.videoHeight;
     const { width, height } = box.getBoundingClientRect();
     if (!naturalWidth || !naturalHeight || !width || !height) return null;
 
@@ -72,20 +74,27 @@
 
       const position = drag?.position ?? readPosition();
       const zoom = pendingZoom ?? readZoom();
-      zoomValue.textContent = `${zoom}%`;
-      for (const [node, box] of media) {
-        const geometry = node.hidden ? null : mediaGeometry(node, box, position, zoom);
+      const web = $('wallpaper-web');
+      const items = web ? [...media, [web, background]] : media;
+      let framed = false;
+      for (const [node, box] of items) {
+        const unframed = node.hidden || 'fill' in (node.dataset ?? {});
+        const geometry = unframed ? null : mediaGeometry(node, box, position, zoom);
+        if (geometry && box === preview) framed = true;
         const { style } = node;
         style.inset = geometry ? 'auto' : '';
-        style.objectFit = geometry ? 'fill' : '';
+        // The preview picture of a scene has another shape than the scene: it covers the scene's.
+        style.objectFit = geometry ? (node.dataset?.sceneWidth ? 'cover' : 'fill') : '';
         for (const key of ['width', 'height', 'left', 'top']) {
           style[key] = geometry ? `${geometry[key]}px` : '';
         }
       }
+      // A background that cannot be framed (a web wallpaper, a 3D scene) shows no zoom.
+      zoomValue.textContent = framed || !previewMedia.some(node => !node.hidden) ? `${zoom}%` : '';
     }
 
     function currentGeometry() {
-      const node = previewMedia.find(item => !item.hidden);
+      const node = previewMedia.find(item => !item.hidden && !('fill' in (item.dataset ?? {})));
       return node ? mediaGeometry(node, preview, readPosition(), pendingZoom ?? readZoom()) : null;
     }
 
