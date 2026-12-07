@@ -126,6 +126,28 @@ void main() {
   albedo = albedo * 2.0 - grey;
   color = vec4(max(vec3(0.0), albedo * u_Strength * u_Tint), 1.0);
 }`;
+  // Bloom with HDR: what is brighter than the threshold (softened by the feather), halved in size over
+  // and over (bloomhdriterations), each size blurred, then added back up from the smallest, the larger
+  // the scatter the more the wide glow counts.
+  const HDR_BRIGHT_FS = `#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+uniform sampler2D u_Texture;
+uniform vec2 u_Texel;
+uniform float u_Threshold;
+uniform float u_Feather;
+out vec4 color;
+void main() {
+  vec3 albedo = (texture(u_Texture, v_TexCoord - u_Texel).rgb + texture(u_Texture, v_TexCoord + u_Texel).rgb +
+    texture(u_Texture, v_TexCoord + vec2(-u_Texel.x, u_Texel.y)).rgb + texture(u_Texture, v_TexCoord + vec2(u_Texel.x, -u_Texel.y)).rgb) * 0.25;
+  albedo = min(albedo, vec3(64.0));
+  float brightness = max(max(albedo.x, albedo.y), albedo.z);
+  float knee = max(u_Threshold * u_Feather, 0.00001);
+  float soft = clamp(brightness - u_Threshold + knee, 0.0, 2.0 * knee);
+  soft = soft * soft / (4.0 * knee);
+  float kept = max(soft, brightness - u_Threshold) / max(brightness, 0.00001);
+  color = vec4(albedo * kept, 1.0);
+}`;
   const BLUR_FS = `#version 300 es
 precision highp float;
 in vec2 v_TexCoord;
@@ -253,14 +275,26 @@ void main() {
       if (target.mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
     }
 
+    // Colours above white can be kept only where the web engine can draw into half floats.
+    const floatColors = Boolean(gl.getExtension('EXT_color_buffer_float'));
+
     // A render target: a texture to draw into, with a depth buffer when 3D models are drawn into it.
-    // With `mipmaps`, smaller copies of it are made on demand (`mipmap`), for blurred reads.
-    function target(width, height, { depth = false, mipmaps = false } = {}) {
+    // With `mipmaps`, smaller copies of it are made on demand (`mipmap`), for blurred reads. With `hdr`
+    // it keeps colours brighter than white (half floats), when the web engine can; `item.hdr` says so.
+    function target(width, height, { depth = false, mipmaps = false, hdr = false } = {}) {
       width = Math.max(1, Math.min(maxSize, Math.round(width)));
       height = Math.max(1, Math.min(maxSize, Math.round(height)));
       const made = texture(width, height, null, 2);
       const framebuffer = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      made.hdr = false;
+      if (hdr && floatColors) {
+        gl.bindTexture(gl.TEXTURE_2D, made.object);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, made.width, made.height, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made.object, 0);
+        made.hdr = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        if (!made.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, made.width, made.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made.object, 0);
       let depthbuffer = null;
       if (depth) {
@@ -484,11 +518,146 @@ void main() {
       gl.bindVertexArray(vao);
     }
 
+    // ---- Shadows ----
+    // A shadow map: how far from a light the nearest surface is, in each direction it shines.
+    function shadowMap(size) {
+      const object = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, object);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, object, 0);
+      gl.drawBuffers([gl.NONE]);
+      gl.readBuffer(gl.NONE);
+      const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!complete) {
+        gl.deleteFramebuffer(framebuffer);
+        gl.deleteTexture(object);
+        throw new Error('this computer cannot draw shadow maps');
+      }
+      return { object, framebuffer, width: size, height: size };
+    }
+    const depthProgram = program(`#version 300 es
+in vec3 a_Position;
+uniform mat4 u_Matrix;
+void main() {
+  gl_Position = u_Matrix * vec4(a_Position, 1.0);
+}`, `#version 300 es
+precision mediump float;
+void main() {}`);
+    function clearShadow(item) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, item.framebuffer);
+      gl.viewport(0, 0, item.width, item.height);
+      gl.depthMask(true);
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+    }
+    // Draws a mesh's depth into the shadow map bound by clearShadow, seen through `matrix`.
+    function drawDepth(item, matrix) {
+      gl.useProgram(depthProgram.object);
+      gl.uniformMatrix4fv(depthProgram.uniforms.u_Matrix.location, false, matrix);
+      gl.bindVertexArray(meshVao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indexBuffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.vertexBuffer);
+      const count = gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
+      for (let i = 0; i < Math.min(count, 16); i++) gl.disableVertexAttribArray(i);
+      const part = item.layout.find(entry => entry.name === 'a_Position');
+      const location = attribute(depthProgram, 'a_Position');
+      if (part && location >= 0) {
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, part.size, gl.FLOAT, false, item.stride * 4, part.offset * 4);
+      }
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE);
+      // Pushed a little away from the light, the more the steeper it sees the surface, so that a
+      // surface does not shade itself.
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(2, 4);
+      gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(vao);
+    }
+    // Gives a program's `name` sampler the shadow map, on a unit of its own.
+    const SHADOW_UNIT = 15;
+    function bindShadow(programInfo, name, item) {
+      const info = programInfo.uniforms[name];
+      if (!info) return;
+      gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, item?.object ?? white.object);
+      gl.uniform1i(info.location, SHADOW_UNIT);
+    }
+
     // Bloom on `item` (a render target): its bright parts, blurred, added back on top of it.
     const brightPass = program(PASS_VS, BRIGHT_FS);
     const blurPass = program(PASS_VS, BLUR_FS);
     const FULL = [[-1, -1, 0, 0], [1, -1, 1, 0], [-1, 1, 0, 1], [1, 1, 1, 1]];
     let bloomTargets = null;
+    const hdrBright = program(PASS_VS, HDR_BRIGHT_FS);
+    let hdrLevels = [];
+    function bloomHdr(item, { strength = 2, threshold = 1, feather = 0.1, iterations = 8, scatter = 1.619, tint = [1, 1, 1] } = {}) {
+      const count = Math.max(1, Math.min(10, Math.round(iterations)));
+      const sizes = [];
+      for (let w = item.width / 2, h = item.height / 2; sizes.length < count && w >= 2 && h >= 2; w /= 2, h /= 2) {
+        sizes.push([Math.max(1, Math.round(w)), Math.max(1, Math.round(h))]);
+      }
+      if (hdrLevels.length !== sizes.length || hdrLevels.some((level, n) => level[0].width !== sizes[n][0] || level[0].height !== sizes[n][1])) {
+        hdrLevels.flat().forEach(release);
+        hdrLevels = sizes.map(([w, h]) => [target(w, h, { hdr: true }), target(w, h, { hdr: true })]);
+      }
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.activeTexture(gl.TEXTURE0);
+      // The bright parts at half size, then each level halved from the one before it.
+      bindTarget(hdrLevels[0][0]);
+      gl.useProgram(hdrBright.object);
+      gl.bindTexture(gl.TEXTURE_2D, item.object);
+      gl.uniform1i(hdrBright.uniforms.u_Texture.location, 0);
+      gl.uniform2f(hdrBright.uniforms.u_Texel.location, 1 / item.width, 1 / item.height);
+      gl.uniform1f(hdrBright.uniforms.u_Threshold.location, threshold);
+      gl.uniform1f(hdrBright.uniforms.u_Feather.location, Math.max(0, feather));
+      draw(hdrBright, FULL);
+      const flat = [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      const copyInto = (from, to, weight) => {
+        bindTarget(to);
+        gl.useProgram(composite.object);
+        gl.bindTexture(gl.TEXTURE_2D, from.object);
+        gl.uniform1i(composite.uniforms.u_Texture.location, 0);
+        gl.uniformMatrix4fv(composite.uniforms.u_Matrix.location, false, flat);
+        gl.uniform4fv(composite.uniforms.u_Color.location, [weight[0], weight[1], weight[2], 1]);
+        gl.uniform1f(composite.uniforms.u_Brightness.location, 1);
+        draw(composite, FULL);
+      };
+      for (let n = 1; n < hdrLevels.length; n++) copyInto(hdrLevels[n - 1][0], hdrLevels[n][0], [1, 1, 1]);
+      gl.useProgram(blurPass.object);
+      gl.uniform1i(blurPass.uniforms.u_Texture.location, 0);
+      for (const [a, b] of hdrLevels) {
+        for (const [from, to, step] of [[a, b, [1 / a.width, 0]], [b, a, [0, 1 / a.height]]]) {
+          bindTarget(to);
+          gl.useProgram(blurPass.object);
+          gl.bindTexture(gl.TEXTURE_2D, from.object);
+          gl.uniform2fv(blurPass.uniforms.u_Step.location, step);
+          draw(blurPass, FULL);
+        }
+      }
+      // From the smallest up: each level adds the wider glow below it, weighted by the scatter.
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+      const wide = Math.max(0, scatter) / 2;
+      for (let n = hdrLevels.length - 1; n > 0; n--) copyInto(hdrLevels[n][0], hdrLevels[n - 1][0], [wide, wide, wide]);
+      let total = 0;
+      for (let n = 0; n < hdrLevels.length; n++) total += wide ** n;
+      copyInto(hdrLevels[0][0], item, tint.map(value => value * strength / Math.max(1, total)));
+      gl.disable(gl.BLEND);
+    }
     function bloom(item, { strength = 2, threshold = 0.65, tint = [1, 1, 1] } = {}) {
       const width = Math.max(1, Math.round(item.width / 4)), height = Math.max(1, Math.round(item.height / 4));
       if (bloomTargets?.[0].width !== width || bloomTargets?.[0].height !== height) {
@@ -549,7 +718,7 @@ void main() {
 
     return {
       gl, maxSize, program, setUniform, texture, update, target, mipmap, release, bindTarget, clearTarget, copy,
-      blending, draw, bindTextures, drawComposite, drawParticles, mesh, updateMesh, drawMesh, bloom, present, blank,
+      blending, draw, bindTextures, drawComposite, drawParticles, mesh, updateMesh, drawMesh, bloom, bloomHdr, present, blank, shadowMap, clearShadow, drawDepth, bindShadow,
       lost: () => gl.isContextLost(),
     };
   }

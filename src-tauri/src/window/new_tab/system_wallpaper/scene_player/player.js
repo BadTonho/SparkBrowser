@@ -120,15 +120,36 @@ uniform vec4 g_LightsColorRadius[4];
 uniform vec3 g_LightsPosition[4];
 uniform vec4 g_SparkLightsDirection[4];
 uniform vec4 g_SparkLightsExponent;
+uniform sampler2D g_SparkShadowMap;
+uniform mat4 g_SparkShadowMatrix;
+uniform float g_SparkShadowLight;
+uniform float g_SparkShadowTexel;
+// How much of light i reaches worldPos (1 lit, 0 in shadow): the shadow map of the light that casts
+// shadows, read around the point (nine samples) for soft edges.
+float SparkShadow(float sparkLight, vec3 worldPos) {
+	if (abs(sparkLight - g_SparkShadowLight) > 0.5) return 1.0;
+	vec4 p = mul(vec4(worldPos, 1.0), g_SparkShadowMatrix);
+	if (p.w <= 0.0) return 1.0;
+	vec3 c = p.xyz / p.w * 0.5 + 0.5;
+	if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+	float lit = 0.0;
+	for (float sparkX = -1.0; sparkX < 1.5; sparkX += 1.0) {
+		for (float sparkY = -1.0; sparkY < 1.5; sparkY += 1.0) {
+			float depth = texSample2D(g_SparkShadowMap, c.xy + vec2(sparkX, sparkY) * g_SparkShadowTexel).r;
+			lit += c.z - 0.0015 > depth ? 0.0 : 1.0;
+		}
+	}
+	return lit / 9.0;
+}
 vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector, vec3 specularTint, vec3 f0, float roughness, float metallic) {
 	vec3 light = CAST3(0.0);
 	for (int i = 0; i < 4; i++) {
 		vec4 colorRadius = g_LightsColorRadius[i];
 		if (dot(colorRadius.rgb, colorRadius.rgb) <= 0.0) continue;
 		if (g_SparkLightsDirection[i].w > 0.5) {
-			light += ComputePBRLightShadowInfinite(normal, g_SparkLightsDirection[i].xyz, viewVector, albedo, colorRadius.rgb, specularTint, f0, roughness, metallic, 1.0);
+			light += ComputePBRLightShadowInfinite(normal, g_SparkLightsDirection[i].xyz, viewVector, albedo, colorRadius.rgb, specularTint, f0, roughness, metallic, SparkShadow(float(i), worldPos));
 		} else {
-			light += ComputePBRLightShadow(normal, g_LightsPosition[i] - worldPos, viewVector, albedo, colorRadius.rgb, max(colorRadius.w, 0.001), g_SparkLightsExponent[i], specularTint, f0, roughness, metallic, 1.0);
+			light += ComputePBRLightShadow(normal, g_LightsPosition[i] - worldPos, viewVector, albedo, colorRadius.rgb, max(colorRadius.w, 0.001), g_SparkLightsExponent[i], specularTint, f0, roughness, metallic, SparkShadow(float(i), worldPos));
 		}
 	}
 	return light;
@@ -191,6 +212,8 @@ vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewVector
   const layers = [];
   const layerById = new Map();
   const objectById = new Map();
+  // The scene's objects in their order, which scripts may change (they add, remove and sort layers).
+  const sceneOrder = [];
   const programs = new Map();
   const textures = new Map();
   const videos = [];
@@ -417,6 +440,12 @@ void main() {
     const first = base.slots[0];
     const fullscreen = Boolean(model.fullscreen);
     let size = fullscreen ? [sceneWidth, sceneHeight] : vector(object.size, 2, [Number(model.width) || 0, Number(model.height) || 0], properties);
+    // A picture that takes its texture's size (autosize): one frame of a sprite sheet, or the picture.
+    const frame = first?.sprite?.frames?.[0]?.map(Number);
+    if (!(size[0] > 0 && size[1] > 0) && frame?.length >= 8) {
+      const unit = [frame[2], frame[3], frame[4], frame[5], frame[6], frame[7]].every(value => Math.abs(value) <= 1.0001);
+      size = [Math.hypot(frame[4], frame[5]) * (unit ? first.width : 1), Math.hypot(frame[6], frame[7]) * (unit ? first.height : 1)];
+    }
     if (!(size[0] > 0 && size[1] > 0) && first?.resolution) size = [first.resolution[2], first.resolution[3]];
     if (!(size[0] > 0 && size[1] > 0)) size = [sceneWidth, sceneHeight];
     return finishLayer({
@@ -460,6 +489,8 @@ void main() {
   // Draws the puppet in the pass being run: its vertices where its bones are at this moment.
   function drawPuppet(layer, uv) {
     const puppet = layer.puppet;
+    // The scene's wind pushes the bones that swing by themselves.
+    if (puppet.physics) puppet.physics.wind = S.physics.windAt(userValue(general.windenabled, properties), userValue(general.windstrength, properties), userValue(general.winddirection, properties), state.time);
     const matrices = S.models.pose(puppet.rig, puppet.animations, puppetLayers(layer.object), state.time, puppet.physics, state.frameTime);
     for (const part of puppet.parts) {
       part.out = S.models.skin(part.mesh, matrices, uv, part.out);
@@ -467,6 +498,18 @@ void main() {
       renderer.drawMesh(layer.base.program, part.gpu, { depthtest: 'disabled', depthwrite: 'disabled', cullmode: 'nocull' });
     }
   }
+
+  // The layer of a scene object (null for one that draws nothing).
+  async function loadObject(object) {
+    let layer = null;
+    if (object.image) layer = await loadImage(object);
+    else if (object.particle) layer = await loadParticles(object);
+    else if (object.text != null && object.text !== '') layer = await loadText(object);
+    else if (object.model) layer = await loadModel(object);
+    if (layer && (layer.kind === 'image' || layer.kind === 'text')) layerById.set(layer.id, layer);
+    return layer;
+  }
+  const kindOf = object => (object.image ? 'layer' : object.particle ? 'particles' : object.model ? 'model' : 'text');
 
   // What image and text layers share: their effects, their blend mode and their render targets.
   async function finishLayer(layer) {
@@ -609,18 +652,79 @@ void main() {
   // A layer as scripts see it, the same one for every script.
   function layerProxy(object) {
     if (!object) return null;
-    if (!proxies.has(object)) proxies.set(object, proxyFor(object, layerExtras(object)));
+    if (!proxies.has(object)) {
+      const proxy = proxyFor(object, layerExtras(object));
+      proxies.set(object, proxy);
+      objectOfProxy.set(proxy, object);
+    }
     return proxies.get(object);
   }
-  const unsupported = what => () => { throw new Error(`${what} cannot be done here`); };
+  const objectOfProxy = new WeakMap();
+  // The scene object a script means: a layer it holds, or a layer's name.
+  const objectFrom = value => (typeof value === 'string' ? sceneOrder.find(object => object.name === value) : objectOfProxy.get(value)) ?? null;
+  // Layers are drawn in the scene's order.
+  const sortLayers = () => layers.sort((a, b) => sceneOrder.indexOf(a.object) - sceneOrder.indexOf(b.object));
+  let nextObjectId = 1;
+  // A layer a script makes: from a file it registered (`engine.registerAsset`: a picture's model,
+  // a particle system or a 3D model) or from values (a text, an image...). Like Wallpaper Engine it
+  // is returned at once; its files load while the scene goes on, and it is drawn once they have.
+  function createLayer(asset) {
+    const given = asset && typeof asset === 'object' ? { ...asset } : { path: String(asset ?? '') };
+    const path = given.path != null ? String(given.path) : '';
+    delete given.path;
+    const object = { origin: '0 0 0', angles: '0 0 0', scale: '1 1 1', visible: true, ...given, id: nextObjectId++ };
+    if (path) {
+      if (/\.mdl$/i.test(path)) object.model = path;
+      else if (/^particles\//i.test(path)) object.particle = path;
+      else object.image = path;
+    }
+    object.name ??= path ? path.replace(/^.*\//, '').replace(/\.[^.]*$/, '') : `layer ${object.id}`;
+    sceneOrder.push(object);
+    objectById.set(object.id, object);
+    loadObject(object).then(layer => {
+      if (!layer) return;
+      if (object.destroyed) { discardLayer(layer); return; }
+      layers.push(layer);
+      sortLayers();
+      bindAll([object]);
+    }).catch(error => skip(`the layer ${object.name} a script created`, error));
+    return layerProxy(object);
+  }
+  function destroyLayer(value) {
+    const object = objectFrom(value);
+    if (!object) return;
+    object.destroyed = true;
+    sceneOrder.splice(sceneOrder.indexOf(object), 1);
+    objectById.delete(object.id);
+    for (let i = layers.length - 1; i >= 0; i--) {
+      if (layers[i].object !== object) continue;
+      discardLayer(layers[i]);
+      layerById.delete(layers[i].id);
+      layers.splice(i, 1);
+    }
+    // Its scripts and animations stop (they are dropped after this frame's run).
+    for (const binding of bindings) if (binding.object === object) binding.gone = true;
+  }
+  function sortLayer(value, index) {
+    const object = objectFrom(value);
+    if (!object) return;
+    sceneOrder.splice(sceneOrder.indexOf(object), 1);
+    sceneOrder.splice(Math.max(0, Math.min(sceneOrder.length, Math.round(Number(index) || 0))), 0, object);
+    sortLayers();
+  }
+  // What a removed layer held on the graphics card.
+  function discardLayer(layer) {
+    if (layer.named) releaseLayer(layer);
+    if (layer.text) renderer.release(layer.text.item);
+  }
   const sceneProxy = {
-    getLayer: name => layerProxy([...objectById.values()].find(object => object.name === name)),
-    getLayerCount: () => objectById.size,
-    enumerateLayers: () => [...objectById.values()].map(layerProxy),
-    getLayerIndex: layer => [...objectById.values()].map(layerProxy).indexOf(layer),
-    createLayer: unsupported('creating layers'),
-    destroyLayer: unsupported('removing layers'),
-    sortLayer: unsupported('reordering layers'),
+    getLayer: name => layerProxy(sceneOrder.find(object => object.name === name)),
+    getLayerCount: () => sceneOrder.length,
+    enumerateLayers: () => sceneOrder.map(layerProxy),
+    getLayerIndex: value => sceneOrder.indexOf(objectFrom(value)),
+    createLayer,
+    destroyLayer,
+    sortLayer,
   };
   // What a script of `object` sees; `thisObject` is the value's own owner when it is not a layer.
   function contextFor(object, thisObject) {
@@ -643,7 +747,7 @@ void main() {
     const many = value => (S.shaders.numbers(value)?.length ?? 0) > 1;
     const base = many(raw.value) && !many(resolved) ? raw.value : resolved;
     owner[key] = base;
-    const binding = { owner, key, base, label, animation: null, script: null };
+    const binding = { owner, key, base, label, object, animation: null, script: null, gone: false };
     if (raw.animation && typeof raw.animation === 'object') {
       try { binding.animation = S.timeline.create(raw.animation); } catch (error) { skip(`the animation of ${label}`, error); }
     }
@@ -684,6 +788,7 @@ void main() {
   // Moves every animation on and runs every script, once a frame.
   function stepBindings(seconds) {
     for (const binding of bindings) {
+      if (binding.gone) continue;
       let value = binding.owner[binding.key];
       if (binding.animation) {
         const list = S.shaders.numbers(binding.base) ?? [0];
@@ -703,6 +808,8 @@ void main() {
       }
       binding.owner[binding.key] = value;
     }
+    // Those of layers a script removed.
+    for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].gone) bindings.splice(i, 1);
   }
 
   // ---- Particle systems ----
@@ -803,13 +910,17 @@ void main() {
     node.rows = data;
     renderer.drawParticles(node.texture, matrix, data, count, node.blending, node.overbright, node.ratio, node.format, right, up);
   }
-  function drawParticleLayer(layer) {
+  // Moves a particle system on and draws it into the scene; or, with `out`, draws it as it is into
+  // another target (the reflection, before the scene: it shows the particles of the frame before).
+  function drawParticleLayer(layer, out = null) {
     const model = modelOf(layer.object, state.parallax);
     const camera = state.camera;
-    // The pointer in the system's own units, for control points that follow it (2D scenes).
-    const pointer = camera ? null : transformPoint(invert(model), [state.pointer[0] * sceneWidth, (1 - state.pointer[1]) * sceneHeight, 0]);
-    stepParticles(layer.root, state.frameTime, pointer);
-    renderer.bindTarget(sceneTarget);
+    if (!out) {
+      // The pointer in the system's own units, for control points that follow it (2D scenes).
+      const pointer = camera ? null : transformPoint(invert(model), [state.pointer[0] * sceneWidth, (1 - state.pointer[1]) * sceneHeight, 0]);
+      stepParticles(layer.root, state.frameTime, pointer);
+    }
+    renderer.bindTarget(out ?? sceneTarget);
     let right = [1, 0, 0], up = [0, 1, 0];
     if (camera) {
       // In a 3D scene particles face the camera: its directions in the system's own units.
@@ -889,11 +1000,59 @@ void main() {
       state.camera = sceneCamera;
     }
   }
+  // ---- Shadows ----
+  // The first shining light marked to cast shadows does: each frame the models marked to cast them
+  // are drawn, seen from the light, into a shadow map, which the lighting function reads (a spot or
+  // point light sees with perspective, as far as its radius; a directional light sees straight on a
+  // square around the camera). Only models cast shadows, and only on models.
+  const SHADOW_SIZE = 2048;
+  let shadow = null, shadowMap = null, currentProgram = null;
+  function lightCamera(light) {
+    const place = modelOf(light.object, [0, 0]);
+    const at = [place[12], place[13], place[14]];
+    const forward = transformDirection(place, [0, 0, 1]);
+    const length = Math.hypot(...forward) || 1;
+    // A light shines away from its forward axis (the way a directional light's lighting reads it).
+    const shine = forward.map(value => -value / length);
+    const up = Math.abs(shine[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0];
+    if (/directional/i.test(String(light.object.light ?? ''))) {
+      const half = Math.max(1, Number(userValue(light.object.cascadedistance2, properties)) || Math.max(sceneWidth, sceneHeight));
+      const center = state.camera ? state.camera.eye : [sceneWidth / 2, sceneHeight / 2, 0];
+      const eye = center.map((value, i) => value - shine[i] * half * 2);
+      const view = S.models.lookAt(eye, center, up);
+      const far = half * 4;
+      const projection = [1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, -2 / far, 0, 0, 0, -1, 1];
+      return multiply(projection, view.matrix);
+    }
+    const radius = Math.max(1, scalar(light.object.radius, 1000, properties));
+    const cone = Number(userValue(light.object.outercone, properties));
+    const fov = Math.min(170, cone > 0 ? cone * 2 : 120);
+    const view = S.models.lookAt(at, at.map((value, i) => value + shine[i]), up);
+    return multiply(S.models.perspective(fov, 1, radius / 1000, radius), view.matrix);
+  }
+  function drawShadows() {
+    shadow = null;
+    const list = shiningLights();
+    const index = list.findIndex(light => Boolean(userValue(light.object.castshadow, properties)));
+    if (index < 0) return;
+    const casters = layers.filter(layer => layer.kind === 'model' && !layer.failed && visible(layer.object.visible, properties) && Boolean(userValue(layer.object.castshadow, properties)));
+    if (!casters.length) return;
+    shadowMap ??= renderer.shadowMap(SHADOW_SIZE);
+    const matrix = lightCamera(list[index]);
+    renderer.clearShadow(shadowMap);
+    for (const layer of casters) {
+      const model = modelOf(layer.object, state.camera ? [0, 0] : state.parallax);
+      for (const item of layer.meshes) renderer.drawDepth(item.gpu, multiply(matrix, model));
+    }
+    shadow = { map: shadowMap, matrix, index };
+  }
+
   // ---- Reflections ----
   // Wallpaper Engine's reflective materials read `_rt_Reflection` where they land on the screen: the
   // scene as seen in the mirror. Its plane is the one the first visible mirror mesh lies in; each
-  // frame the models are drawn into it by the camera mirrored across that plane, and smaller copies
-  // are made so that rough surfaces read it blurred. Particles and pictures are not reflected.
+  // frame the models and particles are drawn into it by the camera mirrored across that plane, and
+  // smaller copies are made so that rough surfaces read it blurred. Pictures are drawn flat over the
+  // scene, not in its space, so they have nothing to reflect.
   let reflection = null;
   function mirrorPlane() {
     for (const layer of layers) {
@@ -932,8 +1091,9 @@ void main() {
     };
     try {
       for (const layer of drawOrder()) {
-        if (layer.kind !== 'model' || layer.failed || !visible(layer.object.visible, properties)) continue;
-        drawModelLayer(layer, reflection, plane.turned);
+        if (layer.failed || !visible(layer.object.visible, properties)) continue;
+        if (layer.kind === 'model') drawModelLayer(layer, reflection, plane.turned);
+        else if (layer.kind === 'particles') drawParticleLayer(layer, reflection);
       }
     } finally {
       state.camera = camera;
@@ -973,9 +1133,17 @@ void main() {
     state.camera = { eye: at.eye, right: view.right, up: view.up, view: view.matrix, viewProjection: multiply(projection, view.matrix) };
   }
   // Lights for the shaders: up to four, as positions and as color times intensity with radius.
+  // The lights that shine on models: the first four visible ones.
+  const shiningLights = () => lights.filter(light => visible(light.object.visible, properties)).slice(0, 4);
   function setLights(set, u) {
+    if (u.g_SparkShadowMap) {
+      renderer.bindShadow(currentProgram, 'g_SparkShadowMap', shadow?.map);
+      set('g_SparkShadowMatrix', shadow?.matrix ?? identity());
+      set('g_SparkShadowLight', [shadow ? shadow.index : -1]);
+      set('g_SparkShadowTexel', [shadow ? 1 / shadow.map.width : 0]);
+    }
     if (!lights.length) return;
-    const list = lights.filter(light => visible(light.object.visible, properties)).slice(0, 4);
+    const list = shiningLights();
     const positions = [], colors = [], directions = [], exponents = [];
     for (let i = 0; i < 4; i++) {
       const light = list[i];
@@ -1067,6 +1235,7 @@ void main() {
     const program = pass.program;
     renderer.bindTarget(out);
     gl.useProgram(program.object);
+    currentProgram = program;
     renderer.bindTextures(program, slots);
     const u = program.uniforms;
     const set = (name, values) => { if (u[name]) renderer.setUniform(u[name], values); };
@@ -1221,7 +1390,9 @@ void main() {
     const sw = Math.max(1, Math.round(sceneWidth * k)), sh = Math.max(1, Math.round(sceneHeight * k));
     if (sceneTarget?.width !== sw || sceneTarget?.height !== sh) {
       renderer.release(sceneTarget);
-      sceneTarget = renderer.target(sw, sh, { depth: Boolean(threeD) || layers.some(layer => layer.kind === 'model') });
+      const hdr = Boolean(general.hdr) && visible(general.hdr, properties);
+      sceneTarget = renderer.target(sw, sh, { depth: Boolean(threeD) || layers.some(layer => layer.kind === 'model'), hdr });
+      if (hdr && !sceneTarget.hdr) skip('HDR: the web engine cannot draw colours brighter than white (drawn without them)');
     }
   }
   function frame(now) {
@@ -1250,6 +1421,11 @@ void main() {
     resize();
     updateCamera();
     const clearColor = vector(general.clearcolor, 3, [0, 0, 0], properties);
+    try { drawShadows(); } catch (error) {
+      for (const light of lights) light.object.castshadow = false;
+      shadow = null;
+      skip('shadows (drawn without them)', error);
+    }
     try { drawReflection(clearColor); } catch (error) {
       for (const layer of layers) if (layer.kind === 'model') layer.meshes.forEach(item => { item.plane = null; });
       renderer.release(reflection);
@@ -1275,11 +1451,22 @@ void main() {
     }
     if (drawn && general.bloom && visible(general.bloom, properties)) {
       try {
-        renderer.bloom(sceneTarget, {
-          strength: scalar(general.bloomstrength, 2, properties),
-          threshold: scalar(general.bloomthreshold, 0.65, properties),
-          tint: vector(general.bloomtint, 3, [1, 1, 1], properties),
-        });
+        if (sceneTarget.hdr) {
+          renderer.bloomHdr(sceneTarget, {
+            strength: scalar(general.bloomhdrstrength, 2, properties),
+            threshold: scalar(general.bloomhdrthreshold, 1, properties),
+            feather: scalar(general.bloomhdrfeather, 0.1, properties),
+            iterations: scalar(general.bloomhdriterations, 8, properties),
+            scatter: scalar(general.bloomhdrscatter, 1.619, properties),
+            tint: vector(general.bloomtint, 3, [1, 1, 1], properties),
+          });
+        } else {
+          renderer.bloom(sceneTarget, {
+            strength: scalar(general.bloomstrength, 2, properties),
+            threshold: scalar(general.bloomthreshold, 0.65, properties),
+            tint: vector(general.bloomtint, 3, [1, 1, 1], properties),
+          });
+        }
       } catch (error) {
         general.bloom = false;
         skip('bloom', error);
@@ -1364,28 +1551,18 @@ void main() {
       };
     }
     renderer = S.createRenderer(canvas);
-    for (const object of description.objects ?? []) if (object?.id != null) objectById.set(object.id, object);
     for (const object of description.objects ?? []) {
       if (!object || typeof object !== 'object') continue;
-      if (object.image) {
-        try {
-          const layer = await loadImage(object);
-          layers.push(layer);
-          layerById.set(layer.id, layer);
-        } catch (error) {
-          skip(`layer ${object.name ?? object.id}`, error);
-        }
-      } else if (object.particle) {
-        try { layers.push(await loadParticles(object)); } catch (error) { skip(`particles ${object.name ?? object.id}`, error); }
-      } else if (object.text != null && object.text !== '') {
-        try {
-          const layer = await loadText(object);
-          layers.push(layer);
-          layerById.set(layer.id, layer);
-        } catch (error) { skip(`text ${object.name ?? object.id}`, error); }
-      } else if (object.model) {
-        try { layers.push(await loadModel(object)); } catch (error) { skip(`model ${object.name ?? object.id}`, error); }
-      } else if (object.light) lights.push({ object });
+      sceneOrder.push(object);
+      if (object.id != null) objectById.set(object.id, object);
+      if (Number(object.id) >= nextObjectId) nextObjectId = Number(object.id) + 1;
+    }
+    for (const object of [...sceneOrder]) {
+      if (object.light) { lights.push({ object }); continue; }
+      try {
+        const layer = await loadObject(object);
+        if (layer) layers.push(layer);
+      } catch (error) { skip(`${kindOf(object)} ${object.name ?? object.id}`, error); }
     }
     if (!layers.length) throw new Error(problems.size ? `nothing of the scene could be drawn (${[...problems].slice(0, 5).join('; ')})` : 'the scene has no pictures to draw');
     bindAll(description.objects ?? []);

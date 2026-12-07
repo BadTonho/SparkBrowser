@@ -471,7 +471,9 @@ test('puppet bone physics: settings, springs, gravity and limits', () => {
   assert.deepEqual([spring.spring, spring.rotate, spring.stiffness, spring.friction, spring.inertia], [true, true, 200, 20, 1]);
   assert.deepEqual(Array.from(physics.settingsOf('{"re":true,"ge":true,"m":10,"gd":"0 -2 0"}').gravity), [0, -500]);
   assert.deepEqual(Array.from(physics.settingsOf('{"re":true,"la":true,"lamin":"0 0 -0.5","lamax":"0 0 0.25"}').limits), [-0.5, 0.25]);
-  assert.throws(() => physics.settingsOf('{"ik":true}'), /inverse kinematics/);
+  assert.throws(() => physics.settingsOf('{"ikce":true}'), /rotation limits of bones inside a kinematic chain/);
+  const chain = physics.settingsOf('{"ik":true,"ikm":"rope","ikd":9,"ge":true}');
+  assert.deepEqual([chain.chain, chain.rope, chain.depth, chain.free, Array.from(chain.gravity)], [true, true, 6, false, [0, -980]]);
   assert.throws(() => physics.settingsOf('{se:'), /not valid JSON/);
 
   // A rigid tip bone with gravity, lying flat to the right of its joint (0, 1): it falls and hangs down.
@@ -496,10 +498,21 @@ test('puppet bone physics: settings, springs, gravity and limits', () => {
   // A spring holding a bone of 100 pixels against gravity lets it sag only a little (about g / k).
   const sag = hanging(JSON.stringify({ se: true, ge: true, s: 100 }), 8).tip;
   assert.ok(sag[0] > 0.99 && sag[1] < 1 && sag[1] > 0.9, String(sag));
-  // A bone asking for inverse kinematics keeps its animation, and the problem is told.
+  // A chain longer than the bones above it uses those there are, and says so; where the animation
+  // already puts its end, it does not bend.
   const ik = hanging(JSON.stringify({ ik: true }), 1);
-  assert.match(ik.problems[0], /bone tip: inverse kinematics is not run/);
+  assert.match(ik.problems[0], /bone tip: its kinematic chain is longer than the bones above it \(1 used\)/);
   assert.deepEqual(ik.tip, [1, 1]);
+  // The wind pushes like gravity does: a rigid bone blown downwards hangs down.
+  {
+    const puppet = models.parse(puppetFile(['', JSON.stringify({ re: true, ...tip })]));
+    const rig = models.rig(puppet.skeleton);
+    const simulation = physics.create(rig);
+    simulation.wind = [0, -1000];
+    let m;
+    for (let t = 0; t < 8; t += 1 / 60) m = models.pose(rig, puppet.animations, [], t, simulation, 1 / 60)[1];
+    assert.deepEqual([m[0] + m[4] + m[12], m[1] + m[5] + m[13]].map(value => Math.round(value * 100) / 100 + 0), [0, 0]);
+  }
   // A bone on a spring lags behind its animation: halfway through the quarter turn it has turned less.
   const puppet = models.parse(puppetFile(['', JSON.stringify({ se: true, rs: 50, s: 100 })]));
   const rig = models.rig(puppet.skeleton);
@@ -509,6 +522,41 @@ test('puppet bone physics: settings, springs, gravity and limits', () => {
   const free = models.pose(rig, puppet.animations, [{ animation: 7 }], 0.5);
   const angle = m => Math.atan2(m[1], m[0]);
   assert.ok(angle(lagging[1]) > 0 && angle(lagging[1]) < angle(free[1]), `${angle(lagging[1])} < ${angle(free[1])}`);
+});
+
+test('puppet kinematic chains: inverse kinematics, ropes and wind', () => {
+  const round = value => Math.round(value * 100) / 100 + 0;
+  const angle = m => round(Math.atan2(m[1], m[0]));
+  // The animation moves the tip bone from above its root, (0, 1), to its right, (1, 0).
+  const reaching = { id: 9, name: 'reach', mode: 'loop', fps: 1, length: 1, frames: [
+    Float32Array.from([0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1]),
+    Float32Array.from([1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1]),
+  ] };
+  const posed = (settings, animations, seconds) => {
+    const puppet = models.parse(puppetFile(['', JSON.stringify(settings)]));
+    const rig = models.rig(puppet.skeleton);
+    const simulation = physics.create(rig);
+    let matrices;
+    for (let t = 0; t < seconds; t += 1 / 60) matrices = models.pose(rig, animations, animations.length ? [{ animation: 9 }] : [], t, simulation, 1 / 60);
+    return matrices;
+  };
+  // Without inverse kinematics the tip leaves its root; with it, the root turns a quarter so that
+  // the tip, still as long as at rest, reaches where it was put.
+  const plain = models.pose(models.rig(models.parse(puppetFile()).skeleton), [reaching], [{ animation: 9 }], 0);
+  assert.deepEqual([angle(plain[0]), round(plain[1][12]), round(plain[1][13])], [0, 1, -1]);
+  const bent = posed({ ik: true, ikd: 1 }, [reaching], 1 / 60);
+  assert.deepEqual([angle(bent[0]), round(bent[1][12]), round(bent[1][13]), angle(bent[1])], [round(-Math.PI / 2), 1, -1, 0]);
+  // A rope with gravity (a little to the side: straight up is a balance) and a free end falls from
+  // standing up to hanging along it.
+  const hanging = posed({ ik: true, ikd: 1, ikm: 'rope', ge: true, gd: '0.1 -1 0', ikfe: true }, [], 10);
+  assert.equal(angle(hanging[0]), round(-Math.PI + Math.atan(0.1)));
+  // Held at its end where the animation puts it, it stays.
+  assert.equal(angle(posed({ ik: true, ikd: 1, ikm: 'rope', ge: true }, [], 3)[0]), 0);
+  // The wind: off, a direction as a vector or an angle, and its strength with gusts.
+  assert.deepEqual(Array.from(physics.windAt(false, 5, '1 0 0', 0)), [0, 0]);
+  const gust = 0.75 + 0.1 * Math.sin(1);
+  assert.deepEqual(Array.from(physics.windAt(true, 2, '0 3 0', 0), round), [0, round(600 * gust)]);
+  assert.deepEqual(Array.from(physics.windAt(true, 1, String(Math.PI), 0), round), [round(-300 * gust), 0]);
 });
 
 test('reflections: the plane a flat mesh lies in, and the mirror across it', () => {

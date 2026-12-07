@@ -314,8 +314,8 @@
       .filter(layer => layer?.visible !== false)
       .map(layer => ({ layer, animation: animations.find(animation => animation.id === Number(layer.animation)) }))
       .filter(item => item.animation);
-    const world = [];
-    return bones.map((bone, i) => {
+    const world = [], places = [];
+    bones.forEach((bone, i) => {
       let place = rest[i].slice();
       for (const { layer, animation } of playing) {
         const frame = frameOf(animation, i, time * animation.fps * (Number(layer.rate) || 1));
@@ -326,10 +326,18 @@
           : place.map((v, k) => v + (frame[k] - v) * blend);
       }
       if (physics) place = physics.adjust(i, place, bone.parent >= 0 ? world[bone.parent] : null, seconds);
+      places[i] = place;
       const local = compose(place);
       world[i] = bone.parent >= 0 ? multiply(world[bone.parent], local) : local;
-      return multiply(world[i], inverse[i]);
     });
+    // Kinematic chains bend once every bone has its place; the bones are then placed again.
+    if (physics?.solve?.(places, world, seconds)) {
+      bones.forEach((bone, i) => {
+        const local = compose(places[i]);
+        world[i] = bone.parent >= 0 ? multiply(world[bone.parent], local) : local;
+      });
+    }
+    return bones.map((bone, i) => multiply(world[i], inverse[i]));
   }
 
   // A puppet mesh's vertices where the bones put them, as positions and texture coordinates (five
