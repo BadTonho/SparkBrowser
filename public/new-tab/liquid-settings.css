@@ -153,3 +153,10 @@ html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wa
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #wallpaper-engine-items .wallpaper-engine-title {
   color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
 }
+
+/* Notes and the descriptions under switches (Discord, Shortcuts, Clock and the rest): full strength and the button
+   text color, with its shadow, so they read over the wallpaper instead of fading into it. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(.settings-note, .toggle-hint) {
+  color:var(--nt-button-text); opacity:.9; font-weight:550; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content .settings-note { line-height:1.5; }
