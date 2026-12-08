@@ -1,0 +1,74 @@
+/* Customize new tab: the category card grows into its page and shrinks back into the card (settings-morph.js).
+   spark-settings-card is the card on the menu side and the page on the other; spark-settings-title is the card's
+   label and the panel title; spark-settings-menu is the rest of the menu, which shrinks away and comes back.
+   The box that grows keeps a surface like the card's while the card fades out and the page fades in. */
+:root {
+  --spark-morph-duration: 400ms;
+  --spark-morph-ease: cubic-bezier(.2, .8, .2, 1);
+  --spark-morph-surface: var(--nt-row-bg, rgb(255 255 255 / 0.05));
+}
+
+::view-transition-group(spark-settings-card),
+::view-transition-group(spark-settings-title),
+::view-transition-group(spark-settings-menu) {
+  animation-duration: var(--spark-morph-duration);
+  animation-timing-function: var(--spark-morph-ease);
+}
+::view-transition-group(spark-settings-card) { overflow: clip; border-radius: 16px; }
+::view-transition-image-pair(spark-settings-card) {
+  border-radius: inherit;
+  animation: var(--spark-morph-duration) var(--spark-morph-ease) both;
+}
+:root[data-settings-morph="forward"]::view-transition-image-pair(spark-settings-card) { animation-name: spark-morph-surface-out; }
+:root[data-settings-morph="back"]::view-transition-image-pair(spark-settings-card) { animation-name: spark-morph-surface-in; }
+
+/* The card keeps its natural size, centred in the growing box; the page is revealed from its top left corner. */
+::view-transition-old(spark-settings-card),
+::view-transition-new(spark-settings-card) {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: none;
+  mix-blend-mode: normal;
+}
+:root[data-settings-morph="forward"]::view-transition-old(spark-settings-card) {
+  object-position: center;
+  animation: spark-morph-fade-out calc(var(--spark-morph-duration) * .45) ease-out both;
+}
+:root[data-settings-morph="forward"]::view-transition-new(spark-settings-card) {
+  object-position: left top;
+  animation: spark-morph-fade-in calc(var(--spark-morph-duration) * .7) ease-out calc(var(--spark-morph-duration) * .25) both;
+}
+:root[data-settings-morph="back"]::view-transition-old(spark-settings-card) {
+  object-position: left top;
+  animation: spark-morph-fade-out calc(var(--spark-morph-duration) * .4) ease-out both;
+}
+:root[data-settings-morph="back"]::view-transition-new(spark-settings-card) {
+  object-position: center;
+  animation: spark-morph-fade-in calc(var(--spark-morph-duration) * .6) ease-out calc(var(--spark-morph-duration) * .3) both;
+}
+
+/* The label flies to the title, its text kept at its own size. */
+::view-transition-old(spark-settings-title),
+::view-transition-new(spark-settings-title) {
+  block-size: 100%;
+  object-fit: none;
+  object-position: left center;
+}
+
+/* The rest of the menu shrinks away and comes back. */
+::view-transition-old(spark-settings-menu) { animation: spark-morph-menu-out calc(var(--spark-morph-duration) * .6) var(--spark-morph-ease) both; }
+::view-transition-new(spark-settings-menu) { animation: spark-morph-menu-in var(--spark-morph-duration) var(--spark-morph-ease) calc(var(--spark-morph-duration) * .2) both; }
+
+@keyframes spark-morph-surface-out { from { background: var(--spark-morph-surface); } 30% { background: var(--spark-morph-surface); } to { background: transparent; } }
+@keyframes spark-morph-surface-in { from { background: transparent; } 60% { background: var(--spark-morph-surface); } to { background: var(--spark-morph-surface); } }
+@keyframes spark-morph-fade-out { to { opacity: 0; } }
+@keyframes spark-morph-fade-in { from { opacity: 0; } }
+@keyframes spark-morph-menu-out { to { opacity: 0; transform: scale(.94); } }
+@keyframes spark-morph-menu-in { from { opacity: 0; transform: scale(.94); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}

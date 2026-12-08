@@ -16,12 +16,28 @@ button:disabled { opacity:.45; cursor:default; }
 #settings-content { min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:4px 2px 2px 0; }
 #settings-content > #settings-status { text-align:left; }
 #settings-content > .settings-view[hidden] { display:none !important; }
-#settings-panel[data-panel-motion="forward"] .settings-view:not([hidden]) { animation:settings-enter-from-left 220ms ease-out both; }
-#settings-panel[data-panel-motion="back"] #settings-main-view:not([hidden]) { animation:settings-enter-from-right 220ms ease-out both; }
+/* Without the card transition of settings-morph.css: a page comes in from the right and the menu from the left. With
+   it ("morph") or without, the parts of a page and its list of groups come in one after the other. */
+#settings-panel[data-panel-motion="forward"] .settings-view:not([hidden]) { animation:settings-enter-from-right 260ms cubic-bezier(.2, .8, .2, 1) both; }
+#settings-panel[data-panel-motion="back"] #settings-main-view:not([hidden]) { animation:settings-enter-from-left 260ms cubic-bezier(.2, .8, .2, 1) both; }
+#settings-panel:is([data-panel-motion="forward"], [data-panel-motion="morph"]) .settings-view:not([hidden]):not(#settings-main-view) > :not([hidden]),
+#settings-panel:is([data-panel-motion="forward"], [data-panel-motion="morph"]) .settings-view:not([hidden]) :is(#wallpaper-tabs, #media-tabs) > button {
+  animation:settings-item-in 320ms cubic-bezier(.2, .8, .2, 1) backwards; animation-delay:calc(var(--settings-item-start, 60ms) + var(--settings-item, 0) * 35ms);
+}
+#settings-panel[data-panel-motion="morph"] { --settings-item-start:140ms; }
+#settings-panel .settings-view > :nth-child(2), #settings-panel :is(#wallpaper-tabs, #media-tabs) > :nth-child(2) { --settings-item:1; }
+#settings-panel .settings-view > :nth-child(3), #settings-panel :is(#wallpaper-tabs, #media-tabs) > :nth-child(3) { --settings-item:2; }
+#settings-panel .settings-view > :nth-child(4), #settings-panel :is(#wallpaper-tabs, #media-tabs) > :nth-child(4) { --settings-item:3; }
+#settings-panel .settings-view > :nth-child(5), #settings-panel :is(#wallpaper-tabs, #media-tabs) > :nth-child(5) { --settings-item:4; }
+#settings-panel .settings-view > :nth-child(6), #settings-panel :is(#wallpaper-tabs, #media-tabs) > :nth-child(6) { --settings-item:5; }
+#settings-panel .settings-view > :nth-child(n+7), #settings-panel :is(#wallpaper-tabs, #media-tabs) > :nth-child(n+7) { --settings-item:6; }
 @keyframes settings-enter-from-left { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:translateX(0); } }
 @keyframes settings-enter-from-right { from { opacity:0; transform:translateX(14px); } to { opacity:1; transform:translateX(0); } }
+@keyframes settings-item-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion:reduce) {
-  #settings-panel[data-panel-motion] .settings-view:not([hidden]) { animation:none; }
+  #settings-panel[data-panel-motion] .settings-view:not([hidden]),
+  #settings-panel[data-panel-motion] .settings-view:not([hidden]):not(#settings-main-view) > *,
+  #settings-panel[data-panel-motion] .settings-view:not([hidden]) :is(#wallpaper-tabs, #media-tabs) > button { animation:none; }
   #settings-panel .settings-menu-item,
   #settings-panel .settings-view button { transition:none; }
 }

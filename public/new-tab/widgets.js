@@ -87,15 +87,26 @@
     }
   }
 
+  // Opening a card or going back: the card grows into its page and shrinks back (settings-morph.js); where that
+  // cannot run, the plain slide and cascade of widgets.css. `after` runs once the view has changed.
+  function moveTo(cat, direction, after) {
+    const card = cat ?? currentCategory;
+    const update = () => { showCategory(cat, 'morph'); after?.(); };
+    if (window.__sparkSettingsMorph?.({ direction, category: card, update })) return;
+    showCategory(cat, direction);
+    after?.();
+  }
+
   $('settings-back')?.addEventListener('click', () => {
     const prev = currentCategory;
-    showCategory(null, 'back');
-    if (prev) $(`menu-item-${prev}`)?.focus();
-    else $('settings-close')?.focus();
+    moveTo(null, 'back', () => {
+      if (prev) $(`menu-item-${prev}`)?.focus();
+      else $('settings-close')?.focus();
+    });
   });
 
   for (const c of categories) {
-    $(`menu-item-${c}`)?.addEventListener('click', () => showCategory(c, 'forward'));
+    $(`menu-item-${c}`)?.addEventListener('click', () => moveTo(c, 'forward'));
     $(`${c}-section`)?.addEventListener('focusin', () => showCategory(c));
   }
 
