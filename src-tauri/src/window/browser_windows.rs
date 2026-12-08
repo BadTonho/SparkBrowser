@@ -10,6 +10,14 @@ use crate::state::{
 use serde::Serialize;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+/// Windows class name of every browser window, the same as `windowClassname` in `tauri.conf.json`
+/// for the first one. Screen recorders such as OBS pick the modern capture (Windows Graphics
+/// Capture) on their own only for classes they know, and they know any class containing "Chrome";
+/// the old capture they use otherwise shows a transparent WebView2 window as black. "Chrome" is
+/// also the usual word for a browser's frame.
+#[cfg(windows)]
+pub const WINDOW_CLASS: &str = "SparkBrowserChrome";
+
 /// A window the user can send a tab to.
 #[derive(Clone, Serialize)]
 pub struct WindowSummary {
@@ -28,7 +36,9 @@ fn build(app: &AppHandle, id: &str) -> Result<WebviewWindow, String> {
         .center();
     #[cfg(windows)]
     {
-        builder = builder.browser_extensions_enabled(true);
+        builder = builder
+            .browser_extensions_enabled(true)
+            .window_classname(WINDOW_CLASS);
     }
     let window = builder.build().map_err(|e| e.to_string())?;
     #[cfg(target_os = "linux")]
