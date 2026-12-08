@@ -4,7 +4,8 @@
 #   tools/ffmpeg/build.sh <ffmpeg version> <linux-x86_64 | windows-x86_64> <output folder>
 #
 # Only what Spark uses is enabled: joining a video track and an audio track into an MP4 without
-# re-encoding (HLS streams in MPEG-TS or fragmented MP4, with AAC or MP3 audio) and drawing the first
+# re-encoding (HLS streams in MPEG-TS or fragmented MP4, with AAC or MP3 audio; the audio decoders are
+# only there so FFmpeg can read the sample rate of a raw AAC or MP3 track) and drawing the first
 # frame of a video as a small PNG for the downloads panel. No GPL or non-free parts, no network, and
 # zlib (for PNG) is linked in, so the result is one executable with no libraries of its own.
 # Runs on Ubuntu; the Windows build is cross-compiled with MinGW-w64.
@@ -92,7 +93,7 @@ cd "ffmpeg-$VERSION"
   --enable-muxer=mp4,mov,image2pipe \
   --enable-parser=h264,hevc,aac,aac_latm,ac3,mpegaudio,opus,vp8,vp9,av1 \
   --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe,null \
-  --enable-decoder=h264,hevc,vp8,vp9,mpeg4 \
+  --enable-decoder=h264,hevc,vp8,vp9,mpeg4,aac,aac_latm,mp3float,mp3,ac3,opus \
   --enable-encoder=png \
   --enable-filter=scale,setsar,format,null,anull,aformat,aresample \
   --enable-swscale --enable-swresample

@@ -14,7 +14,7 @@ on:
       build:
         description: Build number for this version (raise it to publish the same version again)
         required: true
-        default: '1'
+        default: '2'
 
 permissions:
   contents: write

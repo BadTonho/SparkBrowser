@@ -6,7 +6,7 @@
 /// The FFmpeg version; also the name of the folder it is kept in.
 pub const VERSION: &str = "9.1";
 /// The build of that version, the last part of the release tag.
-pub const BUILD: &str = "1";
+pub const BUILD: &str = "2";
 const REPOSITORY: &str = "BadTonho/SparkBrowser";
 
 pub struct Asset {
@@ -68,7 +68,7 @@ mod tests {
         };
         assert_eq!(
             super::url(&asset),
-            "https://github.com/BadTonho/SparkBrowser/releases/download/tools-ffmpeg-9.1-1/ffmpeg-9.1-linux-x86_64.gz"
+            "https://github.com/BadTonho/SparkBrowser/releases/download/tools-ffmpeg-9.1-2/ffmpeg-9.1-linux-x86_64.gz"
         );
     }
 }
