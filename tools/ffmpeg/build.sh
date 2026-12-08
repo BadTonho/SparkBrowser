@@ -84,7 +84,7 @@ cd "ffmpeg-$VERSION"
   --disable-shared --enable-static \
   --disable-doc --disable-debug --disable-network \
   --disable-programs --enable-ffmpeg \
-  --disable-avdevice --disable-postproc \
+  --disable-avdevice \
   --enable-small \
   --enable-zlib \
   --enable-protocol=file,pipe \
