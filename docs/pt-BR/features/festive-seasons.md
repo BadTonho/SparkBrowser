@@ -2,6 +2,8 @@
 
 [English](../../en/features/festive-seasons.md)
 
+> **Ainda não lançado.** As épocas festivas ficam escondidas e desligadas em todos os builds até que `FESTIVE_RELEASED` em [`festive-season.js`](../../../src/lib/services/festive-season.js) (e `RELEASED` na cópia da nova guia) passe a `true`. Para testá-las antes disso, defina `localStorage.spark_festive_preview` como `"true"` na interface do navegador; a página da nova guia também aceita `?season=`.
+
 No Natal, no Ano Novo, no Halloween e na Páscoa, o Spark se enfeita sozinho: as cores de destaque mudam, a nova guia ganha um fundo festivo e uma decoração animada, e um pequeno ícone da época aparece em alguns lugares. Vem **ligado por padrão** e pode ser desligado em **Configurações → Aparência e disposição → Épocas festivas**.
 
 ## Datas

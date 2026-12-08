@@ -1,5 +1,7 @@
 import { type SettingsCategory } from "../../stores/settingsStore";
 import { SHORTCUT_DEFINITIONS } from "../../stores/shortcutsStore";
+import { festiveAvailable } from "../../services/festive-season.js";
+import { safeStorage } from "../../services/storage.js";
 
 export const categories: {
   id: SettingsCategory;
@@ -39,7 +41,8 @@ export const searchableSettings: SearchEntry[] = [
   {id:"chatgpt-display-mode",title:"ChatGPT Display",description:"Choose a compact popover or a side panel that resizes the page.",category:"appearance_layout",targetId:"setting-chatgpt-display-mode",keywords:"chatgpt popover compact side panel layout janela painel lateral compacto"},
   { id: "theme-mode", title: "Theme Mode", description: "Choose between dark and light appearance.", category: "appearance_layout", targetId: "setting-theme-mode", keywords: "theme dark light modo tema escuro claro appearance aparencia" },
   { id: "color-palette", title: "Color palette", description: "Choose the accent colors of the browser.", category: "appearance_layout", targetId: "setting-color-palette", keywords: "color palette accent theme blue violet green rose amber graphite cor paleta cores azul roxo verde rosa laranja grafite" },
-  { id: "festive-seasons", title: "Festive seasons", description: "Christmas, New Year, Halloween and Easter colors, decoration and new tab background.", category: "appearance_layout", targetId: "setting-festive-seasons", keywords: "festive season holiday christmas new year halloween easter decoration snow theme época festiva feriado natal ano novo páscoa decoração neve tema" },
+  // Hidden until the festive seasons are released (or tried with their preview switch).
+  ...(festiveAvailable(key => safeStorage.getItem(key)) ? [<SearchEntry>{ id: "festive-seasons", title: "Festive seasons", description: "Christmas, New Year, Halloween and Easter colors, decoration and new tab background.", category: "appearance_layout", targetId: "setting-festive-seasons", keywords: "festive season holiday christmas new year halloween easter decoration snow theme época festiva feriado natal ano novo páscoa decoração neve tema" }] : []),
   { id: "night-light", title: "Night light", description: "Darken the Spark window on the schedule you choose, with your own tone.", category: "appearance_layout", targetId: "setting-night-light", keywords: "night light dim darken brightness eyes blue light warm tint schedule luz noturna escurecer brilho tela clara olhos luz azul tonalidade horário filtro" },
   { id: "toolbar-location", title: "Address bar and buttons", description: "With vertical tabs, keep the address bar and buttons at the top or move them into the sidebar.", category: "appearance_layout", targetId: "setting-toolbar-location", keywords: "address bar buttons sidebar vertical top toolbar barra de endereço botões lateral topo" },
   { id: "wide-address-bar", title: "Wide Address Bar", description: "Use all available toolbar space for the address bar.", category: "appearance_layout", targetId: "setting-wide-address-bar", keywords: "wide large address bar omnibox largura barra endereço" },

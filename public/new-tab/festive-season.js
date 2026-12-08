@@ -5,6 +5,9 @@
 // (festive-prompt.js asks), kept per season and year.
 (() => {
   const KEY = 'spark_festive_seasons';
+  // Not released yet (FESTIVE_RELEASED in src/lib/services/festive-season.js): off unless previewed.
+  const RELEASED = false;
+  const PREVIEW_KEY = 'spark_festive_preview';
   const ANSWERS_KEY = 'spark_festive_background_answers';
   const SEASONS = ['christmas', 'newyear', 'halloween', 'easter'];
   const log = (context, error) => window.__sparkLogIgnored?.(new Error(`Festive seasons: ${context}: ${error?.message ?? error}`, { cause: error }));
@@ -104,7 +107,10 @@
   const forced = (() => {
     try { const value = new URLSearchParams(location.search).get('season'); return SEASONS.includes(value) ? value : null; } catch { return null; }
   })();
-  const season = () => forced ?? seasonAt(new Date(), prefs);
+  const available = () => {
+    try { return RELEASED || localStorage.getItem(PREVIEW_KEY) === 'true'; } catch { return RELEASED; }
+  };
+  const season = () => forced ?? (available() ? seasonAt(new Date(), prefs) : null);
 
   function mark() {
     const now = season();
@@ -155,7 +161,7 @@
     timer = setTimeout(() => { changed(); schedule(); }, Math.max(1000, next.getTime() - now.getTime() + 1000));
   }
   window.addEventListener('storage', event => {
-    if (event.key !== KEY && event.key !== ANSWERS_KEY && event.key !== null) return;
+    if (event.key !== KEY && event.key !== ANSWERS_KEY && event.key !== PREVIEW_KEY && event.key !== null) return;
     prefs = read();
     changed();
   });

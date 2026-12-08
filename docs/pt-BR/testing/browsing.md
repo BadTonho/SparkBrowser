@@ -22,7 +22,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Esconder a barra de pesquisa da nova guia (interruptor em Atalhos e o X dela) | ✅ 0.2.1 | ⬜ | `new-tab-search-toggle.test.mjs`, verificação nativa | `7234a7e` + alterações locais |
 | Remover itens com o X do modo de organizar a tela | ✅ 0.2.1 | ⬜ | `new-tab-arrange.test.mjs`, verificação nativa | `e7c3f42` + alterações locais |
 | Imagens dos presets de plano de fundo em *Personalizar nova guia → Plano de fundo → Personalizado* | ✅ 0.2.1 | ⬜ | `nebula-background.test.mjs`, verificação nativa | `e7c3f42` + alterações locais |
-| Épocas festivas: cores do app, fundo da nova guia, decoração e ícones (Natal, Ano Novo, Halloween, Páscoa) | 🟡 0.2.1 | ⬜ | `festive-season.test.mjs`, capturas da nova guia no Edge sem interface | `22f2931` + alterações locais |
+| Épocas festivas (ainda não lançadas, escondidas por `FESTIVE_RELEASED`): cores do app, fundo da nova guia, decoração e ícones (Natal, Ano Novo, Halloween, Páscoa) | 🟡 0.2.1 | ⬜ | `festive-season.test.mjs`, capturas da nova guia no Edge sem interface | `22f2931` + alterações locais |
 | Pergunta do fundo festivo na nova guia (Usar fundo festivo / Manter o meu) e sua chave nas Configurações | 🟡 0.2.1 | ⬜ | `festive-season.test.mjs`, capturas no Edge sem interface, `system-wallpaper` | `67616d5` + alterações locais |
 | Busca da nova guia com foco ao abrir mesmo quando a página é atualizada durante o carregamento | ✅ 0.2.1 | ⬜ | `new-tab.test.mjs`, `new-tab` | `67616d5` + alterações locais |
 | Seletor do Wallpaper Engine numa coluna ao lado do painel centralizado | 🟡 0.2.1 | ➖ | `new-tab-wallpaper-engine-side.test.mjs` | `2bfed6d` + alterações locais |

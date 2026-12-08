@@ -1,7 +1,7 @@
 <script lang="ts">
   // Appearance > Festive seasons: the switches of the festive mode (festiveStore, festive-season.js).
   import { locale, t } from "../../i18n";
-  import { festiveAnswer, festiveOwnBackground, festivePrefs, festiveSeason, setFestiveAnswer, updateFestivePrefs } from "../../stores/festiveStore";
+  import { festiveAnswer, festiveFeature, festiveOwnBackground, festivePrefs, festiveSeason, setFestiveAnswer, updateFestivePrefs } from "../../stores/festiveStore";
   import { SEASONS, seasonRanges, type Season } from "../../services/festive-season.js";
   import FestiveBadge from "../festive/FestiveBadge.svelte";
 
@@ -17,6 +17,8 @@
   const toggleSeason = (season: Season, on: boolean) => updateFestivePrefs({ seasons: { ...$festivePrefs.seasons, [season]: on } });
 </script>
 
+<!-- Hidden until the festive seasons are released (FESTIVE_RELEASED), except with the preview switch. -->
+{#if $festiveFeature}
 <div class="setting-subgroup" role="group" aria-labelledby="appearance-festive-heading">
   <h3 class="subgroup-title" id="appearance-festive-heading">{$t("settings.festive_title")} <FestiveBadge size={12} /></h3>
   <label class="setting-row" id="setting-festive-seasons" tabindex="-1">
@@ -70,3 +72,4 @@
     {/if}
   {/if}
 </div>
+{/if}

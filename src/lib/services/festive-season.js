@@ -4,6 +4,17 @@
 // cannot import from here; tests/festive-season.test.mjs checks that both agree.
 
 export const FESTIVE_STORAGE_KEY = 'spark_festive_seasons';
+/**
+ * The festive seasons are not released yet: until this is true they stay hidden and off, except on a computer
+ * where `spark_festive_preview` is "true" in the storage (for trying them out). public/new-tab/festive-season.js
+ * holds the same switch.
+ */
+export const FESTIVE_RELEASED = false;
+export const FESTIVE_PREVIEW_KEY = 'spark_festive_preview';
+/** Whether the festive seasons exist in this browser. @param {(key: string) => string | null} getItem */
+export function festiveAvailable(getItem) {
+  return FESTIVE_RELEASED || getItem(FESTIVE_PREVIEW_KEY) === 'true';
+}
 export const SEASONS = /** @type {const} */ (['christmas', 'newyear', 'halloween', 'easter']);
 
 /** @typedef {typeof SEASONS[number]} Season */

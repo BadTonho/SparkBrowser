@@ -2,6 +2,8 @@
 
 [Português](../../pt-BR/features/festive-seasons.md)
 
+> **Not released yet.** The festive seasons are hidden and off in every build until `FESTIVE_RELEASED` in [`festive-season.js`](../../../src/lib/services/festive-season.js) (and `RELEASED` in its new tab copy) is set to `true`. To try them before that, set `localStorage.spark_festive_preview` to `"true"` in the browser's interface; the new tab page also accepts `?season=`.
+
 During Christmas, New Year, Halloween and Easter, Spark dresses up on its own: the accent colors change, the new tab gets a festive background and an animated decoration, and a small seasonal icon shows in a few places. It is **on by default** and can be turned off in **Settings → Appearance & Layout → Festive seasons**.
 
 ## Dates

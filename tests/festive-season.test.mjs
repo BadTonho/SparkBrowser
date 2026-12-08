@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
   SEASONS, applySeasonToRoot, defaultFestivePrefs, easterSunday, msUntilNextDay, parseFestivePrefs, seasonAt, seasonOfDate,
-  FESTIVE_ANSWERS_KEY, festiveAnswerIn, festiveOccurrence, hasOwnBackground, withFestiveAnswer,
+  FESTIVE_RELEASED, FESTIVE_PREVIEW_KEY, festiveAvailable, FESTIVE_ANSWERS_KEY, festiveAnswerIn, festiveOccurrence, hasOwnBackground, withFestiveAnswer,
 } from '../src/lib/services/festive-season.js';
 
 const read = path => readFileSync(path, 'utf8');
@@ -148,6 +148,36 @@ test('a background of their own stays until they answer, once per season and yea
   // A broken list of answers asks again.
   const broken = newTabPage({ search: '?season=christmas', storage: { spark_wallpaper_enabled: 'true', spark_festive_background_answers: '{nope' } });
   assert.equal(broken.window.__sparkFestive.needsAnswer(), true);
+});
+
+test('until released, the festive seasons stay hidden and off unless previewed, in both copies', () => {
+  const page = read('public/new-tab/festive-season.js');
+  assert.match(page, new RegExp(`const RELEASED = ${FESTIVE_RELEASED};`), 'both copies say the same');
+  assert.match(page, new RegExp(`'${FESTIVE_PREVIEW_KEY}'`));
+  assert.equal(festiveAvailable(() => null), FESTIVE_RELEASED);
+  assert.equal(festiveAvailable(key => (key === FESTIVE_PREVIEW_KEY ? 'true' : null)), true);
+  if (!FESTIVE_RELEASED) {
+    // On a Christmas day: nothing without the preview, the season with it.
+    const RealDate = Date;
+    class ChristmasDate extends RealDate { constructor(...args) { super(...(args.length ? args : [2026, 11, 24, 12])); } }
+    for (const [storage, expected] of [[{}, false], [{ [FESTIVE_PREVIEW_KEY]: 'true' }, true]]) {
+      const listeners = {}, attributes = new Map();
+      const context = {
+        window: { addEventListener: (t, f) => { (listeners[t] ??= []).push(f); }, dispatchEvent() {} },
+        attributes, document: { documentElement: { setAttribute: (k, v) => attributes.set(k, v), removeAttribute: k => attributes.delete(k) }, addEventListener() {} },
+        localStorage: { getItem: key => storage[key] ?? null, setItem() {} },
+        location: { search: '' }, URLSearchParams, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+        setTimeout: () => 0, clearTimeout() {}, Date: ChristmasDate, Math, JSON, Error, Object,
+      };
+      runInNewContext(page, context);
+      assert.equal(context.window.__sparkFestive.season(), expected ? 'christmas' : null, JSON.stringify(storage));
+      assert.equal(attributes.get('data-season') ?? null, expected ? 'christmas' : null);
+    }
+  }
+  const settings = read('src/lib/components/settings/FestiveSettings.svelte');
+  assert.match(settings, /\{#if \$festiveFeature\}[\s\S]*\{\/if\}\s*$/);
+  assert.match(read('src/lib/components/settings/settings-catalog.ts'), /festiveAvailable\(key => safeStorage\.getItem\(key\)\) \? \[<SearchEntry>\{ id: "festive-seasons"/);
+  assert.match(read('src/lib/stores/festiveStore.ts'), /get\(festiveFeature\) \? seasonAt\(/);
 });
 
 test('an answer changed in Settings is the one the new tab follows', () => {

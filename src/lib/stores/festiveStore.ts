@@ -2,7 +2,9 @@ import { get, writable } from "svelte/store";
 import { safeStorage } from "../services/storage.js";
 import {
   FESTIVE_ANSWERS_KEY,
+  FESTIVE_PREVIEW_KEY,
   FESTIVE_STORAGE_KEY,
+  festiveAvailable,
   OWN_BACKGROUND_KEYS,
   festiveAnswerIn,
   hasOwnBackground,
@@ -26,9 +28,12 @@ export const festiveOwnBackground = writable(false);
 export const festiveAnswer = writable<FestiveAnswer | null>(null);
 
 const getItem = (key: string) => safeStorage.getItem(key);
+/** Whether the festive seasons exist here (not released yet: only with the preview switch). */
+export const festiveFeature = writable(festiveAvailable(getItem));
 
 function refresh(): void {
-  const season = seasonAt(new Date(), get(festivePrefs));
+  festiveFeature.set(festiveAvailable(getItem));
+  const season = get(festiveFeature) ? seasonAt(new Date(), get(festivePrefs)) : null;
   festiveSeason.set(season);
   festiveOwnBackground.set(hasOwnBackground(getItem));
   festiveAnswer.set(season ? festiveAnswerIn(getItem(FESTIVE_ANSWERS_KEY), season, new Date()) : null);
@@ -55,7 +60,7 @@ export function setFestiveAnswer(answer: FestiveAnswer): void {
 // Every window shares this storage: when one changes the festive settings, the others follow.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", event => {
-    if (event.key === FESTIVE_ANSWERS_KEY || (event.key && OWN_BACKGROUND_KEYS.includes(event.key))) {
+    if (event.key === FESTIVE_ANSWERS_KEY || event.key === FESTIVE_PREVIEW_KEY || (event.key && OWN_BACKGROUND_KEYS.includes(event.key))) {
       refresh();
       return;
     }

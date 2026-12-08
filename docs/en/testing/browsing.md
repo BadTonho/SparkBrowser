@@ -22,7 +22,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Hiding the new tab search bar (Shortcuts switch and its X) | ✅ 0.2.1 | ⬜ | `new-tab-search-toggle.test.mjs`, native check | `7234a7e` + working tree |
 | Removing items with the X of the arrange screen | ✅ 0.2.1 | ⬜ | `new-tab-arrange.test.mjs`, native check | `e7c3f42` + working tree |
 | Pictures of the background presets in *Customize new tab → Wallpaper → Custom* | ✅ 0.2.1 | ⬜ | `nebula-background.test.mjs`, native check | `e7c3f42` + working tree |
-| Festive seasons: app colors, new tab background, decoration and icons (Christmas, New Year, Halloween, Easter) | 🟡 0.2.1 | ⬜ | `festive-season.test.mjs`, headless Edge captures of the new tab | `22f2931` + working tree |
+| Festive seasons (not released yet, hidden behind `FESTIVE_RELEASED`): app colors, new tab background, decoration and icons (Christmas, New Year, Halloween, Easter) | 🟡 0.2.1 | ⬜ | `festive-season.test.mjs`, headless Edge captures of the new tab | `22f2931` + working tree |
 | Festive background question on the new tab (Use festive background / Keep mine) and its switch in Settings | 🟡 0.2.1 | ⬜ | `festive-season.test.mjs`, headless Edge captures, `system-wallpaper` | `67616d5` + working tree |
 | New tab search focused on opening even when the page is refreshed while loading | ✅ 0.2.1 | ⬜ | `new-tab.test.mjs`, `new-tab` | `67616d5` + working tree |
 | Wallpaper Engine picker in a column beside the centered panel | 🟡 0.2.1 | ➖ | `new-tab-wallpaper-engine-side.test.mjs` | `2bfed6d` + working tree |
