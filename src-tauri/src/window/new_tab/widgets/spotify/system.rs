@@ -5,6 +5,7 @@ use super::api::{self, Playback};
 
 /// Returns whether a Windows AppUserModelId belongs to the Spotify desktop app
 /// (excluding web browsers so a browser tab is not double-counted).
+#[cfg(any(windows, test))]
 pub(super) fn is_spotify_desktop_app_id(id: &str) -> bool {
     let lower = id.to_ascii_lowercase();
     lower.contains("spotify")

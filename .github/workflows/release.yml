@@ -119,7 +119,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          npx @tauri-apps/cli build --bundles deb,appimage,rpm
+          # RPM rejects '-' in pre-release versions (e.g. 0.2.2-beta.1), and Fedora Copr skips pre-releases.
+          if [[ "${GITHUB_REF_NAME}" == *-beta* ]]; then
+            npx @tauri-apps/cli build --bundles deb,appimage
+          else
+            npx @tauri-apps/cli build --bundles deb,appimage,rpm
+          fi
 
       - name: Package portable Linux tarball
         run: |
@@ -138,11 +143,13 @@ jobs:
           test -n "$appimage" && test -f "$appimage.sig"
           cp "$appimage" "linux-artifacts/SparkBrowser_${version}_amd64.AppImage"
           cp "$appimage.sig" "linux-artifacts/SparkBrowser_${version}_amd64.AppImage.sig"
-          # The rpm also gets a fixed name: copr.yml downloads it to build the Fedora package.
-          rpm=$(find src-tauri/target/release/bundle/rpm -maxdepth 1 -name "*.rpm" | head -n 1)
-          test -n "$rpm"
-          cp "$rpm" "linux-artifacts/SparkBrowser_${version}_x86_64.rpm"
-          if [ -f "$rpm.sig" ]; then cp "$rpm.sig" "linux-artifacts/SparkBrowser_${version}_x86_64.rpm.sig"; fi
+          # The rpm also gets a fixed name: copr.yml downloads it to build the Fedora package (stable releases only).
+          if [[ "${GITHUB_REF_NAME}" != *-beta* ]]; then
+            rpm=$(find src-tauri/target/release/bundle/rpm -maxdepth 1 -name "*.rpm" | head -n 1)
+            test -n "$rpm"
+            cp "$rpm" "linux-artifacts/SparkBrowser_${version}_x86_64.rpm"
+            if [ -f "$rpm.sig" ]; then cp "$rpm.sig" "linux-artifacts/SparkBrowser_${version}_x86_64.rpm.sig"; fi
+          fi
           ls -la linux-artifacts/
 
       - name: Upload Linux artifacts
