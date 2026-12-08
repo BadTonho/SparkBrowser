@@ -129,7 +129,6 @@
         <button id="spotify-next" type="button" class="icon-button" data-label="spotifyNext">⏭</button>
       </div>
       <p id="spotify-status" class="mc-status" role="status"></p>
-      <button id="spotify-widget-connect" type="button" data-label="spotifyConnect"></button>
     </section>
     <section id="discord-widget" class="widget media-card" aria-labelledby="discord-heading" hidden>
       <button id="discord-stream" type="button" class="dc-stream" hidden>
@@ -407,25 +406,41 @@
           </template>
         </div>
         <div id="spotify-panel" role="tabpanel" aria-labelledby="media-tab-spotify">
-        <label class="toggle"><input id="spotify-enabled" type="checkbox"><span data-label="showSpotify"></span></label>
-        <div id="spotify-options" hidden>
-          <label for="spotify-thumb" data-label="mediaThumb"></label>
-          <select id="spotify-thumb">
-            <option value="small" data-label="mediaThumbSmall"></option>
-            <option value="cover" data-label="mediaThumbCover"></option>
-          </select>
-          <p data-label="spotifySetup"></p>
-          <p><code>http://127.0.0.1/callback</code></p>
-          <button id="spotify-dashboard" type="button" data-label="spotifyDashboard"></button>
-          <label for="spotify-client-id">Client ID</label>
-          <input id="spotify-client-id" type="text" maxlength="32" autocomplete="off" spellcheck="false">
-          <button id="spotify-save-client" type="button" data-label="spotifySaveClient"></button>
-          <p id="spotify-config-status" role="status"></p>
-          <button id="spotify-connect" type="button" data-label="spotifyConnect"></button>
-          <button id="spotify-cancel" type="button" data-label="cancel" hidden></button>
-          <button id="spotify-disconnect" type="button" data-label="disconnect" hidden></button>
-          <p data-label="spotifyStorage"></p>
-        </div>
+          <label class="toggle toggle-described"><span class="toggle-text"><span class="toggle-title" data-label="youtubeNewTab"></span><span class="toggle-hint" data-label="spotifyNewTabHint"></span></span><input id="spotify-enabled" type="checkbox"></label>
+          <label class="toggle toggle-described"><span class="toggle-text"><span class="toggle-title" data-label="youtubeSidebar"></span><span class="toggle-hint" data-label="spotifySidebarHint"></span></span><input id="spotify-sidebar" type="checkbox"></label>
+          <div id="spotify-sidebar-example" role="img" aria-labelledby="spotify-sidebar-example-label" hidden>
+            <span id="spotify-sidebar-example-label" class="mc-sr" data-label="spotifySidebarExample"></span>
+            <div class="youtube-example-toolbar" aria-hidden="true"></div>
+            <div class="youtube-example-window" aria-hidden="true">
+              <div class="youtube-example-sidebar">
+                <div class="youtube-example-tabs spotify-example-tabs"><span></span><span></span><span></span></div>
+                <div id="spotify-sidebar-sample"></div>
+              </div>
+              <div class="youtube-example-page"><span></span></div>
+            </div>
+          </div>
+          <div id="spotify-options" hidden>
+            <label for="spotify-thumb" data-label="mediaThumb"></label>
+            <select id="spotify-thumb" data-choice="youtube" data-choice-sample="spotify-choice-sample">
+              <option value="small" data-label="mediaThumbSmall"></option>
+              <option value="cover" data-label="mediaThumbCover"></option>
+            </select>
+          </div>
+          <template id="spotify-choice-sample">
+            <span class="youtube-choice-sample spotify-choice-sample" aria-hidden="true">
+              <span class="youtube-sample-heading">
+                <span class="spotify-sample-logo"></span>
+              </span>
+              <span class="youtube-sample-body">
+                <span class="youtube-sample-media spotify-sample-media"><span class="youtube-sample-art spotify-sample-art"></span></span>
+                <span class="youtube-sample-meta">
+                  <span class="youtube-sample-title" data-label="spotifySampleTitle"></span>
+                  <span class="youtube-sample-progress spotify-sample-progress"></span>
+                </span>
+              </span>
+              <span class="youtube-sample-controls"><span>‹</span><span>▸</span><span>›</span></span>
+            </span>
+          </template>
         </div>
       </section>
       <section id="discord-section" class="settings-view" hidden>

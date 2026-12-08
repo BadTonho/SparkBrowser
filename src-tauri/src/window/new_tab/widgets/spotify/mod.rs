@@ -1,6 +1,9 @@
-//! One shared Spotify connection per normal profile. The renderer receives display data only.
+//! Automatic Spotify widget per normal profile: reads an open `open.spotify.com` tab
+//! inside Spark or the Spotify desktop app via OS media controls (SMTC / MPRIS).
 mod api;
 mod platform;
+mod system;
+mod tab;
 #[cfg(test)]
 mod tests;
 use super::{broadcast, now, oauth, BrowserState, Settings, Widgets};
@@ -27,10 +30,17 @@ pub struct View {
     error: Option<String>,
     data: Option<api::Playback>,
 }
+#[derive(Clone, PartialEq, Eq)]
+enum ActiveSource {
+    Tab(String),
+    Desktop,
+    Api,
+}
 #[derive(Default)]
 struct Runtime {
     settings: Settings,
     view: View,
+    active_source: Option<ActiveSource>,
     credential: Option<Credential>,
     access: Option<oauth::Access>,
     connection: Option<(String, Arc<AtomicBool>)>,
@@ -180,13 +190,20 @@ pub fn configure(app: &AppHandle, settings: &Settings) {
             );
             s.view.error = Some(e);
         }
-    } else if s.settings.spotify_enabled != settings.spotify_enabled {
+    } else if s.settings.spotify_enabled != settings.spotify_enabled
+        || s.settings.spotify_sidebar != settings.spotify_sidebar
+    {
         cancel(&mut s);
-        s.view.data = None;
+        if !settings.spotify_enabled && !settings.spotify_sidebar {
+            s.view.data = None;
+            s.active_source = None;
+        }
         s.view.error = None;
     }
     s.settings = settings.clone();
     s.due = 0;
+    drop(s);
+    super::emit_now_playing(app);
 }
 fn save(app: &AppHandle, s: &Runtime, c: &Credential) -> Result<(), String> {
     if s.isolated {
@@ -303,18 +320,110 @@ pub fn disconnect(app: &AppHandle) -> Result<(), String> {
     broadcast(app);
     result.map(|_| ())
 }
+pub(super) fn sidebar_snapshot(app: &AppHandle) -> Option<super::NowPlaying> {
+    if private(app) {
+        return None;
+    }
+    let service = app.state::<Widgets>();
+    let s = crate::error_log::lock(&service.spotify.runtime);
+    if !s.settings.spotify_sidebar {
+        return None;
+    }
+    let p = s.view.data.as_ref()?;
+    let tab_id = match s.active_source.as_ref() {
+        Some(ActiveSource::Tab(id)) => id.clone(),
+        _ => String::new(),
+    };
+    Some(super::NowPlaying {
+        tab_id,
+        source: "spotify",
+        video_id: String::new(),
+        title: p.title.clone(),
+        artist: (!p.artist.is_empty()).then(|| p.artist.clone()),
+        playing: p.playing,
+        position: if p.duration > 0 {
+            Some((p.progress / 1000) as f64)
+        } else {
+            None
+        },
+        duration: if p.duration > 0 {
+            Some((p.duration / 1000) as f64)
+        } else {
+            None
+        },
+        image: p.image.clone(),
+    })
+}
+
+pub(super) async fn sidebar_control(app: &AppHandle, operation: &str) -> Result<(), String> {
+    if private(app) {
+        return Err("cancelled".into());
+    }
+    if operation == "open" {
+        if let Some(tab_id) = open_tab_id(app) {
+            let state = app.state::<BrowserState>();
+            crate::state::session_ops::tabs::switch_tab(app.clone(), state, tab_id)
+                .await
+                .map(|_| ())?;
+            return Ok(());
+        }
+        crate::state::session_ops::tabs::open_tab_in_active_window(
+            app,
+            "https://open.spotify.com/".into(),
+        )
+        .await?;
+        return Ok(());
+    }
+    let playing = sidebar_snapshot(app)
+        .ok_or("spotify_no_device")?
+        .playing;
+    let op = match operation {
+        "toggle" => {
+            if playing {
+                "spotify_pause"
+            } else {
+                "spotify_play"
+            }
+        }
+        "next" => "spotify_next",
+        "previous" => "spotify_previous",
+        _ => return Err("invalid_action".into()),
+    };
+    schedule(app, Some(op));
+    Ok(())
+}
+
+pub(super) fn tick(app: &AppHandle) {
+    if private(app) {
+        return;
+    }
+    let sidebar = crate::error_log::lock(&app.state::<Widgets>().spotify.runtime)
+        .settings
+        .spotify_sidebar;
+    if sidebar {
+        schedule(app, None);
+    }
+}
+
+pub(super) fn open_tab_id(app: &AppHandle) -> Option<String> {
+    if private(app) {
+        return None;
+    }
+    tab::candidate_tab(app)
+}
+
 pub fn schedule(app: &AppHandle, action: Option<&str>) {
-    if private(app) || !super::visible(app) {
+    if private(app) {
         return;
     }
     let service = app.state::<Widgets>();
     let mut s = crate::error_log::lock(&service.spotify.runtime);
-    if !s.settings.spotify_enabled
+    let active_anywhere = (s.settings.spotify_enabled && super::visible(app))
+        || s.settings.spotify_sidebar;
+    if !active_anywhere
         || s.view.busy
         || s.view.connecting
-        || s.credential.is_none()
         || now() < s.retry_until
-        || s.view.error.as_deref() == Some("reconnect")
         || (action.is_none() && now() < s.due)
     {
         return;
@@ -331,74 +440,153 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
             return;
         }
     }
+    let use_api_only = s.isolated && s.fixture.is_some();
+    if use_api_only && (s.credential.is_none() || s.view.error.as_deref() == Some("reconnect")) {
+        return;
+    }
     s.view.busy = true;
-    let (epoch, mut credential, access, fixture, previous) = (
+    let (epoch, credential, access, fixture, previous, active_source) = (
         s.epoch,
-        s.credential.clone().unwrap(),
+        s.credential.clone(),
         s.access.clone(),
         s.fixture.clone(),
         s.view.data.clone(),
+        s.active_source.clone(),
     );
-    let action = action.map(str::to_owned);
+    let action_owned = action.map(str::to_owned);
     let app = app.clone();
     drop(s);
-    broadcast(&app);
-    tauri::async_runtime::spawn_blocking(move || {
-        let result = (|| {
-            let access = match access.filter(|a| a.expires > now()) {
-                Some(a) => a,
-                None => {
-                    let grant = oauth::grant(
-                        &endpoints(&fixture).token,
-                        SCOPE,
-                        &[
-                            ("client_id", &credential.client_id),
-                            ("refresh_token", &credential.refresh),
-                            ("grant_type", "refresh_token"),
-                        ],
-                    )?;
-                    if let Some(refresh) = grant.refresh {
-                        credential.refresh = refresh;
+    if action_owned.is_some() {
+        broadcast(&app);
+    }
+    tauri::async_runtime::spawn(async move {
+        let mut updated_access = access.clone();
+        let mut updated_credential = credential.clone();
+        let mut next_source: Option<ActiveSource> = None;
+
+        let result: Result<Option<api::Playback>, api::Failure> = async {
+            if let Some(op) = action_owned.as_deref() {
+                match active_source.as_ref() {
+                    Some(ActiveSource::Tab(tab_id)) => {
+                        tab::control(&app, tab_id, op).await?;
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
                     }
-                    grant.access
+                    Some(ActiveSource::Desktop) => {
+                        let op_owned = op.to_owned();
+                        tauri::async_runtime::spawn_blocking(move || system::control(&op_owned))
+                            .await
+                            .map_err(|_| api::Failure::from("spotify_no_device".to_owned()))??;
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                    Some(ActiveSource::Api) | None => {
+                        if let Some(mut cred) = updated_credential.clone() {
+                            let app_for_api = app.clone();
+                            let op_owned = op.to_owned();
+                            let fixture_owned = fixture.clone();
+                            let prev_owned = previous.clone();
+                            let acc_in = updated_access.clone();
+                            let (acc, data) = tauri::async_runtime::spawn_blocking(move || {
+                                let acc = ensure_api_access(
+                                    &app_for_api,
+                                    epoch,
+                                    &mut cred,
+                                    acc_in,
+                                    &fixture_owned,
+                                )?;
+                                let endpoint = api_endpoint(&fixture_owned);
+                                api::control(&endpoint, &acc.token, &op_owned)?;
+                                let data =
+                                    api::playback(&endpoint, &acc.token, prev_owned.as_ref())?;
+                                Ok::<_, api::Failure>((acc, (cred, data)))
+                            })
+                            .await
+                            .map_err(|_| api::Failure::from("network_error".to_owned()))??;
+                            updated_access = Some(acc);
+                            updated_credential = Some(data.0);
+                            next_source = Some(ActiveSource::Api);
+                            return Ok(data.1);
+                        }
+                        return Err(api::Failure::from("spotify_no_device".to_owned()));
+                    }
                 }
-            };
-            // A disable/disconnect during refresh prevents a subsequent control request.
-            {
-                let service = app.state::<Widgets>();
-                let mut s = crate::error_log::lock(&service.spotify.runtime);
-                if s.epoch != epoch {
-                    return Err("cancelled".to_owned().into());
-                }
-                if s.credential
-                    .as_ref()
-                    .is_none_or(|old| old.refresh != credential.refresh)
-                {
-                    save(&app, &s, &credential)?;
-                }
-                s.credential = Some(credential.clone());
-                s.access = Some(access.clone());
             }
-            let endpoint = api_endpoint(&fixture);
-            if let Some(action) = action {
-                api::control(&endpoint, &access.token, &action)?;
+
+            // Automatic detection: browser tab (open.spotify.com) + desktop app (SMTC / MPRIS).
+            if !use_api_only {
+                let tab_hit = tab::read(&app, previous.as_ref()).await;
+                let prev_for_sys = previous.clone();
+                let desktop_hit =
+                    tauri::async_runtime::spawn_blocking(move || system::read(prev_for_sys.as_ref()))
+                        .await
+                        .ok()
+                        .flatten();
+                let chosen = match (tab_hit, desktop_hit) {
+                    (Some(t), Some(d)) => {
+                        if t.playback.playing || !d.playing {
+                            Some((ActiveSource::Tab(t.tab_id), t.playback))
+                        } else {
+                            Some((ActiveSource::Desktop, d))
+                        }
+                    }
+                    (Some(t), None) => Some((ActiveSource::Tab(t.tab_id), t.playback)),
+                    (None, Some(d)) => Some((ActiveSource::Desktop, d)),
+                    (None, None) => None,
+                };
+                if let Some((source, playback)) = chosen {
+                    next_source = Some(source);
+                    return Ok(Some(playback));
+                }
             }
-            let data = api::playback(&endpoint, &access.token, previous.as_ref())?;
-            Ok::<_, api::Failure>((access, data))
-        })();
+
+            // Optional fallback: legacy OAuth credential or isolated API test fixture.
+            if let Some(mut cred) = updated_credential.clone() {
+                let app_for_api = app.clone();
+                let fixture_owned = fixture.clone();
+                let prev_owned = previous.clone();
+                let acc_in = updated_access.clone();
+                let (acc, (cred_out, data)) = tauri::async_runtime::spawn_blocking(move || {
+                    let acc = ensure_api_access(
+                        &app_for_api,
+                        epoch,
+                        &mut cred,
+                        acc_in,
+                        &fixture_owned,
+                    )?;
+                    let endpoint = api_endpoint(&fixture_owned);
+                    let data = api::playback(&endpoint, &acc.token, prev_owned.as_ref())?;
+                    Ok::<_, api::Failure>((acc, (cred, data)))
+                })
+                .await
+                .map_err(|_| api::Failure::from("network_error".to_owned()))??;
+                updated_access = Some(acc);
+                updated_credential = Some(cred_out);
+                next_source = data.as_ref().map(|_| ActiveSource::Api);
+                return Ok(data);
+            }
+
+            Ok(None)
+        }
+        .await;
+
         let service = app.state::<Widgets>();
         let mut s = crate::error_log::lock(&service.spotify.runtime);
         if s.epoch != epoch {
             return;
         }
         s.view.busy = false;
+        let prev_json = serde_json::to_string(&s.view).unwrap_or_default();
         match result {
-            Ok((access, data)) => {
-                s.access = Some(access);
-                s.credential = Some(credential);
+            Ok(data) => {
+                if let Some(acc) = updated_access {
+                    s.access = Some(acc);
+                }
+                if let Some(cred) = updated_credential {
+                    s.credential = Some(cred);
+                }
+                s.active_source = next_source;
                 s.view.data = data;
                 s.view.error = None;
-                s.due = now().saturating_add(10);
+                s.due = now().saturating_add(3);
                 s.retry_until = 0;
             }
             Err(e) => {
@@ -411,7 +599,53 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
                 s.due = s.retry_until;
             }
         }
+        let changed =
+            action_owned.is_some() || serde_json::to_string(&s.view).unwrap_or_default() != prev_json;
         drop(s);
-        broadcast(&app);
+        if changed {
+            super::emit_now_playing(&app);
+            broadcast(&app);
+        }
     });
+}
+
+fn ensure_api_access(
+    app: &AppHandle,
+    epoch: u64,
+    credential: &mut Credential,
+    access: Option<oauth::Access>,
+    fixture: &Option<String>,
+) -> Result<oauth::Access, api::Failure> {
+    let access = match access.filter(|a| a.expires > now()) {
+        Some(a) => a,
+        None => {
+            let grant = oauth::grant(
+                &endpoints(fixture).token,
+                SCOPE,
+                &[
+                    ("client_id", &credential.client_id),
+                    ("refresh_token", &credential.refresh),
+                    ("grant_type", "refresh_token"),
+                ],
+            )?;
+            if let Some(refresh) = grant.refresh {
+                credential.refresh = refresh;
+            }
+            grant.access
+        }
+    };
+    let service = app.state::<Widgets>();
+    let mut s = crate::error_log::lock(&service.spotify.runtime);
+    if s.epoch != epoch {
+        return Err("cancelled".to_owned().into());
+    }
+    if s.credential
+        .as_ref()
+        .is_none_or(|old| old.refresh != credential.refresh)
+    {
+        save(app, &s, credential)?;
+    }
+    s.credential = Some(credential.clone());
+    s.access = Some(access.clone());
+    Ok(access)
 }

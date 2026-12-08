@@ -101,6 +101,16 @@ pub fn handle(
         return;
     }
     if operation == "spotify_open" {
+        if let Some(tab_id) = spotify::open_tab_id(app) {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let state = app.state::<BrowserState>();
+                crate::error_log::ignored(
+                    crate::state::session_ops::tabs::switch_tab(app.clone(), state, tab_id).await,
+                );
+            });
+            return;
+        }
         let mut values = values.clone();
         values.insert("input".into(), "https://open.spotify.com/".into());
         super::super::bridge::navigate(app, id, label, token, &values, false);

@@ -74,8 +74,11 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Música de fundo da nova guia em um grupo próprio do Plano de fundo, com as opções e o campo do link alinhados | 🟡 0.2.1 | ⬜ | testes JavaScript | `c02e17b` + alterações locais |
 | Música de fundo da nova guia (arquivo, página em uma guia, vídeo de fundo) | 🟡 0.2.0 | ⬜ | `new-tab-background-music.test.mjs`, `audio-background.test.mjs`, testes de configuração em Rust | `46f3046` + alterações locais |
 | Plano de fundo da nova guia carregando de forma confiável ao abrir a guia sem precisar atualizar | 🟡 0.2.2 | ⬜ | `new-tab-wallpaper.test.mjs`, `new-tab-system-wallpaper.test.mjs`, `npm test`, `cargo check` | Alterações locais sobre `c39fb22` |
+| Widget automático do Spotify (guia `open.spotify.com` no Spark + app desktop via SMTC / MPRIS) | 🟡 0.2.2 | ⬜ | `new-tab-widgets.test.mjs`, `npm test`, testes unitários `spotify` em Rust | Alterações locais sobre `90de7ff` |
 
 ## Detalhes
+
+- **Widget automático do Spotify (Windows):** 2026-12-08, 0.2.2 em desenvolvimento, alterações locais sobre `90de7ff`, W-auto + teste manual. Passaram: `npm test` (826 testes, incluindo `new-tab-widgets.test.mjs`, `isolation.test.mjs` e `freeze-prevention.test.mjs`), `svelte-check` (0 erros), `cargo check` e testes unitários `spotify` em Rust (9 testes). Teste ao vivo pelo usuário confirmou a detecção do `open.spotify.com` (capa, título, artista, controles) e revelou o bug do tempo pegando o `<video>` Canvas de 7s, corrigido em `controller.js`. Não testado: verificação ao vivo do tempo corrigido, do novo cartão na barra lateral, do SMTC do app desktop no Windows ou do MPRIS no Linux.
 
 - **Carregamento do plano de fundo da nova guia ao abrir uma guia (Windows):** 2026-12-08, 0.2.2 em desenvolvimento, alterações locais sobre `c39fb22`, W-auto. Passaram: `npm test` (826 testes, incluindo novos testes de regressão em `new-tab-wallpaper.test.mjs` para recuperação após falha momentânea de leitura no OPFS e em `new-tab-system-wallpaper.test.mjs` para respostas de wallpaper fora de ordem), `isolation.test.mjs`, `freeze-prevention.test.mjs` e `cargo check`. Não testado: verificação manual no navegador em execução no Windows ou no Linux.
 

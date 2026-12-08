@@ -297,6 +297,75 @@
       }
       catch(e){return {error:e.name==='SecurityError'||e.name==='NotAllowedError'?'media.pip_blocked':'media.pip_failed'};}
     }
+    if (action.kind==='spotify_state') {
+      if (location.hostname!=='open.spotify.com') return {ok:false};
+      const parseClock=raw=>{
+        const trimmed=String(raw||'').trim();
+        const negative=trimmed.startsWith('-');
+        const parts=(negative?trimmed.slice(1):trimmed).split(':').map(n=>Number(n));
+        if(!parts.length||parts.some(n=>!Number.isFinite(n)||n<0))return {ms:0,negative:false};
+        return {ms:parts.reduce((acc,n)=>acc*60+n,0)*1000,negative};
+      };
+      const meta=navigator.mediaSession?.metadata;
+      const domTitle=document.querySelector('[data-testid="context-item-info-title"]')?.textContent?.trim()||'';
+      const domArtist=[...document.querySelectorAll('[data-testid="context-item-info-artist"]')].map(n=>n.textContent?.trim()).filter(Boolean).join(', ');
+      const title=(meta?.title||domTitle||'').slice(0,500);
+      const artist=(meta?.artist||domArtist||'').slice(0,500);
+      const artList=Array.isArray(meta?.artwork)?meta.artwork:[];
+      const artUrl=artList.at(-1)?.src||artList[0]?.src||document.querySelector('[data-testid="cover-art-image"]')?.getAttribute('src')||'';
+      const toggleBtn=document.querySelector('[data-testid="control-button-playpause"]');
+      const nextBtn=document.querySelector('[data-testid="control-button-skip-forward"]');
+      const prevBtn=document.querySelector('[data-testid="control-button-skip-back"]');
+      const playing=navigator.mediaSession?.playbackState==='playing'
+        ||(toggleBtn&&/pause|pausar/i.test(toggleBtn.getAttribute('aria-label')||''))
+        ||[...document.querySelectorAll('audio')].some(el=>!el.paused&&!el.ended);
+      // Prefer Spotify's own player bar clock (and never pick the 7s looping Canvas <video>).
+      const domPos=parseClock(document.querySelector('[data-testid="playback-position"]')?.textContent);
+      const domDur=parseClock(document.querySelector('[data-testid="playback-duration"]')?.textContent);
+      let progressMs=domPos.ms;
+      let durationMs=domDur.negative&&domDur.ms>0?domPos.ms+domDur.ms:domDur.ms;
+      if (!durationMs) {
+        const audioEl=[...document.querySelectorAll('audio')].find(m=>!m.paused&&!m.ended&&Number.isFinite(m.duration)&&m.duration>0);
+        if (audioEl) {
+          progressMs=Math.round(audioEl.currentTime*1000);
+          durationMs=Math.round(audioEl.duration*1000);
+        }
+      }
+      return {
+        ok:Boolean(title),
+        title,
+        artist,
+        artwork:String(artUrl).slice(0,1024),
+        playing:Boolean(playing),
+        progress:progressMs,
+        duration:durationMs,
+        can_play:Boolean(toggleBtn||media().length),
+        can_pause:Boolean(toggleBtn||media().length),
+        can_next:Boolean(nextBtn&&!nextBtn.disabled),
+        can_previous:Boolean(prevBtn&&!prevBtn.disabled),
+      };
+    }
+    if (action.kind==='spotify_control') {
+      if (location.hostname!=='open.spotify.com') return {ok:false};
+      const op=action.operation;
+      const toggleBtn=document.querySelector('[data-testid="control-button-playpause"]');
+      const nextBtn=document.querySelector('[data-testid="control-button-skip-forward"]');
+      const prevBtn=document.querySelector('[data-testid="control-button-skip-back"]');
+      const isPlaying=navigator.mediaSession?.playbackState==='playing'
+        ||(toggleBtn&&/pause|pausar/i.test(toggleBtn.getAttribute('aria-label')||''))
+        ||[...document.querySelectorAll('audio')].some(el=>!el.paused&&!el.ended);
+      if (op==='spotify_next'&&nextBtn&&!nextBtn.disabled) {nextBtn.click();return {ok:true};}
+      if (op==='spotify_previous'&&prevBtn&&!prevBtn.disabled) {prevBtn.click();return {ok:true};}
+      if (op==='spotify_play'&&!isPlaying) {
+        if (toggleBtn) {toggleBtn.click();return {ok:true};}
+        const el=media()[0];if(el){try{await el.play();return {ok:true};}catch{}}
+      }
+      if (op==='spotify_pause'&&isPlaying) {
+        if (toggleBtn) {toggleBtn.click();return {ok:true};}
+        const el=media().find(m=>!m.paused&&!m.ended);if(el){el.pause();return {ok:true};}
+      }
+      return {ok:false};
+    }
     // The new tab's background music: pause what plays, and later resume only what Spark paused.
     if (action.kind==='playback') {
       const all=media();

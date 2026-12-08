@@ -12,6 +12,18 @@ pub fn popup_target_allowed(enabled: bool, url: &tauri::Url) -> bool {
 }
 
 /// Opens a page of an installed extension (such as its options) as a new tab of `window_id`.
+pub(crate) async fn open_tab_in_active_window(app: &AppHandle, url: String) -> Result<(), String> {
+    let state = app.state::<BrowserState>();
+    let _operation = state.session().operation().await;
+    let window_id = state
+        .snapshot_tabs()
+        .into_iter()
+        .find(|t| t.is_active)
+        .map(|t| t.window_id)
+        .unwrap_or_else(|| crate::state::tab_model::MAIN_WINDOW_ID.to_string());
+    create_tab_inner(app, &state, Some(url), None, None, &window_id).map(|_| ())
+}
+
 pub async fn open_extension_page(
     app: &AppHandle,
     window_id: &str,

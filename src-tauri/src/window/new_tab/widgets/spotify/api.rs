@@ -155,7 +155,22 @@ pub fn control(endpoint: &str, token: &str, action: &str) -> Result<(), Failure>
     )?)?;
     Ok(())
 }
-fn artwork(raw: &str) -> Option<String> {
+pub(super) fn encode_image_bytes(bytes: &[u8]) -> Option<String> {
+    if bytes.is_empty() || bytes.len() > 262_144 {
+        return None;
+    }
+    let mime = if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        "image/jpeg"
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "image/png"
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        "image/webp"
+    } else {
+        return None;
+    };
+    Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
+}
+pub(super) fn artwork(raw: &str) -> Option<String> {
     let url = url::Url::parse(raw).ok()?;
     if url.scheme() != "https"
         || url.host_str() != Some("i.scdn.co")
@@ -183,18 +198,9 @@ fn artwork(raw: &str) -> Option<String> {
     if !matches!(mime, "image/jpeg" | "image/png" | "image/webp") {
         return None;
     }
-    let mime = mime.to_owned();
     let mut bytes = Vec::new();
     response.take(262_145).read_to_end(&mut bytes).ok()?;
-    let valid = (mime == "image/jpeg" && bytes.starts_with(&[0xff, 0xd8, 0xff]))
-        || (mime == "image/png" && bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
-        || (mime == "image/webp"
-            && bytes.starts_with(b"RIFF")
-            && bytes.get(8..12) == Some(b"WEBP"));
-    if bytes.len() > 262_144 || !valid {
-        return None;
-    }
-    Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
+    encode_image_bytes(&bytes)
 }
 
 #[cfg(test)]

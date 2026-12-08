@@ -74,8 +74,11 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | New tab background music in its own Wallpaper group, with its choices and link field aligned | 🟡 0.2.1 | ⬜ | JavaScript tests | `c02e17b` + working tree |
 | New tab background music (file, page in a tab, background video) | 🟡 0.2.0 | ⬜ | `new-tab-background-music.test.mjs`, `audio-background.test.mjs`, Rust settings tests | `46f3046` + working tree |
 | New tab background loading reliably on tab open without needing refresh | 🟡 0.2.2 | ⬜ | `new-tab-wallpaper.test.mjs`, `new-tab-system-wallpaper.test.mjs`, `npm test`, `cargo check` | Working tree on `c39fb22` |
+| Automatic Spotify widget (open `open.spotify.com` tab in Spark + Spotify desktop app via SMTC / MPRIS) | 🟡 0.2.2 | ⬜ | `new-tab-widgets.test.mjs`, `npm test`, Rust `spotify` unit tests | Working tree on `90de7ff` |
 
 ## Details
+
+- **Automatic Spotify widget (Windows):** 2026-12-08, 0.2.2 in development, working tree on `90de7ff`, W-auto + manual test. Passed: `npm test` (826 tests, including `new-tab-widgets.test.mjs`, `isolation.test.mjs` and `freeze-prevention.test.mjs`), `svelte-check` (0 errors), `cargo check`, and Rust `spotify` unit tests (9 tests). Live reproduction by the user confirmed `open.spotify.com` detection (cover, title, artist, controls) and exposed the 7-second Canvas `<video>` clock bug, which was fixed in `controller.js`. Not tested: live verification of the updated clock, the new Spotify sidebar card, desktop SMTC on Windows, or MPRIS on Linux.
 
 - **New tab background loading on tab open (Windows):** 2026-12-08, 0.2.2 in development, working tree on `c39fb22`, W-auto. Passed: `npm test` (826 tests, including new regression tests in `new-tab-wallpaper.test.mjs` for transient OPFS read failure recovery and `new-tab-system-wallpaper.test.mjs` for out-of-order wallpaper widget replies), `isolation.test.mjs`, `freeze-prevention.test.mjs`, and `cargo check`. Not tested: manual verification in the running browser on Windows or Linux.
 

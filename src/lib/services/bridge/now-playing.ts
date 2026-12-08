@@ -1,17 +1,18 @@
 import { listen } from "@tauri-apps/api/event";
 import { invoke, isTauriRuntime } from "./runtime";
 
-/** The YouTube or YouTube Music video playing in one of the open tabs. */
+/** The YouTube, YouTube Music, or Spotify media currently playing. */
 export interface NowPlaying {
   tab_id: string;
-  source: "youtube" | "music";
+  source: "youtube" | "music" | "spotify";
   video_id: string;
   title: string;
+  artist?: string | null;
   playing: boolean;
   /** Seconds; null until the tab reported them, and for live streams. */
   position: number | null;
   duration: number | null;
-  /** A `data:image/jpeg` thumbnail fetched by the backend, or null. */
+  /** A `data:image/...` thumbnail fetched by the backend, or null. */
   image: string | null;
 }
 export type NowPlayingOperation = "toggle" | "next" | "previous" | "open";

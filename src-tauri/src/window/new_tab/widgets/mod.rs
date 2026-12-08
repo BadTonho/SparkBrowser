@@ -34,9 +34,38 @@ use std::sync::{
 };
 use tauri::{AppHandle, Manager};
 
-pub(crate) use youtube::{
-    sidebar_control as now_playing_control, sidebar_snapshot as now_playing, NowPlaying,
-};
+pub(crate) use youtube::NowPlaying;
+
+pub(crate) fn now_playing(app: &AppHandle) -> Option<NowPlaying> {
+    match (youtube::sidebar_snapshot(app), spotify::sidebar_snapshot(app)) {
+        (Some(yt), Some(sp)) => {
+            if sp.playing && !yt.playing {
+                Some(sp)
+            } else {
+                Some(yt)
+            }
+        }
+        (Some(yt), None) => Some(yt),
+        (None, Some(sp)) => Some(sp),
+        (None, None) => None,
+    }
+}
+
+pub(crate) fn emit_now_playing(app: &AppHandle) {
+    crate::error_log::ignored(crate::security::emit_shell(
+        app,
+        "youtube-now-playing",
+        now_playing(app),
+    ));
+}
+
+pub(crate) async fn now_playing_control(app: &AppHandle, operation: &str) -> Result<(), String> {
+    if now_playing(app).is_some_and(|item| item.source == "spotify") {
+        spotify::sidebar_control(app, operation).await
+    } else {
+        youtube::sidebar_control(app, operation).await
+    }
+}
 
 #[derive(Clone)]
 struct Endpoints {
@@ -240,6 +269,7 @@ pub fn initialize(app: &AppHandle) {
             tokio::time::sleep(std::time::Duration::from_secs(3)).await;
             if !app.state::<crate::shutdown::ShutdownService>().blocked() {
                 youtube::tick(&app);
+                spotify::tick(&app);
             }
         }
     });

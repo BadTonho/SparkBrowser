@@ -10,6 +10,7 @@
 
 - No estilo de janela Liquid glass, os cards das categorias de *Personalizar nova guia*, a barra embaixo dele (posição do painel, posição dos widgets de música e organizar tela) e a lista de grupos à esquerda de *Plano de fundo* e *Música e vídeo* agora têm o mesmo vidro translúcido das linhas com interruptor, em vez de uma superfície escura sólida; o grupo escolhido mantém a borda de destaque e a opção escolhida continua preenchida.
 - Em *Personalizar nova guia*, abrir uma categoria agora faz o card dela crescer até virar a página, com o nome voando para o título, os outros cards encolhendo e sumindo e as opções entrando uma após a outra; **Voltar** encolhe a página de volta para o card. Onde isso não funcionar, a página agora entra pela direita em vez da esquerda.
+- O widget do **Spotify** na nova guia agora funciona automaticamente, sem precisar criar aplicativo no Spotify Developers, Client ID, login OAuth ou Spotify Premium: ele detecta e controla a reprodução tanto de uma guia aberta do `open.spotify.com` no Spark quanto do aplicativo Spotify do computador (via controles de mídia do Windows ou MPRIS no Linux), também pode ser exibido no rodapé da barra lateral de guias verticais e ganhou os cards visuais de estilo de miniatura iguais aos do YouTube.
 
 ## Correções
 

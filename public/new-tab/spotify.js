@@ -2,32 +2,27 @@
   const $ = id => document.getElementById(id);
   const card = window.__sparkMediaCard;
   const THUMBS = ['small', 'cover'], THUMB_KEY = 'spark_spotify_thumbnail';
-  let labels = {}, current = null, privateWindow = false, draft = false, sample = null, timer = 0, shownTitle = null;
+  let labels = {}, current = null, privateWindow = false, sample = null, timer = 0, shownTitle = null;
   const text = key => labels[`newtab.widgets.${key}`] ?? key;
   const send = operation => window.dispatchEvent(new CustomEvent('spark-new-tab-action', { detail: { action: 'widgets', operation, data: {} } }));
   const change = detail => window.dispatchEvent(new CustomEvent('spark-spotify-setting', { detail }));
-  const navigate = input => window.dispatchEvent(new CustomEvent('spark-new-tab-action', { detail: { action: 'navigate', input } }));
   $('spotify-enabled').addEventListener('change', e => change({ spotify_enabled: e.target.checked }));
+  $('spotify-sidebar')?.addEventListener('change', e => change({ spotify_sidebar: e.target.checked }));
+  const sidebarSample = $('spotify-sidebar-sample');
+  const sampleTemplate = $('spotify-choice-sample')?.content;
+  if (sidebarSample && sampleTemplate && !sidebarSample.childElementCount) {
+    sidebarSample.append(sampleTemplate.cloneNode(true));
+  }
   $('spotify-thumb').addEventListener('change', event => {
     card.save(THUMB_KEY, THUMBS, event.target.value);
     if (current) render(current.config, current.state, current.saving);
   });
-  $('spotify-client-id').addEventListener('input', () => { draft = true; });
-  $('spotify-save-client').addEventListener('click', () => {
-    const id = $('spotify-client-id').value.trim();
-    if (id && !/^[a-f0-9]{32}$/i.test(id)) {
-      $('spotify-config-status').textContent = text('spotifyInvalidClient'); return;
-    }
-    draft = false; change({ spotify_client_id: id });
-  });
-  for (const id of ['spotify-connect', 'spotify-widget-connect']) $(id).addEventListener('click', () => send('spotify_connect'));
-  for (const [id, action] of [['spotify-cancel', 'spotify_cancel'], ['spotify-disconnect', 'spotify_disconnect'], ['spotify-open', 'spotify_open'], ['spotify-next', 'spotify_next'], ['spotify-previous', 'spotify_previous']]) {
+  for (const [id, action] of [['spotify-open', 'spotify_open'], ['spotify-next', 'spotify_next'], ['spotify-previous', 'spotify_previous']]) {
     $(id).addEventListener('click', () => send(action));
   }
-  $('spotify-dashboard').addEventListener('click', () => navigate('https://developer.spotify.com/dashboard'));
   $('spotify-toggle').addEventListener('click', () => send(current?.state?.data?.playing ? 'spotify_pause' : 'spotify_play'));
   const fitTitle = () => card.fitTitle($('spotify-marquee'), $('spotify-title'));
-  // Playback is sampled every ten seconds; between samples the bar advances on its own while playing.
+  // Playback is sampled periodically; between samples the bar advances on its own while playing.
   function paintProgress() {
     if (!sample) return;
     const elapsed = Math.min(sample.duration, sample.progress + (sample.playing ? Date.now() - sample.at : 0));
@@ -44,28 +39,32 @@
   function render(config, state = {}, saving = false) {
     current = { config, state, saving };
     const enabled = Boolean(config.spotify_enabled) && !privateWindow;
+    const inSidebar = Boolean(config.spotify_sidebar) && !privateWindow;
     const thumb = card.choice(THUMB_KEY, THUMBS);
     $('menu-item-spotify').hidden = privateWindow;
     $('spotify-widget').hidden = !enabled;
     $('spotify-widget').setAttribute('data-thumb', thumb);
     $('spotify-thumb').value = thumb;
     $('spotify-enabled').checked = enabled;
-    $('spotify-options').hidden = !enabled;
-    if (!draft) $('spotify-client-id').value = config.spotify_client_id ?? '';
-    $('spotify-save-client').disabled = saving || state.connecting;
-    const configured = Boolean(config.spotify_client_id);
-    for (const id of ['spotify-connect', 'spotify-widget-connect']) {
-      $(id).hidden = Boolean(state.connected) && state.error !== 'reconnect';
-      $(id).disabled = Boolean(!configured || saving || state.connecting || state.busy);
+    $('spotify-enabled').disabled = saving;
+    const sidebarToggle = $('spotify-sidebar');
+    if (sidebarToggle) {
+      sidebarToggle.checked = inSidebar;
+      sidebarToggle.disabled = saving;
     }
-    $('spotify-cancel').hidden = !state.connecting;
-    $('spotify-disconnect').hidden = !state.connected;
-    const message = state.connecting ? text('spotifyConnecting')
-      : state.error ? (labels[`newtab.widgets.error.spotify_${state.error}`] ?? labels[`newtab.widgets.error.${state.error}`] ?? text('error'))
-      : !configured ? text('spotifyConfigure') : !state.connected ? text('spotifyConnectHint')
+    const sidebarExample = $('spotify-sidebar-example');
+    if (sidebarExample) {
+      sidebarExample.hidden = !inSidebar;
+      sidebarExample.setAttribute('data-thumb', thumb);
+    }
+    const options = $('spotify-options');
+    options.hidden = !enabled && !inSidebar;
+    options.setAttribute('data-thumb', thumb);
+    window.__sparkChoicePickers?.sync?.();
+    const message = state.error
+      ? (labels[`newtab.widgets.error.spotify_${state.error}`] ?? labels[`newtab.widgets.error.${state.error}`] ?? text('error'))
       : !state.data ? text('spotifyNoDevice') : '';
     $('spotify-status').textContent = message;
-    $('spotify-config-status').textContent = message;
     const p = state.data;
     $('spotify-content').hidden = !p;
     $('spotify-controls').hidden = !p;
@@ -95,7 +94,7 @@
       $('spotify-total').textContent = card.clock(p.duration / 1000);
     }
     schedule();
-    const busy = saving || state.busy || state.connecting || Boolean(state.error);
+    const busy = saving || state.busy || Boolean(state.error);
     $('spotify-next').disabled = busy || !p?.can_next;
     $('spotify-previous').disabled = busy || !p?.can_previous;
     const toggle = $('spotify-toggle');

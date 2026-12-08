@@ -18,6 +18,8 @@ pub struct Settings {
     pub weather_enabled: bool,
     pub gmail_enabled: bool,
     pub spotify_enabled: bool,
+    /// Show the Spotify now-playing card at the bottom of the vertical-tabs sidebar.
+    pub spotify_sidebar: bool,
     pub spotify_client_id: String,
     pub youtube_enabled: bool,
     /// Also show the now-playing card at the bottom of the vertical-tabs sidebar.
@@ -39,6 +41,7 @@ impl Default for Settings {
             weather_enabled: false,
             gmail_enabled: false,
             spotify_enabled: false,
+            spotify_sidebar: false,
             spotify_client_id: String::new(),
             youtube_enabled: false,
             youtube_sidebar: true,

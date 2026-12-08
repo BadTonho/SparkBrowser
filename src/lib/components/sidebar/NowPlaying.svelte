@@ -6,20 +6,23 @@
   import { controlNowPlaying, fetchNowPlaying, onNowPlaying, type NowPlaying, type NowPlayingOperation } from "../../services/bridge/now-playing";
   import { elapsedSeconds, formatClock } from "../../services/media-time";
 
-  // The same per-device choice the new-tab card uses (Customize new tab → Music and video → YouTube).
-  const THUMBNAIL_KEY = "spark_youtube_thumbnail";
-  const readCover = () => { try { return localStorage.getItem(THUMBNAIL_KEY) === "cover"; } catch { return false; } };
+  // The same per-device choice the new-tab cards use (Customize new tab → Music and video).
+  const YT_THUMBNAIL_KEY = "spark_youtube_thumbnail";
+  const SP_THUMBNAIL_KEY = "spark_spotify_thumbnail";
+  const readCover = (key: string) => { try { return localStorage.getItem(key) === "cover"; } catch { return false; } };
 
   let video = $state<NowPlaying | null>(null);
   let sampledAt = $state(Date.now());
   let now = $state(Date.now());
-  let cover = $state(readCover());
+  let ytCover = $state(readCover(YT_THUMBNAIL_KEY));
+  let spCover = $state(readCover(SP_THUMBNAIL_KEY));
   let busy = $state(false);
 
+  let isSpotify = $derived(video?.source === "spotify");
   let duration = $derived(video?.duration && video.duration > 0 && video.position !== null ? video.duration : 0);
   let elapsed = $derived(video && duration ? elapsedSeconds(video.position ?? 0, duration, video.playing, sampledAt, now) : 0);
-  let showCover = $derived(cover && Boolean(video?.image));
-  let label = $derived(video?.source === "music" ? "YouTube Music" : "YouTube");
+  let showCover = $derived((isSpotify ? spCover : ytCover) && Boolean(video?.image));
+  let label = $derived(isSpotify ? "Spotify" : video?.source === "music" ? "YouTube Music" : "YouTube");
 
   function apply(next: NowPlaying | null) {
     video = next;
@@ -37,7 +40,10 @@
     let stop: (() => void) | undefined;
     void onNowPlaying(next => { if (!disposed) apply(next); }).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; }).catch(logIgnored);
     void fetchNowPlaying().then(next => { if (!disposed) apply(next); }).catch(logIgnored);
-    const onStorage = (event: StorageEvent) => { if (event.key === THUMBNAIL_KEY) cover = readCover(); };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === YT_THUMBNAIL_KEY) ytCover = readCover(YT_THUMBNAIL_KEY);
+      if (event.key === SP_THUMBNAIL_KEY) spCover = readCover(SP_THUMBNAIL_KEY);
+    };
     window.addEventListener("storage", onStorage);
     // Between backend samples the bar advances by itself, but only while a video plays.
     const timer = setInterval(() => { if (video?.playing) now = Date.now(); }, 1000);
@@ -46,10 +52,12 @@
 </script>
 
 {#if video}
-  <section class="now-playing" class:cover={showCover} aria-label={$t("sidebar.now_playing_region")}>
+  <section class="now-playing" class:cover={showCover} class:spotify={isSpotify} aria-label={$t("sidebar.now_playing_region")}>
     {#if showCover}<img class="backdrop" src={video.image} alt="" />{/if}
     <button type="button" class="logo" onclick={() => run("open")} disabled={busy} title={$t("sidebar.now_playing_open")} aria-label={`${label}: ${$t("sidebar.now_playing_open")}`}>
-      {#if video.source === "music"}
+      {#if isSpotify}
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1db954" /><path d="M6.2 9.2c3.9-1.1 8.2-.8 11.6 1.1M6.8 12.2c3.3-.9 6.9-.6 9.8 1M7.4 15c2.7-.7 5.4-.4 7.7.9" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" /></svg>
+      {:else if video.source === "music"}
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ff0000" /><circle cx="12" cy="12" r="6.3" fill="none" stroke="#fff" stroke-width="1.6" /><path d="M10.2 9v6l5-3Z" fill="#fff" /></svg>
       {:else}
         <svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#ff0000" /><path d="M11 5.5 18.5 10 11 14.5Z" fill="#fff" /></svg>
@@ -59,6 +67,7 @@
       {#if !showCover && video.image}<img class="thumb" src={video.image} alt="" />{/if}
       <div class="meta">
         <div class="marquee" use:marquee={video.title} title={video.title}><span>{video.title}</span></div>
+        {#if video.artist}<div class="artist" title={video.artist}>{video.artist}</div>{/if}
         {#if duration}
           <progress max={duration} value={elapsed} aria-label={$t("sidebar.now_playing_progress")}></progress>
           <div class="times"><span>{formatClock(elapsed)}</span><span>{formatClock(duration)}</span></div>
@@ -96,7 +105,10 @@
   .logo:focus-visible, .controls button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
   .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .thumb { flex: none; width: 64px; height: 36px; border-radius: 5px; object-fit: cover; }
+  .spotify .thumb { width: 44px; height: 44px; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -4px; color: var(--text-muted); font-size: 11px; }
+  .cover .artist { color: rgba(255, 255, 255, 0.8); }
   .marquee { overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; }
   .marquee > span { display: inline-block; }
   .marquee:global([data-scrolling="true"]) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 8px), transparent); mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 8px), transparent); }
@@ -106,6 +118,8 @@
   progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.16); }
   progress::-webkit-progress-value { background: #ff4d4d; transition: width 900ms linear; }
   progress::-moz-progress-bar { background: #ff4d4d; }
+  .spotify progress::-webkit-progress-value { background: #1db954; }
+  .spotify progress::-moz-progress-bar { background: #1db954; }
   .times { display: flex; justify-content: space-between; margin-top: -2px; color: var(--text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
   .cover .times { color: rgba(255, 255, 255, 0.78); }
   .controls { display: flex; justify-content: center; gap: 8px; }

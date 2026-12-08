@@ -12,6 +12,8 @@ pub struct NowPlaying {
     pub source: &'static str,
     pub video_id: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
     pub playing: bool,
     pub position: Option<f64>,
     pub duration: Option<f64>,
@@ -91,6 +93,7 @@ fn candidate(app: &AppHandle) -> Option<NowPlaying> {
                     source,
                     video_id,
                     title,
+                    artist: None,
                     playing: tab.activity.playing_media,
                     position: progress.map(|(position, _)| position.floor()),
                     duration: progress.map(|(_, duration)| duration.floor()),
@@ -179,11 +182,7 @@ fn update(app: &AppHandle, ask: bool) {
         inner.last = "off".into();
         drop(inner);
         if changed {
-            crate::error_log::ignored(crate::security::emit_shell(
-                app,
-                "youtube-now-playing",
-                None::<NowPlaying>,
-            ));
+            super::emit_now_playing(app);
             broadcast(app);
         }
         return;
@@ -223,8 +222,7 @@ fn update(app: &AppHandle, ask: bool) {
     if inner.last != signature {
         inner.last = signature;
         drop(inner);
-        let _ =
-            crate::security::emit_shell(app, "youtube-now-playing", current.filter(|_| sidebar));
+        super::emit_now_playing(app);
         broadcast(app);
     }
 }

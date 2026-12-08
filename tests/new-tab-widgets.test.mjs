@@ -52,25 +52,21 @@ test('a saved change in another key order counts as saved, so the controls are n
   assert.equal(f.actions.filter(a=>a.operation==='save').length,2,'turning the equalizer off is saved');
   assert.equal(f.actions.at(-1).data.settings.audio_background.enabled,false);
 });
-test('Spotify settings validate Client ID, save through the shared queue and preserve a draft',()=>{
-  const f=fixture(),id=f.nodes.get('spotify-client-id');
+test('Spotify works automatically without Client ID setup and saves through the shared queue',()=>{
+  const f=fixture();
   f.nodes.get('menu-item-spotify').click();assert.equal(f.nodes.get('spotify-section').hidden,false);
   change(f.nodes.get('spotify-enabled'),'checked',true);
   assert.equal(f.actions.at(-1).data.settings.spotify_enabled,true);
   f.update({settings:{...f.settings,spotify_enabled:true,spotify_client_id:''},revision:1});
-  id.value='invalid';id.listeners.input();f.nodes.get('spotify-save-client').click();
-  assert.match(f.nodes.get('spotify-config-status').textContent,/32 hexadecimal/);
-  f.update({});assert.equal(id.value,'invalid','polling must preserve a draft');
-  id.value='a'.repeat(32);f.nodes.get('spotify-save-client').click();
-  assert.equal(f.actions.at(-1).data.settings.spotify_client_id,'a'.repeat(32));
-  f.update({settings:{...f.settings,spotify_enabled:true,spotify_client_id:'a'.repeat(32)},revision:2});
-  assert.equal(f.nodes.get('spotify-widget-connect').disabled,false);
-  f.nodes.get('spotify-widget-connect').click();assert.equal(f.actions.at(-1).operation,'spotify_connect');
+  assert.equal(f.nodes.get('spotify-widget').hidden,false);
+  assert.match(f.nodes.get('spotify-status').textContent,/Open Spotify/);
+  assert.equal(f.nodes.get('spotify-client-id'),undefined);
+  assert.equal(f.nodes.get('spotify-widget-connect'),undefined);
 });
 test('Spotify renders safe metadata, toggles playback and honors busy/restricted controls',()=>{
-  const f=fixture();const settings={...f.settings,spotify_enabled:true,spotify_client_id:'b'.repeat(32)};
-  const data={title:'<script>track</script>',artist:'Artist',device:'Phone',playing:true,progress:12000,duration:180000,can_play:true,can_pause:true,can_next:false,can_previous:true,image:'https://evil.test/cover'};
-  f.update({settings,spotify:{connected:true,data}});
+  const f=fixture();const settings={...f.settings,spotify_enabled:true,spotify_client_id:''};
+  const data={title:'<script>track</script>',artist:'Artist',device:'Spark',playing:true,progress:12000,duration:180000,can_play:true,can_pause:true,can_next:false,can_previous:true,image:'https://evil.test/cover'};
+  f.update({settings,spotify:{connected:false,data}});
   assert.equal(f.nodes.get('spotify-title').textContent,data.title);
   assert.equal(f.nodes.get('spotify-cover').hidden,true);
   assert.equal(f.nodes.get('spotify-next').disabled,true);
@@ -78,16 +74,11 @@ test('Spotify renders safe metadata, toggles playback and honors busy/restricted
   assert.equal(f.nodes.get('spotify-progress').value,12000);
   assert.equal(f.nodes.get('widgets-left').hidden,false);
   f.nodes.get('spotify-toggle').click();assert.equal(f.actions.at(-1).operation,'spotify_pause');
-  f.update({spotify:{connected:true,busy:true,data}});assert.equal(f.nodes.get('spotify-toggle').disabled,true);
-  f.update({spotify:{connected:true,data:{...data,playing:false,image:'data:image/png;base64,YQ=='}}});
+  f.update({spotify:{connected:false,busy:true,data}});assert.equal(f.nodes.get('spotify-toggle').disabled,true);
+  f.update({spotify:{connected:false,data:{...data,playing:false,image:'data:image/png;base64,YQ=='}}});
   assert.equal(f.nodes.get('spotify-cover').hidden,false);
   f.nodes.get('spotify-toggle').click();assert.equal(f.actions.at(-1).operation,'spotify_play');
-  f.nodes.get('spotify-disconnect').click();assert.equal(f.actions.at(-1).operation,'spotify_disconnect');
-  f.update({spotify:{connected:true,error:'rate_limited',data}});assert.equal(f.nodes.get('spotify-toggle').disabled,true);
-  f.update({spotify:{connected:true,error:'reconnect'}});
-  assert.equal(f.nodes.get('spotify-connect').hidden,false);
-  assert.match(f.nodes.get('spotify-status').textContent,/Connect Spotify again/);
-  assert.doesNotMatch(f.nodes.get('spotify-status').textContent,/Gmail/);
+  f.update({spotify:{connected:false,error:'rate_limited',data}});assert.equal(f.nodes.get('spotify-toggle').disabled,true);
   f.preferences({private:true});assert.equal(f.nodes.get('spotify-widget').hidden,true);assert.equal(f.nodes.get('menu-item-spotify').hidden,true);
 });
 test('the Spotify card is minimal: logo opens Spotify, progress advances, cover style is a local choice',()=>{
