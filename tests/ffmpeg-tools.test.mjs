@@ -6,8 +6,8 @@ const read = path => readFileSync(path, "utf8");
 
 test("FFmpeg builds come from the tools repository, only through a signed manifest", () => {
   const manifest = read("src-tauri/src/tools/ffmpeg/manifest.rs");
-  assert.match(manifest, /MANIFEST_URL: &str =\s*"https:\/\/raw\.githubusercontent\.com\/BadTonho\/spark-tools\/main\/manifests\/ffmpeg\.json"/);
-  assert.match(manifest, /DOWNLOAD_PREFIX: &str = "https:\/\/github\.com\/BadTonho\/spark-tools\/releases\/download\/"/);
+  assert.match(manifest, /MANIFEST_URL: &str =\s*"https:\/\/raw\.githubusercontent\.com\/TonhoStudios\/spark-tools\/main\/manifests\/ffmpeg\.json"/);
+  assert.match(manifest, /DOWNLOAD_PREFIX: &str = "https:\/\/github\.com\/TonhoStudios\/spark-tools\/releases\/download\/"/);
   assert.match(manifest, /UnparsedPublicKey::new\(&ED25519, key\)/);
   assert.match(manifest, /include_str!\("manifest\.json"\)/);
   // The copy built into Spark is a signed manifest whose payload names both systems.
@@ -15,7 +15,7 @@ test("FFmpeg builds come from the tools repository, only through a signed manife
   const payload = JSON.parse(bundled.payload);
   assert.equal(payload.tool, "ffmpeg");
   for (const target of ["windows-x86_64", "linux-x86_64"]) {
-    assert.match(payload.assets[target].url, /^https:\/\/github\.com\/BadTonho\/spark-tools\/releases\/download\/ffmpeg-/);
+    assert.match(payload.assets[target].url, /^https:\/\/github\.com\/TonhoStudios\/spark-tools\/releases\/download\/ffmpeg-/);
   }
   // A newer manifest never loses to an older one, and removing FFmpeg keeps the newest seen.
   const install = read("src-tauri/src/tools/ffmpeg/install.rs");

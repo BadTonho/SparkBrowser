@@ -19,7 +19,7 @@ Spark is built on the work of many open-source projects and services. This page 
 
 ## Programs downloaded on demand
 
-- **[FFmpeg](https://ffmpeg.org/)** (LGPL 2.1 or later): a small build that joins the separate video and audio tracks of some videos and draws video previews. It is not part of the installer: it is downloaded only when needed, runs as a separate program and is built from unmodified FFmpeg sources by the [spark-tools](https://github.com/BadTonho/spark-tools) repository, with no GPL or non-free parts. Its release carries the source and the license. See [FFmpeg on demand](../features/ffmpeg.md).
+- **[FFmpeg](https://ffmpeg.org/)** (LGPL 2.1 or later): a small build that joins the separate video and audio tracks of some videos and draws video previews. It is not part of the installer: it is downloaded only when needed, runs as a separate program and is built from unmodified FFmpeg sources by the [spark-tools](https://github.com/TonhoStudios/spark-tools) repository, with no GPL or non-free parts. Its release carries the source and the license. See [FFmpeg on demand](../features/ffmpeg.md).
 
 ## Code included in the repository
 

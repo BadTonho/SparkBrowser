@@ -1,5 +1,5 @@
 //! The signed manifest that says which FFmpeg build to download. It is published by the
-//! `BadTonho/spark-tools` repository (docs/en/contributing/ffmpeg-tools.md) and signed with its
+//! `TonhoStudios/spark-tools` repository (docs/en/contributing/ffmpeg-tools.md) and signed with its
 //! Ed25519 key, so a new FFmpeg build reaches Spark without a new Spark release. A copy of the
 //! manifest current when Spark was built ships inside it, for when the repository cannot be reached.
 //! Nothing is downloaded or run unless the signature matches one of `PUBLIC_KEYS`.
@@ -10,9 +10,9 @@ use std::collections::HashMap;
 
 /// Where Spark looks for a newer manifest.
 pub const MANIFEST_URL: &str =
-    "https://raw.githubusercontent.com/BadTonho/spark-tools/main/manifests/ffmpeg.json";
+    "https://raw.githubusercontent.com/TonhoStudios/spark-tools/main/manifests/ffmpeg.json";
 /// Downloads may only come from the releases of the tools repository.
-const DOWNLOAD_PREFIX: &str = "https://github.com/BadTonho/spark-tools/releases/download/";
+const DOWNLOAD_PREFIX: &str = "https://github.com/TonhoStudios/spark-tools/releases/download/";
 /// Raw Ed25519 public keys (base64) allowed to sign manifests. A new key is added here, and
 /// released, before the tools repository starts signing with it.
 const PUBLIC_KEYS: &[&str] = &["DDxz55VxEIX1Qn3uIMtFCZ/2Mdvp/4OV5csEBzystNY="];
@@ -207,7 +207,7 @@ mod tests {
         .to_string()
     }
 
-    const URL: &str = "https://github.com/BadTonho/spark-tools/releases/download/ffmpeg-9.1-1/ffmpeg-9.1-linux-x86_64.gz";
+    const URL: &str = "https://github.com/TonhoStudios/spark-tools/releases/download/ffmpeg-9.1-1/ffmpeg-9.1-linux-x86_64.gz";
 
     #[test]
     fn accepts_a_manifest_signed_by_a_trusted_key() {
@@ -241,8 +241,8 @@ mod tests {
         let (pair, public) = key();
         for (url, version) in [
             ("https://example.com/ffmpeg.gz", "9.1"),
-            ("http://github.com/BadTonho/spark-tools/releases/download/a/b", "9.1"),
-            ("https://github.com/BadTonho/spark-tools/releases/download/../../x", "9.1"),
+            ("http://github.com/TonhoStudios/spark-tools/releases/download/a/b", "9.1"),
+            ("https://github.com/TonhoStudios/spark-tools/releases/download/../../x", "9.1"),
             (URL, "../9.1"),
             (URL, ""),
         ] {

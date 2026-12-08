@@ -6,7 +6,7 @@ Como é publicada a versão do FFmpeg que o Spark baixa sob demanda ([FFmpeg sob
 
 ## Onde fica
 
-A versão é publicada por um repositório separado, o [BadTonho/spark-tools](https://github.com/BadTonho/spark-tools), para que uma nova build do FFmpeg chegue aos usuários sem uma nova versão do Spark. Esse repositório tem o script de compilação (`ffmpeg/build.sh`), o workflow (`.github/workflows/ffmpeg.yml`), os scripts de assinatura e o manifesto assinado (`manifests/ffmpeg.json`). O README dele explica o formato do manifesto.
+A versão é publicada por um repositório separado, o [TonhoStudios/spark-tools](https://github.com/TonhoStudios/spark-tools), para que uma nova build do FFmpeg chegue aos usuários sem uma nova versão do Spark. Esse repositório tem o script de compilação (`ffmpeg/build.sh`), o workflow (`.github/workflows/ffmpeg.yml`), os scripts de assinatura e o manifesto assinado (`manifests/ffmpeg.json`). O README dele explica o formato do manifesto.
 
 Ele também está ligado a este repositório como submodule do git em [`tools/spark-tools`](../../../tools/spark-tools), para os dois poderem ser editados no mesmo workspace:
 
@@ -17,7 +17,7 @@ Ele também está ligado a este repositório como submodule do git em [`tools/sp
 
 ## Publicar uma build
 
-1. No spark-tools, rode **Actions → FFmpeg** com a versão do FFmpeg (uma release listada em [ffmpeg.org](https://ffmpeg.org/download.html), por exemplo `9.1`) e um número de build novo. Pela linha de comando: `gh workflow run ffmpeg.yml -R BadTonho/spark-tools -f version=9.1 -f build=2`.
+1. No spark-tools, rode **Actions → FFmpeg** com a versão do FFmpeg (uma release listada em [ffmpeg.org](https://ffmpeg.org/download.html), por exemplo `9.1`) e um número de build novo. Pela linha de comando: `gh workflow run ffmpeg.yml -R TonhoStudios/spark-tools -f version=9.1 -f build=2`.
 2. O workflow compila `linux-x86_64` (no Ubuntu 22.04, para rodar onde o AppImage roda) e `windows-x86_64` (compilação cruzada com MinGW-w64). O script confere o código-fonte do FFmpeg com a chave de assinatura das releases do FFmpeg e o zlib com o SHA-256 dele antes de compilar.
 3. Ele publica a release `ffmpeg-<versão>-<build>` com os arquivos `.gz` que o Spark baixa, o `SHA256SUMS`, o código-fonte do FFmpeg e o `COPYING.LGPLv2.1`.
 4. Ele escreve o `manifests/ffmpeg.json`: para cada sistema, o endereço do download, o tamanho e o SHA-256 dele e o SHA-256 do programa que está dentro, com um serial uma unidade maior que o do manifesto anterior. Ele o assina com a chave Ed25519 do secret `TOOLS_SIGNING_KEY`, confere se cada download bate e faz o commit na `main`.

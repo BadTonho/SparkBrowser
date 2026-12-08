@@ -6,7 +6,7 @@ How the FFmpeg build that Spark downloads on demand ([FFmpeg on demand](../featu
 
 ## Where it lives
 
-The build is published by a separate repository, [BadTonho/spark-tools](https://github.com/BadTonho/spark-tools), so a new FFmpeg build reaches users without a new Spark release. That repository holds the build script (`ffmpeg/build.sh`), the workflow (`.github/workflows/ffmpeg.yml`), the signing scripts and the signed manifest (`manifests/ffmpeg.json`). Its README explains the manifest format.
+The build is published by a separate repository, [TonhoStudios/spark-tools](https://github.com/TonhoStudios/spark-tools), so a new FFmpeg build reaches users without a new Spark release. That repository holds the build script (`ffmpeg/build.sh`), the workflow (`.github/workflows/ffmpeg.yml`), the signing scripts and the signed manifest (`manifests/ffmpeg.json`). Its README explains the manifest format.
 
 It is also linked into this repository as a git submodule at [`tools/spark-tools`](../../../tools/spark-tools), so both can be edited in the same workspace:
 
@@ -17,7 +17,7 @@ It is also linked into this repository as a git submodule at [`tools/spark-tools
 
 ## Publishing a build
 
-1. In spark-tools, run **Actions → FFmpeg** with the FFmpeg version (a release listed on [ffmpeg.org](https://ffmpeg.org/download.html), for example `9.1`) and a new build number. From the command line: `gh workflow run ffmpeg.yml -R BadTonho/spark-tools -f version=9.1 -f build=2`.
+1. In spark-tools, run **Actions → FFmpeg** with the FFmpeg version (a release listed on [ffmpeg.org](https://ffmpeg.org/download.html), for example `9.1`) and a new build number. From the command line: `gh workflow run ffmpeg.yml -R TonhoStudios/spark-tools -f version=9.1 -f build=2`.
 2. The workflow builds `linux-x86_64` (on Ubuntu 22.04, so it runs where the AppImage runs) and `windows-x86_64` (cross-compiled with MinGW-w64). The script checks the FFmpeg source against the FFmpeg release signing key and zlib against its SHA-256 before building.
 3. It publishes the release `ffmpeg-<version>-<build>` with the `.gz` files Spark downloads, `SHA256SUMS`, the FFmpeg source and `COPYING.LGPLv2.1`.
 4. It writes `manifests/ffmpeg.json`: for each system the download URL, its size and SHA-256, and the SHA-256 of the program inside, with a serial one higher than the previous manifest. It signs it with the Ed25519 key in the `TOOLS_SIGNING_KEY` secret, checks that every download matches, and commits it to `main`.
