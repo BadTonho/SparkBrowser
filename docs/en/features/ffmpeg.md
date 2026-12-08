@@ -14,7 +14,11 @@ Spark can download a small build of [FFmpeg](https://ffmpeg.org/) the first time
 - **From a video.** A quality whose sound is separate shows a note with the download size, and its button reads **Get FFmpeg and download**. Pressing it downloads FFmpeg, showing the progress on the button, and then the video.
 - **From Settings.** **Settings → Downloads → FFmpeg** shows whether it is installed, with **Download** and **Remove**.
 
-The file comes from a release of Spark's own repository (`tools-ffmpeg-<version>-<build>`), built by [`tools/ffmpeg/build.sh`](../../../tools/ffmpeg/build.sh). Before the download is unpacked its SHA-256 is compared with the value written in Spark's code, and so is the program after it is unpacked. A file that does not match is discarded. The program is kept in the `tools/ffmpeg-<version>-<build>` folder of Spark's data folder, shared by all profiles. Spark checks it again the first time it uses it in each run, and does not use a program that was changed on disk.
+The file comes from a release of the [spark-tools](https://github.com/BadTonho/spark-tools) repository (`ffmpeg-<version>-<build>`). Which file to download, with its SHA-256 and the SHA-256 of the program inside, is in a manifest signed with that repository's key. Spark only uses a manifest whose signature matches the key built into it. Before the download is unpacked its SHA-256 is compared with the manifest, and so is the program after it is unpacked. A file that does not match is discarded. The program is kept in the `tools/ffmpeg-<version>-<build>` folder of Spark's data folder, shared by all profiles. Spark checks it again the first time it uses it in each run, and does not use a program that was changed on disk.
+
+## Updates
+
+A new FFmpeg build can be published without a new Spark release. Once per run, 90 seconds after start-up, Spark checks the signed manifest if its own FFmpeg is installed. When there is a newer build it is downloaded and checked in the background, and the older one is removed. Spark never goes back to a manifest older than one it has already seen. When the repository cannot be reached, Spark uses the manifest built into it.
 
 When Spark's own copy is not installed, an `ffmpeg` found on `PATH` is used instead. This is common on Linux, where distributions package FFmpeg. As for the previews, a program inside the download folders, the temporary folder or the current folder is never used.
 
@@ -28,6 +32,6 @@ FFmpeg runs as a separate program without a console window and with an empty env
 
 ## Errors
 
-Every failure is written to the [error log](error-log.md) under `ffmpeg`, with the step that failed: download, hash, unpacking, putting the program in place, or joining the tracks. In the interface, a failed download shows *FFmpeg could not be downloaded*, and a failed join shows *The video and its sound could not be joined* in the downloads panel.
+Every failure is written to the [error log](error-log.md) under `ffmpeg`, with the step that failed: checking the manifest, download, hash, unpacking, putting the program in place, or joining the tracks. In the interface, a failed download shows *FFmpeg could not be downloaded*, and a failed join shows *The video and its sound could not be joined* in the downloads panel.
 
 Maintainers: how to publish a new build is in [FFmpeg tools](../contributing/ffmpeg-tools.md).

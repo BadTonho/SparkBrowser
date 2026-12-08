@@ -33,6 +33,7 @@ pub fn setup(
     let state = app.state::<BrowserState>();
     let data_directory = app.path().app_data_dir()?;
     crate::tools::ffmpeg::init(&data_directory);
+    crate::tools::ffmpeg::install::update_later();
     prepare_profile_session(app)?;
     let filter_cache = data_directory.join("filter-lists").join("last-valid.json");
     let prepare_filters = std::thread::Builder::new()

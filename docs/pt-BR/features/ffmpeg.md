@@ -14,7 +14,11 @@ O Spark pode baixar uma versão pequena do [FFmpeg](https://ffmpeg.org/) na prim
 - **A partir de um vídeo.** Uma qualidade com o som separado mostra um aviso com o tamanho do download, e o botão dela diz **Baixar FFmpeg e o vídeo**. Ao pressioná-lo, o FFmpeg é baixado, com o progresso no próprio botão, e depois o vídeo.
 - **Pelas Configurações.** **Configurações → Downloads → FFmpeg** mostra se ele está instalado, com **Baixar** e **Remover**.
 
-O arquivo vem de uma release do próprio repositório do Spark (`tools-ffmpeg-<versão>-<build>`), compilada pelo [`tools/ffmpeg/build.sh`](../../../tools/ffmpeg/build.sh). Antes de o download ser descompactado, o SHA-256 dele é comparado com o valor escrito no código do Spark, e o do programa também, depois de descompactado. Um arquivo que não confere é descartado. O programa fica na pasta `tools/ffmpeg-<versão>-<build>` da pasta de dados do Spark, compartilhada por todos os perfis. O Spark o confere de novo na primeira vez que o usa em cada execução, e não usa um programa que foi alterado no disco.
+O arquivo vem de uma release do repositório [spark-tools](https://github.com/BadTonho/spark-tools) (`ffmpeg-<versão>-<build>`). Qual arquivo baixar, com o SHA-256 dele e o SHA-256 do programa que está dentro, fica em um manifesto assinado com a chave desse repositório. O Spark só usa um manifesto cuja assinatura bate com a chave embutida nele. Antes de o download ser descompactado, o SHA-256 dele é comparado com o manifesto, e o do programa também, depois de descompactado. Um arquivo que não confere é descartado. O programa fica na pasta `tools/ffmpeg-<versão>-<build>` da pasta de dados do Spark, compartilhada por todos os perfis. O Spark o confere de novo na primeira vez que o usa em cada execução, e não usa um programa que foi alterado no disco.
+
+## Atualizações
+
+Uma nova build do FFmpeg pode ser publicada sem uma nova versão do Spark. Uma vez por execução, 90 segundos depois de abrir, o Spark confere o manifesto assinado se o FFmpeg dele estiver instalado. Quando há uma build mais nova, ela é baixada e conferida em segundo plano, e a antiga é removida. O Spark nunca volta para um manifesto mais antigo que um que já viu. Quando o repositório não pode ser acessado, o Spark usa o manifesto embutido nele.
 
 Quando a cópia do próprio Spark não está instalada, um `ffmpeg` encontrado no `PATH` é usado no lugar. Isso é comum no Linux, onde as distribuições empacotam o FFmpeg. Como nas prévias, um programa dentro das pastas de download, da pasta temporária ou da pasta atual nunca é usado.
 

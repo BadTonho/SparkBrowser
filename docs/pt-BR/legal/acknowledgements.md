@@ -19,7 +19,7 @@ O Spark é construído sobre o trabalho de muitos projetos e serviços de códig
 
 ## Programas baixados sob demanda
 
-- **[FFmpeg](https://ffmpeg.org/)** (LGPL 2.1 ou posterior): uma versão pequena que junta as faixas separadas de vídeo e áudio de alguns vídeos e desenha prévias de vídeo. Ele não faz parte do instalador: só é baixado quando necessário, roda como um programa separado e é compilado a partir do código-fonte original do FFmpeg pelo [`tools/ffmpeg/build.sh`](../../../tools/ffmpeg/build.sh), sem partes GPL ou não livres. A release dele traz o código-fonte e a licença. Veja [FFmpeg sob demanda](../features/ffmpeg.md).
+- **[FFmpeg](https://ffmpeg.org/)** (LGPL 2.1 ou posterior): uma versão pequena que junta as faixas separadas de vídeo e áudio de alguns vídeos e desenha prévias de vídeo. Ele não faz parte do instalador: só é baixado quando necessário, roda como um programa separado e é compilado a partir do código-fonte original do FFmpeg pelo repositório [spark-tools](https://github.com/BadTonho/spark-tools), sem partes GPL ou não livres. A release dele traz o código-fonte e a licença. Veja [FFmpeg sob demanda](../features/ffmpeg.md).
 
 ## Código incluído no repositório
 

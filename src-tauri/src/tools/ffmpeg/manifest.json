@@ -1,0 +1,4 @@
+{
+  "payload": "{\"schema\":1,\"tool\":\"ffmpeg\",\"serial\":1,\"version\":\"9.1\",\"build\":\"1\",\"published\":\"2026-12-08T15:08:32Z\",\"assets\":{\"windows-x86_64\":{\"url\":\"https://github.com/BadTonho/spark-tools/releases/download/ffmpeg-9.1-1/ffmpeg-9.1-windows-x86_64.exe.gz\",\"sha256\":\"cea9f0644cf4abc92bf6565bc115734bb2a409d16abca4c1ff5a5d69fe5913e0\",\"bytes\":2411919,\"program_sha256\":\"061a0c0997abd511195703135067c8122fd4df808c03a9c2b29fc13ef414e3b3\"},\"linux-x86_64\":{\"url\":\"https://github.com/BadTonho/spark-tools/releases/download/ffmpeg-9.1-1/ffmpeg-9.1-linux-x86_64.gz\",\"sha256\":\"602e7c525158db0ed4b2e418bb4c7e7b46d992ac8cb5c9b3c0009867a4fee655\",\"bytes\":2499961,\"program_sha256\":\"6e0f63672e3a423361efd5039c0ff8ddfee5a28c12b2e228100f46d869f589e9\"}}}",
+  "signature": "06KV2sL/D3LKS+Q9i51hj043LZ6QeTX/z9XVy5SeRhuWmva4zDQwPDvg7hpwaLI+tnNz7vQOBV7hC+4F/bsUCg=="
+}

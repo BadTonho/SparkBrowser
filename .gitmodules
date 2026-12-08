@@ -1,0 +1,3 @@
+[submodule "tools/spark-tools"]
+	path = tools/spark-tools
+	url = https://github.com/BadTonho/spark-tools.git

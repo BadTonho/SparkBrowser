@@ -2,7 +2,7 @@
 
 ## New features
 
-- **Videos with separate sound can be downloaded.** In *Download video*, qualities whose sound is in a separate track (such as Reddit's) are no longer blocked: Spark saves both tracks and joins them into one `.mp4` with FFmpeg, without re-encoding. FFmpeg is downloaded the first time a video needs it (the button reads **Get FFmpeg and download** and shows the progress), from Spark's own release and checked against a hash written in Spark. It can also be downloaded or removed in *Settings → Downloads → FFmpeg*, and it now draws the video previews in Downloads without installing anything else. On Linux, an FFmpeg already installed on the system is used when Spark's own copy is not there.
+- **Videos with separate sound can be downloaded.** In *Download video*, qualities whose sound is in a separate track (such as Reddit's) are no longer blocked: Spark saves both tracks and joins them into one `.mp4` with FFmpeg, without re-encoding. FFmpeg is downloaded the first time a video needs it (the button reads **Get FFmpeg and download** and shows the progress), from the spark-tools repository, through a manifest signed with a key built into Spark, and checked against the hashes in it. New FFmpeg builds reach Spark without a Spark update: when its FFmpeg is installed, Spark checks once per run and updates it in the background. It can also be downloaded or removed in *Settings → Downloads → FFmpeg*, and it now draws the video previews in Downloads without installing anything else. On Linux, an FFmpeg already installed on the system is used when Spark's own copy is not there.
 
 ## Improvements
 

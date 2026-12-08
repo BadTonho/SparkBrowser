@@ -1,5 +1,5 @@
 //! Downloads, checks, installs and removes Spark's FFmpeg.
-use super::release::{self, Asset};
+use super::{manifest::Asset, Signed};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -14,6 +14,9 @@ use tokio::io::AsyncWriteExt;
 /// The program unpacked is never allowed past this size.
 const MAX_PROGRAM_BYTES: u64 = 512 * 1024 * 1024;
 const PROGRESS_EVENT: &str = "ffmpeg-install-progress";
+
+/// How long after start-up Spark looks for a newer build, so it does not slow the start.
+const UPDATE_DELAY: Duration = Duration::from_secs(90);
 
 static BUSY: AtomicBool = AtomicBool::new(false);
 static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -39,9 +42,9 @@ fn log(summary: &str, details: &str) {
     crate::error_log::report(crate::error_log::Level::Error, "ffmpeg", summary, details);
 }
 
-/// Downloads and installs FFmpeg when it is not installed yet, sending the progress to the browser
-/// interface. Requests made while a download runs wait for it. Errors are stable codes for the
-/// interface (`ffmpeg.*`).
+/// Downloads and installs the newest FFmpeg build when it is not installed yet, sending the progress
+/// to the browser interface. Requests made while a download runs wait for it. Errors are stable
+/// codes for the interface (`ffmpeg.*`).
 pub async fn install(app: &AppHandle) -> Result<(), String> {
     install_reporting(|progress| {
         crate::error_log::ignored(crate::security::emit_shell(app, PROGRESS_EVENT, progress));
@@ -51,15 +54,21 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
 
 async fn install_reporting(report: impl Fn(Progress)) -> Result<(), String> {
     let _turn = ONE_AT_A_TIME.lock().await;
-    if installed_now().await {
+    let latest = refresh().await.ok_or("ffmpeg.unavailable")?;
+    if up_to_date(latest.manifest.serial).await {
         return Ok(());
     }
-    let asset = release::asset().ok_or("ffmpeg.unavailable")?;
+    let asset = latest
+        .manifest
+        .asset()
+        .cloned()
+        .ok_or("ffmpeg.unavailable")?;
     let tools = super::tools_folder().ok_or("ffmpeg.unavailable")?.clone();
-    let folder = super::folder().ok_or("ffmpeg.unavailable")?;
-    let program = super::program_path().ok_or("ffmpeg.unavailable")?;
+    let folder = tools.join(latest.manifest.folder_name());
+    let program = folder.join(super::program_name());
     BUSY.store(true, Ordering::Release);
-    let result = download_and_install(&report, asset, &tools, &folder, &program).await;
+    let result =
+        download_and_install(&report, asset, latest.text, &tools, &folder, &program).await;
     BUSY.store(false, Ordering::Release);
     let download = tools.join("ffmpeg-download.part");
     if download.exists() {
@@ -70,22 +79,115 @@ async fn install_reporting(report: impl Fn(Progress)) -> Result<(), String> {
             crate::error_log::Level::Info,
             "ffmpeg",
             "FFmpeg was downloaded and installed",
-            release::VERSION,
+            &latest.manifest.folder_name(),
         ),
         Err(code) => log("FFmpeg could not be installed", code),
     }
     result
 }
 
-async fn installed_now() -> bool {
-    tauri::async_runtime::spawn_blocking(|| super::program().is_some())
+/// Spark's FFmpeg is installed, unchanged and from a manifest at least as new as `serial`.
+async fn up_to_date(serial: u64) -> bool {
+    tauri::async_runtime::spawn_blocking(move || {
+        super::program().is_some()
+            && super::installed().is_some_and(|build| build.manifest.serial >= serial)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// Looks for a newer signed manifest and keeps it. Returns the newest one Spark knows, which is the
+/// one built into it when the tools repository cannot be reached.
+async fn refresh() -> Option<Signed> {
+    let known = tauri::async_runtime::spawn_blocking(super::latest_known)
         .await
-        .unwrap_or(false)
+        .ok()
+        .flatten();
+    let text = match fetch_manifest().await {
+        Ok(text) => text,
+        Err(error) => {
+            super::warn("FFmpeg: the manifest could not be checked for a newer build", &error);
+            return known;
+        }
+    };
+    let fetched = match super::manifest::verify(&text) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            super::warn("FFmpeg: the published manifest was refused", &error);
+            return known;
+        }
+    };
+    let known_serial = known.as_ref().map_or(0, |known| known.manifest.serial);
+    if fetched.serial < known_serial {
+        super::warn(
+            "FFmpeg: the published manifest is older than one Spark already has; it is ignored",
+            &format!("{} < {known_serial}", fetched.serial),
+        );
+        return known;
+    }
+    if fetched.serial == known_serial {
+        return known;
+    }
+    if let Some(tools) = super::tools_folder() {
+        if let Err(error) = save_latest(tools, &text).await {
+            super::warn("FFmpeg: the newer manifest could not be saved", &error);
+        }
+    }
+    Some(Signed {
+        manifest: fetched,
+        text,
+    })
+}
+
+async fn save_latest(tools: &Path, text: &str) -> Result<(), String> {
+    tokio::fs::create_dir_all(tools)
+        .await
+        .map_err(|e| e.to_string())?;
+    let partial = tools.join("ffmpeg-manifest.part");
+    tokio::fs::write(&partial, text)
+        .await
+        .map_err(|e| e.to_string())?;
+    tokio::fs::rename(&partial, tools.join(super::LATEST_MANIFEST))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn http_client(overall: Duration) -> Result<reqwest::Client, String> {
+    crate::network::http::client()
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(overall)
+        .build()
+        .map_err(|e| {
+            log("FFmpeg: the HTTP client could not be built", &e.to_string());
+            "ffmpeg.network_error".to_string()
+        })
+}
+
+/// The published manifest, as text, refused past `MAX_MANIFEST_BYTES`.
+async fn fetch_manifest() -> Result<String, String> {
+    let url = super::manifest::MANIFEST_URL;
+    let mut response = http_client(Duration::from_secs(30))?
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("{url}: {e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("{url}: {}", response.status()));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        body.extend_from_slice(&chunk);
+        if body.len() > super::manifest::MAX_MANIFEST_BYTES {
+            return Err(format!("{url}: the manifest is too large"));
+        }
+    }
+    String::from_utf8(body).map_err(|e| format!("{url}: {e}"))
 }
 
 async fn download_and_install(
     report: &impl Fn(Progress),
-    asset: &'static Asset,
+    asset: Asset,
+    manifest_text: String,
     tools: &Path,
     folder: &Path,
     program: &Path,
@@ -98,10 +200,10 @@ async fn download_and_install(
         "ffmpeg.write_failed"
     })?;
     let download = tools.join("ffmpeg-download.part");
-    let compressed_hash = fetch(report, asset, &download).await?;
-    if compressed_hash != asset.compressed_sha256 {
+    let compressed_hash = fetch(report, &asset, &download).await?;
+    if compressed_hash != asset.sha256 {
         log(
-            "FFmpeg: the download does not match the hash in Spark",
+            "FFmpeg: the download does not match the hash in its signed manifest",
             &compressed_hash,
         );
         return Err("ffmpeg.corrupt".into());
@@ -113,7 +215,14 @@ async fn download_and_install(
         tools.to_path_buf(),
     );
     tauri::async_runtime::spawn_blocking(move || {
-        unpack(asset, &download, &folder, &program, &tools)
+        unpack(
+            &asset.program_sha256,
+            &manifest_text,
+            &download,
+            &folder,
+            &program,
+            &tools,
+        )
     })
     .await
     .map_err(|e| {
@@ -122,18 +231,11 @@ async fn download_and_install(
     })?
 }
 
-/// Writes the release file to `target` and returns its SHA-256.
+/// Writes the download to `target` and returns its SHA-256.
 async fn fetch(report: &impl Fn(Progress), asset: &Asset, target: &Path) -> Result<String, String> {
-    let url = release::url(asset);
-    let client = crate::network::http::client()
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(30 * 60))
-        .build()
-        .map_err(|e| {
-            log("FFmpeg: the HTTP client could not be built", &e.to_string());
-            "ffmpeg.network_error"
-        })?;
-    let mut response = client.get(&url).send().await.map_err(|e| {
+    let url = &asset.url;
+    let client = http_client(Duration::from_secs(30 * 60))?;
+    let mut response = client.get(url).send().await.map_err(|e| {
         log(
             "FFmpeg: the download could not start",
             &format!("{url}: {e}"),
@@ -151,7 +253,7 @@ async fn fetch(report: &impl Fn(Progress), asset: &Asset, target: &Path) -> Resu
         log("FFmpeg: the download could not be written", &e.to_string());
         "ffmpeg.write_failed"
     })?;
-    let total = asset.compressed_bytes;
+    let total = asset.bytes;
     let mut received = 0u64;
     let mut hash = Sha256::new();
     let mut shown = Instant::now();
@@ -186,9 +288,11 @@ async fn fetch(report: &impl Fn(Progress), asset: &Asset, target: &Path) -> Resu
     Ok(format!("{:x}", hash.finalize()))
 }
 
-/// Unpacks the checked download, checks the program and puts it in place; older builds are removed.
+/// Unpacks the checked download, checks the program and puts it in place with the manifest it came
+/// from; older builds are removed.
 fn unpack(
-    asset: &Asset,
+    program_sha256: &str,
+    manifest_text: &str,
     download: &Path,
     folder: &Path,
     program: &Path,
@@ -235,10 +339,10 @@ fn unpack(
         .map_err(|e| write_failed("FFmpeg: the program could not be saved", e))?;
     drop(output);
     let actual = format!("{:x}", hash.finalize());
-    if actual != asset.program_sha256 {
+    if actual != program_sha256 {
         crate::error_log::ignored(fs::remove_file(&partial));
         log(
-            "FFmpeg: the unpacked program does not match the hash in Spark",
+            "FFmpeg: the unpacked program does not match the hash in its signed manifest",
             &actual,
         );
         return Err("ffmpeg.corrupt".into());
@@ -251,9 +355,37 @@ fn unpack(
     }
     fs::rename(&partial, program)
         .map_err(|e| write_failed("FFmpeg: the program could not be put in place", e))?;
+    // Written last: a folder without it is not an installed build.
+    fs::write(folder.join(super::BUILD_MANIFEST), manifest_text)
+        .map_err(|e| write_failed("FFmpeg: its manifest could not be written", e))?;
     *crate::error_log::lock(&super::VERIFIED) = Some(program.to_path_buf());
     remove_other_builds(tools, folder);
     Ok(())
+}
+
+/// Once per run, a while after start-up: when Spark's FFmpeg is installed, installs a newer signed
+/// build if one was published, and removes builds left behind by an earlier update.
+pub fn update_later() {
+    tauri::async_runtime::spawn(async {
+        tokio::time::sleep(UPDATE_DELAY).await;
+        let has_build = tauri::async_runtime::spawn_blocking(|| super::installed().is_some())
+            .await
+            .unwrap_or(false);
+        if !has_build {
+            return;
+        }
+        // Failures are already in the log; the next run tries again.
+        if install_reporting(|_| {}).await.is_err() {
+            return;
+        }
+        let tidied = tauri::async_runtime::spawn_blocking(|| {
+            if let (Some(tools), Some(build)) = (super::tools_folder(), super::installed()) {
+                remove_other_builds(tools, &build.folder);
+            }
+        })
+        .await;
+        crate::error_log::ignored(tidied);
+    });
 }
 
 /// Removes the folders of other FFmpeg builds.
@@ -284,7 +416,9 @@ pub async fn remove() -> Result<(), String> {
             return Ok(());
         };
         for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().starts_with("ffmpeg-") {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            // The newest manifest seen stays: it keeps older ones from being accepted again.
+            if name.starts_with("ffmpeg-") && name != super::LATEST_MANIFEST {
                 let path: PathBuf = entry.path();
                 let removed = if path.is_dir() {
                     fs::remove_dir_all(&path)
@@ -337,27 +471,16 @@ mod tests {
         fs::create_dir_all(&old).unwrap();
         let program = build.join("ffmpeg");
 
-        let wrong = Asset {
-            file: "",
-            compressed_sha256: "",
-            compressed_bytes: 0,
-            program_sha256: "0",
-        };
         assert_eq!(
-            unpack(&wrong, &download, &build, &program, tools),
+            unpack("0", "{}", &download, &build, &program, tools),
             Err("ffmpeg.corrupt".into())
         );
         assert!(!program.exists());
 
         let hash = format!("{:x}", Sha256::digest(b"program"));
-        let right = Asset {
-            file: "",
-            compressed_sha256: "",
-            compressed_bytes: 0,
-            program_sha256: Box::leak(hash.into_boxed_str()),
-        };
-        unpack(&right, &download, &build, &program, tools).unwrap();
+        unpack(&hash, "signed", &download, &build, &program, tools).unwrap();
         assert_eq!(fs::read(&program).unwrap(), b"program");
+        assert_eq!(fs::read(build.join("manifest.json")).unwrap(), b"signed");
         assert!(!old.exists(), "older builds are removed");
     }
 
@@ -379,8 +502,9 @@ mod tests {
             .arg("-version")
             .output()
             .unwrap();
+        let installed = super::super::installed().unwrap();
         assert!(String::from_utf8_lossy(&version.stdout)
-            .starts_with(&format!("ffmpeg version {}", release::VERSION)));
+            .starts_with(&format!("ffmpeg version {}", installed.manifest.version)));
         remove().await.unwrap();
         assert!(super::super::program().is_none());
     }

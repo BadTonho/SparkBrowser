@@ -2,7 +2,7 @@
 
 ## Novas funcionalidades
 
-- **Vídeos com som separado podem ser baixados.** Em *Baixar vídeo*, as qualidades com o som em faixa separada (como as do Reddit) não ficam mais bloqueadas: o Spark salva as duas faixas e as junta em um `.mp4` com o FFmpeg, sem recodificar. O FFmpeg é baixado na primeira vez que um vídeo precisa dele (o botão diz **Baixar FFmpeg e o vídeo** e mostra o progresso), de uma release do próprio Spark, e conferido com um hash escrito no Spark. Ele também pode ser baixado ou removido em *Configurações → Downloads → FFmpeg*, e agora desenha as prévias de vídeo em Downloads sem precisar instalar mais nada. No Linux, um FFmpeg já instalado no sistema é usado quando a cópia do Spark não está lá.
+- **Vídeos com som separado podem ser baixados.** Em *Baixar vídeo*, as qualidades com o som em faixa separada (como as do Reddit) não ficam mais bloqueadas: o Spark salva as duas faixas e as junta em um `.mp4` com o FFmpeg, sem recodificar. O FFmpeg é baixado na primeira vez que um vídeo precisa dele (o botão diz **Baixar FFmpeg e o vídeo** e mostra o progresso), do repositório spark-tools, por meio de um manifesto assinado com uma chave embutida no Spark, e conferido com os hashes dele. Novas builds do FFmpeg chegam ao Spark sem atualizar o Spark: com o FFmpeg instalado, o Spark confere uma vez por execução e o atualiza em segundo plano. Ele também pode ser baixado ou removido em *Configurações → Downloads → FFmpeg*, e agora desenha as prévias de vídeo em Downloads sem precisar instalar mais nada. No Linux, um FFmpeg já instalado no sistema é usado quando a cópia do Spark não está lá.
 
 ## Melhorias
 

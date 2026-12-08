@@ -1,46 +1,45 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = path => readFileSync(path, "utf8");
 
-test("the pinned FFmpeg build names one version everywhere", () => {
-  const release = read("src-tauri/src/tools/ffmpeg/release.rs");
-  const workflow = read(".github/workflows/ffmpeg-tools.yml");
-  const version = release.match(/pub const VERSION: &str = "([^"]+)";/)?.[1];
-  const build = release.match(/pub const BUILD: &str = "([^"]+)";/)?.[1];
-  assert.ok(version && build);
-  for (const file of release.matchAll(/file: "(ffmpeg-[^"]+)"/g)) {
-    if (file[1].includes("-x86_64")) assert.ok(file[1].startsWith(`ffmpeg-${version}-`), `${file[1]} is built from ${version}`);
+test("FFmpeg builds come from the tools repository, only through a signed manifest", () => {
+  const manifest = read("src-tauri/src/tools/ffmpeg/manifest.rs");
+  assert.match(manifest, /MANIFEST_URL: &str =\s*"https:\/\/raw\.githubusercontent\.com\/BadTonho\/spark-tools\/main\/manifests\/ffmpeg\.json"/);
+  assert.match(manifest, /DOWNLOAD_PREFIX: &str = "https:\/\/github\.com\/BadTonho\/spark-tools\/releases\/download\/"/);
+  assert.match(manifest, /UnparsedPublicKey::new\(&ED25519, key\)/);
+  assert.match(manifest, /include_str!\("manifest\.json"\)/);
+  // The copy built into Spark is a signed manifest whose payload names both systems.
+  const bundled = JSON.parse(read("src-tauri/src/tools/ffmpeg/manifest.json"));
+  const payload = JSON.parse(bundled.payload);
+  assert.equal(payload.tool, "ffmpeg");
+  for (const target of ["windows-x86_64", "linux-x86_64"]) {
+    assert.match(payload.assets[target].url, /^https:\/\/github\.com\/BadTonho\/spark-tools\/releases\/download\/ffmpeg-/);
   }
-  assert.match(workflow, new RegExp(`default: '${version.replace(".", "\\.")}'`));
-  assert.match(workflow, new RegExp(`build:[\\s\\S]*?default: '${build}'`));
-  assert.match(release, /tools-ffmpeg-\{VERSION\}-\{BUILD\}/);
-  assert.match(workflow, /TAG: tools-ffmpeg-\$\{\{ inputs\.version \}\}-\$\{\{ inputs\.build \}\}/);
-  // A hash that is not filled in means nothing is downloaded, never an unchecked download.
-  assert.match(release, /compressed_sha256\.len\(\) == 64[\s\S]*program_sha256\.len\(\) == 64/);
+  // A newer manifest never loses to an older one, and removing FFmpeg keeps the newest seen.
+  const install = read("src-tauri/src/tools/ffmpeg/install.rs");
+  assert.match(install, /fetched\.serial < known_serial/);
+  assert.match(install, /name != super::LATEST_MANIFEST/);
 });
 
-test("the FFmpeg release stays out of the updater and of the packages", () => {
-  const workflow = read(".github/workflows/ffmpeg-tools.yml");
-  const copr = read(".github/workflows/copr.yml");
-  assert.match(workflow, /--latest=false/);
-  assert.doesNotMatch(workflow, /tag_name: v|TAG: v/);
-  assert.match(copr, /startsWith\(github\.event\.release\.tag_name, 'v'\)/);
+test("the manifest built into Spark is not older than the one in the spark-tools submodule", t => {
+  // The submodule is optional: Spark builds without it, so CI and packages do not fetch it.
+  const published = "tools/spark-tools/manifests/ffmpeg.json";
+  if (!existsSync(published)) return t.skip("the spark-tools submodule is not checked out");
+  const serial = path => JSON.parse(JSON.parse(read(path)).payload).serial;
+  const bundled = serial("src-tauri/src/tools/ffmpeg/manifest.json");
+  const latest = serial(published);
+  assert.ok(
+    bundled >= latest,
+    `Copy ${published} to src-tauri/src/tools/ffmpeg/manifest.json (serial ${bundled} is older than ${latest})`,
+  );
 });
 
-test("the FFmpeg build is LGPL, checked and minimal", () => {
-  const script = read("tools/ffmpeg/build.sh");
-  assert.doesNotMatch(script, /--enable-(gpl|nonfree|version3)/);
-  assert.match(script, /--disable-everything/);
-  assert.match(script, /--disable-network/);
-  assert.match(script, /gpg --batch --status-fd 1 --verify/);
-  assert.match(script, /sha256sum -c -/);
-  assert.match(script, /--enable-muxer=mp4/);
-  assert.match(script, /--enable-encoder=png/);
-  const workflow = read(".github/workflows/ffmpeg-tools.yml");
-  assert.match(workflow, /COPYING\.LGPLv2\.1/);
-  assert.match(workflow, /ffmpeg-\$\{\{ inputs\.version \}\}\.tar\.xz/, "the source goes with the release");
+test("the build workflow lives in the tools repository and tool releases stay out of the packages", () => {
+  assert.ok(!existsSync(".github/workflows/ffmpeg-tools.yml"));
+  assert.ok(!existsSync("tools/ffmpeg/build.sh"));
+  assert.match(read(".github/workflows/copr.yml"), /startsWith\(github\.event\.release\.tag_name, 'v'\)/);
 });
 
 test("FFmpeg commands are registered and only the shell hears the progress", () => {

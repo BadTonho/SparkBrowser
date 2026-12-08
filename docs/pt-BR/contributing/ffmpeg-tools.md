@@ -2,31 +2,46 @@
 
 [English](../../en/contributing/ffmpeg-tools.md)
 
-Como publicar a versão do FFmpeg que o Spark baixa sob demanda ([FFmpeg sob demanda](../features/ffmpeg.md)) e como apontar o Spark para ela.
+Como é publicada a versão do FFmpeg que o Spark baixa sob demanda ([FFmpeg sob demanda](../features/ffmpeg.md)), e como o Spark a encontra.
 
-## Publicar uma versão
+## Onde fica
 
-1. No GitHub, rode **Actions → FFmpeg tools** com a versão do FFmpeg (uma release listada em [ffmpeg.org](https://ffmpeg.org/download.html), por exemplo `9.1`) e um número de build (`1`, aumentado para publicar a mesma versão de novo).
-2. O workflow roda o [`tools/ffmpeg/build.sh`](../../../tools/ffmpeg/build.sh) para `linux-x86_64` (no Ubuntu 22.04, para rodar onde o AppImage roda) e `windows-x86_64` (compilado de forma cruzada com o MinGW-w64). Antes de compilar, o script confere o código-fonte do FFmpeg com a chave de assinatura das releases do FFmpeg, e o zlib com o SHA-256 dele.
-3. Ele publica a release `tools-ffmpeg-<versão>-<build>` com:
-   - `ffmpeg-<versão>-linux-x86_64.gz` e `ffmpeg-<versão>-windows-x86_64.exe.gz`, os arquivos que o Spark baixa;
-   - `SHA256SUMS`, com os hashes dos arquivos `.gz`, dos programas dentro deles e do código-fonte;
-   - `SIZES`, os tamanhos dos arquivos `.gz`;
-   - o código-fonte do FFmpeg (`ffmpeg-<versão>.tar.xz`) e o `COPYING.LGPLv2.1`, que a LGPL pede que sejam oferecidos junto com o programa.
+A versão é publicada por um repositório separado, o [BadTonho/spark-tools](https://github.com/BadTonho/spark-tools), para que uma nova build do FFmpeg chegue aos usuários sem uma nova versão do Spark. Esse repositório tem o script de compilação (`ffmpeg/build.sh`), o workflow (`.github/workflows/ffmpeg.yml`), os scripts de assinatura e o manifesto assinado (`manifests/ffmpeg.json`). O README dele explica o formato do manifesto.
 
-A release nunca é marcada como **latest**, e a tag dela não começa com `v`. O atualizador só lê tags `v…`, e o workflow do Copr só roda para elas, então a release não é confundida com uma versão do Spark.
+Ele também está ligado a este repositório como submodule do git em [`tools/spark-tools`](../../../tools/spark-tools), para os dois poderem ser editados no mesmo workspace:
 
-## Apontar o Spark para ela
+- Clone com `git clone --recurse-submodules`, ou rode `git submodule update --init` num clone existente.
+- Mudanças dentro de `tools/spark-tools` recebem commit e push **no spark-tools**. Depois o Spark registra o novo commit do submodule num commit próprio.
+- O workflow faz o commit de cada manifesto novo direto no spark-tools. Rode `git submodule update --remote tools/spark-tools` para trazê-lo.
+- O Spark compila sem o submodule: o CI e os pacotes não o baixam, e o manifesto embutido no Spark é uma cópia (veja abaixo).
 
-Em [`src-tauri/src/tools/ffmpeg/release.rs`](../../../src-tauri/src/tools/ffmpeg/release.rs):
+## Publicar uma build
 
-- `VERSION` e `BUILD` precisam ser iguais aos da tag da release, e cada `file` precisa ter a versão.
-- Para cada sistema, copie do `SHA256SUMS` o hash do arquivo `.gz` para `compressed_sha256` e o hash do programa para `program_sha256`, e copie do `SIZES` o tamanho para `compressed_bytes`.
+1. No spark-tools, rode **Actions → FFmpeg** com a versão do FFmpeg (uma release listada em [ffmpeg.org](https://ffmpeg.org/download.html), por exemplo `9.1`) e um número de build novo. Pela linha de comando: `gh workflow run ffmpeg.yml -R BadTonho/spark-tools -f version=9.1 -f build=2`.
+2. O workflow compila `linux-x86_64` (no Ubuntu 22.04, para rodar onde o AppImage roda) e `windows-x86_64` (compilação cruzada com MinGW-w64). O script confere o código-fonte do FFmpeg com a chave de assinatura das releases do FFmpeg e o zlib com o SHA-256 dele antes de compilar.
+3. Ele publica a release `ffmpeg-<versão>-<build>` com os arquivos `.gz` que o Spark baixa, o `SHA256SUMS`, o código-fonte do FFmpeg e o `COPYING.LGPLv2.1`.
+4. Ele escreve o `manifests/ffmpeg.json`: para cada sistema, o endereço do download, o tamanho e o SHA-256 dele e o SHA-256 do programa que está dentro, com um serial uma unidade maior que o do manifesto anterior. Ele o assina com a chave Ed25519 do secret `TOOLS_SIGNING_KEY`, confere se cada download bate e faz o commit na `main`.
 
-Enquanto um hash estiver vazio, o Spark não oferece download para aquele sistema; ele ainda pode usar um FFmpeg no `PATH`. O `tests/ffmpeg-tools.test.mjs` confere que a versão é a mesma no código e no workflow, que a versão compilada continua LGPL e que os comandos estão registrados.
+As instalações do Spark que têm o FFmpeg encontram a nova build em uma ou duas execuções (veja abaixo). Nada no Spark precisa mudar.
 
-Uma nova versão vai para uma pasta própria (`tools/ffmpeg-<versão>-<build>`). Quando um usuário a baixa, as versões mais antigas são removidas.
+## Como o Spark usa o manifesto
 
-## O que a versão compilada contém
+O código fica em [`src-tauri/src/tools/ffmpeg/manifest.rs`](../../../src-tauri/src/tools/ffmpeg/manifest.rs):
 
-Só o que o Spark roda: os protocolos `file` e `pipe`; os leitores de MOV/MP4, Matroska, MPEG-TS, AAC e MP3; o gravador de MP4 e o gravador `image2pipe`; os decodificadores H.264, HEVC, VP8, VP9 e MPEG-4; o codificador PNG; redimensionamento; e os filtros de cópia de fluxo. Não há rede, acesso a dispositivos nem código GPL ou não livre. Para suportar mais formatos, ative-os no `build.sh`, publique uma nova versão e atualize o `release.rs`.
+- `PUBLIC_KEYS` guarda a metade pública da chave de assinatura. Um manifesto só é usado se a assinatura dele bater com uma delas, se os endereços começarem pelo endereço das releases do spark-tools, se os hashes forem SHA-256 e se os tamanhos forem razoáveis.
+- O `manifest.json`, ao lado do código, é uma cópia do `manifests/ffmpeg.json` embutida no Spark. Ela é usada quando o repositório não pode ser acessado, e o serial dela é o menor que o Spark aceita.
+- Antes de instalar, o Spark baixa o manifesto da `main`. Um mais novo é salvo como `tools/ffmpeg-manifest.json` na pasta de dados. Um manifesto com serial menor que um já visto é recusado, então um manifesto antigo não pode ser reaproveitado. Remover o FFmpeg mantém esse arquivo.
+- Cada build instalada guarda, na pasta dela (`tools/ffmpeg-<versão>-<build>`), o manifesto de onde veio. O Spark usa o mais novo que estiver assinado e confere o programa com o hash dele.
+- Uma vez por execução, 90 segundos depois de abrir, o Spark procura uma build mais nova se o FFmpeg dele estiver instalado, a instala em segundo plano e remove as builds antigas.
+
+Ao preparar uma versão do Spark, copie o `manifests/ffmpeg.json` atual para `src-tauri/src/tools/ffmpeg/manifest.json`, para que as instalações novas comecem da build mais recente. O teste Rust `the_bundled_manifest_is_signed_and_has_every_system` e o `tests/ffmpeg-tools.test.mjs` conferem a cópia. Com o submodule baixado, o `tests/ffmpeg-tools.test.mjs` também falha enquanto a cópia for mais antiga que o `tools/spark-tools/manifests/ffmpeg.json`, para lembrar de copiá-lo.
+
+## A chave de assinatura
+
+- A chave privada é o secret `TOOLS_SIGNING_KEY` do spark-tools. O mantenedor guarda uma cópia offline (fora de qualquer repositório). Sem ela, nenhum manifesto novo pode ser publicado.
+- A chave pública fica no spark-tools (`keys/signing-key.pub.pem`) e em `PUBLIC_KEYS`.
+- Para trocar a chave, adicione a nova chave pública em `PUBLIC_KEYS` e lance uma versão do Spark primeiro. Só depois troque o secret e a chave pública no spark-tools. Tire a chave antiga do Spark em uma versão seguinte.
+
+## O que a build contém
+
+Só o que o Spark executa: os protocolos `file` e `pipe`; os leitores de MOV/MP4, Matroska, MPEG-TS, AAC e MP3; o gravador de MP4 e o gravador `image2pipe`; os decodificadores de vídeo H.264, HEVC, VP8, VP9 e MPEG-4; os decodificadores de áudio AAC, MP3, AC-3 e Opus (só para ler a taxa de amostragem de uma faixa de áudio pura); o codificador PNG; o redimensionamento; e os filtros de cópia de fluxo. Não há rede, acesso a dispositivos nem código GPL ou não livre. Para suportar mais formatos, habilite-os no `ffmpeg/build.sh` do spark-tools e publique uma nova build.
