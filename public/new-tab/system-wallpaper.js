@@ -9,6 +9,7 @@
   // What the background shows when the source is not a file; replaced on every change.
   let external = { media: null };
   let following = false;
+  let received = false;
   let engineItems = null;
   let listing = false;
   let statusKey = '';
@@ -19,6 +20,7 @@
   const read = () => {
     try { return localStorage.getItem(SOURCE_KEY) || 'file'; } catch (error) { logFailure('Wallpaper source: read', error); return 'file'; }
   };
+  source = read();
   const write = value => {
     try { localStorage.setItem(SOURCE_KEY, value); } catch (error) { logFailure('Wallpaper source: write', error); }
   };
@@ -32,6 +34,7 @@
   function changed() { window.dispatchEvent(new CustomEvent('spark-wallpaper-source')); }
 
   function show(payload) {
+    received = true;
     const media = payload?.wallpaper;
     const mediaType = ['video', 'web'].includes(media?.media_type) ? media.media_type : 'image';
     external = { media: media?.url ? { mediaType, url: media.url, preview: media.preview ?? null } : null };
@@ -52,6 +55,7 @@
       following = wantFollow;
       send(wantFollow ? 'system_wallpaper_follow' : 'system_wallpaper_unfollow');
     }
+    received = false;
     external = { media: null };
     statusKey = '';
     if (mode() === 'engine') {
@@ -194,6 +198,12 @@
     render();
   }
   if (typeof document !== 'undefined') {
+    document.addEventListener?.('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && mode() !== 'file' && !received) {
+        following = false;
+        apply();
+      }
+    });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
   }

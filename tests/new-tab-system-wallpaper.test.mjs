@@ -131,3 +131,46 @@ test('a web wallpaper runs in an isolated frame that the pointer passes through'
   const csp = readFileSync('public/new-tab.html', 'utf8').match(/frame-src ([^;]*);/)[1].split(' ');
   assert.deepEqual(csp, ['https://www.youtube-nocookie.com', 'http://spark-wallpaper.localhost', 'spark-wallpaper:']);
 });
+
+test('an out-of-order wallpaper reply still reaches system-wallpaper without overwriting newer widget state', () => {
+  const bridgeSrc = readFileSync('src-tauri/src/window/new_tab/bridge.js', 'utf8')
+    .replaceAll('__NEW_TAB_URL__', JSON.stringify('http://tauri.localhost/new-tab.html'))
+    .replaceAll('__NEW_TAB_TOKEN__', JSON.stringify('tok'))
+    .replaceAll('__NEW_TAB_ID__', JSON.stringify('tab-1'));
+  const listeners = new Map();
+  const dispatched = [];
+  const sentUrls = [];
+  const window = {
+    top: null,
+    __sparkPostContent: url => sentUrls.push(url),
+    addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) ?? []), fn]); },
+    dispatchEvent(event) {
+      if (event.type === 'spark-new-tab-widgets') dispatched.push(event.detail);
+      for (const fn of listeners.get(event.type) ?? []) fn(event);
+    },
+  };
+  window.top = window;
+  const document = { addEventListener() {}, querySelector: () => null };
+  class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } }
+  runInNewContext(bridgeSrc, {
+    window,
+    document,
+    location: { href: 'http://tauri.localhost/new-tab.html' },
+    crypto: { randomUUID: () => 'doc-1' },
+    URLSearchParams,
+    CustomEvent,
+    Set,
+    Map,
+  });
+  // Request 1: system_wallpaper_follow; Request 2: read.
+  window.dispatchEvent(new CustomEvent('spark-new-tab-action', { detail: { action: 'widgets', operation: 'system_wallpaper_follow', data: {} } }));
+  window.__sparkRefreshWidgets();
+  // `read` finishes first with a newer version (11).
+  window.__sparkWidgetsReply('doc-1', 2, { version: 11, operation: 'read' });
+  // `system_wallpaper_follow` finishes second with an older snapshot version (10).
+  window.__sparkWidgetsReply('doc-1', 1, { version: 10, operation: 'system_wallpaper_follow', system_wallpaper: media() });
+  assert.equal(dispatched.length, 2);
+  assert.equal(dispatched[1].operation, 'system_wallpaper_follow');
+  assert.equal(dispatched[1].staleSnapshot, true);
+  assert.equal(dispatched[1].system_wallpaper.status, 'ok');
+});

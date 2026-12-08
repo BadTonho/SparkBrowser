@@ -14,3 +14,4 @@
 ## Correções
 
 - Corrigida, no Windows, a janela do Spark aparecendo preta no OBS e em outros gravadores de tela com o método de captura **Automático**: agora eles escolhem a captura que mostra o conteúdo, sem precisar escolher manualmente o método de captura moderno (WGC).
+- Corrigido o plano de fundo da nova guia às vezes ficar em branco ao abrir uma guia até atualizar a página: carregamentos simultâneos na abertura e falhas momentâneas de leitura não travam mais a guia sem tentar de novo, e respostas do plano de fundo do sistema ou do Wallpaper Engine que chegam fora de ordem ou em guias em segundo plano não são mais descartadas.

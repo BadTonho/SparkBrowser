@@ -87,7 +87,11 @@
 
   async function getStoredWallpaper() {
     if (recordPromise) return recordPromise;
-    const pending = readStoredWallpaper().catch(() => { if (recordPromise === pending) recordPromise = null; return null; });
+    const pending = readStoredWallpaper().catch(error => {
+      logFailure('Wallpaper storage: read saved wallpaper', error);
+      if (recordPromise === pending) recordPromise = null;
+      return undefined;
+    });
     recordPromise = pending;
     return pending;
   }
@@ -469,46 +473,71 @@
     stopVideoElement(videoPreview);
   }
 
+  let loadInFlight = null;
+
   async function loadMediaRecord() {
+    if (loadInFlight) {
+      await loadInFlight;
+    }
+    const run = performLoadMediaRecord();
+    loadInFlight = run;
+    try {
+      await run;
+    } finally {
+      if (loadInFlight === run) loadInFlight = null;
+    }
+  }
+
+  async function performLoadMediaRecord() {
     // The desktop wallpaper or a Wallpaper Engine one (system-wallpaper.js) takes the place of the file.
     const external = window.__sparkWallpaperExternal?.() ?? null;
     if (external) {
       if (external === renderedRecord) return;
       framing.discardGesture();
-      renderedRecord = external;
       cleanupUrls();
       currentMedia = external.media ? { mediaType: external.media.mediaType, url: external.media.url, preview: external.media.preview ?? null } : null;
+      renderedRecord = external;
       return;
     }
     const version = recordVersion;
     const record = await getStoredWallpaper();
-    if (version !== recordVersion) return loadMediaRecord();
+    if (version !== recordVersion) return performLoadMediaRecord();
+    // IndexedDB failed to read: keep renderedRecord unset so the next trigger can retry.
+    if (record === undefined) return;
     if (record === renderedRecord) return;
-    framing.discardGesture();
-    renderedRecord = record;
-    cleanupUrls();
 
     if (!record) {
+      framing.discardGesture();
+      cleanupUrls();
       currentMedia = null;
+      renderedRecord = record;
       return;
     }
 
     if (typeof record === 'string') {
+      framing.discardGesture();
+      cleanupUrls();
       const isVideo = record.startsWith('data:video/');
       currentMedia = {
         mediaType: isVideo ? 'video' : 'image',
         url: record
       };
+      renderedRecord = record;
       return;
     }
 
     if (record.storage === 'opfs') {
       const file = await readOpfsFile(record.fileName, record.mime);
-      if (version !== recordVersion) return loadMediaRecord();
+      if (version !== recordVersion) return performLoadMediaRecord();
       if (!file) {
+        // Leave renderedRecord unset so a transient OPFS lock/read failure retries instead of sticking blank.
+        cleanupUrls();
         currentMedia = null;
+        renderedRecord = undefined;
         return;
       }
+      framing.discardGesture();
+      cleanupUrls();
       const url = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
         ? URL.createObjectURL(file)
         : '';
@@ -518,6 +547,7 @@
         url,
         blob: file
       };
+      renderedRecord = record;
       return;
     }
 
@@ -527,7 +557,7 @@
       // Migrate existing IndexedDB video blobs to OPFS so Chromium/WebView2 streams from an OS-backed File.
       if (mediaType === 'video' && await writeOpfsFile(record.blob)) {
         const migrated = await readOpfsFile(OPFS_FILE, record.mime || record.blob.type || 'video/mp4');
-        if (version !== recordVersion) return loadMediaRecord();
+        if (version !== recordVersion) return performLoadMediaRecord();
         if (migrated) {
           mediaBlob = migrated;
           const nextRecord = {
@@ -539,6 +569,8 @@
           putStoredRecord(nextRecord).catch(error => logFailure('Wallpaper storage: migrate video to OPFS', error));
         }
       }
+      framing.discardGesture();
+      cleanupUrls();
       const url = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
         ? URL.createObjectURL(mediaBlob)
         : (record.dataUrl || '');
@@ -548,9 +580,12 @@
         url,
         blob: mediaBlob
       };
+      renderedRecord = record;
       return;
     }
 
+    framing.discardGesture();
+    cleanupUrls();
     if (record.dataUrl) {
       currentMedia = {
         mediaType: record.mediaType || 'image',
@@ -559,6 +594,7 @@
     } else {
       currentMedia = null;
     }
+    renderedRecord = record;
   }
 
   async function applyWallpaper() {
@@ -918,7 +954,16 @@
       applyWallpaper();
     });
 
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) applyWallpaper();
+    });
+
     if (typeof document !== 'undefined') {
+      document.addEventListener?.('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && getStorage('spark_wallpaper_enabled') === 'true' && !currentMedia?.url) {
+          applyWallpaper();
+        }
+      });
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
           initControls();

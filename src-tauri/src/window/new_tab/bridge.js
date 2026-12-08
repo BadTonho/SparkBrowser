@@ -49,9 +49,22 @@
     if (id !== documentId || location.href !== __NEW_TAB_URL__ || !payload || typeof payload !== 'object') return;
     window.dispatchEvent(new CustomEvent('spark-system-wallpaper', { detail: payload }));
   };
+  const WALLPAPER_OPERATIONS = new Set(['system_wallpaper_follow', 'wallpaper_engine_select', 'wallpaper_engine_list']);
   window.__sparkWidgetsReply = (id, number, payload) => {
     if (id !== documentId || location.href !== __NEW_TAB_URL__ || ![...widgetRequests.values()].includes(number)) return;
-    if (payload.version < widgetsVersion) return;
+    if (payload.version < widgetsVersion) {
+      if (!WALLPAPER_OPERATIONS.has(payload.operation)) return;
+      // An older snapshot must not overwrite newer widget settings, only deliver its own wallpaper reply.
+      window.dispatchEvent(new CustomEvent('spark-new-tab-widgets', { detail: {
+        operation: payload.operation,
+        ...(payload.system_wallpaper !== undefined ? { system_wallpaper: payload.system_wallpaper } : {}),
+        ...(payload.wallpaper_engine !== undefined ? { wallpaper_engine: payload.wallpaper_engine } : {}),
+        ...(payload.wallpaper_engine_id !== undefined ? { wallpaper_engine_id: payload.wallpaper_engine_id } : {}),
+        ...(payload.action_error !== undefined ? { action_error: payload.action_error } : {}),
+        staleSnapshot: true,
+      } }));
+      return;
+    }
     widgetsVersion = payload.version;
     window.dispatchEvent(new CustomEvent('spark-new-tab-widgets', { detail: payload }));
   };

@@ -836,3 +836,21 @@ test('a picture saved by an old page as a data address can still be read', async
   f.idbStore.set('current', { mediaType: 'image', dataUrl: 'data:image/jpeg;base64,aGk=' });
   assert.equal((await f.window.__sparkWallpaperMedia.load('current')).blob.type, 'image/jpeg');
 });
+
+test('a transient OPFS read failure on startup retries instead of sticking blank', async () => {
+  const f = createWallpaperFixture({ spark_wallpaper_enabled: 'true' }, { opfs: true });
+  f.idbStore.set('current', { mediaType: 'video', mime: 'video/mp4', storage: 'opfs', fileName: 'spark-wallpaper-media' });
+  // First read sees no OPFS file (simulating a transient lock/read failure at tab open).
+  f.window.dispatchEvent({ type: 'spark-new-tab', detail: { labels: {} } });
+  await flushWallpaper();
+  await flushWallpaper();
+  assert.equal(f.nodes.get('wallpaper-container').hidden, true);
+  // Once the OPFS file becomes readable, the next refresh recovers without needing a page reload.
+  f.opfsFiles.set('spark-wallpaper-media', { type: 'video/mp4', size: 128 });
+  f.window.dispatchEvent({ type: 'spark-new-tab', detail: { labels: {} } });
+  await flushWallpaper();
+  await flushWallpaper();
+  assert.equal(f.nodes.get('wallpaper-container').hidden, false);
+  assert.equal(f.nodes.get('wallpaper-video').hidden, false);
+  assert.ok(f.nodes.get('wallpaper-video').src);
+});

@@ -283,6 +283,7 @@
     showCategory(currentCategory);
   });
   window.addEventListener('spark-new-tab-widgets', event => {
+    if (event.detail?.staleSnapshot) return;
     // The PC usage widget asks every couple of seconds and draws its own answer (system-usage.js): the rest of the
     // page only keeps the newer snapshot, without drawing everything again or showing its errors here.
     if (event.detail?.operation === 'system_usage_read') { if (!event.detail.action_error) snapshot = event.detail; return; }

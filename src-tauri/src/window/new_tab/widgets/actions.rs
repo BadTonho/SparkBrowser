@@ -56,6 +56,12 @@ impl Source {
         }
     }
 }
+fn background_allowed(operation: &str) -> bool {
+    matches!(
+        operation,
+        "system_wallpaper_follow" | "wallpaper_engine_list" | "wallpaper_engine_select"
+    )
+}
 pub fn handle(
     app: &AppHandle,
     id: &str,
@@ -91,7 +97,7 @@ pub fn handle(
         source.reply(serde_json::json!({}));
         return;
     }
-    if !source.active() {
+    if !source.active() && !(background_allowed(&operation) && source.valid()) {
         return;
     }
     if operation == "spotify_open" {
@@ -138,7 +144,7 @@ async fn perform(
     operation: &str,
     data: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    if !source.active() {
+    if !source.active() && !(background_allowed(operation) && source.valid()) {
         return Err("cancelled".into());
     }
     let app = &source.app;
