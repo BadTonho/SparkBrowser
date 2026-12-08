@@ -1,7 +1,20 @@
 (() => {
   if (window.__sparkSetAutoSkip) return;
   const token = __AUTO_SKIP_TOKEN__;
-  const SKIP_SELECTOR = '.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-slot button, button[id^="skip-button"]';
+  // Which buttons, classes and markers mean an ad comes from the shield rules (privacy/shield_rules),
+  // so a change on YouTube is fixed in spark-filters without a new Spark release.
+  const rules = __AUTO_SKIP_RULES__;
+  const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []);
+  // A selector this engine does not understand is left out, so it cannot break the others.
+  const understood = (selector) => {
+    if (typeof document.createDocumentFragment !== 'function') return true;
+    try { document.createDocumentFragment().querySelector(selector); return true; } catch { return false; }
+  };
+  const selector = (value) => list(value).filter(understood).join(', ');
+  const SKIP_SELECTOR = selector(rules.skip_selectors);
+  const AD_MARKERS = selector(rules.ad_markers);
+  const AD_CLASSES = list(rules.ad_player_classes);
+  const findAll = (root, query) => (query && root?.querySelectorAll ? root.querySelectorAll(query) : []);
   let enabled = false, observer = null, timer = 0, lastCheck = -Infinity;
   let clicked = new WeakSet(), nativeClicked = new WeakMap(), videoKey = '', forwarded = '';
   const supported = () => {
@@ -11,7 +24,7 @@
         && ['youtube.com', 'www.youtube.com'].includes(url.hostname) && url.pathname === '/watch';
     } catch { return false; }
   };
-  const adActive = (player) => Boolean(player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')));
+  const adActive = (player) => Boolean(player && AD_CLASSES.some((name) => player.classList.contains(name)));
   const isUsable = (button) => {
     const style = getComputedStyle(button);
     return !(button.disabled || button.getAttribute('aria-disabled') === 'true'
@@ -26,7 +39,7 @@
     if (currentVideo !== videoKey) { clicked = new WeakSet(); nativeClicked = new WeakMap(); videoKey = currentVideo; }
     if (!adActive(player)) { clicked = new WeakSet(); nativeClicked = new WeakMap(); forwarded = ''; return; }
     let skipped = false;
-    for (const button of player.querySelectorAll(SKIP_SELECTOR)) {
+    for (const button of findAll(player, SKIP_SELECTOR)) {
       if (!isUsable(button)) {
         clicked.delete(button);
         nativeClicked.delete(button);
@@ -45,7 +58,7 @@
     const player = document.querySelector('#movie_player');
     if (!adActive(player)) { nativeClicked = new WeakMap(); return null; }
     const now = performance.now();
-    for (const button of player.querySelectorAll(SKIP_SELECTOR)) {
+    for (const button of findAll(player, SKIP_SELECTOR)) {
       if (!isUsable(button)) {
         nativeClicked.delete(button);
         continue;
@@ -63,7 +76,7 @@
   // an ad's own controls and the clip is short, so the video the user came for is never touched.
   function forward(player, currentVideo) {
     const video = player.querySelector?.('video');
-    const marker = player.querySelector?.('.ytp-ad-player-overlay, .ytp-ad-text, .ytp-ad-preview-container, .ytp-ad-simple-ad-badge');
+    const marker = AD_MARKERS ? player.querySelector?.(AD_MARKERS) : null;
     if (!video || !marker) return;
     const length = Number(video.duration);
     if (!Number.isFinite(length) || length <= 0 || length > 180) return;

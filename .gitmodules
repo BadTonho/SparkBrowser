@@ -1,3 +1,6 @@
 [submodule "tools/spark-tools"]
 	path = tools/spark-tools
 	url = https://github.com/TonhoStudios/spark-tools.git
+[submodule "tools/spark-filters"]
+	path = tools/spark-filters
+	url = https://github.com/TonhoStudios/spark-filters.git

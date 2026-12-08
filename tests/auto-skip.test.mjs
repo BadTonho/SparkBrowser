@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const source = readFileSync('src-tauri/src/privacy/auto_skip.js', 'utf8').replace('__AUTO_SKIP_TOKEN__', '"fixture-token"');
+// The YouTube part of the shield rules built into Spark (privacy/shield_rules), as the page receives it.
+const rules = JSON.parse(JSON.parse(readFileSync('src-tauri/src/privacy/shield_rules/bundled.json', 'utf8')).payload).rules;
+const source = readFileSync('src-tauri/src/privacy/auto_skip.js', 'utf8').replace('__AUTO_SKIP_TOKEN__', '"fixture-token"')
+  .replace('__AUTO_SKIP_RULES__', JSON.stringify(rules.youtube));
 
 function fixture(url = 'https://www.youtube.com/watch?v=fixture') {
   const events = new Map(), timers = new Map(); let now = 0, next = 0, observe, disconnected = 0;

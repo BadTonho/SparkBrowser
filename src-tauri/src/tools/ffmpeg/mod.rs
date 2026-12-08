@@ -112,7 +112,10 @@ pub fn installed() -> Option<Installed> {
             continue;
         };
         if signed.manifest.folder_name() != name {
-            warn("FFmpeg: a build is in a folder that does not match its manifest", &name);
+            warn(
+                "FFmpeg: a build is in a folder that does not match its manifest",
+                &name,
+            );
             continue;
         }
         if newest
@@ -200,7 +203,11 @@ pub fn status() -> Status {
         ready: installed || system,
         installing: install::busy(),
         version: installed_version
-            .or_else(|| latest.as_ref().map(|latest| latest.manifest.version.clone()))
+            .or_else(|| {
+                latest
+                    .as_ref()
+                    .map(|latest| latest.manifest.version.clone())
+            })
             .unwrap_or_default(),
         download_bytes: asset.map_or(0, |asset| asset.bytes),
     }

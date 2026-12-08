@@ -3,8 +3,6 @@
 //! Ed25519 key, so a new FFmpeg build reaches Spark without a new Spark release. A copy of the
 //! manifest current when Spark was built ships inside it, for when the repository cannot be reached.
 //! Nothing is downloaded or run unless the signature matches one of `PUBLIC_KEYS`.
-use base64::{engine::general_purpose::STANDARD, Engine};
-use ring::signature::{UnparsedPublicKey, ED25519};
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -33,12 +31,6 @@ pub const TARGET: Option<&str> = Some("linux-x86_64");
     all(target_os = "linux", target_arch = "x86_64")
 )))]
 pub const TARGET: Option<&str> = None;
-
-#[derive(Deserialize)]
-struct Envelope {
-    payload: String,
-    signature: String,
-}
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Manifest {
@@ -82,25 +74,8 @@ pub fn verify(text: &str) -> Result<Manifest, String> {
 }
 
 fn verify_with(text: &str, keys: &[&str]) -> Result<Manifest, String> {
-    if text.len() > MAX_MANIFEST_BYTES {
-        return Err(format!("the manifest is too large ({} bytes)", text.len()));
-    }
-    let envelope: Envelope =
-        serde_json::from_str(text).map_err(|e| format!("the manifest is not valid: {e}"))?;
-    let signature = STANDARD
-        .decode(envelope.signature.trim())
-        .map_err(|e| format!("the signature is not valid base64: {e}"))?;
-    let signed = keys.iter().any(|key| {
-        STANDARD.decode(key).is_ok_and(|key| {
-            UnparsedPublicKey::new(&ED25519, key)
-                .verify(envelope.payload.as_bytes(), &signature)
-                .is_ok()
-        })
-    });
-    if !signed {
-        return Err("the signature does not match Spark's key".into());
-    }
-    let manifest: Manifest = serde_json::from_str(&envelope.payload)
+    let payload = crate::security::signed::open(text, keys, MAX_MANIFEST_BYTES)?;
+    let manifest: Manifest = serde_json::from_str(&payload)
         .map_err(|e| format!("the signed payload is not valid: {e}"))?;
     check(&manifest)?;
     Ok(manifest)
@@ -138,7 +113,9 @@ fn check(manifest: &Manifest) -> Result<(), String> {
             && !asset.url.contains("..")
             && !asset.url.contains(['?', '#']);
         if !url_ok {
-            return Err(format!("{target}: the download is not from the tools repository"));
+            return Err(format!(
+                "{target}: the download is not from the tools repository"
+            ));
         }
         if !is_sha256(&asset.sha256) || !is_sha256(&asset.program_sha256) {
             return Err(format!("{target}: a hash is not valid"));
@@ -173,19 +150,9 @@ pub fn bundled() -> Option<Manifest> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ring::{
-        rand::SystemRandom,
-        signature::{Ed25519KeyPair, KeyPair},
-    };
+    use crate::security::signed::tests::{key, sign};
 
     const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    fn key() -> (Ed25519KeyPair, String) {
-        let document = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
-        let pair = Ed25519KeyPair::from_pkcs8(document.as_ref()).unwrap();
-        let public = STANDARD.encode(pair.public_key().as_ref());
-        (pair, public)
-    }
 
     fn payload(url: &str, version: &str) -> String {
         serde_json::json!({
@@ -195,14 +162,6 @@ mod tests {
                 "windows-x86_64": {"url": url, "sha256": HASH, "bytes": 10, "program_sha256": HASH},
                 "linux-x86_64": {"url": url, "sha256": HASH, "bytes": 10, "program_sha256": HASH}
             }
-        })
-        .to_string()
-    }
-
-    fn sign(pair: &Ed25519KeyPair, payload: &str) -> String {
-        serde_json::json!({
-            "payload": payload,
-            "signature": STANDARD.encode(pair.sign(payload.as_bytes()).as_ref()),
         })
         .to_string()
     }
@@ -241,8 +200,14 @@ mod tests {
         let (pair, public) = key();
         for (url, version) in [
             ("https://example.com/ffmpeg.gz", "9.1"),
-            ("http://github.com/TonhoStudios/spark-tools/releases/download/a/b", "9.1"),
-            ("https://github.com/TonhoStudios/spark-tools/releases/download/../../x", "9.1"),
+            (
+                "http://github.com/TonhoStudios/spark-tools/releases/download/a/b",
+                "9.1",
+            ),
+            (
+                "https://github.com/TonhoStudios/spark-tools/releases/download/../../x",
+                "9.1",
+            ),
             (URL, "../9.1"),
             (URL, ""),
         ] {

@@ -3,7 +3,9 @@
   if (typeof window.__sparkSetShieldPolicy === "function") return;
   let enabled = __SHIELD_ENABLED__;
   const token = __SHIELD_TOKEN__;
+  // The shield rules (privacy/shield_rules): data from spark-filters, never code.
   const domains = __BLOCKED_DOMAINS__;
+  const hideSelectors = __HIDE_SELECTORS__;
   const exceptions = __SHIELD_EXCEPTIONS__;
   const siteExcluded = () => {
     const host = location.hostname.toLowerCase().replace(/\.$/, '');
@@ -71,7 +73,8 @@
     if (document.getElementById("spark-adblock-style")) return;
     const style = document.createElement("style");
     style.id = "spark-adblock-style";
-    style.textContent = 'ins.adsbygoogle,[id^="google_ads_"],[id^="div-gpt-ad"],.ad-banner,.ad-container,.sponsored-content { display: none !important; }';
+    // One rule per selector: a selector the engine does not understand only drops its own rule.
+    style.textContent = hideSelectors.map((selector) => `${selector}{display:none!important}`).join("");
     (document.head || document.documentElement).appendChild(style);
   };
   Object.defineProperty(window, "__sparkSetShieldPolicy", { configurable: false, writable: false,

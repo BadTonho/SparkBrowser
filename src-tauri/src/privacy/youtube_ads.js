@@ -9,9 +9,11 @@
 //   3. never touches anything that is not a YouTube page.
 // It is part of the shield: it follows the shield switch and the site exceptions through `isOn`.
 // The "Auto skip ads" switch is separate and only acts on ads that still reach the player.
-const youtubeAds = (isOn) => {
+// Which fields and boxes are ads comes from the shield rules (`rules`, privacy/shield_rules), so a
+// change on YouTube is fixed in spark-filters without a new Spark release.
+const youtubeAds = (isOn, rules) => {
   if (!/^(www\.|m\.)?youtube\.com$/i.test(location.hostname)) return undefined;
-  const AD_LISTS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+  const AD_LISTS = Array.isArray(rules?.player_ad_keys) ? rules.player_ad_keys : [];
   const prune = (value) => {
     if (!isOn() || !value || typeof value !== 'object') return value;
     try {
@@ -68,14 +70,10 @@ const youtubeAds = (isOn) => {
     try { if (origResponseJson && typeof Response === 'function') Response.prototype.json = origResponseJson; } catch {}
   };
 
-  // Ad boxes that are part of the page layout rather than of the player.
-  const css = [
-    '#masthead-ad', '#player-ads', '.video-ads.ytp-ad-module', 'ytd-ad-slot-renderer',
-    'ytd-in-feed-ad-layout-renderer', 'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
-    'ytd-promoted-video-renderer', 'ytd-banner-promo-renderer', 'ytd-statement-banner-renderer',
-    'ytd-companion-slot-renderer', 'ytd-action-companion-ad-renderer', 'ytd-player-legacy-desktop-watch-ads-renderer',
-    'ytm-promoted-sparkles-web-renderer', 'ytm-companion-ad-renderer', '.ytd-merch-shelf-renderer',
-  ].join(',') + '{display:none!important}';
+  // Ad boxes that are part of the page layout rather than of the player. One rule per selector, so
+  // a selector the engine does not understand only drops its own rule.
+  const css = (Array.isArray(rules?.hide_selectors) ? rules.hide_selectors : [])
+    .map((selector) => `${selector}{display:none!important}`).join('');
   let sheet = null;
   const apply = () => {
     if (isOn()) {

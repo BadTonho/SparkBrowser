@@ -1,11 +1,18 @@
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager};
 
+/// The script, with the YouTube part of the shield rules in use when the web view is created.
 pub fn initializer(token: &str) -> String {
-    include_str!("auto_skip.js").replace(
-        "__AUTO_SKIP_TOKEN__",
-        &serde_json::to_string(token).expect("token serializable"),
-    )
+    include_str!("auto_skip.js")
+        .replace(
+            "__AUTO_SKIP_TOKEN__",
+            &serde_json::to_string(token).expect("token serializable"),
+        )
+        .replace(
+            "__AUTO_SKIP_RULES__",
+            &serde_json::to_string(&super::shield_rules::current().youtube)
+                .expect("shield rules are serializable"),
+        )
 }
 
 /// No content-page IPC. The immutable initializer starts disabled on every document.

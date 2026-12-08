@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 
-const rust = readFileSync(new URL("../src-tauri/src/privacy/adblock_engine.rs", import.meta.url), "utf8");
-const domains = [...rust.match(/const BLOCKED_DOMAINS:[\s\S]*?= &\[([\s\S]*?)\];/)[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+// The shield rules built into Spark (privacy/shield_rules), as the page receives them.
+const rules = JSON.parse(JSON.parse(readFileSync(new URL("../src-tauri/src/privacy/shield_rules/bundled.json", import.meta.url), "utf8")).payload).rules;
+const domains = rules.blocked_domains;
 const template = readFileSync(new URL("../src-tauri/src/privacy/content_shield.js", import.meta.url), "utf8");
 
 function page(enabled, replacementEnabled) {
@@ -16,7 +17,7 @@ function page(enabled, replacementEnabled) {
   const window = { fetch: async () => { fetches++; return { status: 200 }; } };
   const navigator = { sendBeacon: () => { beacons++; return true; } };
   const document = { baseURI: "https://example.test/", readyState: "loading", addEventListener() {} };
-  const source = value => template.replace("__SHIELD_TOKEN__", JSON.stringify("test-policy")).replace("__SHIELD_ENABLED__", String(value)).replace("__BLOCKED_DOMAINS__", JSON.stringify(domains)).replace("__SHIELD_EXCEPTIONS__", "[]");
+  const source = value => template.replace("__SHIELD_TOKEN__", JSON.stringify("test-policy")).replace("__SHIELD_ENABLED__", String(value)).replace("__BLOCKED_DOMAINS__", JSON.stringify(domains)).replace("__HIDE_SELECTORS__", JSON.stringify(rules.hide_selectors)).replace("__SHIELD_EXCEPTIONS__", "[]");
   const context = vm.createContext({ window, navigator, document, location: new URL(document.baseURI), XMLHttpRequest, URL, DOMException });
   const replacement = value => `if (typeof window.__sparkSetShieldPolicy === 'function') { window.__sparkSetShieldPolicy("test-policy", ${value}); } else { ${source(value)} }`;
   if (replacementEnabled !== undefined) vm.runInContext(replacement(replacementEnabled), context);

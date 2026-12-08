@@ -5,6 +5,7 @@ pub mod documents;
 #[cfg(target_os = "linux")]
 mod linux;
 pub mod sequence;
+pub mod signed;
 #[cfg(windows)]
 mod windows;
 

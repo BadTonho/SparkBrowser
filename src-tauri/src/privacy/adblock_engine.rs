@@ -1,33 +1,6 @@
 use serde::{Deserialize, Serialize};
 use tauri::Url;
 
-/// Built-in high-frequency ad and tracker host suffixes checked by Rust navigation filtering and the page-level script.
-const BLOCKED_DOMAINS: &[&str] = &[
-    "doubleclick.net",
-    "googlesyndication.com",
-    "googleadservices.com",
-    "google-analytics.com",
-    "googletagmanager.com",
-    "adnxs.com",
-    "adsrvr.org",
-    "criteo.com",
-    "criteo.net",
-    "outbrain.com",
-    "taboola.com",
-    "scorecardresearch.com",
-    "quantserve.com",
-    "rubiconproject.com",
-    "pubmatic.com",
-    "openx.net",
-    "moatads.com",
-    "advertising.com",
-    "adform.net",
-    "popads.net",
-    "popcash.net",
-    "propellerads.com",
-    "zedo.com",
-];
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PrivacyStats {
     pub shield_enabled: bool,
@@ -37,28 +10,33 @@ pub struct PrivacyStats {
     pub supports_live_policy_updates: bool,
 }
 
-/// Checks if a URL belongs to a known ad or tracking network.
+/// Checks if a URL belongs to a known ad or tracking network: one of the shield rules'
+/// `blocked_domains` (privacy/shield_rules) or a subdomain of one.
 pub fn should_block_url(raw_url: &str, shield_enabled: bool) -> bool {
     if !shield_enabled {
         return false;
     }
-
-    if let Ok(parsed) = Url::parse(raw_url) {
-        if let Some(host) = parsed.host_str() {
-            let lower_host = host.to_lowercase();
-            for domain in BLOCKED_DOMAINS {
-                if lower_host == *domain || lower_host.ends_with(&format!(".{}", domain)) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    false
+    let Some(host) = Url::parse(raw_url)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(str::to_lowercase))
+    else {
+        return false;
+    };
+    let host = host.trim_end_matches('.');
+    super::shield_rules::current()
+        .blocked_domains
+        .iter()
+        .any(|domain| {
+            host == domain
+                || host
+                    .strip_suffix(domain.as_str())
+                    .is_some_and(|rest| rest.ends_with('.'))
+        })
 }
 
-/// Best-effort page-level request filtering and cosmetic rules. The host list
-/// is shared with Rust navigation checks; this is not a full network filter.
+/// Best-effort page-level request filtering and cosmetic rules, from the shield rules in use when
+/// the page's web view is created. The host list is shared with Rust navigation checks; this is
+/// not a full network filter.
 pub fn build_content_shield_script(shield_enabled: bool, token: &str) -> String {
     build_content_shield_script_with_exceptions(shield_enabled, token, &[])
 }
@@ -68,15 +46,17 @@ pub fn build_content_shield_script_with_exceptions(
     token: &str,
     exceptions: &[String],
 ) -> String {
+    let rules = super::shield_rules::current();
     include_str!("content_shield.js")
         .replace(
             "/*__YOUTUBE_ADS__*/",
             &format!(
-                "{}{}",
+                "{}refreshYoutube = youtubeAds(() => enabled && !siteExcluded(), {});",
                 include_str!("youtube_ads.js"),
-                "refreshYoutube = youtubeAds(() => enabled && !siteExcluded());"
+                json(&rules.youtube),
             ),
         )
+        .replace("__HIDE_SELECTORS__", &json(&rules.hide_selectors))
         .replace(
             "__SHIELD_EXCEPTIONS__",
             &serde_json::to_string(exceptions).expect("domains serializable"),
@@ -85,14 +65,16 @@ pub fn build_content_shield_script_with_exceptions(
             "__SHIELD_TOKEN__",
             &serde_json::to_string(token).expect("token serializable"),
         )
-        .replace(
-            "__BLOCKED_DOMAINS__",
-            &serde_json::to_string(BLOCKED_DOMAINS).expect("static domains are serializable"),
-        )
+        .replace("__BLOCKED_DOMAINS__", &json(&rules.blocked_domains))
         .replace(
             "__SHIELD_ENABLED__",
             if shield_enabled { "true" } else { "false" },
         )
+}
+
+/// A JSON literal for a script. Lists of strings and plain structs always serialize.
+fn json(value: &impl Serialize) -> String {
+    serde_json::to_string(value).expect("shield rules are serializable")
 }
 
 pub fn effective_shield_exceptions(

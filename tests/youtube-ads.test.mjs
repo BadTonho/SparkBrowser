@@ -6,6 +6,8 @@ import test from "node:test";
 const read = (name) => readFileSync(new URL(`../src-tauri/src/privacy/${name}`, import.meta.url), "utf8");
 const template = read("content_shield.js");
 const youtube = read("youtube_ads.js");
+// The shield rules built into Spark (privacy/shield_rules), as the page receives them.
+const rules = JSON.parse(JSON.parse(readFileSync(new URL("../src-tauri/src/privacy/shield_rules/bundled.json", import.meta.url), "utf8")).payload).rules;
 
 // Builds the script the way `build_content_shield_script_with_exceptions` does.
 function page({ url = "https://www.youtube.com/watch?v=x", enabled = true, exceptions = [] } = {}) {
@@ -34,10 +36,11 @@ function page({ url = "https://www.youtube.com/watch?v=x", enabled = true, excep
   const context = vm.createContext(sandbox);
   vm.runInContext(
     template
-      .replace("/*__YOUTUBE_ADS__*/", `${youtube}refreshYoutube = youtubeAds(() => enabled && !siteExcluded());`)
+      .replace("/*__YOUTUBE_ADS__*/", `${youtube}refreshYoutube = youtubeAds(() => enabled && !siteExcluded(), ${JSON.stringify(rules.youtube)});`)
       .replace("__SHIELD_TOKEN__", JSON.stringify("t"))
       .replace("__SHIELD_ENABLED__", String(enabled))
       .replace("__BLOCKED_DOMAINS__", "[]")
+      .replace("__HIDE_SELECTORS__", "[]")
       .replace("__SHIELD_EXCEPTIONS__", JSON.stringify(exceptions)),
     context,
   );

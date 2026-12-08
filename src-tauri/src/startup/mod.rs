@@ -35,6 +35,8 @@ pub fn setup(
     crate::tools::ffmpeg::init(&data_directory);
     crate::tools::ffmpeg::install::update_later();
     prepare_profile_session(app)?;
+    crate::privacy::shield_rules::init(&data_directory.join("filter-lists"));
+    crate::privacy::shield_rules::start_updates();
     let filter_cache = data_directory.join("filter-lists").join("last-valid.json");
     let prepare_filters = std::thread::Builder::new()
         .name("spark-filter-startup".into())

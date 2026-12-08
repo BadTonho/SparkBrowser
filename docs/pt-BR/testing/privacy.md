@@ -12,7 +12,7 @@
 | [Painel de privacidade](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Limites de segurança entre páginas e o app](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Permissões de sites](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
-| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.1.9 | 🟡 0.1.9 |
+| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.2.2 | ⬜ |
 | [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Lista de preenchimento e pergunta de salvar desenhadas pelo navegador](#lista-de-preenchimento-e-pergunta-de-salvar-desenhadas-pelo-navegador) | 🟡 0.2.0 | ⬜ |
 | [Preenchimento só em campos visíveis](#preenchimento-só-em-campos-visíveis) | 🟡 0.2.0 | ⬜ |
@@ -63,6 +63,8 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Como testar:** `node --test tests/auto-skip.test.mjs`, cenário nativo `privacy` e uma página de vídeo no YouTube com as proteções do site desativadas.
 - **Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45. A suíte JavaScript e o cenário nativo `privacy` passaram. Falta verificar no YouTube real com as proteções do site desligadas.
 - **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. A suíte JavaScript passou, incluindo os testes de Auto skip. As verificações nativas no WebKitGTK e no YouTube real estão pendentes. [Resultados do CI](README.md#validação-automatizada-da-019)
+- **Windows, regras:** 2026-12-08, 0.2.2 em desenvolvimento, commit `e1b9b1e` + alterações locais, Windows 11 build 26300, W-auto. Os botões de pular, as classes de anúncio e os marcadores agora vêm das [regras do escudo](ad-blocking.md#regras-do-escudo); o `tests/auto-skip.test.mjs` passou com as regras embutidas no Spark. O cenário nativo e o YouTube real não foram executados.
+- **Linux:** não testado desde que o script passou a ler as regras do escudo.
 
 ## Endurecimento do cofre de senhas e autofill
 

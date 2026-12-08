@@ -8,7 +8,7 @@ test("FFmpeg builds come from the tools repository, only through a signed manife
   const manifest = read("src-tauri/src/tools/ffmpeg/manifest.rs");
   assert.match(manifest, /MANIFEST_URL: &str =\s*"https:\/\/raw\.githubusercontent\.com\/TonhoStudios\/spark-tools\/main\/manifests\/ffmpeg\.json"/);
   assert.match(manifest, /DOWNLOAD_PREFIX: &str = "https:\/\/github\.com\/TonhoStudios\/spark-tools\/releases\/download\/"/);
-  assert.match(manifest, /UnparsedPublicKey::new\(&ED25519, key\)/);
+  assert.match(manifest, /crate::security::signed::open\(text, keys, MAX_MANIFEST_BYTES\)/);
   assert.match(manifest, /include_str!\("manifest\.json"\)/);
   // The copy built into Spark is a signed manifest whose payload names both systems.
   const bundled = JSON.parse(read("src-tauri/src/tools/ffmpeg/manifest.json"));

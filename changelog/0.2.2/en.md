@@ -4,6 +4,8 @@
 
 - **Videos with separate sound can be downloaded.** In *Download video*, qualities whose sound is in a separate track (such as Reddit's) are no longer blocked: Spark saves both tracks and joins them into one `.mp4` with FFmpeg, without re-encoding. FFmpeg is downloaded the first time a video needs it (the button reads **Get FFmpeg and download** and shows the progress), from the spark-tools repository, through a manifest signed with a key built into Spark, and checked against the hashes in it. New FFmpeg builds reach Spark without a Spark update: when its FFmpeg is installed, Spark checks once per run and updates it in the background. It can also be downloaded or removed in *Settings → Downloads → FFmpeg*, and it now draws the video previews in Downloads without installing anything else. On Linux, an FFmpeg already installed on the system is used when Spark's own copy is not there.
 
+- **Ad-blocking fixes no longer wait for a Spark update.** The shield's own rules (the ad and tracking hosts it blocks, the ad boxes it hides, and what YouTube ad removal and *Auto skip ads* look for) are now published separately, signed with a key built into Spark, and Spark checks for newer ones every few hours. When YouTube changes something, the fix reaches Spark within hours. The rules are data only, and a file that fails a check is refused as a whole.
+
 ## Improvements
 
 - In the Liquid glass window style, the category cards of *Customize new tab*, the bar at its bottom (panel position, music widgets position and arrange screen) and the list of groups on the left of *Wallpaper* and *Music and video* now have the same see-through glass as the switch rows, instead of a dark solid surface; the chosen group keeps the accent edge and the chosen option stays filled.

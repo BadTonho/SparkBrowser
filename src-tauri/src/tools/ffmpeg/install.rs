@@ -67,8 +67,7 @@ async fn install_reporting(report: impl Fn(Progress)) -> Result<(), String> {
     let folder = tools.join(latest.manifest.folder_name());
     let program = folder.join(super::program_name());
     BUSY.store(true, Ordering::Release);
-    let result =
-        download_and_install(&report, asset, latest.text, &tools, &folder, &program).await;
+    let result = download_and_install(&report, asset, latest.text, &tools, &folder, &program).await;
     BUSY.store(false, Ordering::Release);
     let download = tools.join("ffmpeg-download.part");
     if download.exists() {
@@ -106,7 +105,10 @@ async fn refresh() -> Option<Signed> {
     let text = match fetch_manifest().await {
         Ok(text) => text,
         Err(error) => {
-            super::warn("FFmpeg: the manifest could not be checked for a newer build", &error);
+            super::warn(
+                "FFmpeg: the manifest could not be checked for a newer build",
+                &error,
+            );
             return known;
         }
     };

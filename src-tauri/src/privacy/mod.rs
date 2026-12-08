@@ -10,6 +10,7 @@ pub mod frame_host;
 pub mod gpc;
 pub mod https_only;
 pub mod scriptlet_prototype;
+pub mod shield_rules;
 pub mod site_protections;
 pub mod tracking_parameters;
 #[cfg(windows)]
