@@ -49,6 +49,8 @@ const messages: Record<string, MessageKey> = {
   "downloads.risk_blocked": "downloads.risk_blocked",
   "downloads.risk_discarded": "downloads.risk_discarded",
   "downloads.not_available": "downloads.error",
+  "video.merge_failed": "video_download.problem_merge",
+  "video.ffmpeg_missing": "video_download.problem_ffmpeg_missing",
 
   "closed_tabs.blocked": "closed.blocked",
   "closed_tabs.not_found": "closed.not_found",

@@ -38,6 +38,8 @@ pub struct VideoRequest {
     pub referer: Option<String>,
     pub stream: bool,
     pub target: Option<std::path::PathBuf>,
+    /// The playlist of a stream's separate sound.
+    pub audio: Option<tauri::Url>,
 }
 impl Default for Control {
     fn default() -> Self {
@@ -325,6 +327,7 @@ impl DownloadManager {
                 ..Default::default()
             },
             referer,
+            audio_url: None,
         };
         record.refresh_capabilities(native);
         Self::persist(app, &record)?;
@@ -483,6 +486,11 @@ impl DownloadManager {
                 stream: video.stream,
             },
         )?;
+        if let Some(audio) = video.audio {
+            self.edit(app, &task.id, true, |record| {
+                record.audio_url = Some(audio.to_string())
+            })?;
+        }
         self.start(app, &task.id, false)?;
         Ok(self.record(&task.id)?.task)
     }

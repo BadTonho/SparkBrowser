@@ -13,6 +13,8 @@ pub async fn scan_page_videos(app: AppHandle, tab_id: String) -> Result<VideoSca
 }
 
 /// Returns `None` when the user cancels the save dialog.
+// A Tauri command receives each argument of the interface separately.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn download_video(
     app: AppHandle,
@@ -22,6 +24,7 @@ pub async fn download_video(
     url: String,
     referer: Option<String>,
     kind: String,
+    audio: Option<String>,
 ) -> Result<Option<DownloadTask>, String> {
     let url = validate_download_url(&url)?;
     let referer = referer
@@ -42,12 +45,38 @@ pub async fn download_video(
         "hls" => true,
         _ => return Err("downloads.invalid_action".into()),
     };
+    let audio = match audio {
+        Some(audio) if stream => {
+            let audio = validate_download_url(&audio)?;
+            if !local_network::allowed(&audio, Some(referer.as_deref().unwrap_or_default())) {
+                return Err("downloads.blocked".into());
+            }
+            Some(audio)
+        }
+        Some(_) => return Err("downloads.invalid_action".into()),
+        None => None,
+    };
     let extension = if stream {
         // Reading it first refuses an unsupported stream before asking where to save it.
         let shield = video_download::shield(&app, &tab_id, url.as_str());
-        hls::fetch_media(&url, shield, referer.as_deref())
-            .await?
-            .extension()
+        let video = hls::fetch_media(&url, shield, referer.as_deref()).await?;
+        if let Some(audio) = &audio {
+            // The sound is joined by FFmpeg, which must be there before the download starts.
+            let downloads = crate::downloads::files::directory(&app)?;
+            let found = tauri::async_runtime::spawn_blocking(move || {
+                crate::tools::ffmpeg::find(&downloads).is_some()
+            })
+            .await
+            .map_err(|_| "video.ffmpeg_missing")?;
+            if !found {
+                return Err("video.ffmpeg_missing".into());
+            }
+            let shield = video_download::shield(&app, &tab_id, audio.as_str());
+            hls::fetch_media(audio, shield, referer.as_deref()).await?;
+            "mp4"
+        } else {
+            video.extension()
+        }
     } else {
         video_download::file_extension(&url)
     };
@@ -67,6 +96,7 @@ pub async fn download_video(
                 referer,
                 stream,
                 target,
+                audio,
             },
         )
         .map(Some)

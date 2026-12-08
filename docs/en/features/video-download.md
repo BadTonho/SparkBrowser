@@ -22,9 +22,10 @@ A video may have no preview when the site allows neither. Addresses only seen be
 | YouTube and other players that only use DASH or Media Source | No |
 | DRM or any encrypted HLS, including AES-128 | No |
 | Live streams | No |
-| HLS with audio in a separate track, byte ranges or several initialization sections | No; see [open limitations](../roadmap/video-download-limitations.md) for separate audio |
+| HLS with audio in a separate track | Yes, both tracks are saved and joined into an `.mp4` by [FFmpeg](ffmpeg.md), downloaded the first time it is needed |
+| HLS with byte ranges or several initialization sections | No |
 
-Segments are joined without conversion; no external program is used. A `.ts` file plays in players such as VLC. Only download content you have the right to save.
+Segments are joined without conversion. Only a stream whose sound is in a separate track uses an external program: [FFmpeg](ffmpeg.md) copies the two tracks into one MP4 without re-encoding. Such a quality shows a note with the size of the FFmpeg download while FFmpeg is missing, and its button reads **Get FFmpeg and download**. A `.ts` file plays in players such as VLC. Only download content you have the right to save.
 
 ## Limitations
 

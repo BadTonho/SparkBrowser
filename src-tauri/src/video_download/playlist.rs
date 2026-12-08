@@ -11,6 +11,8 @@ pub struct Variant {
     pub height: u32,
     /// The sound lives in another playlist, which would need muxing.
     pub separate_audio: bool,
+    /// That playlist: the default track of the variant's audio group, else its first one.
+    pub audio: Option<Url>,
 }
 #[derive(Debug)]
 pub struct MediaPlaylist {
@@ -98,13 +100,27 @@ fn parse_master(lines: &[&str], base: &Url) -> Result<Playlist, &'static str> {
     }) {
         return Err("video.encrypted");
     }
-    let audio_groups: Vec<String> = lines
+    // (group, playlist, default) of every audio track that lives in a playlist of its own.
+    let audio_tracks: Vec<(String, String, bool)> = lines
         .iter()
         .filter_map(|line| line.strip_prefix("#EXT-X-MEDIA:"))
         .map(attributes)
-        .filter(|list| attribute(list, "TYPE") == Some("AUDIO") && attribute(list, "URI").is_some())
-        .filter_map(|list| attribute(&list, "GROUP-ID").map(str::to_string))
+        .filter(|list| attribute(list, "TYPE") == Some("AUDIO"))
+        .filter_map(|list| {
+            Some((
+                attribute(&list, "GROUP-ID")?.to_string(),
+                attribute(&list, "URI")?.to_string(),
+                attribute(&list, "DEFAULT") == Some("YES"),
+            ))
+        })
         .collect();
+    let audio_of = |group: &str| {
+        let tracks = || audio_tracks.iter().filter(move |(g, _, _)| g == group);
+        tracks()
+            .find(|(_, _, default)| *default)
+            .or_else(|| tracks().next())
+            .map(|(_, uri, _)| uri.clone())
+    };
     let mut variants: Vec<Variant> = Vec::new();
     let mut pending = None;
     for line in lines {
@@ -118,6 +134,10 @@ fn parse_master(lines: &[&str], base: &Url) -> Result<Playlist, &'static str> {
             if variants.iter().any(|variant| variant.url == url) {
                 continue;
             }
+            let audio = attribute(&list, "AUDIO")
+                .and_then(audio_of)
+                .map(|uri| resolve(base, &uri))
+                .transpose()?;
             variants.push(Variant {
                 url,
                 bandwidth: attribute(&list, "BANDWIDTH")
@@ -127,8 +147,8 @@ fn parse_master(lines: &[&str], base: &Url) -> Result<Playlist, &'static str> {
                     .and_then(|v| v.split_once('x'))
                     .and_then(|(_, height)| height.parse().ok())
                     .unwrap_or(0),
-                separate_audio: attribute(&list, "AUDIO")
-                    .is_some_and(|group| audio_groups.iter().any(|g| g == group)),
+                separate_audio: audio.is_some(),
+                audio,
             });
         }
     }
@@ -255,7 +275,8 @@ mod tests {
 
     #[test]
     fn lists_qualities_best_first_and_flags_separate_audio() {
-        let text = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",URI=\"audio.m3u8\"\n\
+        let text = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",URI=\"other.m3u8\"\n\
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",DEFAULT=YES,URI=\"audio.m3u8\"\n\
 #EXT-X-STREAM-INF:BANDWIDTH=100,RESOLUTION=640x360,CODECS=\"avc1,mp4a\"\nlow.m3u8\n\
 #EXT-X-STREAM-INF:BANDWIDTH=900,RESOLUTION=1920x1080,AUDIO=\"aud\"\nhigh.m3u8\n";
         let Playlist::Master(variants) = parse(text, &base()).unwrap() else {
@@ -266,7 +287,13 @@ mod tests {
             [1080, 360]
         );
         assert!(variants[0].separate_audio);
+        assert_eq!(
+            variants[0].audio.as_ref().map(Url::as_str),
+            Some("https://media.example.test/path/audio.m3u8"),
+            "the default track of the group"
+        );
         assert!(!variants[1].separate_audio);
+        assert!(variants[1].audio.is_none());
         assert_eq!(variants[1].bandwidth, 100);
     }
 }

@@ -11,6 +11,9 @@
     downloadLocation, downloadLocationError, loadDownloadLocation, pickDownloadLocation, setShowDownloadsWhenDone,
     showDownloadsWhenDone, useDefaultDownloadLocation,
   } from "../../stores/downloadSettingsStore";
+  import {
+    formatMegabytes, getFfmpegStatus, installFfmpeg, onFfmpegProgress, progressPercent, removeFfmpeg, type FfmpegStatus,
+  } from "../../services/bridge/ffmpeg";
 
   const securityLevels = ["block", "ask", "allow"] as const;
   let securityLevel = $state<DownloadSecurityLevel | null>(null);
@@ -20,12 +23,19 @@
   const appliedSecurityLevel = $derived(securityLevel ?? "ask");
   const appliedSecurityPosition = $derived(securityLevels.indexOf(appliedSecurityLevel));
   let previewSecurityPosition = $state<number | null>(null);
+  let ffmpeg = $state<FfmpegStatus | null>(null);
+  let ffmpegBusy = $state(false);
+  let ffmpegPercent = $state<number | null>(null);
+  let ffmpegError = $state(false);
 
   onMount(() => {
     void loadDownloadLocation();
     if (!isTauriRuntime()) return;
     let active = true;
     let observed = false;
+    void getFfmpegStatus().then(status => { if (active) ffmpeg = status; }).catch(logIgnored);
+    const progress = onFfmpegProgress(value => { if (active) ffmpegPercent = progressPercent(value); });
+    progress.catch(logIgnored);
     const subscription = onDownloadSecurityLevel(level => {
       observed = true;
       if (active) securityLevel = level;
@@ -40,6 +50,7 @@
     return () => {
       active = false;
       void subscription.then(stop => stop(), () => undefined);
+      void progress.then(stop => stop(), () => undefined);
     };
   });
 
@@ -50,6 +61,24 @@
     try { securityLevel = await saveDownloadSecurityLevel(level); }
     catch (error) { logIgnored(error); securityError = true; }
     finally { savingSecurity = false; }
+  }
+
+  /** Downloads or removes Spark's own FFmpeg. */
+  async function changeFfmpeg(install: boolean): Promise<void> {
+    ffmpegBusy = true;
+    ffmpegError = false;
+    ffmpegPercent = install ? 0 : null;
+    try { ffmpeg = await (install ? installFfmpeg() : removeFfmpeg()); }
+    catch (error) { logIgnored(error); ffmpegError = true; }
+    finally { ffmpegBusy = false; ffmpegPercent = null; }
+  }
+
+  function ffmpegDescription(status: FfmpegStatus): string {
+    const size = formatMegabytes(status.download_bytes);
+    if (status.installed) return $t("settings.ffmpeg_installed", { version: status.version });
+    if (status.system) return $t("settings.ffmpeg_system", { size });
+    if (status.available) return $t("settings.ffmpeg_missing", { size });
+    return $t("settings.ffmpeg_unavailable");
   }
 
   function selectSecurity(event: Event): void {
@@ -121,4 +150,23 @@
     <div class="row-text"><span class="row-label">{$t("settings.show_downloads_when_done")}</span><span class="row-desc">{$t("settings.show_downloads_when_done_description")}</span></div>
     <input type="checkbox" checked={$showDownloadsWhenDone} aria-label={$t("settings.show_downloads_when_done")} onchange={event => setShowDownloadsWhenDone(event.currentTarget.checked)} data-testid="show-downloads-when-done" />
   </div>
+
+  {#if ffmpeg}
+    <div class="setting-row" id="setting-ffmpeg" tabindex="-1" data-testid="ffmpeg-setting">
+      <div class="row-text">
+        <span class="row-label">{$t("settings.ffmpeg")}</span>
+        <span class="row-desc" data-testid="ffmpeg-status">{ffmpegDescription(ffmpeg)}</span>
+      </div>
+      <div>
+        {#if ffmpeg.installed}
+          <button class="pill-action" type="button" disabled={ffmpegBusy} onclick={() => void changeFfmpeg(false)} data-testid="ffmpeg-remove">{$t("settings.ffmpeg_remove")}</button>
+        {:else if ffmpeg.available}
+          <button class="pill-action" type="button" disabled={ffmpegBusy} onclick={() => void changeFfmpeg(true)} data-testid="ffmpeg-install">
+            {ffmpegPercent === null ? $t("settings.ffmpeg_install") : $t("settings.ffmpeg_installing", { percent: ffmpegPercent })}
+          </button>
+        {/if}
+      </div>
+    </div>
+    {#if ffmpegError}<p class="row-desc" role="alert">{$t("settings.ffmpeg_error")}</p>{/if}
+  {/if}
 </section>

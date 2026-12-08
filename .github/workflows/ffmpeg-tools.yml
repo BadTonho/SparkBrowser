@@ -1,0 +1,98 @@
+name: FFmpeg tools
+
+# Builds the small LGPL FFmpeg that Spark downloads on demand and publishes it in a release of its own
+# (tag tools-ffmpeg-<version>-<build>). The release is never marked latest and its tag does not start
+# with "v", so the updater and the package workflows ignore it. After it runs, copy the hashes of its
+# SHA256SUMS into src-tauri/src/tools/ffmpeg/release.rs (docs/en/contributing/ffmpeg-tools.md).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: FFmpeg version (a release of ffmpeg.org, for example 9.1)
+        required: true
+        default: '9.1'
+      build:
+        description: Build number for this version (raise it to publish the same version again)
+        required: true
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ffmpeg-tools
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # The oldest supported Ubuntu, so the program runs on the same systems as the AppImage.
+          - target: linux-x86_64
+            runner: ubuntu-22.04
+            packages: build-essential nasm pkg-config curl gnupg xz-utils
+          - target: windows-x86_64
+            runner: ubuntu-24.04
+            packages: build-essential nasm pkg-config curl gnupg xz-utils mingw-w64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ matrix.packages }}
+
+      - name: Build FFmpeg
+        run: bash tools/ffmpeg/build.sh "${{ inputs.version }}" "${{ matrix.target }}" out
+
+      - name: Keep the result
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: tools-ffmpeg-${{ inputs.version }}-${{ inputs.build }}
+    steps:
+      - name: Gather the builds
+        uses: actions/download-artifact@v4
+        with:
+          path: parts
+          merge-multiple: true
+
+      - name: Write the hashes
+        working-directory: parts
+        run: |
+          set -eu
+          ls -l
+          # The compressed files are what Spark downloads; the programs are what it keeps and checks.
+          sha256sum ffmpeg-*.gz "ffmpeg-${{ inputs.version }}.tar.xz" > SHA256SUMS
+          sha256sum ffmpeg-*-linux-x86_64 ffmpeg-*-windows-x86_64.exe >> SHA256SUMS
+          stat -c '%s %n' ffmpeg-*.gz > SIZES
+          cat SHA256SUMS SIZES
+
+      - name: Publish
+        working-directory: parts
+        run: |
+          set -eu
+          cat > notes.md <<EOF
+          FFmpeg ${{ inputs.version }} for Spark's on-demand download, built by \`tools/ffmpeg/build.sh\` (LGPL 2.1 or later, no GPL or non-free parts).
+
+          Spark downloads the \`.gz\` file for its system, checks its SHA-256 against the value in its own code, and keeps the program in its data folder.
+          The FFmpeg source this was built from is attached (\`ffmpeg-${{ inputs.version }}.tar.xz\`, signed by the FFmpeg release key), with the license (\`COPYING.LGPLv2.1\`).
+          EOF
+          gh release create "$TAG" \
+            --title "FFmpeg ${{ inputs.version }} for Spark (build ${{ inputs.build }})" \
+            --notes-file notes.md \
+            --latest=false \
+            ffmpeg-*.gz "ffmpeg-${{ inputs.version }}.tar.xz" COPYING.LGPLv2.1 SHA256SUMS SIZES

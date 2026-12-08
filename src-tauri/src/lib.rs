@@ -104,6 +104,7 @@ pub mod state;
 pub mod sync;
 pub mod system_usage;
 pub mod taskbar;
+pub mod tools;
 pub mod updates;
 pub mod vault;
 pub mod video_download;
@@ -187,6 +188,7 @@ use commands::tabs::{
     move_tab_to_workspace, reorder_tabs, set_ask_download_destination, set_hibernation_exemptions,
     set_resident_limit, set_tab_pinned, switch_tab,
 };
+use commands::tools::{get_ffmpeg_status, install_ffmpeg, remove_ffmpeg};
 use commands::updates::{
     check_for_updates, download_update, get_update_state, install_update, set_auto_update,
     set_update_channel,
@@ -867,6 +869,9 @@ pub fn run() {
             enqueue_download,
             scan_page_videos,
             download_video,
+            get_ffmpeg_status,
+            install_ffmpeg,
+            remove_ffmpeg,
             clear_all_downloads,
             get_installed_extensions,
             load_unpacked_extension,

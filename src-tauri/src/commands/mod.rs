@@ -20,6 +20,7 @@ pub mod site_search;
 pub mod split_view;
 pub mod tab_organizer;
 pub mod tabs;
+pub mod tools;
 pub mod updates;
 pub mod vault;
 pub mod vault_records;

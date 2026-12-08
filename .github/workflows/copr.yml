@@ -25,7 +25,8 @@ concurrency:
 jobs:
   copr:
     name: Build in Copr
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    # Only Spark releases (v...); tool releases such as tools-ffmpeg-* are not packages.
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v'))
     runs-on: ubuntu-latest
     container: fedora:latest
     env:

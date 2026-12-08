@@ -717,6 +717,12 @@
           "markdownDescription": "Enables the get_feeds command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_ffmpeg_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-ffmpeg-status",
+          "markdownDescription": "Enables the get_ffmpeg_status command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_filter_lists_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-filter-lists-status",
@@ -999,6 +1005,12 @@
           "markdownDescription": "Enables the install_extension_from_url command without any pre-configured scope."
         },
         {
+          "description": "Enables the install_ffmpeg command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-ffmpeg",
+          "markdownDescription": "Enables the install_ffmpeg command without any pre-configured scope."
+        },
+        {
           "description": "Enables the install_update command without any pre-configured scope.",
           "type": "string",
           "const": "allow-install-update",
@@ -1201,6 +1213,12 @@
           "type": "string",
           "const": "allow-remove-extension",
           "markdownDescription": "Enables the remove_extension command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_ffmpeg command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-ffmpeg",
+          "markdownDescription": "Enables the remove_ffmpeg command without any pre-configured scope."
         },
         {
           "description": "Enables the rename_account_container command without any pre-configured scope.",
@@ -2613,6 +2631,12 @@
           "markdownDescription": "Denies the get_feeds command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_ffmpeg_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-ffmpeg-status",
+          "markdownDescription": "Denies the get_ffmpeg_status command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_filter_lists_status command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-filter-lists-status",
@@ -2895,6 +2919,12 @@
           "markdownDescription": "Denies the install_extension_from_url command without any pre-configured scope."
         },
         {
+          "description": "Denies the install_ffmpeg command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-ffmpeg",
+          "markdownDescription": "Denies the install_ffmpeg command without any pre-configured scope."
+        },
+        {
           "description": "Denies the install_update command without any pre-configured scope.",
           "type": "string",
           "const": "deny-install-update",
@@ -3097,6 +3127,12 @@
           "type": "string",
           "const": "deny-remove-extension",
           "markdownDescription": "Denies the remove_extension command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_ffmpeg command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-ffmpeg",
+          "markdownDescription": "Denies the remove_ffmpeg command without any pre-configured scope."
         },
         {
           "description": "Denies the rename_account_container command without any pre-configured scope.",

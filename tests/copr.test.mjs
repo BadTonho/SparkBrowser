@@ -10,7 +10,7 @@ const WORKFLOW = '.github/workflows/copr.yml';
 test('the Copr workflow builds every published stable release and fills in the whole spec', () => {
   const workflow = read(WORKFLOW);
   assert.match(workflow, /release:\s*\n\s*types: \[published\]/, 'runs when a draft release is published');
-  assert.match(workflow, /if: github\.event_name == 'workflow_dispatch' \|\| !github\.event\.release\.prerelease/, 'betas stay out of Copr');
+  assert.match(workflow, /if: github\.event_name == 'workflow_dispatch' \|\| \(!github\.event\.release\.prerelease && startsWith\(github\.event\.release\.tag_name, 'v'\)\)/, 'betas and tool releases stay out of Copr');
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
   assert.match(workflow, /copr-cli build tonho\/SparkBrowser /);
   // The token only reaches copr-cli through its config file, never a command line.

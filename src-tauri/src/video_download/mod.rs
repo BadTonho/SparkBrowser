@@ -74,6 +74,8 @@ pub struct VideoSource {
     pub problem: Option<String>,
     /// The `PageVideo` this option saves.
     pub video: String,
+    /// The playlist of the sound, when it is separate: saving joins it with FFmpeg.
+    pub audio: Option<String>,
 }
 /// One video of the page, with every way of saving it listed in the sources.
 #[derive(Debug, Serialize)]
@@ -91,6 +93,8 @@ pub struct VideoScan {
     pub sources: Vec<VideoSource>,
     /// A video on the page uses content protection.
     pub protected: bool,
+    /// Whether FFmpeg can join separate sound, or can be downloaded to do it.
+    pub ffmpeg: Option<crate::tools::ffmpeg::Status>,
 }
 
 fn source(url: &Url, kind: &str, referer: &Option<String>, height: u32) -> VideoSource {
@@ -103,6 +107,7 @@ fn source(url: &Url, kind: &str, referer: &Option<String>, height: u32) -> Video
         bandwidth: 0,
         problem: None,
         video: String::new(),
+        audio: None,
     }
 }
 
@@ -212,7 +217,11 @@ type StreamRead = Result<(Playlist, Option<String>), String>;
 async fn read_stream(url: Url, shielded: bool, referer: Option<String>) -> StreamRead {
     let playlist = hls::fetch_playlist(&url, shielded, referer.as_deref()).await?;
     let problem = match &playlist {
-        Playlist::Master(variants) => match variants.iter().find(|v| !v.separate_audio) {
+        Playlist::Master(variants) => match variants
+            .iter()
+            .find(|v| !v.separate_audio)
+            .or_else(|| variants.first())
+        {
             Some(variant) => hls::fetch_media(&variant.url, shielded, referer.as_deref())
                 .await
                 .err(),
@@ -286,10 +295,13 @@ async fn read_streams(
 }
 
 /// Turns what the frames reported into the list the panel shows. Streams are read to list their
-/// qualities; the variants of a listed master playlist are not repeated on their own.
+/// qualities; the variants of a listed master playlist are not repeated on their own. A quality
+/// with separate sound can be saved when FFmpeg can join it (`can_join`), even if it still has to be
+/// downloaded.
 async fn resolve(
     frames: Vec<FrameSources>,
     shield: impl Fn(&str) -> bool,
+    can_join: bool,
 ) -> (VideoScan, HashMap<String, FoundVideo>) {
     let mut streams = read_streams(&frames, &shield, STREAMS_DEADLINE).await;
     let mut scan = VideoScan::default();
@@ -343,11 +355,12 @@ async fn resolve(
                         let mut entry = source(&variant.url, "hls", &referer, variant.height);
                         entry.video.clone_from(&found.group);
                         entry.bandwidth = variant.bandwidth;
-                        entry.problem = if variant.separate_audio {
+                        entry.problem = if variant.separate_audio && !can_join {
                             Some("video.separate_audio".into())
                         } else {
                             problem.clone()
                         };
+                        entry.audio = variant.audio.map(|audio| audio.to_string());
                         scan.sources.push(entry);
                         from_master.push(true);
                     }
@@ -476,7 +489,19 @@ async fn add_thumbnails(
 
 pub async fn scan(app: &AppHandle, tab_id: &str) -> Result<VideoScan, String> {
     let frames = page_sources(app, tab_id).await?;
-    let (mut scan, videos) = resolve(frames, |url| shield(app, tab_id, url)).await;
+    let ffmpeg = tauri::async_runtime::spawn_blocking(crate::tools::ffmpeg::status)
+        .await
+        .map_err(|error| {
+            crate::error_log::warn(&format!(
+                "Video download: reading the FFmpeg status stopped: {error}"
+            ));
+        })
+        .ok();
+    let can_join = ffmpeg
+        .as_ref()
+        .is_some_and(|status| status.ready || status.available);
+    let (mut scan, videos) = resolve(frames, |url| shield(app, tab_id, url), can_join).await;
+    scan.ffmpeg = ffmpeg;
     add_thumbnails(app, tab_id, &mut scan, &videos).await;
     Ok(scan)
 }
@@ -577,6 +602,7 @@ mod tests {
                 ],
             }],
             |_| true,
+            false,
         )
         .await;
         assert!(scan.protected);

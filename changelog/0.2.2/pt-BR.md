@@ -1,5 +1,9 @@
 # Spark 0.2.2
 
+## Novas funcionalidades
+
+- **Vídeos com som separado podem ser baixados.** Em *Baixar vídeo*, as qualidades com o som em faixa separada (como as do Reddit) não ficam mais bloqueadas: o Spark salva as duas faixas e as junta em um `.mp4` com o FFmpeg, sem recodificar. O FFmpeg é baixado na primeira vez que um vídeo precisa dele (o botão diz **Baixar FFmpeg e o vídeo** e mostra o progresso), de uma release do próprio Spark, e conferido com um hash escrito no Spark. Ele também pode ser baixado ou removido em *Configurações → Downloads → FFmpeg*, e agora desenha as prévias de vídeo em Downloads sem precisar instalar mais nada. No Linux, um FFmpeg já instalado no sistema é usado quando a cópia do Spark não está lá.
+
 ## Melhorias
 
 - No estilo de janela Liquid glass, os cards das categorias de *Personalizar nova guia*, a barra embaixo dele (posição do painel, posição dos widgets de música e organizar tela) e a lista de grupos à esquerda de *Plano de fundo* e *Música e vídeo* agora têm o mesmo vidro translúcido das linhas com interruptor, em vez de uma superfície escura sólida; o grupo escolhido mantém a borda de destaque e a opção escolhida continua preenchida.

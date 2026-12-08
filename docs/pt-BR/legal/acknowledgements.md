@@ -17,6 +17,10 @@ O Spark é construído sobre o trabalho de muitos projetos e serviços de códig
 - **[Simple Icons](https://github.com/simple-icons/simple-icons)** (CC0 1.0): os logotipos monocromáticos dos buscadores. Versões e detalhes estão em [Mecanismos de busca](../features/search-engines.md).
 - Nomes e logotipos de marcas pertencem aos seus donos. A presença deles no Spark não indica afiliação nem endosso.
 
+## Programas baixados sob demanda
+
+- **[FFmpeg](https://ffmpeg.org/)** (LGPL 2.1 ou posterior): uma versão pequena que junta as faixas separadas de vídeo e áudio de alguns vídeos e desenha prévias de vídeo. Ele não faz parte do instalador: só é baixado quando necessário, roda como um programa separado e é compilado a partir do código-fonte original do FFmpeg pelo [`tools/ffmpeg/build.sh`](../../../tools/ffmpeg/build.sh), sem partes GPL ou não livres. A release dele traz o código-fonte e a licença. Veja [FFmpeg sob demanda](../features/ffmpeg.md).
+
 ## Código incluído no repositório
 
 - **[deepmerge](https://github.com/TehShrike/deepmerge)** 4.3.1 (MIT, copyright James Halliday, Josh Duff e outros colaboradores): uma cópia privada e corrigida fica em `tools/vendor/deepmerge`, com a [licença](../../../tools/vendor/deepmerge/LICENSE) original. Ela afeta apenas as ferramentas de build, e o motivo da correção está nas [notas de dependências](../security/dependency-notes.md).
@@ -45,7 +49,7 @@ Todas as dependências, diretas e indiretas, são de código aberto. As dependê
 
 - A grande maioria usa MIT, Apache-2.0 ou ambas. As demais usam ISC, BSD, Zlib, Unicode ou termos permissivos semelhantes.
 - Algumas crates usam MPL-2.0, como `adblock`, `cssparser` e `selectors`. A MPL-2.0 vale por arquivo: ela é cumprida mantendo os fontes e avisos dessas crates intactos, o que o Cargo faz, e não se estende ao código do próprio Spark.
-- Nenhuma dependência exige os termos da GPL, LGPL ou AGPL. Quando uma crate oferece uma escolha que inclui licença copyleft (por exemplo `r-efi`), o Spark a usa sob a opção permissiva.
+- Nenhuma dependência exige os termos da GPL, LGPL ou AGPL. O FFmpeg (LGPL) não é uma dependência: é um programa separado baixado sob demanda, descrito acima. Quando uma crate oferece uma escolha que inclui licença copyleft (por exemplo `r-efi`), o Spark a usa sob a opção permissiva.
 
 Você pode listar as licenças exatas do seu build com `cargo metadata --manifest-path src-tauri/Cargo.toml` e `npm ls --all`.
 

@@ -61,6 +61,9 @@ pub struct DownloadRecord {
     /// The page a video came from, sent as `Referer`. Empty for every other download.
     #[serde(default)]
     pub referer: Option<String>,
+    /// The playlist of a stream's separate sound, joined to the video with FFmpeg.
+    #[serde(default)]
+    pub audio_url: Option<String>,
 }
 impl DownloadRecord {
     pub fn is_risky(&self) -> bool {

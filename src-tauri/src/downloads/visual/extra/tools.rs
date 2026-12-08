@@ -3,7 +3,7 @@ use image::ImageFormat;
 use std::{
     env, fs,
     io::{self, Read},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
     sync::mpsc,
     thread,
@@ -55,7 +55,12 @@ pub(super) fn thumbnail(tool: Converter, file: fs::File, size: u64, root: &Path)
     if size > limit {
         return Ok(None);
     }
-    let Some(program) = find_tool(name, root) else {
+    // Spark's own FFmpeg (downloaded on demand and checked), otherwise a program on `PATH`.
+    let found = match tool {
+        Converter::Pdf => None,
+        _ => crate::tools::ffmpeg::program(),
+    };
+    let Some(program) = found.or_else(|| crate::tools::system::find(name, root)) else {
         return Ok(None);
     };
 
@@ -232,67 +237,4 @@ fn run(command: &mut Command) -> Result<Vec<u8>, RunError> {
         }
     }
     result
-}
-
-fn find_tool(name: &str, root: &Path) -> Option<PathBuf> {
-    let executable = if cfg!(windows) {
-        format!("{name}.exe")
-    } else {
-        name.to_owned()
-    };
-    let root = root.canonicalize().ok()?;
-    let default_downloads = dirs::download_dir().and_then(|dir| dir.canonicalize().ok());
-    let temp = env::temp_dir().canonicalize().ok()?;
-    let current = env::current_dir()
-        .ok()
-        .and_then(|dir| dir.canonicalize().ok());
-    let allowed = |path: &Path| {
-        !under(path, &root)
-            && !under(path, &temp)
-            && !default_downloads
-                .as_ref()
-                .is_some_and(|dir| under(path, dir))
-    };
-    let search = env::var_os("PATH")?;
-    env::split_paths(&search)
-        .filter(|dir| dir.is_absolute())
-        .filter_map(|dir| dir.canonicalize().ok())
-        .filter(|dir| allowed(dir) && current.as_ref() != Some(dir))
-        .filter_map(|dir| dir.join(&executable).canonicalize().ok())
-        .find(|binary| allowed(binary) && binary.is_file() && local_executable(binary))
-}
-
-fn under(path: &Path, directory: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        path.components()
-            .map(|part| part.as_os_str().to_string_lossy().to_lowercase())
-            .zip(
-                directory
-                    .components()
-                    .map(|part| part.as_os_str().to_string_lossy().to_lowercase()),
-            )
-            .all(|(path, directory)| path == directory)
-            && path.components().count() >= directory.components().count()
-    }
-    #[cfg(not(windows))]
-    path.starts_with(directory)
-}
-
-#[cfg(windows)]
-fn local_executable(path: &Path) -> bool {
-    use std::path::{Component, Prefix};
-    matches!(
-        path.components().next(),
-        Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
-    ) && path
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
-}
-
-#[cfg(target_os = "linux")]
-fn local_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
 }

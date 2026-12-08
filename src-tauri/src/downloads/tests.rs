@@ -34,6 +34,7 @@ fn record(root: &std::path::Path) -> DownloadRecord {
         published: false,
         risk: Default::default(),
         referer: None,
+        audio_url: None,
     }
 }
 #[test]

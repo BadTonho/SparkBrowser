@@ -54,6 +54,8 @@
 .video-download-copy strong { font-size: 12.5px; font-weight: 650; }
 .video-download-copy span { color: var(--text-secondary, #a3a3a3); font-size: 11px; }
 .video-download-copy .video-download-problem { white-space: normal; color: #ef9a9a; }
+/* A quality whose sound is separate: FFmpeg joins it, downloaded the first time. */
+.video-download-copy .video-download-hint { white-space: normal; opacity: 0.8; }
 .video-download-panel .video-download-save { flex: none; }
 .video-download-actions { display: flex; gap: 6px; flex: none; }
 .video-download-actions button { flex: 1; text-align: center; }

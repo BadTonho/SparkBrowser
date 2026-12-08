@@ -12,6 +12,7 @@
   import { focusDialog } from "../../actions/focusDialog";
   import { logIgnored } from "../../services/ignored-error";
   import { videoOptions } from "../../services/video-download-options";
+  import { formatMegabytes, installFfmpeg, onFfmpegProgress, progressPercent } from "../../services/bridge/ffmpeg";
   import "./video-download.css";
 
   const problems: Record<string, MessageKey> = {
@@ -29,8 +30,11 @@
     "downloads.http_error": "video_download.problem_server",
     "downloads.network_error": "video_download.problem_server",
     "downloads.queue_full": "video_download.problem_queue",
+    "video.ffmpeg_missing": "video_download.problem_ffmpeg_missing",
+    "video.merge_failed": "video_download.problem_merge",
   };
-  const problemKey = (code: unknown): MessageKey => problems[String(code)] ?? "video_download.failed";
+  const problemKey = (code: unknown): MessageKey =>
+    problems[String(code)] ?? (String(code).startsWith("ffmpeg.") ? "video_download.problem_ffmpeg" : "video_download.failed");
 
   const active = $derived($tabs.find(tab => tab.is_active));
   // The page the list belongs to: another tab or address makes it stale.
@@ -39,7 +43,12 @@
   let tabId = "";
   let scan = $state<VideoScan | null>(null);
   let scanError = $state<MessageKey | null>(null);
-  let states = $state<Record<string, "starting" | "started" | MessageKey>>({});
+  let states = $state<Record<string, "starting" | "installing" | "started" | MessageKey>>({});
+  /** Progress of the FFmpeg download a quality with separate sound is waiting for. */
+  let ffmpegPercent = $state(0);
+  /** Saving this quality first needs FFmpeg to be downloaded. */
+  const needsFfmpeg = (source: VideoSource) => Boolean(source.audio) && !scan?.ffmpeg?.ready;
+  const busy = (state: string | undefined) => state === "starting" || state === "installing";
   let generation = 0;
 
   async function search() {
@@ -64,9 +73,27 @@
     });
   });
 
+  /** Downloads FFmpeg for a quality whose sound is separate; false when it failed (the reason is shown). */
+  async function prepareFfmpeg(source: VideoSource, current: number): Promise<boolean> {
+    states[source.url] = "installing";
+    ffmpegPercent = 0;
+    const stop = await onFfmpegProgress(progress => { ffmpegPercent = progressPercent(progress); }).catch(error => { logIgnored(error); return null; });
+    try {
+      const status = await installFfmpeg();
+      if (current === generation && scan) scan.ffmpeg = status;
+      return current === generation;
+    } catch (error) {
+      if (current === generation) states[source.url] = problemKey(error);
+      return false;
+    } finally {
+      stop?.();
+    }
+  }
+
   async function save(source: VideoSource) {
-    if (states[source.url] === "starting") return;
+    if (busy(states[source.url])) return;
     const current = generation;
+    if (needsFfmpeg(source) && !(await prepareFfmpeg(source, current))) return;
     states[source.url] = "starting";
     try {
       const task = await downloadVideo(tabId, source);
@@ -172,10 +199,14 @@
                       <div class="video-download-copy">
                         <strong title={source.url}>{describe(source)}</strong>
                         <span title={source.url}>{fileName(source.url)} · {source.host}</span>
-                        {#if state && state !== "starting" && state !== "started"}<span class="video-download-problem" role="alert">{$t(state)}</span>{/if}
+                        {#if needsFfmpeg(source) && state !== "installing"}<span class="video-download-hint" data-testid="video-needs-ffmpeg">{$t("video_download.needs_ffmpeg", { size: formatMegabytes(scan.ffmpeg?.download_bytes ?? 0) })}</span>{/if}
+                        {#if state && !busy(state) && state !== "started"}<span class="video-download-problem" role="alert">{$t(state)}</span>{/if}
                       </div>
-                      <button class="video-download-save" disabled={state === "starting" || state === "started"} onclick={() => save(source)}>
-                        {$t(state === "started" ? "video_download.added" : "video_download.download")}
+                      <button class="video-download-save" disabled={busy(state) || state === "started"} onclick={() => save(source)}>
+                        {#if state === "installing"}{$t("video_download.installing_ffmpeg", { percent: ffmpegPercent })}
+                        {:else if state === "started"}{$t("video_download.added")}
+                        {:else if needsFfmpeg(source)}{$t("video_download.download_with_ffmpeg")}
+                        {:else}{$t("video_download.download")}{/if}
                       </button>
                     </li>
                   {/each}

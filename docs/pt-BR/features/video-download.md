@@ -22,9 +22,10 @@ Um vídeo pode ficar sem prévia quando o site não permite nenhuma das duas. En
 | YouTube e outros players que só usam DASH ou Media Source | Não |
 | DRM ou qualquer HLS criptografado, inclusive AES-128 | Não |
 | Transmissões ao vivo | Não |
-| HLS com áudio em faixa separada, intervalos de bytes ou várias seções de inicialização | Não; para o áudio separado, veja as [limitações em aberto](../roadmap/video-download-limitations.md) |
+| HLS com áudio em faixa separada | Sim, as duas faixas são salvas e unidas em um `.mp4` pelo [FFmpeg](ffmpeg.md), baixado na primeira vez que for necessário |
+| HLS com intervalos de bytes ou várias seções de inicialização | Não |
 
-Os segmentos são unidos sem conversão e nenhum programa externo é usado. Um arquivo `.ts` toca em players como o VLC. Baixe apenas conteúdo que você tem o direito de salvar.
+Os segmentos são unidos sem conversão. Só um stream com o som em faixa separada usa um programa externo: o [FFmpeg](ffmpeg.md) copia as duas faixas para um MP4 sem recodificar. Enquanto o FFmpeg não estiver instalado, uma qualidade assim mostra um aviso com o tamanho do download do FFmpeg, e o botão dela diz **Baixar FFmpeg e o vídeo**. Um arquivo `.ts` toca em players como o VLC. Baixe apenas conteúdo que você tem o direito de salvar.
 
 ## Limitações
 

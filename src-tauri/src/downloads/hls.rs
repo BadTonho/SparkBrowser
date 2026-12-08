@@ -1,4 +1,5 @@
-//! Saves an unprotected HLS stream: its segments are joined, in order, into one partial file.
+//! Saves an unprotected HLS stream: its segments are joined, in order, into one partial file. When
+//! the sound has a playlist of its own, both tracks are saved and FFmpeg joins them into an MP4.
 use super::{
     files,
     manager::{Control, DownloadManager},
@@ -137,6 +138,9 @@ async fn join(
 pub async fn run(app: &AppHandle, id: &str, control: &Control) -> Result<(), String> {
     let manager = app.state::<DownloadManager>();
     let record: DownloadRecord = manager.record(id)?;
+    if record.audio_url.is_some() {
+        return run_with_audio(app, id, control, &record).await;
+    }
     let path = files::owned_partial(&record)?;
     let shield = resumable::shield_for(app, &record)?;
     let referer = record.referer.as_deref();
@@ -166,6 +170,108 @@ pub async fn run(app: &AppHandle, id: &str, control: &Control) -> Result<(), Str
         return Err("downloads.stopped".into());
     }
     resumable::finalize(app, id, &record, count, hash).await
+}
+
+/// The temporary files of a stream with separate sound, beside its partial file, removed when dropped.
+struct TrackFiles {
+    video: std::path::PathBuf,
+    audio: std::path::PathBuf,
+    messages: std::path::PathBuf,
+}
+impl Drop for TrackFiles {
+    fn drop(&mut self) {
+        for path in [&self.video, &self.audio, &self.messages] {
+            if path.exists() {
+                crate::error_log::ignored(std::fs::remove_file(path));
+            }
+        }
+    }
+}
+
+/// Saves the video and the sound of a stream to two files, then joins them with FFmpeg into the
+/// partial file, which is then checked and published like any other download.
+async fn run_with_audio(
+    app: &AppHandle,
+    id: &str,
+    control: &Control,
+    record: &DownloadRecord,
+) -> Result<(), String> {
+    let manager = app.state::<DownloadManager>();
+    let path = files::owned_partial(record)?;
+    let shield = resumable::shield_for(app, record)?;
+    let referer = record.referer.as_deref();
+    let video_url = super::transfer::validate_download_url(&record.task.url)?;
+    let audio_url =
+        super::transfer::validate_download_url(record.audio_url.as_deref().unwrap_or_default())?;
+    let program = {
+        let directory = record.directory.clone();
+        tauri::async_runtime::spawn_blocking(move || crate::tools::ffmpeg::find(&directory))
+            .await
+            .map_err(|_| "video.ffmpeg_missing")?
+            .ok_or("video.ffmpeg_missing")?
+    };
+    let (video, audio) = tokio::select! {biased;
+        _ = control.changed.notified() => return Err("downloads.stopped".into()),
+        both = async {
+            let video = fetch_media(&video_url, shield, referer).await?;
+            let audio = fetch_media(&audio_url, shield, referer).await?;
+            Ok::<_, String>((video, audio))
+        } => both?,
+    };
+    manager.edit(app, id, true, |r| {
+        r.task.received = 0;
+        r.task.total = None;
+        r.task.status = "Downloading".into();
+    })?;
+    let tracks = TrackFiles {
+        video: path.with_extension("video"),
+        audio: path.with_extension("audio"),
+        messages: path.with_extension("ffmpeg.log"),
+    };
+    let mut shown = Instant::now();
+    let mut saved = 0;
+    for (media, file) in [(&video, &tracks.video), (&audio, &tracks.audio)] {
+        let mut output = tokio::fs::File::create(file)
+            .await
+            .map_err(|e| e.to_string())?;
+        let before = saved;
+        let (count, _) = join(media, &mut output, shield, referer, control, |count| {
+            if shown.elapsed() > Duration::from_millis(100) {
+                manager.update(app, id, |t| t.received = before + count);
+                shown = Instant::now();
+            }
+        })
+        .await?;
+        saved += count;
+    }
+    if control.requested.load(Ordering::Acquire) != 0 {
+        return Err("downloads.stopped".into());
+    }
+    crate::tools::ffmpeg::mux::join(
+        &program,
+        &tracks.video,
+        &tracks.audio,
+        &path,
+        &tracks.messages,
+        control,
+    )
+    .await?;
+    drop(tracks);
+    let (count, hash) = {
+        let path = path.clone();
+        tauri::async_runtime::spawn_blocking(move || -> Result<(u64, Sha256), String> {
+            let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+            let mut hash = Sha256::new();
+            let count = std::io::copy(&mut file, &mut hash).map_err(|e| e.to_string())?;
+            Ok((count, hash))
+        })
+        .await
+        .map_err(|e| e.to_string())??
+    };
+    if control.requested.load(Ordering::Acquire) != 0 {
+        return Err("downloads.stopped".into());
+    }
+    resumable::finalize(app, id, record, count, hash).await
 }
 
 #[cfg(test)]
