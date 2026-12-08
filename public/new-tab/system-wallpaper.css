@@ -29,8 +29,8 @@ html[data-theme="light"] .wallpaper-engine-item:hover:not(:disabled) { backgroun
 html[data-theme="light"] .wallpaper-engine-item[aria-pressed="true"] { background:rgba(0, 0, 0, 0.09); }
 html[data-theme="light"] .wallpaper-engine-thumb { background:#e4e4e7; }
 /* Wallpaper Engine picker in a column beside the centered panel (wallpaper-engine-side.js moves it there on a
-   wide window). It shows only while the Wallpaper Engine source is on screen; the panel narrows and moves left
-   so the panel and the column stay centered together.
+   wide window). It shows only while the Wallpaper Engine source is on screen; the panel stays centered and
+   narrows only as much as the column needs to fit on its right (356px on each side, plus the margins).
    Movement: the column slides out from under the panel and back under it. Closed, it sits right behind the
    panel (356px = its width plus the gap) and everything left of the panel's edge is clipped, so it never shows
    over the panel; the clip edge moves with the slide, and its other sides leave room for the shadow. Its look
@@ -41,7 +41,7 @@ html[data-theme="light"] .wallpaper-engine-thumb { background:#e4e4e7; }
   overflow:visible; transition:transform 320ms cubic-bezier(.2, .8, .2, 1), width 320ms cubic-bezier(.2, .8, .2, 1);
 }
 #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden]) #wallpaper-media-panel:not([hidden]) #wallpaper-options:not([hidden]) input[name="wallpaper-source"][value="engine"]:checked):has(#wallpaper-engine-side #wallpaper-engine-picker) {
-  width:min(1200px, calc(100vw - 48px - 356px)); transform:translate(calc(-50% - 178px), -50%);
+  width:min(1200px, calc(100vw - 48px - 712px));
 }
 #settings-panel[data-layout="center"]:has(#wallpaper-section:not([hidden])) > #wallpaper-engine-side {
   position:absolute; top:0; left:calc(100% + 16px); flex-direction:column; gap:8px; box-sizing:border-box;

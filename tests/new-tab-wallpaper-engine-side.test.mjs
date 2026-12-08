@@ -20,7 +20,7 @@ function element(id) {
   };
 }
 
-function fixture({ layout = 'corner', width = 1400, engine = true } = {}) {
+function fixture({ layout = 'corner', width = 1600, engine = true } = {}) {
   const panel = element('settings-panel'), side = element('wallpaper-engine-side'), options = element('wallpaper-options');
   const status = element('wallpaper-source-status'), picker = element('wallpaper-engine-picker'), actions = element('wallpaper-file-actions');
   for (const child of [status, picker, actions]) options.appendChild(child);
@@ -48,21 +48,21 @@ test('the corner panel keeps the Wallpaper Engine picker in its place', () => {
 });
 
 test('the centered panel on a wide window shows the picker in the column beside it', () => {
-  const f = fixture({ layout: 'center', width: 1400 });
+  const f = fixture({ layout: 'center', width: 1600 });
   assert.equal(f.picker.parentNode, f.side);
 });
 
 test('the picker goes back to the same spot when the panel moves to the corner or the window narrows', () => {
-  const f = fixture({ layout: 'center', width: 1400 });
+  const f = fixture({ layout: 'center', width: 1600 });
   f.setLayout('corner');
   assert.equal(f.picker.parentNode, f.options);
   assert.equal(f.picker.nextSibling, f.actions);
   f.setLayout('center');
   assert.equal(f.picker.parentNode, f.side);
-  f.resize(900);
+  f.resize(1400);
   assert.equal(f.picker.parentNode, f.options);
   assert.equal(f.picker.nextSibling, f.actions);
-  f.resize(1300);
+  f.resize(1550);
   assert.equal(f.picker.parentNode, f.side);
 });
 
@@ -75,7 +75,7 @@ test('the page loads the module and has the column inside the settings panel', (
 });
 
 test('back in the panel the picker shows only while Wallpaper Engine is the chosen source', () => {
-  const f = fixture({ layout: 'center', width: 1400, engine: false });
+  const f = fixture({ layout: 'center', width: 1600, engine: false });
   // In the column it is kept drawn, so the column can slide away with it.
   f.picker.hidden = false;
   f.setLayout('corner');

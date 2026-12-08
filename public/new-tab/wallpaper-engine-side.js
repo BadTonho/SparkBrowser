@@ -3,7 +3,8 @@
 // system-wallpaper.js still drives them: it finds them by id wherever they are. system-wallpaper.css decides
 // when the column shows.
 (() => {
-  const MIN_WIDTH = 1040;
+  // The panel stays centered with the column on its right: below this it would be too narrow (about 780px).
+  const MIN_WIDTH = 1540;
   const $ = id => (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null);
   let home = null;
 
