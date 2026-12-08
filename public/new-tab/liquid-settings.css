@@ -20,27 +20,29 @@ html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"]
   --nt-button-text-shadow:none;
 }
 
-/* Category cards */
+/* Category cards: the glass of the switch rows (see window-surface.css), with the button text so they read over
+   the wallpaper. */
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content .settings-menu-item {
-  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine);
+  border-color:var(--nt-row-border); background:var(--nt-row-bg); box-shadow:none;
   color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content .settings-menu-item:hover {
-  border-color:var(--nt-accent); background:var(--nt-button-hover);
+  border-color:color-mix(in srgb, var(--nt-accent) 40%, var(--nt-row-border));
+  background:color-mix(in srgb, var(--nt-row-bg), var(--nt-button-text) 6%);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content .menu-item-icon {
-  border-color:var(--nt-button-edge); background:var(--nt-button-chip); color:var(--nt-button-text);
+  border-color:var(--nt-row-border); background:var(--nt-row-bg); color:var(--nt-button-text);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content .menu-item-icon svg { stroke-width:2; }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content .menu-item-chevron { color:var(--nt-button-text); }
 
-/* Bar at the bottom: group names, choices and the arrange buttons */
+/* Bar at the bottom: group names, choices and the arrange buttons, in the glass of the switch rows too. */
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #settings-layout-field fieldset.segmented legend {
-  width:fit-content; margin-bottom:5px; padding:2px 8px; border-radius:6px; background:var(--nt-button-bg);
+  width:fit-content; margin-bottom:5px; padding:2px 8px; border:1px solid var(--nt-row-border); border-radius:6px; background:var(--nt-row-bg);
   color:var(--nt-button-text); font-size:11.5px; text-shadow:var(--nt-button-text-shadow);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #settings-layout-field .segmented-options {
-  border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine);
+  border-color:var(--nt-row-border); background:var(--nt-row-bg); box-shadow:none;
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #settings-layout-field .seg-body {
   color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow);
@@ -53,10 +55,11 @@ html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #se
   background:var(--nt-accent); box-shadow:0 1px 6px rgb(0 0 0 / 0.35); color:var(--nt-accent-fg); text-shadow:none;
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #widgets-arrange .segmented-options button {
-  border:1px solid var(--nt-button-edge); background:var(--nt-button-chip); color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow);
+  border:1px solid var(--nt-row-border); background:var(--nt-row-bg); color:var(--nt-button-text); text-shadow:var(--nt-button-text-shadow);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #widgets-arrange .segmented-options button:hover:not(:disabled) {
-  border-color:var(--nt-accent); background:var(--nt-button-hover);
+  border-color:color-mix(in srgb, var(--nt-accent) 40%, var(--nt-row-border));
+  background:color-mix(in srgb, var(--nt-row-bg), var(--nt-button-text) 6%);
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #widgets-arrange .segmented-options button:disabled {
   border-color:transparent; opacity:.55;
@@ -69,27 +72,36 @@ html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel > .
 }
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel > .widget-heading .icon-button:hover { border-color:var(--nt-accent); background:var(--nt-button-hover); }
 
-/* Inside the grouped pages (Wallpaper, Music and video, Weather, Gmail, Discord): the list of groups on the
-   left, the plain action buttons, the open tabs to play from and the background music choices. A plain
-   action button has no class and no role; buttons with a class have a look of their own. */
-html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button,
+/* Inside the grouped pages (Wallpaper, Music and video, Weather, Gmail, Discord): the plain action buttons, the
+   open tabs to play from and the background music choices. A plain action button has no class and no role;
+   buttons with a class have a look of their own. */
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-section, #spotify-section, #weather-section, #gmail-section, #discord-section) button:not([class]):not([role]),
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab {
   border-color:var(--nt-button-edge); background:var(--nt-button-bg); box-shadow:var(--nt-button-shine);
   color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
 }
-html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button:hover,
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-section, #spotify-section, #weather-section, #gmail-section, #discord-section) button:not([class]):not([role]):hover:not(:disabled),
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab:hover {
   border-color:var(--nt-accent); background:var(--nt-button-hover);
 }
-/* The chosen group and the chosen tab get the accent edge, as a chosen option does elsewhere. */
-html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button[aria-selected="true"],
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content #music-tabs .music-tab[aria-selected="true"] {
   border-color:var(--nt-accent); background:var(--nt-button-hover); outline:none;
 }
+/* The list of groups on the left has the same glass as the switch rows beside it (see window-surface.css),
+   with the button text, so it reads over the wallpaper; the chosen group gets the accent edge. */
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button {
+  border-color:var(--nt-row-border); background:var(--nt-row-bg); box-shadow:none;
+  color:var(--nt-button-text); font-weight:700; text-shadow:var(--nt-button-text-shadow);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button:hover {
+  border-color:color-mix(in srgb, var(--nt-accent) 40%, var(--nt-row-border));
+  background:color-mix(in srgb, var(--nt-row-bg), var(--nt-button-text) 6%);
+}
+html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) button[aria-selected="true"] {
+  border-color:var(--nt-accent); background:color-mix(in srgb, var(--nt-row-bg), var(--nt-button-text) 10%); outline:none;
+}
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-tabs, #media-tabs) .tab-icon {
-  border-color:var(--nt-button-edge); background:var(--nt-button-chip);
+  border-color:var(--nt-row-border); background:var(--nt-row-bg);
 }
 /* Unavailable actions stay visible as buttons, only dimmed. */
 html[data-window-style="glass"][data-glass-variant="liquid"] #settings-panel #settings-content :is(#wallpaper-section, #spotify-section, #weather-section, #gmail-section, #discord-section) button:not([class]):not([role]):disabled {
