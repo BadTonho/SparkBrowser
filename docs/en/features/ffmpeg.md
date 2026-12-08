@@ -20,7 +20,7 @@ When Spark's own copy is not installed, an `ffmpeg` found on `PATH` is used inst
 
 ## The build
 
-FFmpeg 9.1, licensed under LGPL 2.1 or later, with no GPL or non-free parts. It contains only what Spark needs: reading MP4, MOV, Matroska/WebM, MPEG-TS, AAC and MP3, writing MP4, the H.264, HEVC, VP8, VP9 and MPEG-4 decoders and the PNG encoder for previews, and no network access. On Windows it is a single `ffmpeg.exe`. On Linux it is one `ffmpeg` program that needs only the system C library. Builds exist for Windows and Linux on x86-64. On other systems only an FFmpeg on `PATH` can be used. The release also carries the FFmpeg source it was built from and its license.
+FFmpeg 9.1 (about 2.5 MB to download), licensed under LGPL 2.1 or later, with no GPL or non-free parts. It contains only what Spark needs: reading MP4, MOV, Matroska/WebM, MPEG-TS, AAC and MP3, writing MP4, the H.264, HEVC, VP8, VP9 and MPEG-4 decoders and the PNG encoder for previews, and no network access. On Windows it is a single `ffmpeg.exe`. On Linux it is one `ffmpeg` program that needs only the system C library. Builds exist for Windows and Linux on x86-64. On other systems only an FFmpeg on `PATH` can be used. The release also carries the FFmpeg source it was built from and its license.
 
 ## Running it
 

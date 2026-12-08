@@ -39,9 +39,17 @@ fn log(summary: &str, details: &str) {
     crate::error_log::report(crate::error_log::Level::Error, "ffmpeg", summary, details);
 }
 
-/// Downloads and installs FFmpeg when it is not installed yet. Requests made while a download runs
-/// wait for it. Errors are stable codes for the interface (`ffmpeg.*`).
+/// Downloads and installs FFmpeg when it is not installed yet, sending the progress to the browser
+/// interface. Requests made while a download runs wait for it. Errors are stable codes for the
+/// interface (`ffmpeg.*`).
 pub async fn install(app: &AppHandle) -> Result<(), String> {
+    install_reporting(|progress| {
+        crate::error_log::ignored(crate::security::emit_shell(app, PROGRESS_EVENT, progress));
+    })
+    .await
+}
+
+async fn install_reporting(report: impl Fn(Progress)) -> Result<(), String> {
     let _turn = ONE_AT_A_TIME.lock().await;
     if installed_now().await {
         return Ok(());
@@ -51,7 +59,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     let folder = super::folder().ok_or("ffmpeg.unavailable")?;
     let program = super::program_path().ok_or("ffmpeg.unavailable")?;
     BUSY.store(true, Ordering::Release);
-    let result = download_and_install(app, asset, &tools, &folder, &program).await;
+    let result = download_and_install(&report, asset, &tools, &folder, &program).await;
     BUSY.store(false, Ordering::Release);
     let download = tools.join("ffmpeg-download.part");
     if download.exists() {
@@ -76,7 +84,7 @@ async fn installed_now() -> bool {
 }
 
 async fn download_and_install(
-    app: &AppHandle,
+    report: &impl Fn(Progress),
     asset: &'static Asset,
     tools: &Path,
     folder: &Path,
@@ -90,7 +98,7 @@ async fn download_and_install(
         "ffmpeg.write_failed"
     })?;
     let download = tools.join("ffmpeg-download.part");
-    let compressed_hash = fetch(app, asset, &download).await?;
+    let compressed_hash = fetch(report, asset, &download).await?;
     if compressed_hash != asset.compressed_sha256 {
         log(
             "FFmpeg: the download does not match the hash in Spark",
@@ -115,7 +123,7 @@ async fn download_and_install(
 }
 
 /// Writes the release file to `target` and returns its SHA-256.
-async fn fetch(app: &AppHandle, asset: &Asset, target: &Path) -> Result<String, String> {
+async fn fetch(report: &impl Fn(Progress), asset: &Asset, target: &Path) -> Result<String, String> {
     let url = release::url(asset);
     let client = crate::network::http::client()
         .connect_timeout(Duration::from_secs(20))
@@ -147,11 +155,7 @@ async fn fetch(app: &AppHandle, asset: &Asset, target: &Path) -> Result<String, 
     let mut received = 0u64;
     let mut hash = Sha256::new();
     let mut shown = Instant::now();
-    crate::error_log::ignored(crate::security::emit_shell(
-        app,
-        PROGRESS_EVENT,
-        Progress { received, total },
-    ));
+    report(Progress { received, total });
     while let Some(chunk) = response.chunk().await.map_err(|e| {
         log("FFmpeg: the download was interrupted", &e.to_string());
         "ffmpeg.network_error"
@@ -170,11 +174,7 @@ async fn fetch(app: &AppHandle, asset: &Asset, target: &Path) -> Result<String, 
             "ffmpeg.write_failed"
         })?;
         if shown.elapsed() > Duration::from_millis(150) {
-            crate::error_log::ignored(crate::security::emit_shell(
-                app,
-                PROGRESS_EVENT,
-                Progress { received, total },
-            ));
+            report(Progress { received, total });
             shown = Instant::now();
         }
     }
@@ -182,11 +182,7 @@ async fn fetch(app: &AppHandle, asset: &Asset, target: &Path) -> Result<String, 
         log("FFmpeg: the download could not be saved", &e.to_string());
         "ffmpeg.write_failed"
     })?;
-    crate::error_log::ignored(crate::security::emit_shell(
-        app,
-        PROGRESS_EVENT,
-        Progress { received, total },
-    ));
+    report(Progress { received, total });
     Ok(format!("{:x}", hash.finalize()))
 }
 
@@ -363,5 +359,29 @@ mod tests {
         unpack(&right, &download, &build, &program, tools).unwrap();
         assert_eq!(fs::read(&program).unwrap(), b"program");
         assert!(!old.exists(), "older builds are removed");
+    }
+
+    /// The published build, end to end. Run with `cargo test --lib published_build -- --ignored`.
+    #[tokio::test]
+    #[ignore = "downloads FFmpeg from GitHub"]
+    async fn downloads_checks_installs_and_removes_the_published_build() {
+        let data = tempfile::tempdir().unwrap();
+        super::super::init(data.path());
+        let reports = std::sync::atomic::AtomicUsize::new(0);
+        install_reporting(|_| {
+            reports.fetch_add(1, Ordering::Relaxed);
+        })
+        .await
+        .unwrap();
+        assert!(reports.load(Ordering::Relaxed) >= 2, "progress is reported");
+        let program = super::super::program().expect("installed and its hash matches");
+        let version = std::process::Command::new(&program)
+            .arg("-version")
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&version.stdout)
+            .starts_with(&format!("ffmpeg version {}", release::VERSION)));
+        remove().await.unwrap();
+        assert!(super::super::program().is_none());
     }
 }

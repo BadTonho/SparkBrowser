@@ -23,16 +23,16 @@ pub struct Asset {
 #[cfg(all(windows, target_arch = "x86_64"))]
 const ASSET: Option<Asset> = Some(Asset {
     file: "ffmpeg-9.1-windows-x86_64.exe.gz",
-    compressed_sha256: "",
-    compressed_bytes: 0,
-    program_sha256: "",
+    compressed_sha256: "d0a726ba6cb0861d6ed5e5a87d975a1d4ec681e8f2e33df6f4ac8207acd54c45",
+    compressed_bytes: 2_411_916,
+    program_sha256: "c45107c783b97953aa33660191fc3a74934d57d1757d4033e5d0f4eab0c06f20",
 });
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const ASSET: Option<Asset> = Some(Asset {
     file: "ffmpeg-9.1-linux-x86_64.gz",
-    compressed_sha256: "",
-    compressed_bytes: 0,
-    program_sha256: "",
+    compressed_sha256: "297f462386acfa3c88b24d268bdb56e75fb0ad0fc41ecfa8898ffe76814dfa1d",
+    compressed_bytes: 2_499_962,
+    program_sha256: "133df1811107d22efa1835255b06ceb220028900bf9d114e8d78ac41429ce2cb",
 });
 #[cfg(not(any(
     all(windows, target_arch = "x86_64"),
