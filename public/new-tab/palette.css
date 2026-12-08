@@ -131,3 +131,86 @@ html[data-palette="custom"] {
   --nt-selected-bg: color-mix(in srgb, var(--nt-accent) 22%, transparent);
   --nt-selected-border: color-mix(in srgb, var(--nt-accent) 55%, transparent);
 }
+
+/* Festive seasons (festive-season.js marks data-season): they replace any palette's accent while they last;
+   the extra :is() only lifts these rules above the palette ones. */
+html[data-season="christmas"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #f87171;
+  --nt-accent-fg: #1a0606;
+  --nt-focus-ring: #f87171;
+  --nt-button-focus: #f87171;
+  --nt-form-focus-border: #f87171;
+  --nt-form-focus-glow: color-mix(in srgb, #f87171 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #f87171 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #f87171 55%, transparent);
+}
+html[data-season="christmas"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #dc2626;
+  --nt-accent-fg: #ffffff;
+  --nt-focus-ring: #dc2626;
+  --nt-button-focus: #dc2626;
+  --nt-form-focus-border: #dc2626;
+  --nt-form-focus-glow: color-mix(in srgb, #dc2626 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #dc2626 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #dc2626 55%, transparent);
+}
+html[data-season="newyear"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #f5d76e;
+  --nt-accent-fg: #1a1404;
+  --nt-focus-ring: #f5d76e;
+  --nt-button-focus: #f5d76e;
+  --nt-form-focus-border: #f5d76e;
+  --nt-form-focus-glow: color-mix(in srgb, #f5d76e 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #f5d76e 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #f5d76e 55%, transparent);
+}
+html[data-season="newyear"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #b8860b;
+  --nt-accent-fg: #ffffff;
+  --nt-focus-ring: #b8860b;
+  --nt-button-focus: #b8860b;
+  --nt-form-focus-border: #b8860b;
+  --nt-form-focus-glow: color-mix(in srgb, #b8860b 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #b8860b 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #b8860b 55%, transparent);
+}
+html[data-season="halloween"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #fb923c;
+  --nt-accent-fg: #1a0a02;
+  --nt-focus-ring: #fb923c;
+  --nt-button-focus: #fb923c;
+  --nt-form-focus-border: #fb923c;
+  --nt-form-focus-glow: color-mix(in srgb, #fb923c 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #fb923c 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #fb923c 55%, transparent);
+}
+html[data-season="halloween"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #ea580c;
+  --nt-accent-fg: #ffffff;
+  --nt-focus-ring: #ea580c;
+  --nt-button-focus: #ea580c;
+  --nt-form-focus-border: #ea580c;
+  --nt-form-focus-glow: color-mix(in srgb, #ea580c 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #ea580c 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #ea580c 55%, transparent);
+}
+html[data-season="easter"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #c4b5fd;
+  --nt-accent-fg: #17122b;
+  --nt-focus-ring: #c4b5fd;
+  --nt-button-focus: #c4b5fd;
+  --nt-form-focus-border: #c4b5fd;
+  --nt-form-focus-glow: color-mix(in srgb, #c4b5fd 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #c4b5fd 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #c4b5fd 55%, transparent);
+}
+html[data-season="easter"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --nt-accent: #8b5cf6;
+  --nt-accent-fg: #ffffff;
+  --nt-focus-ring: #8b5cf6;
+  --nt-button-focus: #8b5cf6;
+  --nt-form-focus-border: #8b5cf6;
+  --nt-form-focus-glow: color-mix(in srgb, #8b5cf6 18%, transparent);
+  --nt-selected-bg: color-mix(in srgb, #8b5cf6 22%, transparent);
+  --nt-selected-border: color-mix(in srgb, #8b5cf6 55%, transparent);
+}

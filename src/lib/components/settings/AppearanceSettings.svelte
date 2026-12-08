@@ -4,6 +4,8 @@
   import LanguageSettings from "./LanguageSettings.svelte";
   import PipAppearanceSettings from "./PipAppearanceSettings.svelte";
   import NightLightSettings from "./NightLightSettings.svelte";
+  import FestiveSettings from "./FestiveSettings.svelte";
+  import FestiveBadge from "../festive/FestiveBadge.svelte";
   import { t } from "../../i18n";
   import ErrorMessage from "../status/ErrorMessage.svelte";
   import { describeError } from "../../services/user-errors.js";
@@ -79,7 +81,7 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
 </script>
 
 <section class="setting-group" aria-labelledby="appearance-heading">
-  <h2 class="group-title" id="appearance-heading"><AppIcon name="monitor" /> {$t("settings.appearance_layout_a2b1")}</h2>
+  <h2 class="group-title" id="appearance-heading"><AppIcon name="monitor" /> {$t("settings.appearance_layout_a2b1")} <FestiveBadge size={14} /></h2>
 
   <div class="setting-subgroup" role="group" aria-labelledby="appearance-language-heading">
     <h3 class="subgroup-title" id="appearance-language-heading">{$t("settings.appearance_group_language")}</h3>
@@ -193,6 +195,8 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
     </div>
     <NightLightSettings />
   </div>
+
+  <FestiveSettings />
 
   <div class="setting-subgroup" role="group" aria-labelledby="appearance-surface-heading">
     <h3 class="subgroup-title" id="appearance-surface-heading">{$t("settings.appearance_group_surface")}</h3>

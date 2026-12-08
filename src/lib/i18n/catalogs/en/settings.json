@@ -544,5 +544,17 @@
   "settings.default_browser_action": "Set as default browser",
   "settings.default_browser_error_register": "Spark could not register itself with the operating system.",
   "settings.default_browser_error_open_settings": "Spark could not open the system Default apps settings.",
-  "settings.default_browser_error_set": "Spark could not be set as the default browser."
+  "settings.default_browser_error_set": "Spark could not be set as the default browser.",
+  "settings.festive_title": "Festive seasons",
+  "settings.festive_enabled": "Festive themes",
+  "settings.festive_enabled_desc": "At Christmas, New Year, Halloween and Easter the browser takes the season's colors, and the new tab shows its decoration, background and icon. Your own colors and background come back when the season ends.",
+  "settings.festive_now": "Now: {season}",
+  "settings.festive_christmas": "Christmas",
+  "settings.festive_newyear": "New Year",
+  "settings.festive_halloween": "Halloween",
+  "settings.festive_easter": "Easter",
+  "settings.festive_decorations": "Decoration on the new tab",
+  "settings.festive_decorations_desc": "Snow, fireworks, bats or petals over the new tab's background. Off in Performance mode and with reduced motion.",
+  "settings.festive_background": "Festive new tab background",
+  "settings.festive_background_desc": "Shows an animated background in the season's colors instead of yours while the season lasts."
 }

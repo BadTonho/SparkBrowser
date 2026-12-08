@@ -98,6 +98,9 @@
   let timer = 0;
 
   function resolve(date) {
+    // A festive season's background (festive-season.js) comes first while the season lasts.
+    const festive = window.__sparkFestive?.background?.() ?? null;
+    if (festive) return { kind: 'look', period: 'festive', ...festive };
     if (!config.enabled) return null;
     const id = periodAt(config.periods, date);
     const period = config.periods[id];
@@ -362,6 +365,8 @@
     if (ready) renderCards();
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
+  // A festive season began or ended, or its settings changed.
+  window.addEventListener('spark-festive-season', () => tick());
 
   window.__sparkBackgroundSchedule = { override: () => current, parse, periodAt, untilNext };
   // The first answer is ready at once; the layer and the settings wait for the other scripts.

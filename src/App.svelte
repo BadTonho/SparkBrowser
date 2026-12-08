@@ -64,6 +64,7 @@
   import { isDownloadsDrawerOpen } from "./lib/stores/downloadsStore";
   import { glassVariant, isSettingsModalOpen, settingsTabSession, syncSettingsTabSession, themedBrowserBars, windowSurfaceStyle } from "./lib/stores/settingsStore";
   import { startNightLightClock } from "./lib/stores/nightLightStore";
+  import { startFestiveClock } from "./lib/stores/festiveStore";
   import { currentWindowId } from "./lib/services/bridge/windows";
   import { onSettingsTabLoaded } from "./lib/services/bridge/settings-overlay";
   import { preparePanel } from "./lib/services/bridge/panels";
@@ -238,6 +239,8 @@
     let stopResourceLimits: (() => void) | undefined;
     let stopAutoClean: (() => void) | undefined;
     let stopNightLight: (() => void) | undefined;
+    // Every window follows the festive season of the day on its own (colors and icons).
+    const stopFestive = startFestiveClock();
     let stopGameMode: (() => void) | undefined;
     const stopWorkspaceShortcutBridge = initializeWorkspaceShortcutBridge();
 
@@ -394,6 +397,7 @@
       stopAutoClean?.();
       stopNightLight?.();
       stopGameMode?.();
+      stopFestive();
       session.stop();
       if (unlistenPrivacy) unlistenPrivacy();
       if (unlistenBrowserShortcut) unlistenBrowserShortcut();

@@ -21,6 +21,8 @@ Grafite é o preto e cinza originais do navegador e é o que uma instalação no
 
 Cada workspace tem as próprias cores de destaque (Configurações → Workspaces e tema). A paleta é o destaque do **navegador inteiro**, então, enquanto você usa uma paleta diferente do Grafite, ela substitui as cores dos workspaces em todo lugar. Com o **Grafite** (o padrão) as cores dos workspaces valem exatamente como antes, então é a opção a usar se você quer uma cor para cada workspace. Trocar a paleta repinta o navegador na hora.
 
+Durante uma [época festiva](festive-seasons.md), as cores da época tomam o lugar da paleta; a paleta volta quando a época termina.
+
 ## Como funciona
 
 - A escolha é salva neste dispositivo e não faz parte dos backups.

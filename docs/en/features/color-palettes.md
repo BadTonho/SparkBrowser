@@ -21,6 +21,8 @@ Graphite is the browser's original black and gray and is what a new installation
 
 Each workspace has its own accent colors (Settings → Workspaces & Theme). A palette is the accent of the **whole browser**, so while you use a palette other than Graphite it replaces the workspace colors everywhere. With **Graphite** (the default) the workspace colors apply exactly as before, so that is the setting to use if you want each workspace to have its own color. Changing the palette repaints the browser at once.
 
+During a [festive season](festive-seasons.md) the season's colors take the place of the palette; the palette comes back when the season ends.
+
 ## How it works
 
 - The choice is saved on this device and is not part of backups.

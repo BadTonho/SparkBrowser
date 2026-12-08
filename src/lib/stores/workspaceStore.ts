@@ -74,7 +74,8 @@ function getAccentForeground(primary: string, secondary: string): string {
 function paintAccent(): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  if (root.hasAttribute?.("data-palette") || !appliedWorkspace) {
+  // A palette or a festive season (data-season) replaces the workspace colors while it is on.
+  if (root.hasAttribute?.("data-palette") || root.hasAttribute?.("data-season") || !appliedWorkspace) {
     for (const name of ACCENT_VARIABLES) root.style.removeProperty?.(name);
     return;
   }
@@ -92,7 +93,7 @@ function paintAccent(): void {
 }
 if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
   // A palette chosen (or cleared) here or in another window repaints the accent at once.
-  new MutationObserver(paintAccent).observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette"] });
+  new MutationObserver(paintAccent).observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette", "data-season"] });
 }
 
 /**

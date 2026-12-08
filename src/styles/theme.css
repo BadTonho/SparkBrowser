@@ -605,3 +605,79 @@ html[data-palette="custom"] {
   --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
   --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
 }
+
+/* Festive seasons (festive-season.js marks data-season during Christmas, New Year, Halloween and Easter).
+   They replace the accent of any palette while the season lasts, and give it back when it ends: the extra
+   :is([data-palette], :not([data-palette])) only lifts these rules above the palette ones. */
+html[data-season="christmas"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #f87171;
+  --accent-secondary: #16a34a;
+  --accent-foreground: #1a0606;
+  --accent-gradient: linear-gradient(135deg, #f87171 0%, #16a34a 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="christmas"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #dc2626;
+  --accent-secondary: #15803d;
+  --accent-foreground: #ffffff;
+  --accent-gradient: linear-gradient(135deg, #dc2626 0%, #15803d 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="newyear"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #f5d76e;
+  --accent-secondary: #c9a227;
+  --accent-foreground: #1a1404;
+  --accent-gradient: linear-gradient(135deg, #f5d76e 0%, #c9a227 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="newyear"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #b8860b;
+  --accent-secondary: #8a6d0b;
+  --accent-foreground: #ffffff;
+  --accent-gradient: linear-gradient(135deg, #b8860b 0%, #8a6d0b 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="halloween"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #fb923c;
+  --accent-secondary: #9333ea;
+  --accent-foreground: #1a0a02;
+  --accent-gradient: linear-gradient(135deg, #fb923c 0%, #9333ea 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="halloween"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #ea580c;
+  --accent-secondary: #7e22ce;
+  --accent-foreground: #ffffff;
+  --accent-gradient: linear-gradient(135deg, #ea580c 0%, #7e22ce 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="easter"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #c4b5fd;
+  --accent-secondary: #86efac;
+  --accent-foreground: #17122b;
+  --accent-gradient: linear-gradient(135deg, #c4b5fd 0%, #86efac 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+html[data-season="easter"][data-theme="light"]:is([data-palette], :not([data-palette])) {
+  --accent-primary: #8b5cf6;
+  --accent-secondary: #16a34a;
+  --accent-foreground: #ffffff;
+  --accent-gradient: linear-gradient(135deg, #8b5cf6 0%, #16a34a 100%);
+  --status-on: var(--accent-primary);
+  --status-on-bg: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --status-on-border: color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}

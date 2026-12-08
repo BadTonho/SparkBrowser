@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FestiveBadge from "../festive/FestiveBadge.svelte";
   import type { TabItem } from "../../types/browser";
   import { addTab, addEphemeralTab } from "../../stores/browserStore";
   import { activeWorkspaceId } from "../../stores/workspaceStore";
@@ -108,6 +109,7 @@
     </button>
   {/if}
   <button class="new-tab-btn" data-testid={side ? `new-tab-${side}` : "new-tab"} onclick={() => addTab(undefined, $activeWorkspaceId, side ?? undefined)} title={$t("tabs.create_new_tab_p0_8ca3", { p0: $keyboardShortcuts && shortcutLabel("new-tab") })} aria-label={$t("tabs.create_new_tab_400e")}>+</button>
+  {#if !side}<FestiveBadge size={11} />{/if}
   <button class="new-tab-btn ephemeral-btn" onclick={() => addEphemeralTab()} title={$t("tabs.new_ephemeral") + " · " + $t("tabs.ephemeral_tooltip")} aria-label={$t("tabs.new_ephemeral")}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
       <path d="M12 2a10 10 0 0 0-10 10c0 5.523 4.477 10 10 10s10-4.477 10-10a10 10 0 0 0-10-10z" />

@@ -42,6 +42,7 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Hardware acceleration](./features/hardware-acceleration.md)
 - [Dark mode for websites](./features/forced-dark-mode.md)
 - [Night light](./features/night-light.md)
+- [Festive seasons](./features/festive-seasons.md)
 - [Taskbar icon menu](./features/taskbar-menu.md)
 - [Web app panels: WhatsApp, Discord and ChatGPT](./features/web-apps.md)
 - [Discord widget](./features/discord-widget.md)

@@ -42,6 +42,7 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Aceleração de hardware](./features/hardware-acceleration.md)
 - [Modo escuro nos sites](./features/forced-dark-mode.md)
 - [Luz noturna](./features/night-light.md)
+- [Épocas festivas](./features/festive-seasons.md)
 - [Menu do ícone na barra de tarefas](./features/taskbar-menu.md)
 - [Painéis de apps da web: WhatsApp, Discord e ChatGPT](./features/web-apps.md)
 - [Widget do Discord](./features/discord-widget.md)

@@ -544,5 +544,17 @@
   "settings.default_browser_action": "Definir como navegador padrão",
   "settings.default_browser_error_register": "Não foi possível registrar o Spark no sistema operacional.",
   "settings.default_browser_error_open_settings": "Não foi possível abrir as configurações de Aplicativos padrão do sistema.",
-  "settings.default_browser_error_set": "Não foi possível definir o Spark como navegador padrão."
+  "settings.default_browser_error_set": "Não foi possível definir o Spark como navegador padrão.",
+  "settings.festive_title": "Épocas festivas",
+  "settings.festive_enabled": "Temas festivos",
+  "settings.festive_enabled_desc": "No Natal, no Ano Novo, no Halloween e na Páscoa o navegador ganha as cores da época, e a nova guia mostra a decoração, o fundo e o ícone dela. Suas cores e seu fundo voltam quando a época acaba.",
+  "settings.festive_now": "Agora: {season}",
+  "settings.festive_christmas": "Natal",
+  "settings.festive_newyear": "Ano Novo",
+  "settings.festive_halloween": "Halloween",
+  "settings.festive_easter": "Páscoa",
+  "settings.festive_decorations": "Decoração na nova guia",
+  "settings.festive_decorations_desc": "Neve, fogos, morcegos ou pétalas sobre o fundo da nova guia. Desligada no modo Desempenho e com movimento reduzido.",
+  "settings.festive_background": "Fundo festivo na nova guia",
+  "settings.festive_background_desc": "Mostra um fundo animado nas cores da época no lugar do seu enquanto a época durar."
 }

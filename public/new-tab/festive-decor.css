@@ -1,0 +1,19 @@
+/* Festive seasons on the new tab (festive-season.js, festive-decor.js). */
+
+/* The decoration: over the backgrounds (which sit at z-index -1, earlier in the page) and under everything else. */
+#festive-decor { position:fixed; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
+#festive-decor[hidden] { display:none; }
+
+/* The season's icon after the clock's time, in the accent color of the season. */
+html[data-season] .clock-time::after {
+  content:""; display:inline-block; width:0.32em; height:0.32em; margin-left:0.18em; vertical-align:0.9em;
+  background:var(--nt-accent); -webkit-mask:var(--festive-icon) center / contain no-repeat; mask:var(--festive-icon) center / contain no-repeat;
+}
+/* A bauble. */
+html[data-season="christmas"] { --festive-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='9.5' y='1' width='5' height='4' rx='1'/%3E%3Ccircle cx='12' cy='14' r='9'/%3E%3C/svg%3E"); }
+/* A firework spark. */
+html[data-season="newyear"] { --festive-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0l2.6 8.2L23 6l-6.2 6L23 18l-8.4-2.2L12 24l-2.6-8.2L1 18l6.2-6L1 6l8.4 2.2z'/%3E%3C/svg%3E"); }
+/* A pumpkin. */
+html[data-season="halloween"] { --festive-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='10.5' y='1' width='3' height='5' rx='1'/%3E%3Cellipse cx='7' cy='15' rx='6' ry='8'/%3E%3Cellipse cx='17' cy='15' rx='6' ry='8'/%3E%3Cellipse cx='12' cy='15' rx='6' ry='8.5'/%3E%3C/svg%3E"); }
+/* An egg. */
+html[data-season="easter"] { --festive-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1C7 1 4 9.5 4 15a8 8 0 0 0 16 0C20 9.5 17 1 12 1z'/%3E%3C/svg%3E"); }
