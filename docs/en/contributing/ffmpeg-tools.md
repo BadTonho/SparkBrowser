@@ -38,7 +38,7 @@ When a Spark release is prepared, copy the current `manifests/ffmpeg.json` into 
 
 ## The signing key
 
-- The private key is the `TOOLS_SIGNING_KEY` secret of spark-tools. The maintainer keeps a copy offline (outside every repository). Without it, no new manifest can be published.
+- The private key is the `TOOLS_SIGNING_KEY` secret of the `signing` environment of spark-tools, which only workflows running from `main` can read. The workflow checks it against the public key before building. The maintainer keeps a copy offline (outside every repository). Without it, no new manifest can be published.
 - The public key is in spark-tools (`keys/signing-key.pub.pem`) and in `PUBLIC_KEYS`.
 - To replace the key, add the new public key to `PUBLIC_KEYS` and release Spark first. Only then change the secret and the public key in spark-tools. Remove the old key from Spark in a later release.
 

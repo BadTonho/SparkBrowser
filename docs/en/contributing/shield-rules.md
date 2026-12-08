@@ -34,6 +34,6 @@ When a Spark release is prepared, copy the current `published/shield.json` into 
 
 ## The signing key
 
-- The private key is the `FILTERS_SIGNING_KEY` secret of spark-filters. The maintainer keeps a copy offline, outside every repository.
+- The private key is the `FILTERS_SIGNING_KEY` secret of the `signing` environment of spark-filters, which only workflows running from `main` can read. The workflow checks it against the public key before signing. The maintainer keeps a copy offline, outside every repository.
 - It is a different key from spark-tools': a leaked rules key can change what the shield hides or blocks, but can never authorize a program.
 - To replace the key, add the new public key to `PUBLIC_KEYS` and release Spark first. Only then change the secret and `keys/signing-key.pub.pem` in spark-filters.

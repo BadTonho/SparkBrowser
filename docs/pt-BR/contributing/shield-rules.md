@@ -34,6 +34,6 @@ Ao preparar uma versão do Spark, copie o `published/shield.json` atual para `sr
 
 ## A chave de assinatura
 
-- A chave privada é o secret `FILTERS_SIGNING_KEY` do spark-filters. O mantenedor guarda uma cópia offline, fora de qualquer repositório.
+- A chave privada é o secret `FILTERS_SIGNING_KEY` do environment `signing` do spark-filters, que só workflows rodando a partir da `main` conseguem ler. O workflow a confere com a chave pública antes de assinar. O mantenedor guarda uma cópia offline, fora de qualquer repositório.
 - É uma chave diferente da do spark-tools: uma chave de regras vazada pode mudar o que o escudo esconde ou bloqueia, mas nunca autorizar um programa.
 - Para trocar a chave, adicione a nova chave pública em `PUBLIC_KEYS` e lance uma versão do Spark primeiro. Só depois troque o secret e o `keys/signing-key.pub.pem` no spark-filters.

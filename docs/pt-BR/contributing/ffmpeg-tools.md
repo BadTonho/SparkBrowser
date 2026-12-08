@@ -38,7 +38,7 @@ Ao preparar uma versão do Spark, copie o `manifests/ffmpeg.json` atual para `sr
 
 ## A chave de assinatura
 
-- A chave privada é o secret `TOOLS_SIGNING_KEY` do spark-tools. O mantenedor guarda uma cópia offline (fora de qualquer repositório). Sem ela, nenhum manifesto novo pode ser publicado.
+- A chave privada é o secret `TOOLS_SIGNING_KEY` do environment `signing` do spark-tools, que só workflows rodando a partir da `main` conseguem ler. O workflow a confere com a chave pública antes de compilar. O mantenedor guarda uma cópia offline (fora de qualquer repositório). Sem ela, nenhum manifesto novo pode ser publicado.
 - A chave pública fica no spark-tools (`keys/signing-key.pub.pem`) e em `PUBLIC_KEYS`.
 - Para trocar a chave, adicione a nova chave pública em `PUBLIC_KEYS` e lance uma versão do Spark primeiro. Só depois troque o secret e a chave pública no spark-tools. Tire a chave antiga do Spark em uma versão seguinte.
 
