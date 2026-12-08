@@ -20,7 +20,7 @@ A Páscoa muda todo ano. O Spark a calcula com o cômputo gregoriano, e a págin
 ## O que muda
 
 - **Cores do app:** o destaque do navegador inteiro (aba selecionada, botões e chaves ativos, realces e anéis de foco), em todas as janelas e nos painéis que abrem em camadas separadas, com uma versão mais clara para o tema escuro e uma mais forte para o tema claro. Enquanto uma época está ativa, ela toma o lugar da [paleta de cores](color-palettes.md) e das cores do espaço de trabalho; a sua escolha não é alterada e volta quando a época termina ou o modo é desligado.
-- **Fundo da nova guia:** uma versão da época de um dos fundos animados embutidos. Ele toma o lugar do fundo escolhido, do fundo personalizado e do fundo por horário, que voltam sozinhos quando a época termina.
+- **Fundo da nova guia:** uma versão da época de um dos fundos animados embutidos. Sem um fundo próprio, ele aparece direto. Se você escolheu um (imagem ou vídeo, o papel de parede da área de trabalho, Wallpaper Engine, fundo personalizado ou fundo por horário), o seu continua e um card na parte de baixo da nova guia pergunta: **Usar fundo festivo** ou **Manter o meu**. A resposta vale para aquela época daquele ano, em todas as novas guias, e pode ser mudada nas Configurações; fechar o card no X pergunta de novo na próxima nova guia. O seu fundo volta sozinho quando a época termina.
 - **Decoração da nova guia:** uma animação leve desenhada sobre o fundo e embaixo do relógio, da barra de pesquisa e dos widgets. Ela nunca recebe cliques.
 - **Ícones:** um ícone da época ao lado do relógio da nova guia, na faixa de abas horizontal ao lado do botão de nova aba e ao lado do título *Aparência e disposição* nas Configurações.
 
@@ -31,7 +31,8 @@ Cores com significado continuam como estão: o roxo das janelas privadas e das a
 - **Temas festivos:** desliga tudo. A linha embaixo dela diz qual época está ativa agora, se houver.
 - **Uma chave por época**, para pular só aquela época.
 - **Decoração na nova guia:** desliga só a animação.
-- **Fundo festivo na nova guia:** mantém o seu próprio fundo durante as épocas.
+- **Fundo festivo na nova guia:** desliga o fundo festivo, e com ele a pergunta.
+- **Usar o fundo de … no lugar do meu:** aparece só durante uma época, quando você tem um fundo próprio. É a resposta à pergunta da nova guia, e a muda quando você quiser; todas as novas guias abertas acompanham.
 
 ## Desempenho e acessibilidade
 
@@ -47,6 +48,7 @@ Ela desenha no máximo 30 quadros por segundo, com um número de formas proporci
 
 - As regras ficam em [`festive-season.js`](../../../src/lib/services/festive-season.js); a página da nova guia tem a própria cópia em [`public/new-tab/festive-season.js`](../../../public/new-tab/festive-season.js), e um teste confere que as duas concordam em todos os dias de 2024 a 2032.
 - Cada janela calcula a época pela data e a marca na página como `data-season`; as cores são blocos em [`theme.css`](../../../src/styles/theme.css) e [`palette.css`](../../../public/new-tab/palette.css). Os painéis copiam o atributo do navegador.
+- A pergunta é o [`festive-prompt.js`](../../../public/new-tab/festive-prompt.js); as respostas são salvas como `spark_festive_background_answers`, uma por época e ano (as últimas 8 são guardadas).
 - A decoração é o [`festive-decor.js`](../../../public/new-tab/festive-decor.js), um canvas 2D.
 - O fundo festivo é respondido primeiro pela agenda de fundos ([`background-schedule.js`](../../../public/new-tab/background-schedule.js)), o mesmo caminho que o fundo por horário usa.
 - Para testar, a página da nova guia aceita `?season=christmas`, `newyear`, `halloween` ou `easter` no endereço.

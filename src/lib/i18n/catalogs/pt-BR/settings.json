@@ -556,5 +556,8 @@
   "settings.festive_decorations": "Decoração na nova guia",
   "settings.festive_decorations_desc": "Neve, fogos, morcegos ou pétalas sobre o fundo da nova guia. Desligada no modo Desempenho e com movimento reduzido.",
   "settings.festive_background": "Fundo festivo na nova guia",
-  "settings.festive_background_desc": "Mostra um fundo animado nas cores da época no lugar do seu enquanto a época durar."
+  "settings.festive_background_desc": "Mostra um fundo animado nas cores da época enquanto ela durar. Se você escolheu um fundo próprio, a nova guia pergunta antes.",
+  "settings.festive_use_instead": "Usar o fundo de {season} no lugar do meu",
+  "settings.festive_use_instead_desc": "A sua resposta na nova guia para esta época. Mude aqui quando quiser.",
+  "settings.festive_use_instead_pending": "A nova guia vai perguntar. Você também pode responder aqui."
 }

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
   SEASONS, applySeasonToRoot, defaultFestivePrefs, easterSunday, msUntilNextDay, parseFestivePrefs, seasonAt, seasonOfDate,
+  FESTIVE_ANSWERS_KEY, festiveAnswerIn, festiveOccurrence, hasOwnBackground, withFestiveAnswer,
 } from '../src/lib/services/festive-season.js';
 
 const read = path => readFileSync(path, 'utf8');
@@ -11,7 +12,7 @@ const day = (y, m, d) => new Date(y, m - 1, d, 12);
 const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 // The new tab's copy of the rules, run as the page runs it.
-function newTabPage({ stored = null, search = '', level = 'off' } = {}) {
+function newTabPage({ stored = null, search = '', level = 'off', storage = {} } = {}) {
   const listeners = {}, attributes = new Map(), events = [];
   const root = { setAttribute: (k, v) => attributes.set(k, v), removeAttribute: k => attributes.delete(k) };
   const window = {
@@ -22,7 +23,8 @@ function newTabPage({ stored = null, search = '', level = 'off' } = {}) {
   const context = {
     window, events, attributes, listeners,
     document: { documentElement: root, hidden: false, readyState: 'complete', addEventListener() {}, getElementById: () => null },
-    localStorage: { getItem: key => (key === 'spark_festive_seasons' ? stored : null) },
+    storage: { ...storage, ...(stored === null ? {} : { spark_festive_seasons: stored }) },
+    localStorage: { getItem: key => context.storage[key] ?? null, setItem: (key, value) => { context.storage[key] = String(value); } },
     location: { search }, URLSearchParams, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     setTimeout: () => 0, clearTimeout() {}, Date, Math, JSON, Error,
   };
@@ -110,6 +112,86 @@ test('the new tab page marks its season, and gives a festive background only whe
   // Turned off, nothing is marked (outside a forced season, the date decides).
   const none = newTabPage({ stored: JSON.stringify({ enabled: false }) });
   assert.equal(none.attributes.has('data-season'), false);
+});
+
+const fakeNebula = {
+  looks: () => [{ id: 'nebula' }, { id: 'blizzard' }, { id: 'galaxy' }, { id: 'sunset' }],
+  lookParams: look => ({ look, colors: [], speed: 1 }),
+  sanitize: params => params,
+};
+
+test('a background of their own stays until they answer, once per season and year', () => {
+  for (const storage of [{ spark_wallpaper_enabled: 'true' }, { spark_custom_background: '{"look":"nebula"}' }, { spark_background_schedule: '{"enabled":true}' }]) {
+    const page = newTabPage({ search: '?season=christmas', storage });
+    page.window.__sparkNebula = fakeNebula;
+    const festive = page.window.__sparkFestive;
+    assert.equal(festive.background(), null, `${Object.keys(storage)[0]}: theirs stays before the answer`);
+    assert.equal(festive.needsAnswer(), true);
+    festive.answer('festive');
+    assert.equal(festive.needsAnswer(), false);
+    assert.equal(festive.background().look, 'blizzard');
+    const year = new Date().getFullYear();
+    assert.deepEqual(JSON.parse(page.storage.spark_festive_background_answers), { [`christmas-${year}`]: 'festive' });
+    assert.ok(page.events.includes('spark-festive-season'), 'answering redraws the background');
+    festive.answer('mine');
+    assert.equal(festive.background(), null);
+    assert.equal(festive.needsAnswer(), false);
+  }
+  // Without a background of their own, the festive one shows and nothing is asked.
+  const plain = newTabPage({ search: '?season=christmas', storage: { spark_wallpaper_enabled: 'false' } });
+  plain.window.__sparkNebula = fakeNebula;
+  assert.equal(plain.window.__sparkFestive.needsAnswer(), false);
+  assert.equal(plain.window.__sparkFestive.background().look, 'blizzard');
+  // With the festive background turned off in Settings, nothing is asked either.
+  const off = newTabPage({ search: '?season=christmas', stored: JSON.stringify({ background: false }), storage: { spark_wallpaper_enabled: 'true' } });
+  assert.equal(off.window.__sparkFestive.needsAnswer(), false);
+  // A broken list of answers asks again.
+  const broken = newTabPage({ search: '?season=christmas', storage: { spark_wallpaper_enabled: 'true', spark_festive_background_answers: '{nope' } });
+  assert.equal(broken.window.__sparkFestive.needsAnswer(), true);
+});
+
+test('an answer changed in Settings is the one the new tab follows', () => {
+  const now = new Date();
+  for (const answer of ['festive', 'mine']) {
+    const saved = withFestiveAnswer('{broken', 'christmas', answer, now);
+    assert.equal(festiveAnswerIn(saved, 'christmas', now), answer);
+    const page = newTabPage({ search: '?season=christmas', storage: { spark_wallpaper_enabled: 'true', [FESTIVE_ANSWERS_KEY]: saved } });
+    page.window.__sparkNebula = fakeNebula;
+    assert.equal(page.window.__sparkFestive.needsAnswer(), false);
+    assert.equal(page.window.__sparkFestive.background()?.look ?? null, answer === 'festive' ? 'blizzard' : null);
+  }
+  // New Year belongs to the year it starts in; only the latest 8 answers are kept.
+  assert.equal(festiveOccurrence('newyear', new Date(2027, 0, 2)), 'newyear-2026');
+  assert.equal(festiveOccurrence('newyear', new Date(2026, 11, 30)), 'newyear-2026');
+  let many = null;
+  for (let year = 2020; year < 2032; year++) many = withFestiveAnswer(many, 'halloween', 'mine', new Date(year, 9, 30));
+  assert.equal(Object.keys(JSON.parse(many)).length, 8);
+  assert.equal(festiveAnswerIn(many, 'halloween', new Date(2031, 9, 30)), 'mine');
+  // Both copies agree on what a background of one's own is.
+  for (const storage of [{}, { spark_wallpaper_enabled: 'true' }, { spark_wallpaper_enabled: 'false' }, { spark_custom_background: '{}' }, { spark_background_schedule: '{"enabled":true}' }, { spark_background_schedule: '{"enabled":false}' }, { spark_background_schedule: '{oops' }]) {
+    const page = newTabPage({ search: '?season=christmas', storage });
+    assert.equal(page.window.__sparkFestive.needsAnswer(), hasOwnBackground(key => storage[key] ?? null), JSON.stringify(storage));
+  }
+  const settings = read('src/lib/components/settings/FestiveSettings.svelte');
+  assert.match(settings, /setFestiveAnswer\(event\.currentTarget\.checked \? "festive" : "mine"\)/);
+  assert.match(settings, /\$festiveSeason && \$festivePrefs\.background && \$festiveOwnBackground/);
+});
+
+test('the question card is on the new tab, translated, and answers through the season rules', () => {
+  const html = read('public/new-tab.html');
+  assert.ok(html.indexOf('/new-tab/festive-season.js') < html.indexOf('/new-tab/festive-prompt.js'));
+  assert.match(html, /\/new-tab\/festive-prompt\.css/);
+  const prompt = read('public/new-tab/festive-prompt.js');
+  assert.match(prompt, /__sparkFestive\?\.answer\(button\.dataset\.choice\)/);
+  assert.match(prompt, /data-choice="festive"/);
+  assert.match(prompt, /data-choice="mine"/);
+  const en = JSON.parse(read('src/lib/i18n/catalogs/en/newtab.json'));
+  const pt = JSON.parse(read('src/lib/i18n/catalogs/pt-BR/newtab.json'));
+  for (const key of ['title', 'body', 'body_open', 'use', 'keep', 'later', 'christmas', 'newyear', 'halloween', 'easter']) {
+    assert.ok(en[`newtab.festive.${key}`] && pt[`newtab.festive.${key}`], key);
+  }
+  assert.match(en['newtab.festive.body'], /\{date\}/);
+  assert.match(pt['newtab.festive.title'], /\{season\}/);
 });
 
 test('the time of day schedule gives way to the festive background', () => {

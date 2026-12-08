@@ -7,7 +7,7 @@
 
 - **Wallpaper presets:** *Customize new tab → Wallpaper → Presets* saves everything the Wallpaper page sets under a name: the background media and its file, the custom background, the background by time of day, the audio equalizer and the background music. The saved presets show as cards with a picture of their background and of the page over it (the clock, the search bar and the widgets) and an **Apply** button; clicking one opens it in a floating window that grows out of the card, where it can be applied, exported and deleted, and renamed by clicking its name or the pen beside it. **Export** makes a `.sparkwallpaper` file where you choose which parts go in and whether the media files go too, and **Import** adds such a file to the list.
 
-- **Festive seasons:** at Christmas (Dec 1–26), New Year (Dec 27–Jan 2), Halloween (Oct 24–31) and Easter (Palm Sunday to Easter Monday) Spark dresses up by itself: the browser takes the season's colors, the new tab shows a festive animated background with snow, fireworks, bats or petals over it, and a small seasonal icon shows next to the clock, in the tab strip and in Settings. Your colors and background come back when the season ends. *Settings → Appearance & Layout → Festive seasons* turns it all off, or only some seasons, the decoration or the background; the decoration also stays off with Performance mode and reduced motion.
+- **Festive seasons:** at Christmas (Dec 1–26), New Year (Dec 27–Jan 2), Halloween (Oct 24–31) and Easter (Palm Sunday to Easter Monday) Spark dresses up by itself: the browser takes the season's colors, the new tab shows a festive animated background (asking first, with a card, when you chose a background of your own; the answer can be changed in Settings) with snow, fireworks, bats or petals over it, and a small seasonal icon shows next to the clock, in the tab strip and in Settings. Your colors and background come back when the season ends. *Settings → Appearance & Layout → Festive seasons* turns it all off, or only some seasons, the decoration or the background; the decoration also stays off with Performance mode and reduced motion.
 
 ## Improvements
 
@@ -24,6 +24,7 @@
 
 ## Fixes
 
+- Fixed the new tab sometimes opening without the cursor in its search bar: when Spark refreshed the page while it was still loading, the request to focus the search was lost.
 - Fixed, on Windows, the name of files that a page makes itself and offers for download (such as an export made in the browser): they were saved under a random id with no extension, and now keep the name the page gives them.
 - Fixed the audio equalizer and the other *Customize new tab* settings that could no longer be changed after the background music was set: the page kept saving the same settings again and left their controls disabled.
 - Fixed the choices of **Background music** in *Customize new tab → Wallpaper*: each round button now sits right beside its text instead of floating in the middle of the row, and the link field has a visible box.

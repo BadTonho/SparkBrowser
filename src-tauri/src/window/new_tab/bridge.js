@@ -13,8 +13,13 @@
     else location.href = url;
   };
   window.__sparkRefreshNewTab = () => send('read', { request: String(++request) });
+  // Spark asks to focus the search only in its first reply to a page. A refresh sent before that reply
+  // arrives makes the page drop it, so its request for focus is kept for the reply the page waits for.
+  let focusPending = false;
   window.__sparkNewTabReply = (id, number, payload) => {
-    if (id !== documentId || number !== request || location.href !== __NEW_TAB_URL__) return;
+    if (id !== documentId || location.href !== __NEW_TAB_URL__) return;
+    if (number !== request) { if (number < request && payload?.autofocus === true) focusPending = true; return; }
+    if (focusPending && payload && typeof payload === 'object') { payload.autofocus = true; focusPending = false; }
     window.dispatchEvent(new CustomEvent('spark-new-tab', { detail: payload }));
     if (document.querySelector?.('#widget-settings')) window.__sparkRefreshWidgets();
   };

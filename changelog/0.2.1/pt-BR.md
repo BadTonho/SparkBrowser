@@ -7,7 +7,7 @@
 
 - **Presets de plano de fundo:** *Personalizar nova guia → Plano de fundo → Presets* salva com um nome tudo o que a página Plano de fundo define: a mídia de fundo e seu arquivo, o fundo personalizado, o fundo por horário, o equalizador de áudio e a música de fundo. Os presets salvos aparecem como cards com uma imagem do seu fundo e da página por cima dele (o relógio, a barra de pesquisa e os widgets) e um botão **Aplicar**; clicar em um deles o abre em uma janela flutuante que cresce a partir do card, onde ele pode ser aplicado, exportado e excluído, e renomeado clicando no nome ou na caneta ao lado dele. **Exportar** gera um arquivo `.sparkwallpaper` em que você escolhe quais partes vão e se os arquivos de mídia vão junto, e **Importar** adiciona um arquivo desses à lista.
 
-- **Épocas festivas:** no Natal (1º a 26 de dezembro), no Ano Novo (27 de dezembro a 2 de janeiro), no Halloween (24 a 31 de outubro) e na Páscoa (Domingo de Ramos à Segunda-feira de Páscoa) o Spark se enfeita sozinho: o navegador ganha as cores da época, a nova guia mostra um fundo animado festivo com neve, fogos, morcegos ou pétalas por cima, e um pequeno ícone da época aparece ao lado do relógio, na faixa de abas e nas Configurações. Suas cores e seu fundo voltam quando a época termina. *Configurações → Aparência e disposição → Épocas festivas* desliga tudo, ou só algumas épocas, a decoração ou o fundo; a decoração também fica desligada no modo Desempenho e com movimento reduzido.
+- **Épocas festivas:** no Natal (1º a 26 de dezembro), no Ano Novo (27 de dezembro a 2 de janeiro), no Halloween (24 a 31 de outubro) e na Páscoa (Domingo de Ramos à Segunda-feira de Páscoa) o Spark se enfeita sozinho: o navegador ganha as cores da época, a nova guia mostra um fundo animado festivo (perguntando antes, com um card, quando você escolheu um fundo próprio; a resposta pode ser mudada nas Configurações) com neve, fogos, morcegos ou pétalas por cima, e um pequeno ícone da época aparece ao lado do relógio, na faixa de abas e nas Configurações. Suas cores e seu fundo voltam quando a época termina. *Configurações → Aparência e disposição → Épocas festivas* desliga tudo, ou só algumas épocas, a decoração ou o fundo; a decoração também fica desligada no modo Desempenho e com movimento reduzido.
 
 ## Melhorias
 
@@ -24,6 +24,7 @@
 
 ## Correções
 
+- Corrigida a nova guia que às vezes abria sem o cursor na barra de pesquisa: quando o Spark atualizava a página enquanto ela ainda carregava, o pedido de foco na pesquisa se perdia.
 - Corrigido, no Windows, o nome dos arquivos que uma página cria e oferece para download (como uma exportação feita no próprio navegador): eles eram salvos com um id aleatório e sem extensão, e agora mantêm o nome que a página dá.
 - Corrigido o equalizador de áudio, e as outras configurações de *Personalizar nova guia*, que não podiam mais ser alteradas depois de configurar a música de fundo: a página ficava salvando as mesmas configurações sem parar e deixava os controles desativados.
 - Corrigidas as opções da **Música de fundo** em *Personalizar nova guia → Plano de fundo*: cada bolinha agora fica logo ao lado do seu texto, em vez de solta no meio da linha, e o campo do link tem uma caixa visível.

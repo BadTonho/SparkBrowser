@@ -1,7 +1,7 @@
 <script lang="ts">
   // Appearance > Festive seasons: the switches of the festive mode (festiveStore, festive-season.js).
   import { locale, t } from "../../i18n";
-  import { festivePrefs, festiveSeason, updateFestivePrefs } from "../../stores/festiveStore";
+  import { festiveAnswer, festiveOwnBackground, festivePrefs, festiveSeason, setFestiveAnswer, updateFestivePrefs } from "../../stores/festiveStore";
   import { SEASONS, seasonRanges, type Season } from "../../services/festive-season.js";
   import FestiveBadge from "../festive/FestiveBadge.svelte";
 
@@ -57,5 +57,16 @@
       <input type="checkbox" role="switch" data-testid="setting-festive-background" checked={$festivePrefs.background}
         onchange={event => updateFestivePrefs({ background: event.currentTarget.checked })} />
     </label>
+    {#if $festiveSeason && $festivePrefs.background && $festiveOwnBackground}
+      <!-- The answer to the new tab's question, which can be changed here while the season lasts. -->
+      <label class="setting-row" id="setting-festive-background-answer">
+        <span class="row-text">
+          <span class="row-label">{$t("settings.festive_use_instead", { season: $t(`settings.festive_${$festiveSeason}`) })}</span>
+          <span class="row-desc">{$t($festiveAnswer ? "settings.festive_use_instead_desc" : "settings.festive_use_instead_pending")}</span>
+        </span>
+        <input type="checkbox" role="switch" data-testid="setting-festive-background-answer" checked={$festiveAnswer === "festive"}
+          onchange={event => setFestiveAnswer(event.currentTarget.checked ? "festive" : "mine")} />
+      </label>
+    {/if}
   {/if}
 </div>

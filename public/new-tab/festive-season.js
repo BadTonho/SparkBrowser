@@ -1,9 +1,11 @@
 // Festive seasons on the new tab page: the same rules as src/lib/services/festive-season.js (this page
 // cannot import from the app; tests/festive-season.test.mjs checks that both agree). It marks the page with
 // data-season, and tells background-schedule.js which festive background to show and festive-decor.js
-// what to draw.
+// what to draw. When the person has a background of their own, the festive one waits for their answer
+// (festive-prompt.js asks), kept per season and year.
 (() => {
   const KEY = 'spark_festive_seasons';
+  const ANSWERS_KEY = 'spark_festive_background_answers';
   const SEASONS = ['christmas', 'newyear', 'halloween', 'easter'];
   const log = (context, error) => window.__sparkLogIgnored?.(new Error(`Festive seasons: ${context}: ${error?.message ?? error}`, { cause: error }));
 
@@ -59,6 +61,41 @@
     easter: { look: 'sunset', colors: ['#2a2440', '#5b4b8a', '#b39ddb', '#f8bbd0', '#c5e1a5', '#fffde7', '#3e3560', '#7e6fa8'] },
   };
 
+  // A background of the person's own: media (a file, the desktop, Wallpaper Engine), a custom background
+  // or the background by time of day.
+  function ownBackground() {
+    try {
+      if (localStorage.getItem('spark_wallpaper_enabled') === 'true') return true;
+      if (localStorage.getItem('spark_custom_background') !== null) return true;
+      const schedule = localStorage.getItem('spark_background_schedule');
+      return Boolean(schedule && JSON.parse(schedule)?.enabled === true);
+    } catch (error) { log('reading the chosen background', error); return false; }
+  }
+  // This year's occurrence of the season: New Year belongs to the year in which it starts.
+  function occurrence(now, date = new Date()) {
+    const year = now === 'newyear' && date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear();
+    return `${now}-${year}`;
+  }
+  // The last day of the season now on.
+  function endsOn(now, date = new Date()) {
+    const day = dayOf(date);
+    for (const year of [date.getFullYear() - 1, date.getFullYear()]) {
+      const range = ranges(now, year).find(([first, last]) => day >= first.getTime() && day <= last.getTime());
+      if (range) return range[1];
+    }
+    return null;
+  }
+  function readAnswers() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ANSWERS_KEY) ?? '{}');
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch (error) { log('reading the background answers', error); return {}; }
+  }
+  const answerFor = now => {
+    const value = readAnswers()[occurrence(now)];
+    return value === 'festive' || value === 'mine' ? value : null;
+  };
+
   const read = () => {
     try { return parse(localStorage.getItem(KEY)); } catch (error) { log('reading the settings', error); return defaults(); }
   };
@@ -82,6 +119,7 @@
   function background() {
     const now = season();
     if (!now || !prefs.background) return null;
+    if (ownBackground() && answerFor(now) !== 'festive') return null;
     const nebula = window.__sparkNebula;
     const item = BACKGROUNDS[now];
     if (!nebula || !nebula.looks().some(look => look.id === item.look)) return null;
@@ -90,7 +128,23 @@
     } catch (error) { log(`the ${now} background`, error); return null; }
   }
 
-  window.__sparkFestive = { season, prefs: () => prefs, background, parse, seasonAt, seasonOfDate, easterSunday };
+  // The question is asked only while the festive background would take the place of the person's own.
+  function needsAnswer() {
+    const now = season();
+    return Boolean(now && prefs.background && ownBackground() && !answerFor(now));
+  }
+  function answer(choice) {
+    const now = season();
+    if (!now || (choice !== 'festive' && choice !== 'mine')) return;
+    const answers = readAnswers();
+    answers[occurrence(now)] = choice;
+    // Only the latest few are kept.
+    const kept = Object.fromEntries(Object.entries(answers).slice(-8));
+    try { localStorage.setItem(ANSWERS_KEY, JSON.stringify(kept)); } catch (error) { log('saving the background answer', error); }
+    changed();
+  }
+
+  window.__sparkFestive = { season, prefs: () => prefs, background, needsAnswer, answer, endsOn: () => { const now = season(); return now ? endsOn(now) : null; }, parse, seasonAt, seasonOfDate, easterSunday };
 
   // At midnight the season may begin or end.
   let timer = 0;
@@ -101,10 +155,17 @@
     timer = setTimeout(() => { changed(); schedule(); }, Math.max(1000, next.getTime() - now.getTime() + 1000));
   }
   window.addEventListener('storage', event => {
-    if (event.key !== KEY && event.key !== null) return;
+    if (event.key !== KEY && event.key !== ANSWERS_KEY && event.key !== null) return;
     prefs = read();
     changed();
   });
+  // Choosing a background of one's own on this page may raise the question, or settle it.
+  let own = ownBackground();
+  const recheck = () => setTimeout(() => {
+    const next = ownBackground();
+    if (next !== own) { own = next; changed(); }
+  }, 0);
+  for (const type of ['change', 'click']) document.addEventListener(type, recheck, true);
   // Coming back from sleep, the date may have moved on.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { changed(); schedule(); } });
   mark();

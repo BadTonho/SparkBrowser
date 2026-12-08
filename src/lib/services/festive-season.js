@@ -103,3 +103,57 @@ export function applySeasonToRoot(root, season) {
   if (season) root.setAttribute('data-season', season);
   else root.removeAttribute('data-season');
 }
+
+// The festive background and a background of the person's own: the new tab asks which one to show, once
+// per season and year (public/new-tab/festive-prompt.js), and Settings can change the answer later.
+export const FESTIVE_ANSWERS_KEY = 'spark_festive_background_answers';
+/** The storage keys that say whether the person chose a background of their own. */
+export const OWN_BACKGROUND_KEYS = ['spark_wallpaper_enabled', 'spark_custom_background', 'spark_background_schedule'];
+
+/** @typedef {'festive' | 'mine'} FestiveAnswer */
+
+/**
+ * Whether the new tab has a background of the person's own: media (a file, the desktop, Wallpaper Engine), a
+ * custom background or the background by time of day.
+ * @param {(key: string) => string | null} getItem
+ */
+export function hasOwnBackground(getItem) {
+  if (getItem('spark_wallpaper_enabled') === 'true') return true;
+  if (getItem('spark_custom_background') !== null) return true;
+  try {
+    const schedule = getItem('spark_background_schedule');
+    return Boolean(schedule && JSON.parse(schedule)?.enabled === true);
+  } catch {
+    return false;
+  }
+}
+
+/** This year's occurrence of a season: New Year belongs to the year in which it starts. @param {Season} season @param {Date} date */
+export function festiveOccurrence(season, date) {
+  const year = season === 'newyear' && date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear();
+  return `${season}-${year}`;
+}
+
+/** @param {string | null | undefined} text @returns {Record<string, unknown>} */
+function parseAnswers(text) {
+  try {
+    const raw = JSON.parse(text ?? '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The saved answer for this occurrence of a season, or null. @param {string | null | undefined} text @param {Season} season @param {Date} date @returns {FestiveAnswer | null} */
+export function festiveAnswerIn(text, season, date) {
+  const value = parseAnswers(text)[festiveOccurrence(season, date)];
+  return value === 'festive' || value === 'mine' ? value : null;
+}
+
+/** The saved answers with this occurrence's answer set; only the latest 8 are kept. @param {string | null | undefined} text @param {Season} season @param {FestiveAnswer} answer @param {Date} date */
+export function withFestiveAnswer(text, season, answer, date) {
+  const answers = parseAnswers(text);
+  delete answers[festiveOccurrence(season, date)];
+  answers[festiveOccurrence(season, date)] = answer;
+  return JSON.stringify(Object.fromEntries(Object.entries(answers).slice(-8)));
+}

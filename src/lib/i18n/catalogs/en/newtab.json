@@ -421,5 +421,15 @@
   "newtab.widgets.configPartCustom": "Custom background",
   "newtab.widgets.configPartSchedule": "Background by time of day",
   "newtab.widgets.configPartEqualizer": "Audio equalizer",
-  "newtab.widgets.configPartMusic": "Background music"
+  "newtab.widgets.configPartMusic": "Background music",
+  "newtab.festive.title": "{season} is here",
+  "newtab.festive.body": "Show a festive background on the new tab instead of yours until {date}?",
+  "newtab.festive.body_open": "Show a festive background on the new tab instead of yours while the season lasts?",
+  "newtab.festive.use": "Use festive background",
+  "newtab.festive.keep": "Keep mine",
+  "newtab.festive.later": "Ask me later",
+  "newtab.festive.christmas": "Christmas",
+  "newtab.festive.newyear": "New Year",
+  "newtab.festive.halloween": "Halloween",
+  "newtab.festive.easter": "Easter"
 }

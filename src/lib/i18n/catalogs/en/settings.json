@@ -556,5 +556,8 @@
   "settings.festive_decorations": "Decoration on the new tab",
   "settings.festive_decorations_desc": "Snow, fireworks, bats or petals over the new tab's background. Off in Performance mode and with reduced motion.",
   "settings.festive_background": "Festive new tab background",
-  "settings.festive_background_desc": "Shows an animated background in the season's colors instead of yours while the season lasts."
+  "settings.festive_background_desc": "Shows an animated background in the season's colors while the season lasts. If you chose a background of your own, the new tab asks first.",
+  "settings.festive_use_instead": "Use the {season} background instead of mine",
+  "settings.festive_use_instead_desc": "Your answer on the new tab for this season. Change it here whenever you like.",
+  "settings.festive_use_instead_pending": "The new tab will ask you. You can also answer here."
 }

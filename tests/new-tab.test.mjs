@@ -125,6 +125,25 @@ for (const transport of ['navigation', 'native message']) test(`new tab bridge r
   window.__sparkNewTabReply('test-document',2,{old:true});assert.equal(received.length,1);
 });
 
+test('a refresh racing the first reply keeps its request to focus the search',()=>{
+  const listeners=new Map(),received=[];
+  const location={get href(){return 'http://tauri.localhost/new-tab.html';},set href(value){}};
+  const window={addEventListener:(type,fn)=>listeners.set(type,fn),dispatchEvent:e=>received.push(e.detail)};window.top=window;
+  const document={addEventListener:(type,fn)=>listeners.set(type,fn)};
+  const source=readFileSync('src-tauri/src/window/new_tab/bridge.js','utf8').replaceAll('__NEW_TAB_URL__',JSON.stringify(location.href)).replaceAll('__NEW_TAB_TOKEN__',JSON.stringify('artificial-token')).replaceAll('__NEW_TAB_ID__',JSON.stringify('tab-1'));
+  runInNewContext(source,{window,document,location,URLSearchParams,crypto:{randomUUID:()=> 'focus-document'},CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail;}}});
+  listeners.get('DOMContentLoaded')();window.__sparkRefreshNewTab();
+  // The first reply (with focus) arrives after the refresh was sent, so the page drops it.
+  window.__sparkNewTabReply('focus-document',1,{autofocus:true});
+  window.__sparkNewTabReply('other-document',2,{autofocus:false});
+  assert.equal(received.length,0);
+  window.__sparkNewTabReply('focus-document',2,{autofocus:false});
+  assert.equal(received.length,1);assert.equal(received[0].autofocus,true,'the dropped reply asked for focus');
+  // Only once: a later refresh does not take the focus back to the search.
+  window.__sparkRefreshNewTab();window.__sparkNewTabReply('focus-document',3,{autofocus:false});
+  assert.equal(received[1].autofocus,false);
+});
+
 test('widget replies reject old documents, old operations and snapshots predating disconnect',()=>{
   const listeners=new Map(),received=[],sent=[];
   const location={get href(){return 'http://tauri.localhost/new-tab.html';},set href(value){sent.push(new URL(value));}};

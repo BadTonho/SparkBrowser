@@ -421,5 +421,15 @@
   "newtab.widgets.configPartCustom": "Fundo personalizado",
   "newtab.widgets.configPartSchedule": "Fundo por horário",
   "newtab.widgets.configPartEqualizer": "Equalizador de áudio",
-  "newtab.widgets.configPartMusic": "Música de fundo"
+  "newtab.widgets.configPartMusic": "Música de fundo",
+  "newtab.festive.title": "Chegou {season}",
+  "newtab.festive.body": "Mostrar um fundo festivo na nova guia no lugar do seu até {date}?",
+  "newtab.festive.body_open": "Mostrar um fundo festivo na nova guia no lugar do seu enquanto a época durar?",
+  "newtab.festive.use": "Usar fundo festivo",
+  "newtab.festive.keep": "Manter o meu",
+  "newtab.festive.later": "Perguntar depois",
+  "newtab.festive.christmas": "o Natal",
+  "newtab.festive.newyear": "o Ano Novo",
+  "newtab.festive.halloween": "o Halloween",
+  "newtab.festive.easter": "a Páscoa"
 }
