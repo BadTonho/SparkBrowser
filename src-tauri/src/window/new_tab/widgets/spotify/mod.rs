@@ -374,9 +374,7 @@ pub(super) async fn sidebar_control(app: &AppHandle, operation: &str) -> Result<
         .await?;
         return Ok(());
     }
-    let playing = sidebar_snapshot(app)
-        .ok_or("spotify_no_device")?
-        .playing;
+    let playing = sidebar_snapshot(app).ok_or("spotify_no_device")?.playing;
     let op = match operation {
         "toggle" => {
             if playing {
@@ -418,8 +416,8 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
     }
     let service = app.state::<Widgets>();
     let mut s = crate::error_log::lock(&service.spotify.runtime);
-    let active_anywhere = (s.settings.spotify_enabled && super::visible(app))
-        || s.settings.spotify_sidebar;
+    let active_anywhere =
+        (s.settings.spotify_enabled && super::visible(app)) || s.settings.spotify_sidebar;
     if !active_anywhere
         || s.view.busy
         || s.view.connecting
@@ -515,11 +513,12 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
             if !use_api_only {
                 let tab_hit = tab::read(&app, previous.as_ref()).await;
                 let prev_for_sys = previous.clone();
-                let desktop_hit =
-                    tauri::async_runtime::spawn_blocking(move || system::read(prev_for_sys.as_ref()))
-                        .await
-                        .ok()
-                        .flatten();
+                let desktop_hit = tauri::async_runtime::spawn_blocking(move || {
+                    system::read(prev_for_sys.as_ref())
+                })
+                .await
+                .ok()
+                .flatten();
                 let chosen = match (tab_hit, desktop_hit) {
                     (Some(t), Some(d)) => {
                         if t.playback.playing || !d.playing {
@@ -545,13 +544,8 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
                 let prev_owned = previous.clone();
                 let acc_in = updated_access.clone();
                 let (acc, (cred_out, data)) = tauri::async_runtime::spawn_blocking(move || {
-                    let acc = ensure_api_access(
-                        &app_for_api,
-                        epoch,
-                        &mut cred,
-                        acc_in,
-                        &fixture_owned,
-                    )?;
+                    let acc =
+                        ensure_api_access(&app_for_api, epoch, &mut cred, acc_in, &fixture_owned)?;
                     let endpoint = api_endpoint(&fixture_owned);
                     let data = api::playback(&endpoint, &acc.token, prev_owned.as_ref())?;
                     Ok::<_, api::Failure>((acc, (cred, data)))
@@ -599,8 +593,8 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
                 s.due = s.retry_until;
             }
         }
-        let changed =
-            action_owned.is_some() || serde_json::to_string(&s.view).unwrap_or_default() != prev_json;
+        let changed = action_owned.is_some()
+            || serde_json::to_string(&s.view).unwrap_or_default() != prev_json;
         drop(s);
         if changed {
             super::emit_now_playing(&app);

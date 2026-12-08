@@ -37,7 +37,10 @@ use tauri::{AppHandle, Manager};
 pub(crate) use youtube::NowPlaying;
 
 pub(crate) fn now_playing(app: &AppHandle) -> Option<NowPlaying> {
-    match (youtube::sidebar_snapshot(app), spotify::sidebar_snapshot(app)) {
+    match (
+        youtube::sidebar_snapshot(app),
+        spotify::sidebar_snapshot(app),
+    ) {
         (Some(yt), Some(sp)) => {
             if sp.playing && !yt.playing {
                 Some(sp)

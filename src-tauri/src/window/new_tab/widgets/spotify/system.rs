@@ -87,9 +87,7 @@ mod imp {
             .map(|a| a.to_string_lossy().trim().to_owned())
             .unwrap_or_default();
         let info = session.GetPlaybackInfo().ok();
-        let playing = info
-            .as_ref()
-            .and_then(|i| i.PlaybackStatus().ok())
+        let playing = info.as_ref().and_then(|i| i.PlaybackStatus().ok())
             == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
         let controls = info.as_ref().and_then(|i| i.Controls().ok());
         let can_play = controls
@@ -146,7 +144,10 @@ mod imp {
             "spotify_play" => session.TryPlayAsync().ok().and_then(|a| a.join().ok()),
             "spotify_pause" => session.TryPauseAsync().ok().and_then(|a| a.join().ok()),
             "spotify_next" => session.TrySkipNextAsync().ok().and_then(|a| a.join().ok()),
-            "spotify_previous" => session.TrySkipPreviousAsync().ok().and_then(|a| a.join().ok()),
+            "spotify_previous" => session
+                .TrySkipPreviousAsync()
+                .ok()
+                .and_then(|a| a.join().ok()),
             _ => return Err("invalid_action".into()),
         };
         if ok == Some(true) {
@@ -225,9 +226,7 @@ mod imp {
         let status = gdbus_get("PlaybackStatus")?;
         let playing = status.contains("Playing");
         let meta = gdbus_get("Metadata")?;
-        let title = extract_quoted(&meta, "'xesam:title':")?
-            .trim()
-            .to_owned();
+        let title = extract_quoted(&meta, "'xesam:title':")?.trim().to_owned();
         if title.is_empty() {
             return None;
         }
@@ -315,7 +314,9 @@ mod tests {
     #[test]
     fn matches_only_the_spotify_desktop_app() {
         assert!(is_spotify_desktop_app_id("Spotify.exe"));
-        assert!(is_spotify_desktop_app_id("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+        assert!(is_spotify_desktop_app_id(
+            "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"
+        ));
         assert!(!is_spotify_desktop_app_id("spark-browser.exe"));
         assert!(!is_spotify_desktop_app_id("chrome.exe"));
         assert!(!is_spotify_desktop_app_id("msedge.exe"));

@@ -56,11 +56,19 @@ pub(super) async fn read(app: &AppHandle, previous: Option<&Playback>) -> Option
         if value["ok"].as_bool() != Some(true) {
             continue;
         }
-        let title = value["title"].as_str().unwrap_or_default().trim().to_owned();
+        let title = value["title"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
         if title.is_empty() {
             continue;
         }
-        let artist = value["artist"].as_str().unwrap_or_default().trim().to_owned();
+        let artist = value["artist"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
         let artwork_url = value["artwork"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -88,10 +96,7 @@ pub(super) async fn read(app: &AppHandle, previous: Option<&Playback>) -> Option
             can_next: value["can_next"].as_bool() == Some(true),
             can_previous: value["can_previous"].as_bool() == Some(true),
         };
-        return Some(TabPlayback {
-            tab_id,
-            playback,
-        });
+        return Some(TabPlayback { tab_id, playback });
     }
     None
 }
