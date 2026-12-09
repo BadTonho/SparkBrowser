@@ -68,7 +68,7 @@ import { checkFeeds } from './feeds.mjs';
 import { checkFullscreenCorrection, checkNavigationCorrections } from './navigation-corrections.mjs';
 import { checkAddressSuggestionsMotion } from './address-suggestions-motion.mjs';
 import { checkSitePopup } from './site-popup.mjs';
-import { checkExtensions } from './extensions.mjs';
+import { checkExtensionEphemeralWelcome, checkExtensions } from './extensions.mjs';
 import { checkScriptletInjection } from './scriptlet-injection.mjs';
 import { checkFingerprintFrames } from './fingerprint-frames.mjs';
 import { checkSiteProtectionOpenTab } from './site-protection-open-tab.mjs';
@@ -80,6 +80,7 @@ export const scenarios = {
   'error-card': checkErrorCard,
   'site-popup': checkSitePopup,
   extensions: checkExtensions,
+  'extension-ephemeral-welcome': checkExtensionEphemeralWelcome,
   'scriptlet-injection': checkScriptletInjection,
   'fingerprint-frames': checkFingerprintFrames,
   'site-protection-open-tab': checkSiteProtectionOpenTab,

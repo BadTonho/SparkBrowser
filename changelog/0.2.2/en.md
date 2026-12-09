@@ -14,5 +14,6 @@
 
 ## Fixes
 
+- Fixed an issue on Windows where extensions such as PreMiD could open their welcome page repeatedly in ephemeral tabs.
 - Fixed, on Windows, the Spark window showing up black in OBS and other screen recorders with the **Automatic** capture method: they now pick the capture that shows its content, without having to choose the modern capture method (WGC) by hand.
 - Fixed the new tab background sometimes staying blank when opening a tab until the page was refreshed: concurrent startup loads and transient storage read failures no longer lock the tab blank, and desktop or Wallpaper Engine replies arriving out of order or for background tabs are no longer dropped.

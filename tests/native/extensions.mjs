@@ -68,6 +68,32 @@ function writeExtension(origin) {
   return { folder, id: idFromKey(der), manifest };
 }
 
+export async function checkExtensionEphemeralWelcome({ invoke, until, fixture, ownCleanup }) {
+  if (process.platform !== 'win32') return;
+
+  const { folder, id } = writeExtension(fixture.origin);
+  ownCleanup(() => rmSync(folder, { recursive: true, force: true }));
+  const welcome = `chrome-extension://${id}/options.html`;
+  writeFileSync(join(folder, 'background.js'), `
+    chrome.runtime.onInstalled.addListener(({ reason }) => {
+      if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('options.html') });
+    });
+  `);
+  const tabs = async () => (await invoke('get_tabs')).tabs;
+  await invoke('load_unpacked_extension', { path: folder });
+  await until(async () => (await tabs()).some(tab => tab.url === welcome && !tab.is_ephemeral),
+    'the first installation opens the welcome page in a regular tab');
+
+  await invoke('create_ephemeral_tab', { url: `${fixture.origin}/page/ephemeral-welcome` });
+  const ephemeralWelcomeCount = async () => (await tabs()).filter(tab => tab.url === welcome && tab.is_ephemeral).length;
+  await until(async () => {
+    assert.ok(await ephemeralWelcomeCount() <= 1, 'the welcome page must not keep opening tabs');
+    const { entries } = await invoke('get_recent_errors');
+    return entries.some(entry => entry.text.includes('Suppressed an extension page reopening itself in an ephemeral tab'));
+  }, 'the welcome page requests itself again from its new profile');
+  assert.equal(await ephemeralWelcomeCount(), 1, 'one ephemeral welcome tab is opened without further copies');
+}
+
 export async function checkExtensions({ invoke, until, fixture, click, script }) {
   const { folder, id, manifest } = writeExtension(fixture.origin);
   const recentErrors = async () => (await invoke('get_recent_errors')).entries.slice(-8).map(entry => JSON.stringify(entry)).join('\n');

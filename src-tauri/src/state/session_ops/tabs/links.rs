@@ -248,6 +248,20 @@ pub fn open_popup_url(
             .ok()
             .and_then(|tabs| tabs.iter().find(|tab| tab.id == source_tab).cloned());
         if let Some(source) = source {
+            // A fresh ephemeral profile installs the extension again. If its install handler
+            // reopens the page assigned to this tab, creating another profile repeats the cycle.
+            if source.is_ephemeral
+                && url.scheme() == "chrome-extension"
+                && source.url == url.as_str()
+            {
+                crate::error_log::report(
+                    crate::error_log::Level::Info,
+                    "extensions",
+                    "Suppressed an extension page reopening itself in an ephemeral tab",
+                    &format!("Source tab: {}", source.id),
+                );
+                return;
+            }
             crate::error_log::ignored(create_tab_inner_ext(
                 &app,
                 &state,
