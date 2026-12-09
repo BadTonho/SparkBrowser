@@ -34,14 +34,21 @@ pub enum Reason {
     Exit,
     /// Safety copy taken right before a replace-mode restore, so it can be undone.
     PreRestore,
+    /// Safety copy taken right before the password vault is erased, so the erase can be undone.
+    PreVaultReset,
 }
 impl Reason {
+    /// A copy taken to undo something, kept apart from the regular history.
+    fn is_safety(self) -> bool {
+        matches!(self, Reason::PreRestore | Reason::PreVaultReset)
+    }
     fn as_str(self) -> &'static str {
         match self {
             Reason::Manual => "manual",
             Reason::Scheduled => "scheduled",
             Reason::Exit => "exit",
             Reason::PreRestore => "pre_restore",
+            Reason::PreVaultReset => "pre_vault_reset",
         }
     }
     fn parse(value: &str) -> Option<Self> {
@@ -50,6 +57,7 @@ impl Reason {
             "scheduled" => Some(Reason::Scheduled),
             "exit" => Some(Reason::Exit),
             "pre_restore" => Some(Reason::PreRestore),
+            "pre_vault_reset" => Some(Reason::PreVaultReset),
             _ => None,
         }
     }
@@ -282,9 +290,8 @@ fn list(dir: &Path) -> Result<Vec<Entry>, String> {
 fn expired(entries: &[Entry], retention: Retention, now: i64) -> Vec<String> {
     let too_old =
         |entry: &Entry, limit: Option<i64>| limit.is_some_and(|l| now - entry.created_at > l);
-    let (safety, regular): (Vec<_>, Vec<_>) = entries
-        .iter()
-        .partition(|entry| entry.reason == Reason::PreRestore);
+    let (safety, regular): (Vec<_>, Vec<_>) =
+        entries.iter().partition(|entry| entry.reason.is_safety());
     let regular_ids = regular.iter().enumerate().filter(|(index, entry)| {
         *index >= retention.keep as usize || (*index > 0 && too_old(entry, retention.max_age_secs))
     });
@@ -300,9 +307,7 @@ fn expired(entries: &[Entry], retention: Retention, now: i64) -> Vec<String> {
 /// Id of a recent scheduled snapshot to replace when saving continuously within the same interval,
 /// so background edits keep the newest backup fresh without overwriting older interval checkpoints.
 fn superseded_scheduled(entries: &[Entry], interval_secs: i64, now: i64) -> Option<String> {
-    let mut regular = entries
-        .iter()
-        .filter(|entry| entry.reason != Reason::PreRestore);
+    let mut regular = entries.iter().filter(|entry| !entry.reason.is_safety());
     let newest = regular.next()?;
     let anchor = regular.next()?;
     (newest.reason == Reason::Scheduled && (0..interval_secs).contains(&(now - anchor.created_at)))
@@ -518,7 +523,7 @@ async fn create_snapshot(
             .map_err(|e| e.to_string())??;
     }
     // Safety copies must not postpone the schedule or mask a later unchanged check.
-    let record_run = reason != Reason::PreRestore;
+    let record_run = !reason.is_safety();
 
     let dir_for_state = dir;
     crate::database::executor::run(app.clone(), move |conn| {
@@ -628,6 +633,13 @@ mod tests {
         let entries = list(dir.path()).unwrap();
         assert_eq!(entries[0].id, written);
         assert_eq!(entries[0].reason, Reason::PreRestore);
+        // The copy taken before the vault is erased is a safety copy too.
+        let name = file_name(1_700_000_001, Reason::PreVaultReset);
+        assert_eq!(
+            parse_name(&name),
+            Some((1_700_000_001, Reason::PreVaultReset))
+        );
+        assert!(Reason::PreVaultReset.is_safety() && !Reason::Manual.is_safety());
     }
 
     #[test]

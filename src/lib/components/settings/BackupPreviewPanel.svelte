@@ -20,6 +20,7 @@
     different_vault: "backup.different_vault",
     older_key: "backup.older_key",
     older_key_replaced: "backup.older_key_replaced",
+    unverified_key: "backup.unverified_key",
   };
 
   const DATA_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault"];

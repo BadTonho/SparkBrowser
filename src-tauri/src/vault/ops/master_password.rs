@@ -1,5 +1,8 @@
 //! The master password: checking it, changing it, turning it on or off, and replacing the vault key.
-use super::{brake, fail, header, refuse_if_app_lock_needs_the_password};
+use super::{
+    brake, confirm_hello, fail, header, refuse_if_app_lock_needs_the_password, right_guess,
+    stored_wait, wrong_guess,
+};
 use crate::database::vault_repo as repo;
 use crate::error_log::{self, Level};
 use crate::vault::crypto::{self, CryptoError, Header};
@@ -13,14 +16,27 @@ pub fn has_master_password(conn: &Connection) -> Result<bool, String> {
     Ok(repo::load_header(conn)?.is_some_and(|header| header.password.is_some()))
 }
 
-/// Whether `password` is the master password of the vault, **without opening it**: nothing is unlocked
-/// and the vault's own brake is not touched. The app lock uses it to accept that password as one of
-/// the ways to open Spark; whoever calls it applies its own brake.
+/// Whether `password` is the master password of the vault, **without opening it**: nothing is unlocked.
+/// The app lock uses it to accept that password as one of the ways to open Spark, and applies its own
+/// brake too. Guesses here also count toward the vault's brake kept on disk, so the two screens
+/// together never allow more attempts than one of them; while that brake is on, the answer is
+/// `lock.throttled:<seconds>`.
 pub fn matches_master_password(conn: &Connection, password: &str) -> Result<bool, String> {
+    let now = Instant::now();
+    let wait = stored_wait(conn, now);
+    if wait > 0 {
+        return Err(format!("lock.throttled:{wait}"));
+    }
     let header = header(conn)?;
     match crypto::unlock_with_password(&header, password) {
-        Ok(_) => Ok(true),
-        Err(CryptoError::WrongSecret) => Ok(false),
+        Ok(_) => {
+            right_guess(conn);
+            Ok(true)
+        }
+        Err(CryptoError::WrongSecret) => {
+            wrong_guess(conn, None, now);
+            Ok(false)
+        }
         Err(error) => Err(fail(error, "checking the vault password for the app lock")),
     }
 }
@@ -33,11 +49,11 @@ pub fn verify_password(
     now: Instant,
 ) -> Result<Header, String> {
     service.key(now)?;
-    brake(service, now)?;
+    brake(conn, service, now)?;
     let header = header(conn)?;
     if let Err(error) = crypto::unlock_with_password(&header, current) {
         if error == CryptoError::WrongSecret {
-            service.failure(now);
+            wrong_guess(conn, Some(service), now);
         }
         return Err(fail(error, "confirming the current vault password"));
     }
@@ -54,13 +70,13 @@ pub fn change_password(
     now: Instant,
 ) -> Result<(), String> {
     service.key(now)?;
-    brake(service, now)?;
+    brake(conn, service, now)?;
     let header = header(conn)?;
     let key = match crypto::unlock_with_password(&header, current) {
         Ok(key) => key,
         Err(error) => {
             if error == CryptoError::WrongSecret {
-                service.failure(now);
+                wrong_guess(conn, Some(service), now);
             }
             return Err(fail(error, "confirming the current vault password"));
         }
@@ -94,7 +110,7 @@ pub fn rotate_key(
     now: Instant,
 ) -> Result<Zeroizing<String>, String> {
     let old_key = service.key(now)?;
-    brake(service, now)?;
+    brake(conn, service, now)?;
     let header = header(conn)?;
     let proof = match (&header.password, current, hello_secret) {
         (Some(_), Some(password), _) => crypto::unlock_with_password(&header, password),
@@ -103,12 +119,13 @@ pub fn rotate_key(
     };
     if let Err(error) = proof {
         if error == CryptoError::WrongSecret && header.password.is_some() {
-            service.failure(now);
+            wrong_guess(conn, Some(service), now);
         }
         return Err(fail(error, "confirming who replaces the vault key"));
     }
-    let (rotated, new_key, recovery) = crypto::rotate(&header, new_password, hello_secret)
-        .map_err(|e| fail(e, "replacing the vault key"))?;
+    let (rotated, new_key, recovery) =
+        crypto::rotate(&header, &old_key, new_password, hello_secret)
+            .map_err(|e| fail(e, "replacing the vault key"))?;
     let recovery = Zeroizing::new(recovery);
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     let mut unreadable = 0usize;
@@ -159,11 +176,14 @@ pub fn rotate_key(
     Ok(recovery)
 }
 
-/// Turns the master password on, for a vault that only opened with Windows Hello.
+/// Turns the master password on, for a vault that only opened with Windows Hello. Windows Hello is
+/// asked again (`hello_secret`): an open vault alone must not let someone add a password they know,
+/// which would open the vault after it locks and could be guessed offline in a backup.
 pub fn enable_password(
     conn: &Connection,
     service: &VaultService,
     new_password: &str,
+    hello_secret: &[u8],
     now: Instant,
 ) -> Result<(), String> {
     let key = service.key(now)?;
@@ -171,6 +191,9 @@ pub fn enable_password(
     if header.password.is_some() {
         return Err("vault.method_already_on".into());
     }
+    crypto::validate_master_password(new_password)
+        .map_err(|e| fail(e, "turning on the vault master password"))?;
+    confirm_hello(conn, hello_secret)?;
     let updated = crypto::change_password(&header, &key, new_password)
         .map_err(|e| fail(e, "turning on the vault master password"))?;
     repo::update_header(conn, &updated)?;
@@ -192,9 +215,10 @@ pub fn disable_password(
     now: Instant,
 ) -> Result<(), String> {
     let header = verify_password(conn, service, current, now)?;
+    let key = service.key(now)?;
     // The app lock may rely on this very password: removing it would make Spark impossible to open.
     refuse_if_app_lock_needs_the_password(conn)?;
-    let updated = crypto::remove_password(&header)
+    let updated = crypto::remove_password(&header, &key)
         .map_err(|e| fail(e, "turning off the vault master password"))?;
     repo::update_header(conn, &updated)?;
     error_log::report(

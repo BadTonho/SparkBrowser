@@ -80,8 +80,12 @@ pub fn counts(d: &BackupData) -> BTreeMap<String, usize> {
 enum VaultRelation {
     /// The same vault with the same key: entries merge one by one.
     Same,
-    /// The same vault with a newer key (it was rotated elsewhere): the incoming copy replaces this one.
+    /// The same vault with a newer key (it was rotated elsewhere), endorsed by the key here: the
+    /// incoming copy replaces this one.
     Newer,
+    /// Claims a newer key of this vault, but the key here never endorsed it (forged, or this copy was
+    /// not opened since endorsements exist): this one is kept.
+    Unverified,
     /// The same vault with an older key: never taken back, so a rotated key cannot be undone by a
     /// computer or a file that still has the old one.
     Older,
@@ -104,7 +108,10 @@ fn vault_relation(current: &str, incoming: &str) -> VaultRelation {
         return VaultRelation::Different;
     }
     match there.generation.cmp(&here.generation) {
-        std::cmp::Ordering::Greater => VaultRelation::Newer,
+        std::cmp::Ordering::Greater if crate::vault::crypto::endorses(&here, &there) => {
+            VaultRelation::Newer
+        }
+        std::cmp::Ordering::Greater => VaultRelation::Unverified,
         std::cmp::Ordering::Less => VaultRelation::Older,
         std::cmp::Ordering::Equal if here.recovery == there.recovery => VaultRelation::Same,
         std::cmp::Ordering::Equal => VaultRelation::Different,
@@ -490,6 +497,15 @@ fn merge_into(
             Some(_) if relation == Some(VaultRelation::Older) => {
                 skip(&mut skipped, "vault_entries", "vault", "older_key");
             }
+            Some(_) if relation == Some(VaultRelation::Unverified) => {
+                crate::error_log::report(
+                    crate::error_log::Level::Warning,
+                    "backup",
+                    "a copy of the vault with a newer key was not taken: the key on this computer did not endorse it",
+                    "",
+                );
+                skip(&mut skipped, "vault_entries", "vault", "unverified_key");
+            }
             Some(cur_vault) if relation == Some(VaultRelation::Same) => {
                 let mut entry_pos: HashMap<String, usize> = cur_vault
                     .entries
@@ -604,8 +620,9 @@ mod vault_rotation_tests {
 
     #[test]
     fn a_rotated_key_wins_and_an_old_key_never_comes_back() {
-        let (old, _, _) = crypto::create(Some("correct horse battery"), None).unwrap();
-        let (new, _, _) = crypto::rotate(&old, Some("a brand new password"), None).unwrap();
+        let (old, old_key, _) = crypto::create(Some("correct horse battery"), None).unwrap();
+        let (new, _, _) =
+            crypto::rotate(&old, &old_key, Some("a brand new password"), None).unwrap();
         assert_eq!(crypto::identity(&new), crypto::identity(&old));
         // A computer with the old key takes the rotated vault; what only it had is listed as lost.
         let (result, skipped) =
@@ -621,7 +638,8 @@ mod vault_rotation_tests {
         assert_eq!(ids(&result), ["a"]);
         assert!(skipped.iter().any(|row| row.reason == "older_key"));
         // Two rotations made apart from the same key are kept apart, and so is another vault.
-        let (apart, _, _) = crypto::rotate(&old, Some("another long password"), None).unwrap();
+        let (apart, _, _) =
+            crypto::rotate(&old, &old_key, Some("another long password"), None).unwrap();
         let (unrelated, _, _) = crypto::create(Some("correct horse battery"), None).unwrap();
         for there in [apart, unrelated] {
             let (result, skipped) = merged(&vault(&new, &["a"]), &vault(&there, &["z"]));
@@ -631,5 +649,29 @@ mod vault_rotation_tests {
         // The same key still merges item by item.
         let (result, _) = merged(&vault(&new, &["a"]), &vault(&new, &["a", "c"]));
         assert_eq!(ids(&result), ["a", "c"]);
+    }
+
+    #[test]
+    fn a_newer_key_the_key_here_never_endorsed_is_refused() {
+        let (old, old_key, _) = crypto::create(Some("correct horse battery"), None).unwrap();
+        // Someone with the backup password but not the vault key makes a "newer" copy of this vault.
+        let (mut forged, _, _) = crypto::create(Some("attacker password!"), None).unwrap();
+        forged.lineage = Some(crypto::identity(&old));
+        forged.generation = 1;
+        let (result, skipped) = merged(&vault(&old, &["a"]), &vault(&forged, &["x"]));
+        assert_eq!(result.header, serde_json::to_string(&old).unwrap());
+        assert_eq!(ids(&result), ["a"], "nothing here is lost");
+        assert!(skipped.iter().any(|row| row.reason == "unverified_key"));
+        // A copy here written before headers were signed takes a real rotation only once it is.
+        let mut legacy = old.clone();
+        legacy.signing_key = None;
+        legacy.signature = None;
+        let (new, _, _) =
+            crypto::rotate(&old, &old_key, Some("a brand new password"), None).unwrap();
+        let (result, _) = merged(&vault(&legacy, &["a"]), &vault(&new, &["b"]));
+        assert_eq!(ids(&result), ["a"]);
+        let signed = crypto::ensure_signed(&legacy, &old_key).unwrap().unwrap();
+        let (result, _) = merged(&vault(&signed, &["a"]), &vault(&new, &["b"]));
+        assert_eq!(ids(&result), ["b"]);
     }
 }

@@ -16,22 +16,40 @@ struct Inner {
     /// The master password last typed to create, open or change the vault was weak (see `strength`).
     /// Only known once it was typed in this session; a vault opened with Windows Hello says nothing.
     weak_password: bool,
+    /// The entry the person last proved who they are for (to see it), and when. Copying its password
+    /// by id is allowed for [`REVEAL_GRANT`] after that, and for no other entry.
+    revealed: Option<(String, Instant)>,
 }
 
+/// How long copying the password of an entry just shown is allowed without a new proof. The same as
+/// the time the interface keeps an entry open while the person is away.
+pub const REVEAL_GRANT: Duration = Duration::from_secs(5 * 60);
+
+/// The vault in memory. A clone shares the same state; [`VaultService::passive`] gives one whose use
+/// does not count as activity of the person.
 #[derive(Clone)]
-pub struct VaultService(Arc<Mutex<Inner>>);
+pub struct VaultService {
+    inner: Arc<Mutex<Inner>>,
+    /// Whether taking the key postpones the idle lock. Off for work a web page can start by itself
+    /// (autofill suggestions, looking at a submitted form), so no page keeps the vault open.
+    renews: bool,
+}
 
 impl Default for VaultService {
     fn default() -> Self {
-        Self(Arc::new(Mutex::new(Inner {
-            key: None,
-            last_activity: Instant::now(),
-            last_wall_activity: SystemTime::now(),
-            auto_lock: minutes(DEFAULT_AUTO_LOCK_MINUTES),
-            failures: 0,
-            blocked_until: None,
-            weak_password: false,
-        })))
+        Self {
+            inner: Arc::new(Mutex::new(Inner {
+                key: None,
+                last_activity: Instant::now(),
+                last_wall_activity: SystemTime::now(),
+                auto_lock: minutes(DEFAULT_AUTO_LOCK_MINUTES),
+                failures: 0,
+                blocked_until: None,
+                weak_password: false,
+                revealed: None,
+            })),
+            renews: true,
+        }
     }
 }
 
@@ -42,7 +60,15 @@ fn minutes(value: u32) -> Duration {
 impl VaultService {
     fn inner(&self) -> MutexGuard<'_, Inner> {
         // A panic elsewhere must not leave the vault stuck open or unusable.
-        self.0.guard()
+        self.inner.guard()
+    }
+
+    /// The same vault, but taking the key through it never postpones the idle lock.
+    pub fn passive(&self) -> Self {
+        Self {
+            inner: self.inner.clone(),
+            renews: false,
+        }
     }
 
     /// Locks the vault if it has been idle for longer than the configured time.
@@ -56,6 +82,7 @@ impl VaultService {
             && (idle_monotonic >= inner.auto_lock || idle_wall >= inner.auto_lock)
         {
             inner.key = None;
+            inner.revealed = None;
             return true;
         }
         false
@@ -68,6 +95,7 @@ impl VaultService {
         inner.last_wall_activity = SystemTime::now();
         inner.failures = 0;
         inner.blocked_until = None;
+        inner.revealed = None;
     }
 
     /// Remembers whether the master password just typed is weak; `None` when the vault has none.
@@ -81,22 +109,44 @@ impl VaultService {
 
     /// Returns true when the vault was open.
     pub fn lock(&self) -> bool {
-        self.inner().key.take().is_some()
+        let mut inner = self.inner();
+        inner.revealed = None;
+        inner.key.take().is_some()
     }
 
-    /// The key for an operation, which also counts as activity. Err when locked (or just timed out).
+    /// The key for an operation, which also counts as activity (unless this is a [`passive`] handle).
+    /// Err when locked (or just timed out).
+    ///
+    /// [`passive`]: VaultService::passive
     pub fn key(&self, now: Instant) -> Result<Key, String> {
         let mut inner = self.inner();
         Self::expire(&mut inner, now);
         match &inner.key {
             Some(key) => {
                 let key = key.clone();
-                inner.last_activity = now;
-                inner.last_wall_activity = SystemTime::now();
+                if self.renews {
+                    inner.last_activity = now;
+                    inner.last_wall_activity = SystemTime::now();
+                }
                 Ok(key)
             }
             None => Err("vault.locked".into()),
         }
+    }
+
+    /// Records that the person just proved who they are to see the entry `id`.
+    pub fn grant_reveal(&self, id: &str, now: Instant) {
+        self.inner().revealed = Some((id.to_string(), now));
+    }
+
+    /// Whether the entry `id` was shown after a proof less than [`REVEAL_GRANT`] ago, in this unlock.
+    pub fn reveal_granted(&self, id: &str, now: Instant) -> bool {
+        let mut inner = self.inner();
+        Self::expire(&mut inner, now);
+        inner.key.is_some()
+            && inner.revealed.as_ref().is_some_and(|(granted, at)| {
+                granted == id && now.saturating_duration_since(*at) < REVEAL_GRANT
+            })
     }
 
     pub fn is_unlocked(&self, now: Instant) -> bool {
@@ -205,5 +255,40 @@ mod tests {
         service.unlock(key(), now);
         assert!(service.check_attempt(now).is_ok());
         assert_eq!(service.retry_after_seconds(now), 0);
+    }
+
+    #[test]
+    fn work_a_page_starts_never_keeps_the_vault_open() {
+        let service = VaultService::default();
+        let start = Instant::now();
+        service.set_auto_lock_minutes(1);
+        service.unlock(key(), start);
+        let page = service.passive();
+        // Suggestions asked every few seconds still see the open vault, but do not postpone the lock.
+        for seconds in [10, 30, 50] {
+            assert!(page.key(start + Duration::from_secs(seconds)).is_ok());
+        }
+        assert!(page.key(start + Duration::from_secs(61)).is_err());
+        assert!(!service.is_unlocked(start + Duration::from_secs(61)));
+    }
+
+    #[test]
+    fn copying_without_a_new_proof_is_allowed_only_for_the_entry_just_shown() {
+        let service = VaultService::default();
+        let now = Instant::now();
+        service.set_auto_lock_minutes(60);
+        service.unlock(key(), now);
+        assert!(!service.reveal_granted("a", now), "nothing shown yet");
+        service.grant_reveal("a", now);
+        assert!(service.reveal_granted("a", now + Duration::from_secs(60)));
+        assert!(!service.reveal_granted("b", now), "another entry");
+        assert!(
+            !service.reveal_granted("a", now + REVEAL_GRANT),
+            "too long ago"
+        );
+        service.grant_reveal("a", now);
+        service.lock();
+        service.unlock(key(), now);
+        assert!(!service.reveal_granted("a", now), "a lock forgets it");
     }
 }

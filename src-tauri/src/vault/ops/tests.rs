@@ -430,12 +430,25 @@ fn the_methods_are_turned_on_and_off_independently_but_one_always_remains() {
         "pw"
     );
     assert_eq!(
-        enable_password(&conn, &service, "short", now).unwrap_err(),
+        enable_password(&conn, &service, "short", HELLO, now).unwrap_err(),
         "vault.password_invalid"
     );
-    enable_password(&conn, &service, "a brand new password", now).unwrap();
+    // An open vault is not enough: Windows Hello must confirm who adds the password.
     assert_eq!(
-        enable_password(&conn, &service, "another password", now).unwrap_err(),
+        enable_password(
+            &conn,
+            &service,
+            "a brand new password",
+            b"another signature that is long enough",
+            now
+        )
+        .unwrap_err(),
+        "vault.hello_failed"
+    );
+    assert!(!has_master_password(&conn).unwrap());
+    enable_password(&conn, &service, "a brand new password", HELLO, now).unwrap();
+    assert_eq!(
+        enable_password(&conn, &service, "another password", HELLO, now).unwrap_err(),
         "vault.method_already_on"
     );
     disable_hello(&conn, &service, now).unwrap();
@@ -447,7 +460,7 @@ fn the_methods_are_turned_on_and_off_independently_but_one_always_remains() {
     for result in [
         enable_hello(&conn, &service, HELLO, now),
         disable_hello(&conn, &service, now),
-        enable_password(&conn, &service, "a brand new password", now),
+        enable_password(&conn, &service, "a brand new password", HELLO, now),
         disable_password(&conn, &service, "a brand new password", now),
     ] {
         assert_eq!(result.unwrap_err(), "vault.locked");
@@ -693,4 +706,86 @@ fn the_master_password_and_the_vault_stay_while_the_app_lock_needs_them() {
     )
     .unwrap();
     reset(&conn, &service).unwrap();
+}
+
+#[test]
+fn the_brake_on_wrong_guesses_survives_closing_spark() {
+    let (conn, service, now) = setup();
+    create(&conn, &service, Some(PASSWORD), None, now).unwrap();
+    service.lock();
+    for _ in 0..3 {
+        assert_eq!(
+            unlock(&conn, &service, "nope nope nope", now).unwrap_err(),
+            "vault.wrong_secret"
+        );
+    }
+    // A new process starts with a new, empty brake in memory; the one on disk still applies.
+    let restarted = VaultService::default();
+    assert!(unlock(&conn, &restarted, PASSWORD, now)
+        .unwrap_err()
+        .starts_with("vault.throttled:"));
+    assert!(status(&conn, &restarted, now).unwrap().retry_after_seconds > 0);
+    let later = now + Duration::from_secs(5);
+    unlock(&conn, &restarted, PASSWORD, later).unwrap();
+    assert_eq!(
+        repo::brake(&conn).unwrap(),
+        (0, 0),
+        "the right password clears it"
+    );
+}
+
+#[test]
+fn guesses_through_the_app_lock_count_toward_the_vault_brake() {
+    let (conn, service, now) = setup();
+    create(&conn, &service, Some(PASSWORD), None, now).unwrap();
+    for _ in 0..3 {
+        assert!(!matches_master_password(&conn, "nope nope nope").unwrap());
+    }
+    assert!(matches_master_password(&conn, PASSWORD)
+        .unwrap_err()
+        .starts_with("lock.throttled:"));
+    service.lock();
+    assert!(unlock(&conn, &service, PASSWORD, now)
+        .unwrap_err()
+        .starts_with("vault.throttled:"));
+}
+
+#[test]
+fn a_password_is_copied_by_id_only_right_after_it_was_shown_with_a_proof() {
+    let (conn, service, now) = setup();
+    create(&conn, &service, Some(PASSWORD), None, now).unwrap();
+    let one = save(&conn, &service, None, &entry("One", "pw-1"), 1, now).unwrap();
+    let two = save(&conn, &service, None, &entry("Two", "pw-2"), 1, now).unwrap();
+    assert_eq!(
+        copy_allowed(&service, &one.id, now).unwrap_err(),
+        "vault.confirm_required"
+    );
+    reveal_confirmed(&conn, &service, &one.id, Proof::Password(PASSWORD), now).unwrap();
+    copy_allowed(&service, &one.id, now).unwrap();
+    assert_eq!(
+        copy_allowed(&service, &two.id, now).unwrap_err(),
+        "vault.confirm_required"
+    );
+    service.lock();
+    assert_eq!(
+        copy_allowed(&service, &one.id, now).unwrap_err(),
+        "vault.locked"
+    );
+}
+
+#[test]
+fn opening_the_vault_signs_a_header_written_before_signing() {
+    let (conn, service, now) = setup();
+    create(&conn, &service, Some(PASSWORD), None, now).unwrap();
+    let mut legacy = header(&conn).unwrap();
+    legacy.signing_key = None;
+    legacy.signature = None;
+    repo::update_header(&conn, &legacy).unwrap();
+    service.lock();
+    unlock(&conn, &service, PASSWORD, now).unwrap();
+    let signed = header(&conn).unwrap();
+    assert!(signed.signing_key.is_some() && signed.signature.is_some());
+    // Nothing else changed: the same password and recovery copies.
+    assert_eq!(signed.password, legacy.password);
+    assert_eq!(signed.recovery, legacy.recovery);
 }

@@ -12,9 +12,17 @@
 - In the Liquid glass window style, the category cards of *Customize new tab*, the bar at its bottom (panel position, music widgets position and arrange screen) and the list of groups on the left of *Wallpaper* and *Music and video* now have the same see-through glass as the switch rows, instead of a dark solid surface; the chosen group keeps the accent edge and the chosen option stays filled.
 - In *Customize new tab*, opening a category now makes its card grow into the category page, with its name flying to the title and the other cards shrinking away, and the options coming in one after the other; **Back** shrinks the page back into its card. Where this cannot run, the page now slides in from the right instead of the left.
 - The **Spotify** widget on the new tab now works automatically without creating a Spotify Developers app, Client ID, OAuth login, or Spotify Premium: it detects and controls playback from any open `open.spotify.com` tab in Spark as well as the Spotify desktop app (via Windows media controls or Linux MPRIS), can also be shown at the bottom of the vertical-tabs sidebar, and uses visual thumbnail style cards matching the YouTube widget.
+- The master password meter now recognises a password made of one piece repeated (`passwordpassword`) and common passwords and words, also with digits for letters (`p4ssw0rd`, `senha`, team and first names), and calls them weak.
+- Erasing the password vault (when both the master password and the recovery key are lost) now first keeps a local backup with the encrypted vault in *Settings → Backup*, marked *Before erasing the vault*, so the erase can be undone.
+- The brake on wrong master passwords is now kept when Spark is closed, and wrong vault master passwords typed at the app lock count toward it too.
+- Turning the master password on for a vault that opens with Windows Hello only now asks for Windows Hello first.
 
 ## Fixes
 
 - Fixed an issue on Windows where extensions such as PreMiD could open their welcome page repeatedly in ephemeral tabs.
 - Fixed, on Windows, the Spark window showing up black in OBS and other screen recorders with the **Automatic** capture method: they now pick the capture that shows its content, without having to choose the modern capture method (WGC) by hand.
 - Fixed the new tab background sometimes staying blank when opening a tab until the page was refreshed: concurrent startup loads and transient storage read failures no longer lock the tab blank, and desktop or Wallpaper Engine replies arriving out of order or for background tabs are no longer dropped.
+- Fixed a web page being able to keep the password vault open past its idle time by focusing login fields by itself: preparing autofill suggestions and looking at a submitted form no longer count as using the vault.
+- Fixed a forged copy of the password vault with a "newer key", made by someone who knew only the backup password, being able to replace the vault on another computer through sync: a newer key is now taken only when the key on that computer endorsed it.
+- Fixed the password of any saved login being copyable by id without confirming who you are: it can now be copied only for a login just opened after a proof (or with Windows Hello, when it is asked each time).
+- Fixed a master password with accented letters failing to open the vault when typed or pasted in another Unicode form (for example a decomposed `ç`); the app lock password too.

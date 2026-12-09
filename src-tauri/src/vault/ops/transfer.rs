@@ -7,6 +7,7 @@ use crate::vault::model::{EntryData, MAX_ENTRIES};
 use crate::vault::service::VaultService;
 use rusqlite::Connection;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::time::Instant;
 use zeroize::Zeroizing;
@@ -31,14 +32,21 @@ pub fn import_entries(
     now: Instant,
 ) -> Result<ImportResult, String> {
     let key = service.key(now)?;
-    let identity = |entry: &EntryData| {
-        (
-            entry.url.to_lowercase(),
-            entry.username.to_lowercase(),
-            entry.password.clone(),
-        )
+    // Duplicates are found by a digest of address, user name and password, so no plain copy of every
+    // password stays in memory for the length of the import.
+    let identity = |entry: &EntryData| -> [u8; 32] {
+        let mut hasher = Sha256::new();
+        for part in [
+            Zeroizing::new(entry.url.to_lowercase()),
+            Zeroizing::new(entry.username.to_lowercase()),
+        ] {
+            hasher.update(part.as_bytes());
+            hasher.update([0]);
+        }
+        hasher.update(entry.password.as_bytes());
+        hasher.finalize().into()
     };
-    let mut known: HashSet<(String, String, String)> = HashSet::new();
+    let mut known: HashSet<[u8; 32]> = HashSet::new();
     for row in repo::rows(conn)? {
         match crypto::open_entry(&key, &row.id, &row.blob)
             .ok()

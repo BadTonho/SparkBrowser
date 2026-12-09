@@ -246,6 +246,8 @@ pub async fn vault_hello_disable(
     Ok(())
 }
 
+/// Turns the master password on for a vault that opens with Windows Hello only. Windows Hello is asked
+/// first, so an open vault left unattended cannot be given a password someone else knows.
 #[tauri::command]
 pub async fn vault_password_enable(
     app: AppHandle,
@@ -254,9 +256,14 @@ pub async fn vault_password_enable(
 ) -> Result<(), String> {
     allowed(&app)?;
     let service = service.inner().clone();
+    service.key(Instant::now())?;
     let new_password = Zeroizing::new(new_password);
+    // A password the vault would refuse never gets as far as the Windows prompt.
+    crate::vault::crypto::validate_master_password(&new_password)
+        .map_err(|error| error.code().to_string())?;
+    let secret = hello_step("turning on the vault master password", hello::secret).await?;
     executor::run(app, move |conn| {
-        ops::enable_password(conn, &service, &new_password, Instant::now())
+        ops::enable_password(conn, &service, &new_password, &secret, Instant::now())
     })
     .await
 }
@@ -711,7 +718,9 @@ pub async fn vault_dev_remove(
 }
 
 /// Copies the password of one entry straight from the backend, so it never reaches the interface.
-/// The clipboard is emptied again after 30 seconds if it still holds it.
+/// The clipboard is emptied again after 30 seconds if it still holds it. Copying is as guarded as
+/// showing: Windows Hello each time when the vault asks for it, otherwise only an entry the person
+/// just opened after a proof (`ops::copy_allowed`).
 #[tauri::command]
 pub async fn vault_copy_password(
     app: AppHandle,
@@ -722,7 +731,13 @@ pub async fn vault_copy_password(
     let service = service.inner().clone();
     let proof = proof_if_required(&app, &service, "copying a vault password").await?;
     let password = executor::run(app.clone(), move |conn| {
-        ops::confirm_if_required(conn, proof.as_deref().map(|p| p.as_slice()))?;
+        match &proof {
+            Some(secret) => ops::confirm_if_required(conn, Some(secret.as_slice()))?,
+            None => {
+                ops::confirm_if_required(conn, None)?;
+                ops::copy_allowed(&service, &id, Instant::now())?;
+            }
+        }
         ops::password(conn, &service, &id, Instant::now())
     })
     .await?;
@@ -825,17 +840,37 @@ pub async fn vault_copy_text(app: AppHandle, text: String) -> Result<(), String>
 }
 
 /// Erases the vault after both secrets were lost. The interface asks for an explicit confirmation.
+/// A local backup with the (still encrypted) vault is kept first, in Settings → Backup, so an erase by
+/// mistake or by someone else can be undone; if it cannot be written, nothing is erased.
 #[tauri::command]
 pub async fn vault_reset(
     app: AppHandle,
     service: State<'_, VaultService>,
     confirm: bool,
+    current_preferences: crate::backup::model::BackupPreferences,
 ) -> Result<(), String> {
     allowed(&app)?;
     if !confirm {
         return Err("vault.not_confirmed".into());
     }
     let service = service.inner().clone();
+    executor::run(app.clone(), ops::check_reset).await?;
+    crate::backup::local::create(
+        &app,
+        current_preferences,
+        crate::backup::local::Reason::PreVaultReset,
+        false,
+    )
+    .await
+    .map_err(|error| {
+        error_log::report(
+            Level::Error,
+            "vault",
+            "the vault was not erased: the safety backup before erasing could not be written",
+            &error,
+        );
+        "vault.reset_backup_failed".to_string()
+    })?;
     executor::run(app, move |conn| ops::reset(conn, &service)).await?;
     forget_hello().await;
     Ok(())

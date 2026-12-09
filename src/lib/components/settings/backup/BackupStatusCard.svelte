@@ -8,7 +8,7 @@
 
   const schedule = $derived($localBackupState.schedule);
   /** Newest regular backup; "Before replace" safety copies are not what the schedule produces. */
-  const lastBackup = $derived($localBackupState.entries.find((entry) => entry.reason !== "pre_restore") ?? null);
+  const lastBackup = $derived($localBackupState.entries.find((entry) => entry.reason !== "pre_restore" && entry.reason !== "pre_vault_reset") ?? null);
   const failure = $derived($localBackupState.last_failure);
   const failureError = $derived(failure ? describeError(new UserError(failure.code, failure.code)) : "");
   const status = $derived<"failed" | "ok" | "none">(failure ? "failed" : lastBackup ? "ok" : "none");

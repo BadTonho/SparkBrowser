@@ -34,6 +34,7 @@ A lista, e a pergunta se você quer salvar o que digitou, são **desenhadas pelo
 - Pelo teclado, ↓ e ↑ percorrem a lista e Enter escolhe o item destacado (também só depois de a lista ficar visível por meio segundo). Esc fecha a lista.
 - Com **Usar o Windows Hello ao mostrar ou copiar senhas** ligado (veja o [gerenciador de senhas](./password-manager.md)), preencher um login ou um cartão pede o Windows Hello toda vez. Dados de contato nunca pedem.
 - **Cofre bloqueado:** a lista avisa. Com o Windows Hello ela oferece **Desbloquear com o Windows Hello**; senão, desbloqueie nas Configurações.
+- **Bloqueio por inatividade:** montar a lista e olhar um formulário enviado não contam como uso do cofre (uma página pode focar seus campos ou enviar um formulário sozinha), então nenhuma página consegue impedir o cofre de bloquear depois do tempo de inatividade. Escolher um item da lista conta.
 - Caixas de busca, outros quadros dentro de uma página (como iframes de pagamento) e as páginas do próprio Spark não são preenchidos. Só a página em que você está: se você for para outro site antes de escolher, nada é preenchido.
 - O texto da lista segue o idioma do seu sistema, não o idioma escolhido no Spark.
 

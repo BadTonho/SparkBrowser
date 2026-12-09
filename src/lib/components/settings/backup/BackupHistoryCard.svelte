@@ -36,7 +36,7 @@
             <div class="info">
               <strong>{when(entry.created_at)}</strong>
               <span class="meta">
-                <span class="badge" class:safety={entry.reason === "pre_restore"}>{$t(`backup.history_reason_${entry.reason}` as MessageKey)}</span>
+                <span class="badge" class:safety={entry.reason === "pre_restore" || entry.reason === "pre_vault_reset"}>{$t(`backup.history_reason_${entry.reason}` as MessageKey)}</span>
                 <span>{formatBytes(entry.size_bytes, $formatNumber)}</span>
                 {#if entry.encrypted}<span class="lock">{$t("backup.history_encrypted")}</span>{/if}
               </span>

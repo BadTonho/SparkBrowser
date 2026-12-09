@@ -1,5 +1,5 @@
 //! Windows Hello as a way to open the vault, and as the proof asked for each password shown.
-use super::{fail, header};
+use super::{fail, header, right_guess, sign_if_needed};
 use crate::database::vault_repo as repo;
 use crate::error_log::{self, Level};
 use crate::vault::crypto::{self, CryptoError};
@@ -22,6 +22,8 @@ pub fn unlock_with_hello(
             service.set_auto_lock_minutes(
                 repo::auto_lock_minutes(conn)?.unwrap_or(DEFAULT_AUTO_LOCK_MINUTES),
             );
+            sign_if_needed(conn, &header, &key);
+            right_guess(conn);
             service.unlock(key, now);
             Ok(())
         }
@@ -134,9 +136,9 @@ pub fn disable_hello(
     service: &VaultService,
     now: Instant,
 ) -> Result<(), String> {
-    service.key(now)?;
-    let updated =
-        crypto::remove_hello(&header(conn)?).map_err(|e| fail(e, "turning off Windows Hello"))?;
+    let key = service.key(now)?;
+    let updated = crypto::remove_hello(&header(conn)?, &key)
+        .map_err(|e| fail(e, "turning off Windows Hello"))?;
     repo::update_header(conn, &updated)?;
     // Without Windows Hello there is nothing to ask for each time.
     repo::set_require_hello(conn, false)?;

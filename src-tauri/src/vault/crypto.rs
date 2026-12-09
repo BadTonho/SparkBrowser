@@ -7,6 +7,13 @@
 //! optional and independent; the recovery key always exists. Nothing here touches the disk or logs;
 //! callers get opaque errors that never contain secret material.
 //!
+//! The header is signed with an Ed25519 key derived from the data key (see [`sign`]), and a replaced
+//! key is endorsed by the key before it, so a computer that receives a copy with a newer key through
+//! sync can check that whoever made it held the key it has (see [`endorses`]).
+//!
+//! Master passwords are turned into Unicode NFC before they are stretched, so the same password typed
+//! or pasted in another form (a composed or a decomposed "ç") opens the vault on every system.
+//!
 //! This code has not been independently audited (see `docs/en/security/account-containers-vault-review.md`).
 use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
@@ -14,8 +21,11 @@ use aes_gcm::{
 };
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use hmac::{Hmac, Mac};
+use ring::signature::{Ed25519KeyPair, KeyPair, UnparsedPublicKey, ED25519};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use unicode_normalization::UnicodeNormalization;
 use zeroize::{Zeroize, Zeroizing};
 
 pub const HEADER_VERSION: u32 = 1;
@@ -106,10 +116,186 @@ pub struct Header {
     /// replaces an older one when backups are merged, and an older one is never taken back.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub generation: u32,
+    /// The public half of the signing key derived from this header's data key (base64). Absent in
+    /// headers written before signing existed, until the vault is next opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_key: Option<String>,
+    /// One per key replacement: the signing key of that generation, signed by the one before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub endorsements: Vec<Endorsement>,
+    /// The signature of everything above by `signing_key` (base64).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
+}
+
+/// The signing key of generation `generation`, signed by the signing key of the generation before.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Endorsement {
+    pub generation: u32,
+    pub signing_key: String,
+    pub signature: String,
 }
 
 fn is_zero(value: &u32) -> bool {
     *value == 0
+}
+
+/// What the header signature covers: every field but the signature itself, in a fixed order.
+#[derive(Serialize)]
+struct SignedPart<'a> {
+    version: u32,
+    kdf: &'a Kdf,
+    password: &'a Option<Wrapped>,
+    hello: &'a Option<Wrapped>,
+    recovery: &'a Wrapped,
+    lineage: &'a Option<String>,
+    generation: u32,
+    signing_key: &'a Option<String>,
+    endorsements: &'a [Endorsement],
+}
+
+fn signed_bytes(header: &Header) -> Vec<u8> {
+    let part = SignedPart {
+        version: header.version,
+        kdf: &header.kdf,
+        password: &header.password,
+        hello: &header.hello,
+        recovery: &header.recovery,
+        lineage: &header.lineage,
+        generation: header.generation,
+        signing_key: &header.signing_key,
+        endorsements: &header.endorsements,
+    };
+    let mut bytes = b"spark-vault-header-v1\0".to_vec();
+    // Serializing plain structs, strings and numbers cannot fail.
+    bytes.extend(serde_json::to_vec(&part).unwrap_or_default());
+    bytes
+}
+
+fn rotation_bytes(lineage: &str, generation: u32, signing_key: &[u8]) -> Vec<u8> {
+    let mut bytes = b"spark-vault-rotation-v1\0".to_vec();
+    bytes.extend_from_slice(lineage.as_bytes());
+    bytes.push(0);
+    bytes.extend_from_slice(&generation.to_be_bytes());
+    bytes.extend_from_slice(signing_key);
+    bytes
+}
+
+/// The signing key pair of a data key. It is derived, never stored: every computer with the same data
+/// key gets the same pair.
+fn signing_pair(dek: &Key) -> Result<Ed25519KeyPair, CryptoError> {
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(dek.0.as_ref())
+        .map_err(|_| CryptoError::Unavailable)?;
+    mac.update(b"spark-vault-signing-v1");
+    let mut seed: [u8; KEY_LEN] = mac.finalize().into_bytes().into();
+    let pair = Ed25519KeyPair::from_seed_unchecked(&seed).map_err(|_| CryptoError::Unavailable);
+    seed.zeroize();
+    pair
+}
+
+fn public_key(text: &str) -> Option<Vec<u8>> {
+    B64.decode(text).ok().filter(|bytes| bytes.len() == 32)
+}
+
+fn verify(public: &[u8], message: &[u8], signature: &str) -> bool {
+    let Ok(signature) = B64.decode(signature) else {
+        return false;
+    };
+    UnparsedPublicKey::new(&ED25519, public)
+        .verify(message, &signature)
+        .is_ok()
+}
+
+/// Signs the header with the signing key of `dek` (setting `signing_key` to it).
+fn sign(header: &mut Header, dek: &Key) -> Result<(), CryptoError> {
+    let pair = signing_pair(dek)?;
+    header.signing_key = Some(B64.encode(pair.public_key().as_ref()));
+    header.signature = None;
+    header.signature = Some(B64.encode(pair.sign(&signed_bytes(header)).as_ref()));
+    Ok(())
+}
+
+/// Whether the header carries a valid signature by the signing key of `dek`.
+fn signed_by(header: &Header, dek: &Key) -> bool {
+    let Ok(pair) = signing_pair(dek) else {
+        return false;
+    };
+    let public = pair.public_key().as_ref();
+    header
+        .signing_key
+        .as_deref()
+        .and_then(public_key)
+        .as_deref()
+        == Some(public)
+        && header
+            .signature
+            .as_deref()
+            .is_some_and(|signature| verify(public, &signed_bytes(header), signature))
+}
+
+/// A signed copy of a header that is not (yet) signed by its own data key, as written before signing
+/// existed; `None` when it already is. Called after the vault opens, so the next sync can tell.
+pub fn ensure_signed(header: &Header, dek: &Key) -> Result<Option<Header>, CryptoError> {
+    if signed_by(header, dek) {
+        return Ok(None);
+    }
+    let mut signed = header.clone();
+    sign(&mut signed, dek)?;
+    Ok(Some(signed))
+}
+
+/// Whether `there`, a copy of the same vault with a newer key, was made by someone who held the key of
+/// `here`: every replacement from `here`'s generation to `there`'s is endorsed by the key before it,
+/// and `there` is signed by its own key. `here` is the copy on this computer, so its signing key is
+/// trusted; a `here` that was never signed (not opened since signing existed) cannot endorse anything.
+pub fn endorses(here: &Header, there: &Header) -> bool {
+    if identity(here) != identity(there) || there.generation <= here.generation {
+        return false;
+    }
+    let steps = (there.generation - here.generation) as usize;
+    if steps > there.endorsements.len() {
+        return false;
+    }
+    let Some(mut key) = here.signing_key.as_deref().and_then(public_key) else {
+        return false;
+    };
+    let lineage = identity(there);
+    for generation in here.generation + 1..=there.generation {
+        let Some(endorsement) = there
+            .endorsements
+            .iter()
+            .find(|endorsement| endorsement.generation == generation)
+        else {
+            return false;
+        };
+        let Some(next) = public_key(&endorsement.signing_key) else {
+            return false;
+        };
+        if !verify(
+            &key,
+            &rotation_bytes(&lineage, generation, &next),
+            &endorsement.signature,
+        ) {
+            return false;
+        }
+        key = next;
+    }
+    there.signing_key.as_deref().and_then(public_key).as_deref() == Some(key.as_slice())
+        && there
+            .signature
+            .as_deref()
+            .is_some_and(|signature| verify(&key, &signed_bytes(there), signature))
+}
+
+/// The master password in Unicode NFC, the form every new copy is wrapped with.
+fn normalized(password: &str) -> Zeroizing<String> {
+    Zeroizing::new(password.nfc().collect())
+}
+
+/// A password in the form Spark stretches it (Unicode NFC), for the app lock's own password.
+pub fn normalized_password(password: &str) -> Zeroizing<String> {
+    normalized(password)
 }
 
 /// A rotation can happen this many times; a header claiming more is damaged.
@@ -411,10 +597,10 @@ pub fn create(
         iterations: ITERATIONS,
         parallelism: PARALLELISM,
     };
-    let header = Header {
+    let mut header = Header {
         version: HEADER_VERSION,
         password: master_password
-            .map(|password| wrap("password", password.as_bytes(), &dek, &kdf))
+            .map(|password| wrap("password", normalized(password).as_bytes(), &dek, &kdf))
             .transpose()?,
         hello: hello_secret
             .map(|secret| wrap_hello(secret, &dek))
@@ -423,17 +609,23 @@ pub fn create(
         kdf,
         lineage: None,
         generation: 0,
+        signing_key: None,
+        endorsements: Vec::new(),
+        signature: None,
     };
+    sign(&mut header, &dek)?;
     Ok((header, dek, encode_recovery(&recovery)))
 }
 
 /// Replaces the data key: a new key, a new recovery key and new copies for the ways in the vault has
 /// (the master password becomes `new_password`; Windows Hello is wrapped again with `hello_secret`).
 /// Whoever kept an old copy of the vault and knows the old password or recovery key cannot open
-/// anything written after this. Returns the new header, the new key and the new recovery key; the
-/// caller must encrypt every entry again with the key before saving the header.
+/// anything written after this. The old key (`old_dek`) endorses the new one, so other computers of
+/// the person can tell the new copy is theirs. Returns the new header, the new key and the new
+/// recovery key; the caller must encrypt every entry again with the key before saving the header.
 pub fn rotate(
     header: &Header,
+    old_dek: &Key,
     new_password: Option<&str>,
     hello_secret: Option<&[u8]>,
 ) -> Result<(Header, Key, String), CryptoError> {
@@ -453,8 +645,21 @@ pub fn rotate(
         .ok_or(CryptoError::Corrupt)?;
     let lineage = identity(header);
     let (mut rotated, dek, recovery) = create(new_password, hello_secret)?;
+    let new_public = signing_pair(&dek)?.public_key().as_ref().to_vec();
+    let endorsement = Endorsement {
+        generation,
+        signing_key: B64.encode(&new_public),
+        signature: B64.encode(
+            signing_pair(old_dek)?
+                .sign(&rotation_bytes(&lineage, generation, &new_public))
+                .as_ref(),
+        ),
+    };
+    rotated.endorsements = header.endorsements.clone();
+    rotated.endorsements.push(endorsement);
     rotated.lineage = Some(lineage);
     rotated.generation = generation;
+    sign(&mut rotated, &dek)?;
     Ok((rotated, dek, recovery))
 }
 
@@ -488,7 +693,14 @@ pub fn unlock_with_password(header: &Header, password: &str) -> Result<Key, Cryp
         .password
         .as_ref()
         .ok_or(CryptoError::MethodUnavailable)?;
-    unwrap("password", password.as_bytes(), wrapped, &header.kdf)
+    let form = normalized(password);
+    match unwrap("password", form.as_bytes(), wrapped, &header.kdf) {
+        // A copy wrapped before passwords were normalized holds the password exactly as typed then.
+        Err(CryptoError::WrongSecret) if form.as_str() != password => {
+            unwrap("password", password.as_bytes(), wrapped, &header.kdf)
+        }
+        result => result,
+    }
 }
 
 pub fn unlock_with_hello(header: &Header, secret: &[u8]) -> Result<Key, CryptoError> {
@@ -516,17 +728,24 @@ pub fn change_password(
     check(header)?;
     validate_master_password(new_password)?;
     let mut updated = header.clone();
-    updated.password = Some(wrap("password", new_password.as_bytes(), dek, &header.kdf)?);
+    updated.password = Some(wrap(
+        "password",
+        normalized(new_password).as_bytes(),
+        dek,
+        &header.kdf,
+    )?);
+    sign(&mut updated, dek)?;
     Ok(updated)
 }
 
 /// A new header without the password copy. Refused unless Windows Hello still opens the vault.
-pub fn remove_password(header: &Header) -> Result<Header, CryptoError> {
+pub fn remove_password(header: &Header, dek: &Key) -> Result<Header, CryptoError> {
     if header.hello.is_none() {
         return Err(CryptoError::LastMethod);
     }
     let mut updated = header.clone();
     updated.password = None;
+    sign(&mut updated, dek)?;
     Ok(updated)
 }
 
@@ -534,16 +753,18 @@ pub fn remove_password(header: &Header) -> Result<Header, CryptoError> {
 pub fn set_hello(header: &Header, dek: &Key, secret: &[u8]) -> Result<Header, CryptoError> {
     let mut updated = header.clone();
     updated.hello = Some(wrap_hello(secret, dek)?);
+    sign(&mut updated, dek)?;
     Ok(updated)
 }
 
 /// A new header without the Windows Hello copy. Refused unless the master password still opens the vault.
-pub fn remove_hello(header: &Header) -> Result<Header, CryptoError> {
+pub fn remove_hello(header: &Header, dek: &Key) -> Result<Header, CryptoError> {
     if header.password.is_none() {
         return Err(CryptoError::LastMethod);
     }
     let mut updated = header.clone();
     updated.hello = None;
+    sign(&mut updated, dek)?;
     Ok(updated)
 }
 
@@ -800,23 +1021,27 @@ mod tests {
     fn each_method_can_be_added_and_removed_but_one_always_remains() {
         let (header, dek, _) = create(Some(PASSWORD), None).unwrap();
         assert_eq!(
-            remove_password(&header).unwrap_err(),
+            remove_password(&header, &dek).unwrap_err(),
             CryptoError::LastMethod
         );
         let with_hello = set_hello(&header, &dek, HELLO).unwrap();
         assert!(unlock_with_hello(&with_hello, HELLO).is_ok());
         assert!(unlock_with_password(&with_hello, PASSWORD).is_ok());
-        let without_password = remove_password(&with_hello).unwrap();
+        let without_password = remove_password(&with_hello, &dek).unwrap();
         assert!(unlock_with_password(&without_password, PASSWORD).is_err());
         assert!(unlock_with_hello(&without_password, HELLO).is_ok());
         assert_eq!(
-            remove_hello(&without_password).unwrap_err(),
+            remove_hello(&without_password, &dek).unwrap_err(),
             CryptoError::LastMethod
         );
         // A password can be added back to a vault that only had Windows Hello.
         let again = change_password(&without_password, &dek, "a brand new password").unwrap();
         assert!(unlock_with_password(&again, "a brand new password").is_ok());
-        let without_hello = remove_hello(&again).unwrap();
+        let without_hello = remove_hello(&again, &dek).unwrap();
+        // Every change keeps the header signed by its own key.
+        for changed in [&with_hello, &without_password, &again, &without_hello] {
+            assert!(signed_by(changed, &dek));
+        }
         assert_eq!(
             unlock_with_hello(&without_hello, HELLO).unwrap_err(),
             CryptoError::MethodUnavailable
@@ -831,5 +1056,60 @@ mod tests {
         let read: Header = serde_json::from_str(&text).unwrap();
         assert_eq!(read, header);
         assert!(unlock_with_password(&read, PASSWORD).is_ok());
+    }
+
+    #[test]
+    fn a_password_opens_the_vault_in_any_unicode_form() {
+        let composed = "senha forte com \u{e7}\u{e3}o";
+        let decomposed = "senha forte com c\u{327}a\u{303}o";
+        assert_ne!(composed, decomposed);
+        let (header, _, _) = create(Some(decomposed), None).unwrap();
+        assert!(unlock_with_password(&header, composed).is_ok());
+        assert!(unlock_with_password(&header, decomposed).is_ok());
+        // A copy wrapped before normalization (the bytes exactly as typed) still opens.
+        let (mut old, dek, _) = create(Some(PASSWORD), None).unwrap();
+        old.password = Some(wrap("password", decomposed.as_bytes(), &dek, &old.kdf).unwrap());
+        assert!(unlock_with_password(&old, decomposed).is_ok());
+        assert_eq!(
+            unlock_with_password(&old, "not the password").unwrap_err(),
+            CryptoError::WrongSecret
+        );
+    }
+
+    fn unsigned(header: &Header) -> Header {
+        let mut old = header.clone();
+        old.signing_key = None;
+        old.signature = None;
+        old.endorsements.clear();
+        old
+    }
+
+    #[test]
+    fn a_newer_key_is_accepted_only_when_the_key_here_endorsed_it() {
+        let (old, old_dek, _) = create(Some(PASSWORD), None).unwrap();
+        assert!(signed_by(&old, &old_dek));
+        let (new, new_dek, _) = rotate(&old, &old_dek, Some("a brand new password"), None).unwrap();
+        assert!(endorses(&old, &new));
+        // Two replacements in a row, seen from a computer that missed the first.
+        let (newer, _, _) = rotate(&new, &new_dek, Some("another long password"), None).unwrap();
+        assert!(endorses(&old, &newer));
+        assert!(endorses(&new, &newer));
+        assert!(!endorses(&newer, &new), "never backwards");
+        // A copy forged without the key here: same lineage, higher generation, its own key.
+        let (mut forged, forged_dek, _) = create(Some("attacker password!"), None).unwrap();
+        forged.lineage = Some(identity(&old));
+        forged.generation = 1;
+        sign(&mut forged, &forged_dek).unwrap();
+        assert!(!endorses(&old, &forged));
+        // A real rotation whose copies were swapped after signing.
+        let mut swapped = new.clone();
+        swapped.password = forged.password.clone();
+        assert!(!endorses(&old, &swapped));
+        // A copy here that was never signed cannot endorse anything until it is.
+        let legacy = unsigned(&old);
+        assert!(!endorses(&legacy, &new));
+        let upgraded = ensure_signed(&legacy, &old_dek).unwrap().unwrap();
+        assert!(endorses(&upgraded, &new));
+        assert!(ensure_signed(&upgraded, &old_dek).unwrap().is_none());
     }
 }

@@ -1,4 +1,5 @@
 import { invoke } from "./runtime";
+import type { BackupPreferences } from "../../types/backup";
 import type { VaultEntryData, VaultImportResult, VaultListing, VaultRevealed, VaultStatus, VaultSummary, VaultTotpCode } from "../../types/vault";
 
 export const getVaultStatus = () => invoke<VaultStatus>("vault_status");
@@ -42,7 +43,8 @@ export const setVaultAutoLock = (minutes: number) => invoke<void>("vault_set_aut
 /** The backend copies the password itself and clears the clipboard again after 30 seconds. */
 export const copyVaultPassword = (id: string) => invoke<void>("vault_copy_password", { id });
 export const copyVaultText = (text: string) => invoke<void>("vault_copy_text", { text });
-export const resetVault = () => invoke<void>("vault_reset", { confirm: true });
+/** The backend keeps a local backup with the encrypted vault first (it needs the current preferences for it), then erases. */
+export const resetVault = (currentPreferences: BackupPreferences) => invoke<void>("vault_reset", { confirm: true, currentPreferences });
 /** The current 2FA code for a secret, computed by the backend; it also says how many seconds are left. */
 export const getVaultTotpCode = (secret: string) => invoke<VaultTotpCode>("vault_totp_code", { secret });
 /** The backend opens the file dialog, reads the picture and resolves the 2FA `otpauth://` link in its QR code (null when cancelled). */

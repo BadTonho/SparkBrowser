@@ -34,6 +34,7 @@ The list, and the question that asks whether to save what you typed, are **drawn
 - With the keyboard, ArrowDown and ArrowUp move through the list and Enter picks the highlighted item (also only after the list has been visible for half a second). Escape closes it.
 - With **Use Windows Hello when showing or copying passwords** on (see [password manager](./password-manager.md)), filling a login or a card asks for Windows Hello each time. Contact info never asks.
 - **Locked vault:** the list says so. With Windows Hello it offers **Unlock with Windows Hello**; otherwise unlock it in Settings.
+- **Idle lock:** preparing the list and looking at a submitted form do not count as using the vault (a page can focus its fields or submit a form by itself), so no page can keep the vault from locking after the idle time. Picking an item in the list does count.
 - Search boxes, other frames inside a page (such as payment iframes) and Spark's own pages are not filled. Only the page you are on is: if you move to another site before picking, nothing is filled.
 - The list text follows the language of your system, not the language chosen in Spark.
 

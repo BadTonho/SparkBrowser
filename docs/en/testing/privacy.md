@@ -22,6 +22,7 @@
 | [Password export without spreadsheet formulas](#password-export-without-spreadsheet-formulas) | 🟡 0.2.0 | ⬜ |
 | [Vault locks with the computer](#vault-locks-with-the-computer) | 🟡 0.2.0 | ⬜ |
 | [Vault copies kept out of Linux clipboard history](#vault-copies-kept-out-of-linux-clipboard-history) | ➖ | ⬜ |
+| [Password system hardening (0.2.2)](#password-system-hardening-022) | 🟡 0.2.2 | ⬜ |
 
 ## Fingerprinting protection in frames
 
@@ -136,3 +137,11 @@ On Linux, a vault copy is offered with GTK's text targets plus `x-kde-passwordMa
 - **How to test:** on KDE Plasma, copy a password from the vault and open Klipper: it must not be listed; paste it into a text field (it pastes); after 30 seconds the clipboard is empty. `wl-paste --list-types` (Wayland) or `xclip -selection clipboard -t TARGETS -o` (X11) lists the hint.
 - **Windows:** not applicable (a Linux-only change, made on `494a38d`).
 - **Linux:** not tested, and not built yet.
+
+## Password system hardening (0.2.2)
+
+Autofill suggestions and a submitted form read the vault without postponing the idle lock; a vault with a newer key from sync is taken only when the key here endorsed it (signed header, endorsement chain); erasing the vault keeps a local backup first; turning the master password on for a Windows Hello-only vault asks Windows Hello; a password is copied by id only for an entry just shown after a proof; the brake on wrong master passwords is kept on disk and shared with the app lock; master passwords are compared in Unicode NFC; the strength meter knows repeated pieces and common words; fewer plain copies of passwords stay in memory during import and form capture.
+
+- **How to test:** Rust unit tests `vault::crypto::tests` (`a_password_opens_the_vault_in_any_unicode_form`, `a_newer_key_is_accepted_only_when_the_key_here_endorsed_it`), `vault::service::tests` (`work_a_page_starts_never_keeps_the_vault_open`, `copying_without_a_new_proof_is_allowed_only_for_the_entry_just_shown`), `vault::ops::tests` (brake on disk, app lock guesses, copy after a proof, signing on unlock, Windows Hello to turn the password on), `backup::merge::vault_rotation_tests`, `backup::local::tests`, `app_lock::verifier::tests` and `vault::strength::tests`; `node --test tests/password-strength.test.mjs`; `npm run check`. By hand: leave the vault open on a page that calls `focus()` on a login field every 10 seconds and check it still locks after the idle time; erase a vault and restore it from the *Before erasing the vault* backup; turn the master password on for a Windows Hello-only vault; open a login and copy its password, then wait 5 minutes and copy again (refused until it is opened again); type three wrong master passwords, restart Spark and check the wait is still there; sync a rotated vault to a second computer that has opened its vault once since 0.2.2; type a master password with `ç` from different keyboards.
+- **Windows:** 🟡 2026-12-09, 0.2.2 in development, working tree on `7db5088`, W-auto. The Rust library suite (742 passed), the JavaScript suite (829 passed), Svelte checks and clippy passed. **Not tested:** everything listed above by hand, and the native scenarios (`autofill`, `vault-totp`, `backup`, `app-lock`).
+- **Linux:** ⬜ not tested. The changes are shared code with no platform branch; run the Rust and JavaScript suites and the hand checks above (Windows Hello steps do not apply).

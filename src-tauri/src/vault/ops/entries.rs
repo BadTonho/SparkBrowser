@@ -75,7 +75,8 @@ pub fn confirm_reveal(
     }
 }
 
-/// Shows one entry in full, but only after the person proved who they are (every time, not once per unlock).
+/// Shows one entry in full, but only after the person proved who they are (every time, not once per
+/// unlock). Its password may then be copied by id for a short while (`VaultService::reveal_granted`).
 pub fn reveal_confirmed(
     conn: &Connection,
     service: &VaultService,
@@ -84,7 +85,27 @@ pub fn reveal_confirmed(
     now: Instant,
 ) -> Result<Revealed, String> {
     confirm_reveal(conn, service, proof, now)?;
-    reveal(conn, service, id, now)
+    let revealed = reveal(conn, service, id, now)?;
+    service.grant_reveal(&revealed.id, now);
+    Ok(revealed)
+}
+
+/// Whether the password of `id` may be copied by id without a new proof: only when that entry was just
+/// shown after one. Copying is otherwise as guarded as showing; when Windows Hello is asked each time,
+/// the command checks that proof instead.
+pub fn copy_allowed(service: &VaultService, id: &str, now: Instant) -> Result<(), String> {
+    service.key(now)?;
+    if service.reveal_granted(id, now) {
+        Ok(())
+    } else {
+        error_log::report(
+            Level::Info,
+            "vault",
+            "copying a password was refused: the entry was not shown after a proof just before",
+            "",
+        );
+        Err("vault.confirm_required".into())
+    }
 }
 
 pub fn reveal(

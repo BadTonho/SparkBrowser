@@ -22,6 +22,7 @@
 | [Exportação de senhas sem fórmulas de planilha](#exportação-de-senhas-sem-fórmulas-de-planilha) | 🟡 0.2.0 | ⬜ |
 | [Cofre bloqueia com o computador](#cofre-bloqueia-com-o-computador) | 🟡 0.2.0 | ⬜ |
 | [Cópias do cofre fora do histórico da área de transferência no Linux](#cópias-do-cofre-fora-do-histórico-da-área-de-transferência-no-linux) | ➖ | ⬜ |
+| [Reforço do sistema de senhas (0.2.2)](#reforço-do-sistema-de-senhas-022) | 🟡 0.2.2 | ⬜ |
 
 ## Proteção contra impressão digital em quadros
 
@@ -136,3 +137,11 @@ No Linux, uma cópia do cofre é oferecida com os alvos de texto do GTK mais `x-
 - **Como testar:** no KDE Plasma, copie uma senha do cofre e abra o Klipper: ela não pode aparecer; cole num campo de texto (cola normalmente); depois de 30 segundos a área de transferência está vazia. `wl-paste --list-types` (Wayland) ou `xclip -selection clipboard -t TARGETS -o` (X11) lista a marca.
 - **Windows:** não se aplica (uma mudança só do Linux, feita sobre `494a38d`).
 - **Linux:** não testado, e ainda não compilado.
+
+## Reforço do sistema de senhas (0.2.2)
+
+As sugestões do preenchimento e um formulário enviado leem o cofre sem adiar o bloqueio por inatividade; um cofre com chave mais nova vindo do sync só é aceito quando a chave daqui o endossou (cabeçalho assinado, cadeia de endossos); apagar o cofre guarda antes um backup local; ligar a senha mestra num cofre só com Windows Hello pede o Windows Hello; uma senha só é copiada por id para uma entrada que acabou de ser mostrada depois de uma prova; o freio contra senhas mestras erradas fica no disco e é compartilhado com o bloqueio do app; senhas mestras são comparadas em Unicode NFC; o medidor de força reconhece pedaços repetidos e palavras comuns; menos cópias de senhas em texto puro ficam na memória durante a importação e a captura de formulários.
+
+- **Como testar:** testes unitários Rust `vault::crypto::tests` (`a_password_opens_the_vault_in_any_unicode_form`, `a_newer_key_is_accepted_only_when_the_key_here_endorsed_it`), `vault::service::tests` (`work_a_page_starts_never_keeps_the_vault_open`, `copying_without_a_new_proof_is_allowed_only_for_the_entry_just_shown`), `vault::ops::tests` (freio no disco, tentativas pelo bloqueio do app, cópia depois de uma prova, assinatura ao desbloquear, Windows Hello para ligar a senha), `backup::merge::vault_rotation_tests`, `backup::local::tests`, `app_lock::verifier::tests` e `vault::strength::tests`; `node --test tests/password-strength.test.mjs`; `npm run check`. À mão: deixe o cofre aberto numa página que chama `focus()` num campo de login a cada 10 segundos e confira que ele ainda bloqueia depois do tempo de inatividade; apague um cofre e restaure-o pelo backup *Antes de apagar o cofre*; ligue a senha mestra num cofre só com Windows Hello; abra um login e copie a senha, espere 5 minutos e copie de novo (recusado até abrir outra vez); digite três senhas mestras erradas, reinicie o Spark e confira que a espera continua; sincronize um cofre com chave trocada para um segundo computador que abriu o cofre uma vez desde a 0.2.2; digite uma senha mestra com `ç` em teclados diferentes.
+- **Windows:** 🟡 2026-12-09, 0.2.2 em desenvolvimento, árvore de trabalho sobre `7db5088`, W-auto. A suíte da biblioteca Rust (742 passaram), a suíte JavaScript (829 passaram), as verificações do Svelte e o clippy passaram. **Não testado:** tudo o que está listado acima à mão, e os cenários nativos (`autofill`, `vault-totp`, `backup`, `app-lock`).
+- **Linux:** ⬜ não testado. As mudanças são código compartilhado, sem ramo por plataforma; rode as suítes Rust e JavaScript e as conferências à mão acima (os passos do Windows Hello não se aplicam).

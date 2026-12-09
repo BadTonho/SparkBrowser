@@ -29,7 +29,49 @@ pub fn migrate(conn: &Connection) -> Result<(), String> {
         .map_err(|e| e.to_string())
     })?;
     migrate_require_hello(conn)?;
-    migrate_records(conn)
+    migrate_records(conn)?;
+    migrate_brake(conn)
+}
+
+/// The brake on wrong master passwords, kept on disk so closing Spark does not reset it. A table of its
+/// own: backups, restores and private windows never carry it.
+fn migrate_brake(conn: &Connection) -> Result<(), String> {
+    super::migrations::apply(conn, "vault-brake-v1", |conn| {
+        conn.execute_batch(
+            "CREATE TABLE vault_brake(
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                failures INTEGER NOT NULL,
+                blocked_until INTEGER NOT NULL
+            );",
+        )
+        .map_err(|e| e.to_string())
+    })
+}
+
+/// Wrong master passwords in a row, and until when (Unix seconds) the next attempt must wait.
+pub fn brake(conn: &Connection) -> Result<(u32, i64), String> {
+    conn.query_row(
+        "SELECT failures, blocked_until FROM vault_brake WHERE id=1",
+        [],
+        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+    )
+    .optional()
+    .map(|found| {
+        found.map_or((0, 0), |(failures, until)| {
+            (u32::try_from(failures.max(0)).unwrap_or(u32::MAX), until)
+        })
+    })
+    .map_err(|e| e.to_string())
+}
+
+pub fn set_brake(conn: &Connection, failures: u32, blocked_until: i64) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO vault_brake(id, failures, blocked_until) VALUES(1, ?1, ?2)
+         ON CONFLICT(id) DO UPDATE SET failures=excluded.failures, blocked_until=excluded.blocked_until",
+        params![i64::from(failures), blocked_until],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
 }
 
 /// Payment cards and contact details live next to the logins, encrypted the same way, in their own
@@ -264,7 +306,8 @@ pub fn delete(conn: &Connection, id: &str) -> Result<bool, String> {
 /// recovery key and chooses to start over: the old entries cannot be read anyway.
 pub fn wipe(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
-        "DELETE FROM vault_entries; DELETE FROM vault_records; DELETE FROM vault_meta;",
+        "DELETE FROM vault_entries; DELETE FROM vault_records; DELETE FROM vault_meta;
+         DELETE FROM vault_brake;",
     )
     .map_err(|e| e.to_string())
 }

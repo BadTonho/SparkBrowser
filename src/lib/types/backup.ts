@@ -41,7 +41,7 @@ export interface BackupDocument {
   preferences: BackupPreferences;
 }
 export type BackupKind = "workspaces" | "folders" | "bookmarks" | "sessions" | "notes" | "site_search" | "tabs" | "split_layouts" | "site_protections" | "history" | "extensions" | "vault_entries" | "vault_records";
-export interface BackupConflict { kind: BackupKind; key: string; reason: "existing" | "identical" | "different_vault" | "older_key" | "older_key_replaced"; }
+export interface BackupConflict { kind: BackupKind; key: string; reason: "existing" | "identical" | "different_vault" | "older_key" | "older_key_replaced" | "unverified_key"; }
 /** What a restore touches. Workspaces own their tabs/splits and bookmarks own their folders. */
 export type RestoreGroup = "workspaces" | "bookmarks" | "sessions" | "notes" | "site_search" | "privacy" | "history" | "extensions" | "vault" | "settings" | "shortcuts";
 export type RestoreMode = "merge" | "replace";
@@ -116,7 +116,7 @@ export type SyncPullResponse =
   | { kind: "preview"; source_token: string; preview: BackupPreview; state: SyncStateSnapshot }
   | { kind: "imported"; result: BackupImportResult; state: SyncStateSnapshot };
 
-export type LocalBackupReason = "manual" | "scheduled" | "exit" | "pre_restore";
+export type LocalBackupReason = "manual" | "scheduled" | "exit" | "pre_restore" | "pre_vault_reset";
 export type LocalBackupInterval = "six_hours" | "daily" | "weekly";
 export interface LocalBackupSchedule {
   enabled: boolean;

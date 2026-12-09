@@ -115,10 +115,11 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
     let text = Zeroizing::new(
         String::from_utf8(bytes.to_vec()).map_err(|_| "vault.import_invalid".to_string())?,
     );
-    let rows = rows(&text)?;
-    let mut rows = rows.into_iter();
+    // Every cell, passwords included, is wiped when parsing ends; entries keep their own copies.
+    let rows = Zeroizing::new(rows(&text)?);
+    let mut rows = rows.iter();
     let header = rows.next().ok_or("vault.import_invalid")?;
-    let columns = columns(&header);
+    let columns = columns(header);
     let Some(password) = columns.password else {
         return Err("vault.import_invalid".into());
     };
@@ -131,9 +132,9 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
     let (mut entries, mut skipped) = (Vec::new(), 0);
     for row in rows {
         let secret = row.get(password).cloned().unwrap_or_default();
-        let url = restored(cell(&row, columns.url));
-        let username = restored(cell(&row, columns.username));
-        let mut title = restored(cell(&row, columns.title));
+        let url = restored(cell(row, columns.url));
+        let username = restored(cell(row, columns.username));
+        let mut title = restored(cell(row, columns.title));
         if title.is_empty() {
             title = host(&url).unwrap_or_else(|| username.clone());
         }
@@ -150,7 +151,7 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, String> {
                     .map(|s| s.trim().to_string())
                     .unwrap_or_default(),
             ),
-            totp: cell(&row, columns.totp),
+            totp: cell(row, columns.totp),
         };
         if entry.password.is_empty() || entry.validate().is_err() {
             skipped += 1;

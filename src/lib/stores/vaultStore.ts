@@ -8,6 +8,7 @@ import {
 } from "../services/bridge/vault";
 import { vaultError } from "../services/vault/errors.js";
 import { logIgnored } from "../services/ignored-error";
+import { capturePreferences } from "../services/backup/preferences";
 import type { MessageKey } from "../i18n";
 import type { VaultEntryData, VaultRevealed, VaultStatus, VaultSummary } from "../types/vault";
 
@@ -273,9 +274,10 @@ export async function chooseAutoLock(minutes: number): Promise<void> {
   await refreshVaultStatus();
 }
 
+/** Erases the vault; the backend keeps a local backup with it first, so this can be undone in Backup. */
 export async function eraseVault(): Promise<void> {
   statusGeneration += 1;
-  await run(resetVault);
+  await run(() => resetVault(capturePreferences()));
   forgetEntries();
   dismissVaultMessages();
   await refreshVaultStatus();

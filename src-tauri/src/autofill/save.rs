@@ -145,7 +145,8 @@ fn decide(
     let created = Instant::now();
     match kind {
         Kind::Login => {
-            let password = values.get("password").cloned().unwrap_or_default();
+            let password =
+                zeroize::Zeroizing::new(values.get("password").cloned().unwrap_or_default());
             let username = values.get("username").cloned().unwrap_or_default();
             if password.is_empty() {
                 return Ok(None);
@@ -161,7 +162,7 @@ fn decide(
                 if entry.username != username {
                     continue;
                 }
-                if ops::reveal(conn, service, &entry.id, now)?.data.password == password {
+                if ops::reveal(conn, service, &entry.id, now)?.data.password == *password {
                     return Ok(None);
                 }
                 if found == matching::LoginMatch::Exact && update.is_none() {
@@ -171,7 +172,7 @@ fn decide(
             Ok(Some(PendingSave {
                 payload: Payload::Login {
                     username: zeroize::Zeroizing::new(username),
-                    password: zeroize::Zeroizing::new(password),
+                    password,
                     update,
                 },
                 site: site.to_string(),
@@ -287,7 +288,8 @@ pub(super) async fn capture(
     let Some(page) = page_of(app, label) else {
         return Ok(());
     };
-    let service = app.state::<VaultService>().inner().clone();
+    // A page can submit a form by itself: looking at it must not count as activity of the person.
+    let service = app.state::<VaultService>().inner().passive();
     if !service.is_unlocked(Instant::now()) {
         return Ok(());
     }
@@ -297,7 +299,13 @@ pub(super) async fn capture(
     let decided = {
         let (page, site) = (page.clone(), site.clone());
         executor::run(app.clone(), move |conn| {
-            decide(conn, &service, kind, &values, &site, &page)
+            let mut values = values;
+            let decided = decide(conn, &service, kind, &values, &site, &page);
+            // What the form held (a password, a card number) is wiped once it has been looked at.
+            for value in values.values_mut() {
+                zeroize::Zeroize::zeroize(value);
+            }
+            decided
         })
         .await?
     };

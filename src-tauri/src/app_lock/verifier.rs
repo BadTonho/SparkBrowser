@@ -53,7 +53,8 @@ impl Verifier {
         crypto::validate_password(password).map_err(code)?;
         let kdf = crypto::default_kdf();
         let salt = crypto::random_salt().map_err(code)?;
-        let key = crypto::derive_secret(password.as_bytes(), &salt, &kdf).map_err(code)?;
+        let form = crypto::normalized_password(password);
+        let key = crypto::derive_secret(form.as_bytes(), &salt, &kdf).map_err(code)?;
         Ok(Self {
             kdf,
             salt: base64::engine::general_purpose::STANDARD.encode(salt),
@@ -61,13 +62,20 @@ impl Verifier {
         })
     }
 
-    /// Whether `password` is the one this was made from. A damaged record is an error, not a "no".
+    /// Whether `password` is the one this was made from, in any Unicode form. A damaged record is an
+    /// error, not a "no".
     pub fn matches(&self, password: &str) -> Result<bool, String> {
         let salt = base64::engine::general_purpose::STANDARD
             .decode(&self.salt)
             .map_err(|_| "lock.corrupt".to_string())?;
-        let key = crypto::derive_secret(password.as_bytes(), &salt, &self.kdf).map_err(code)?;
-        Ok(same(&self.hash, &fingerprint(PASSWORD_LABEL, key.as_ref())))
+        let hashed = |text: &str| {
+            crypto::derive_secret(text.as_bytes(), &salt, &self.kdf)
+                .map(|key| same(&self.hash, &fingerprint(PASSWORD_LABEL, key.as_ref())))
+                .map_err(code)
+        };
+        let form = crypto::normalized_password(password);
+        // A verifier made before passwords were normalized holds the password exactly as typed then.
+        Ok(hashed(&form)? || (form.as_str() != password && hashed(password)?))
     }
 }
 
@@ -83,6 +91,14 @@ pub fn hello_matches(stored: &str, secret: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_password_is_recognised_in_any_unicode_form() {
+        let verifier = Verifier::new("senha com c\u{327}a\u{303}o!").unwrap();
+        assert!(verifier.matches("senha com \u{e7}\u{e3}o!").unwrap());
+        assert!(verifier.matches("senha com c\u{327}a\u{303}o!").unwrap());
+        assert!(!verifier.matches("senha com cao!").unwrap());
+    }
 
     #[test]
     fn a_password_is_recognised_and_nothing_readable_is_stored() {

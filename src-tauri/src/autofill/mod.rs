@@ -257,7 +257,7 @@ fn page_of(app: &AppHandle, label: &str) -> Option<Url> {
 /// A message from the page script (`spark-internal://autofill/...`). The caller has already checked
 /// the token and the document generation; this checks the sequence and the fields.
 pub(crate) fn handle(app: &AppHandle, label: &str, token: &str, url: &Url) {
-    let Some(values) = crate::security::bridge::query(
+    let Some(mut values) = crate::security::bridge::query(
         url,
         &[
             "token", "document", "sequence", "kind", "role", "x", "y", "w", "h", "ratio", "key",
@@ -298,10 +298,14 @@ pub(crate) fn handle(app: &AppHandle, label: &str, token: &str, url: &Url) {
     );
     match url.path() {
         "/capture" => {
-            let Some(data) = values
+            let data = values
                 .get("data")
-                .and_then(|text| serde_json::from_str::<HashMap<String, String>>(text).ok())
-            else {
+                .and_then(|text| serde_json::from_str::<HashMap<String, String>>(text).ok());
+            // The submitted form may hold a password: the raw text is not kept.
+            if let Some(raw) = values.get_mut("data") {
+                zeroize::Zeroize::zeroize(raw);
+            }
+            let Some(data) = data else {
                 return;
             };
             tauri::async_runtime::spawn(async move {
@@ -377,7 +381,9 @@ async fn suggest(
     kind: Kind,
     page: &Url,
 ) -> Result<(), String> {
-    let service = app.state::<VaultService>().inner().clone();
+    // A page can focus a field by itself, as often as it likes: preparing suggestions reads the vault
+    // without counting as activity, or a page could keep the vault from locking.
+    let service = app.state::<VaultService>().inner().passive();
     let status = {
         let service = service.clone();
         executor::run(app.clone(), move |conn| {
