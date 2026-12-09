@@ -9,7 +9,7 @@ import { logIgnored } from "../../services/ignored-error";
 import { locale } from "../../i18n";
 
 export interface PanelSession { id: number; anchor: HTMLElement }
-interface HostOptions { id: "tools" | "downloads" | "settings-quick" | "settings" | "suggestions" | "commands" | "resources" | "video-download"; sessionStore: Readable<PanelSession | null>; independent?: boolean; onTrigger?: () => void; close: (restore?: boolean, immediate?: boolean) => Promise<unknown>; set: (visible: boolean, session: number, presentation?: PanelPresentation, focus?: boolean) => Promise<unknown>; listen: (callback: (event: {sessionId: number; sequence: number; action: PanelViewAction}) => void) => Promise<() => void> }
+interface HostOptions { id: "tools" | "downloads" | "extensions" | "settings-quick" | "settings" | "suggestions" | "commands" | "resources" | "video-download"; sessionStore: Readable<PanelSession | null>; independent?: boolean; onTrigger?: () => void; close: (restore?: boolean, immediate?: boolean) => Promise<unknown>; set: (visible: boolean, session: number, presentation?: PanelPresentation, focus?: boolean) => Promise<unknown>; listen: (callback: (event: {sessionId: number; sequence: number; action: PanelViewAction}) => void) => Promise<() => void> }
 
 export function observePanelTheme(onChange: () => void): () => void {
   const themeObserver = new MutationObserver(onChange);
@@ -45,13 +45,13 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
   const themeKeys = [
     "--text-primary", "--text-secondary", "--text-muted", "--status-on", "--status-on-bg", "--status-on-border",
     "--accent-primary", "--accent-secondary", "--accent-gradient", "--accent-foreground", "--border-subtle",
-    "--bg-glass-elevated", "--bg-glass-hover", "--bg-downloads-panel", "--bg-permission-popover",
+    "--bg-glass-elevated", "--warning-border", "--warning-fill", "--warning-ink", "--bg-glass-hover", "--bg-downloads-panel", "--bg-permission-popover",
     "--modal-surface-bg", "--suggestions-surface-bg", "--modal-surface-filter", "--modal-surface-border", "--modal-surface-shadow", "--modal-text-shadow",
     "--settings-backdrop-bg", "--settings-tab-bg", "--settings-row-bg", "--settings-row-border",
     "--settings-control-scheme",
     "--overlay-backdrop-blur",
   ];
-  if (id === "settings-quick" || id === "settings" || id === "downloads" || id === "tools") themeKeys.push("--modal-surface-blur", "--settings-quick-backdrop-base");
+  if (id === "extensions" || id === "settings-quick" || id === "settings" || id === "downloads" || id === "tools") themeKeys.push("--modal-surface-blur", "--settings-quick-backdrop-base");
   // getComputedStyle forces a style recalculation, so theme values are re-read only
   // after the root element's style, classes or theme attributes change. Theme changes
   // do not set `dirty`: publish still compares the encoded payload, so echoes of a
@@ -92,7 +92,10 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
     projection.dispatch(event.action);
     dirty = true;
     await tick(); publish();
-  }).then(stop => { if (disposed) stop(); else { stopActions = stop; listening = true; } });
+  }).then(stop => { if (disposed) stop(); else { stopActions = stop; listening = true; } }).catch(error => {
+    logIgnored(new Error(`Failed to listen for ${id} panel actions: ${String(error)}`));
+    if (get(sessionStore) === session) void close(true).catch(logIgnored);
+  });
   frame = requestAnimationFrame(follow);
   return () => { disposed = true; observer.disconnect(); stopTheme(); cancelAnimationFrame(frame); stopActions?.(); stopOverlay(); window.removeEventListener("keydown", keys, true); };
 }

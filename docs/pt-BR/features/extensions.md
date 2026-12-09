@@ -6,9 +6,10 @@ No Windows, o Spark Browser pode carregar extensões do Chrome pelo WebView2; a 
 
 ## Funcionalidades
 
+* **Painel de Extensões:** Use o botão da barra para abrir o painel sobre a página atual. Ele segue o desfoque de fundo do Vidro Líquido e fecha com Esc, um clique fora ou o botão de fechar.
 * **Instalação em 1-Clique na Chrome Web Store:** Ao navegar em qualquer extensão na `chromewebstore.google.com`, um botão interativo **`[🧩 Instalar no Spark]`** aparece automaticamente no Omnibox. Um clique baixa, valida e ativa a extensão na hora.
 * **Interceptador de Download de CRX:** O clique no botão "Usar no Chrome" da Google é interceptado nativamente antes da barreira de downloads do WebView2, direcionando o pacote diretamente para o instalador em segundo plano do Spark.
-* **Instalador da Chrome Web Store (Manual):** Cole qualquer URL da Chrome Web Store ou o ID de 32 caracteres da extensão no modal para baixar, descompactar e instalar diretamente.
+* **Instalador da Chrome Web Store (Manual):** Cole qualquer URL da Chrome Web Store ou o ID de 32 caracteres da extensão no painel de Extensões para baixar, descompactar e instalar diretamente.
 * **Instalador de Arquivos (.zip / .crx):** Instale extensões empacotadas diretamente a partir de arquivos `.zip` ou `.crx` locais (formato CRX3).
 * **Só pacotes assinados:** Todo `.crx` precisa ser um pacote CRX3 com assinaturas válidas e cujo ID corresponda à chave do desenvolvedor, a mesma verificação que o Chromium faz. Pacotes da Chrome Web Store também precisam ser a extensão pedida, e a cópia instalada só é substituída depois que o novo pacote passa na verificação. Arquivos CRX2 antigos são recusados. Um `.zip` não tem assinatura e é tratado como uma pasta descompactada que você escolheu.
 * **Pacotes compatíveis com o motor:** O Spark pede à Chrome Web Store o pacote mais novo que suporta a versão do Chromium do WebView2 Runtime instalado, lida do próprio runtime (se não der para ler, usa 130). Uma extensão cujo `minimum_chrome_version` é mais novo que o runtime é recusada antes da instalação, com uma mensagem que cita as duas versões e pede para atualizar o WebView2 Runtime. Toda instalação, ativação ou remoção que falha vai para o log de erros com o que foi pedido.

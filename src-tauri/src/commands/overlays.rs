@@ -52,6 +52,27 @@ pub async fn set_resources_popover(
 }
 
 #[tauri::command]
+pub async fn set_extensions_popover(
+    app: AppHandle,
+    webview: tauri::Webview,
+    state: State<'_, BrowserState>,
+    visible: bool,
+    session_id: u64,
+    presentation: Option<crate::window::extensions_popover::Presentation>,
+    restore_focus: bool,
+) -> Result<(), String> {
+    let _operation = state.session().operation().await;
+    crate::window::extensions_popover::set(
+        &app,
+        &crate::commands::access::caller_window(&webview),
+        visible,
+        session_id,
+        presentation,
+        restore_focus,
+    )
+}
+
+#[tauri::command]
 pub async fn set_video_download_popover(
     app: AppHandle,
     webview: tauri::Webview,

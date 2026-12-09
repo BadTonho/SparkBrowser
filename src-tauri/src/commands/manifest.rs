@@ -224,6 +224,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "set_suggestions_popover",
     "set_commands_popover",
     "set_resources_popover",
+    "set_extensions_popover",
     "set_video_download_popover",
     "clear_browser_data",
     "estimate_cleanup",

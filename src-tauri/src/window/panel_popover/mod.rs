@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, Manager, Rect, WebviewUrl};
 
 pub(super) const TOOLS_LABEL: &str = <Tools as Panel>::LABEL;
+pub(super) const EXTENSIONS_LABEL: &str = <Extensions as Panel>::LABEL;
 pub(super) const DOWNLOADS_LABEL: &str = <Downloads as Panel>::LABEL;
 pub(super) const QUICK_SETTINGS_LABEL: &str = <QuickSettings as Panel>::LABEL;
 pub(super) const SETTINGS_LABEL: &str = <Settings as Panel>::LABEL;
@@ -44,6 +45,16 @@ pub struct Downloads;
 pub struct QuickSettings;
 #[derive(Default)]
 pub struct Settings;
+#[derive(Default)]
+pub struct Extensions;
+impl Panel for Extensions {
+    const LABEL: &'static str = "extensions-popover-webview";
+    const SURFACE: &'static str = "/index.html?surface=extensions";
+    const HOST: &'static str = "extensions-popover";
+    const SETTER: &'static str = "__sparkSetExtensionsPopover";
+    const EVENT: &'static str = "extensions-popover-action";
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetExtensionsBackdrop");
+}
 /// The resources panel (memory, limits and data cleaning), opened from a button in the top bar.
 #[derive(Default)]
 pub struct Resources;
@@ -598,10 +609,33 @@ pub fn set<P: Panel>(
             payload["backdropRevision"] = rev.into();
         }
     }
+    let previous = if P::LABEL == Extensions::LABEL && opening {
+        inner.session.take()
+    } else {
+        None
+    };
     inner.session = Some(session);
     inner.close_generation += 1;
     inner.release_pending = false;
     drop(inner);
+    if let Some(previous) = previous {
+        if super::overlay_host::host_id(app, P::LABEL) != window_id {
+            crate::error_log::ignored(super::overlay_host::emit_to_host(
+                app,
+                P::LABEL,
+                P::EVENT,
+                action(
+                    &previous,
+                    bridge::UiAction::Dismiss {
+                        reason: bridge::DismissReason::Blur,
+                    },
+                ),
+            ));
+        }
+    }
+    if opening && P::LABEL != Extensions::LABEL {
+        super::extensions_popover::dismiss(app);
+    }
     if P::HOST == "tools-popover" {
         super::downloads_popover::dismiss(app);
         super::quick_settings_popover::dismiss(app);
@@ -610,6 +644,7 @@ pub fn set<P: Panel>(
         super::quick_settings_popover::dismiss(app);
     } else if P::HOST == "settings-quick-popover"
         || P::HOST == "commands-popover"
+        || P::LABEL == Extensions::LABEL
         || P::HOST == "resources-popover"
         || P::HOST == "video-download-popover"
     {
@@ -623,6 +658,9 @@ pub fn set<P: Panel>(
         }
     } else {
         super::tools_popover::dismiss(app);
+    }
+    if P::LABEL == Extensions::LABEL {
+        super::resources_popover::dismiss(app);
     }
     if P::HOST != "video-download-popover" {
         super::video_download_popover::dismiss(app);

@@ -5,7 +5,7 @@
   import {
     installedExtensions,
     installFromWebStore,
-    isExtensionsModalOpen,
+    openExtensionsPanel,
     extensionsError,
   } from "../../stores/extensionsStore";
   import { showToast } from "../../stores/notificationStore";
@@ -30,7 +30,7 @@
   async function handleInstall() {
     if (installing || !extensionId) return;
     if (isInstalled) {
-      isExtensionsModalOpen.set(true);
+      void openExtensionsPanel();
       return;
     }
 
@@ -43,7 +43,7 @@
           message: $t("extensions.install_success", { name: result.name }),
           actionLabel: $t("extensions.manage"),
           onAction: () => {
-            isExtensionsModalOpen.set(true);
+            void openExtensionsPanel();
           },
         });
       } else {
@@ -78,7 +78,7 @@
           message: $t("extensions.install_success", { name: details.name }),
           actionLabel: $t("extensions.manage"),
           onAction: () => {
-            isExtensionsModalOpen.set(true);
+            void openExtensionsPanel();
           },
         });
       }).then((fn) => {

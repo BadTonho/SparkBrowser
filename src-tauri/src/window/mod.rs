@@ -43,6 +43,7 @@ pub mod downloads_popover;
 pub mod engine_data;
 pub mod engine_usage;
 pub mod ephemeral;
+pub mod extensions_popover;
 #[cfg(target_os = "linux")]
 pub mod linux_layout;
 pub mod pane_animation;

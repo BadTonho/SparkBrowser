@@ -175,6 +175,7 @@
     "allow-set-suggestions-popover",
     "allow-set-commands-popover",
     "allow-set-resources-popover",
+    "allow-set-extensions-popover",
     "allow-set-video-download-popover",
     "allow-clear-browser-data",
     "allow-estimate-cleanup",

@@ -16,7 +16,7 @@
   import { privacyStats } from "../../stores/privacyStore";
   import { openPrivacy, privacyPopover } from "../../stores/privacyPopoverStore";
   import { keyboardShortcuts, shortcutLabel } from "../../stores/shortcutsStore";
-  import { toggleExtensionsModal, isExtensionsModalOpen } from "../../stores/extensionsStore";
+  import { toggleExtensionsPanel, isExtensionsPanelOpen } from "../../stores/extensionsStore";
   import { titlebarActionOrder, shownTitlebarActions, moveTitlebarAction, type TitlebarAction } from "../../stores/titlebarActionsStore";
   import { createActionDrag, type ActionDragPreview } from "../../services/titlebar-action-drag";
   import { isQrCodeOpen, openQrCode } from "../../stores/qrCodeStore";
@@ -207,10 +207,10 @@
         class:dragging={preview?.id === "extensions"}
         style:translate={dragTranslation(id)}
         class="icon-btn"
-        class:active={$isExtensionsModalOpen}
-        onclick={() => void toggleExtensionsModal()}
+        class:active={$isExtensionsPanelOpen}
+        onclick={(event) => void toggleExtensionsPanel(event.currentTarget)}
         title={$t("extensions.manage") + " · " + $t("titlebar.reorder_hint")}
-        data-testid="open-extensions" aria-label={$t("extensions.title")} aria-haspopup="dialog" aria-expanded={$isExtensionsModalOpen}
+        data-testid="open-extensions" aria-label={$t("extensions.title")} aria-haspopup="dialog" aria-expanded={$isExtensionsPanelOpen}
       >
         <TitlebarActionIcon action={id} />
       </button>

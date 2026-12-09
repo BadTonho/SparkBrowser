@@ -6,9 +6,10 @@ On Windows, Spark Browser can load Chrome WebExtensions through WebView2; compat
 
 ## Capabilities
 
+* **Extensions panel:** Use the toolbar button to open the panel above the current page. It follows the window's Liquid Glass background blur setting and closes with Escape, a click outside or the close button.
 * **1-Click Chrome Web Store Install:** When browsing any extension on `chromewebstore.google.com`, an interactive **`[🧩 Install in Spark]`** button automatically appears in the Omnibox. Clicking it downloads, extracts, validates, and activates the extension with a single click.
 * **CRX Download Interceptor:** Clicking Google's "Add to Chrome" button is natively intercepted before the WebView2 download barrier, routing the package directly to Spark's background installer.
-* **Chrome Web Store Installer (Manual):** Paste any Chrome Web Store URL or 32-character extension ID into the Extensions modal to download, unpack, and install directly.
+* **Chrome Web Store Installer (Manual):** Paste any Chrome Web Store URL or 32-character extension ID into the Extensions panel to download, unpack, and install directly.
 * **Archive Installer (.zip / .crx):** Directly install packaged extensions from local `.zip` or `.crx` (CRX3) files.
 * **Signed packages only:** Every `.crx` must be a CRX3 package whose signatures are valid and whose ID matches its developer key, the same check Chromium performs. Packages from the Chrome Web Store must also be the extension that was requested, and the installed copy is replaced only after the new package passes the check. Old CRX2 files are refused. A `.zip` has no signature and is treated like an unpacked folder you chose.
 * **Packages that fit the engine:** Spark asks the Chrome Web Store for the newest package that supports the Chromium version of the installed WebView2 Runtime, read from the runtime itself (it falls back to 130 if the version cannot be read). An extension whose `minimum_chrome_version` is newer than the runtime is refused before it is installed, with a message naming both versions and saying to update the WebView2 Runtime. Every failed install, toggle or removal is written to the error log with what was asked.

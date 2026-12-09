@@ -1,4 +1,4 @@
-import { writable, get } from "svelte/store";
+import { writable, get, derived } from "svelte/store";
 import type { ExtensionDetails } from "../types/extensions";
 import {
   fetchInstalledExtensions,
@@ -9,10 +9,19 @@ import {
   removeNativeExtension,
 } from "../services/tauri-bridge";
 import { openNativeExtensionOptions, openNativeExtensionPopup, type PopupAnchor } from "../services/bridge/extensions";
-import { setOverlayVisibility } from "../services/bridge/overlays";
+import { notifyOpening } from "../services/bridge/overlays";
+import { setExtensionsPopover } from "../services/bridge/extensions-popover";
+import { logIgnored } from "../services/ignored-error";
+import type { PanelSession } from "../components/panels/panel-host";
 
 export const installedExtensions = writable<ExtensionDetails[]>([]);
-export const isExtensionsModalOpen = writable(false);
+export const extensionsSession = writable<PanelSession | null>(null);
+export const isExtensionsPanelOpen = derived(extensionsSession, Boolean);
+let lastSession = 0;
+
+function visibleButton(selector: string) {
+  return [...document.querySelectorAll<HTMLElement>(selector)].find(button => button.getBoundingClientRect().width > 0);
+}
 export const extensionsLoading = writable(false);
 export const extensionsError = writable<string | null>(null);
 
@@ -109,23 +118,37 @@ export async function removeExtension(id: string): Promise<void> {
   }
 }
 
-export async function openExtensionsModal(): Promise<void> {
-  isExtensionsModalOpen.set(true);
-  await setOverlayVisibility(true, "extensions");
+export async function openExtensionsPanel(trigger?: HTMLElement): Promise<void> {
+  if (get(extensionsSession)) return;
+  const anchor = trigger?.getBoundingClientRect().width ? trigger :
+    visibleButton('[data-testid="open-extensions"]') ??
+    visibleButton('.webstore-install-btn') ??
+    visibleButton('[data-action="settings"]');
+  if (!anchor) return;
+  notifyOpening("extensions");
+  const id = Math.max(lastSession + 1, Date.now() * 1024 + Math.floor(performance.now() * 16) % 1024);
+  lastSession = id;
+  extensionsSession.set({ id, anchor });
   void refreshExtensions();
 }
 
-export async function closeExtensionsModal(): Promise<void> {
-  isExtensionsModalOpen.set(false);
-  await setOverlayVisibility(false, "extensions");
+export async function closeExtensionsPanel(restoreFocus = false): Promise<void> {
+  const session = get(extensionsSession);
+  if (!session) return;
+  extensionsSession.set(null);
+  try {
+    await setExtensionsPopover(false, session.id, undefined, restoreFocus);
+  } catch (error) {
+    logIgnored(error);
+  }
+  if (restoreFocus && !get(extensionsSession) && session.anchor.isConnected && session.anchor.getClientRects().length) {
+    session.anchor.focus({ preventScroll: true });
+  }
 }
 
-export async function toggleExtensionsModal(): Promise<void> {
-  if (get(isExtensionsModalOpen)) {
-    await closeExtensionsModal();
-  } else {
-    await openExtensionsModal();
-  }
+export async function toggleExtensionsPanel(trigger: HTMLElement): Promise<void> {
+  if (get(extensionsSession)) await closeExtensionsPanel(true);
+  else await openExtensionsPanel(trigger);
 }
 
 /** Opens the extension's options page in a new tab, as Chrome does. */
@@ -134,7 +157,7 @@ export async function openExtensionOptions(ext: ExtensionDetails): Promise<void>
   try {
     extensionsError.set(null);
     await openNativeExtensionOptions(ext.id);
-    if (get(isExtensionsModalOpen)) await closeExtensionsModal();
+    if (get(extensionsSession)) await closeExtensionsPanel();
   } catch (e: any) {
     extensionsError.set(e?.message ?? String(e));
   }
@@ -151,12 +174,12 @@ function anchorOf(element: Element): PopupAnchor {
  */
 export async function openExtensionPopup(ext: ExtensionDetails, from?: Element): Promise<void> {
   if (!ext.popup_url) return;
-  const button = document.querySelector('[data-testid="open-extensions"]');
+  const button = visibleButton('[data-testid="open-extensions"]') ?? get(extensionsSession)?.anchor;
   const anchor = button && button.getBoundingClientRect().width > 0 ? anchorOf(button) : from ? anchorOf(from) : null;
   if (!anchor) return;
   try {
     extensionsError.set(null);
-    if (get(isExtensionsModalOpen)) await closeExtensionsModal();
+    if (get(extensionsSession)) await closeExtensionsPanel();
     await openNativeExtensionPopup(ext.id, anchor);
   } catch (e: any) {
     extensionsError.set(e?.message ?? String(e));

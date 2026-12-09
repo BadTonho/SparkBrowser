@@ -43,6 +43,7 @@ pub fn focus_active_content_webview(app: &AppHandle, window_id: &str) -> Result<
                 || super::media_popover::is_open(&app)
                 || super::tools_popover::is_open(&app)
                 || super::quick_settings_popover::is_open(&app)
+                || super::extensions_popover::is_open(&app)
                 || super::settings_overlay::is_open(&app)
                 || super::privacy_popover::is_open(&app)
                 || super::permission_popover::is_open(&app)

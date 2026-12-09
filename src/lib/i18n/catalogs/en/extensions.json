@@ -1,4 +1,10 @@
 {
+  "extensions.close": "Close",
+  "extensions.details": "Details",
+  "extensions.path": "Path",
+  "extensions.cancel": "Cancel",
+  "extensions.no_matches": "No matching extensions",
+  "extensions.working": "Working…",
   "extensions.title": "Extensions",
   "extensions.manage": "Manage Extensions",
   "extensions.load_unpacked": "Load unpacked",

@@ -47,11 +47,11 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
     super::error_card::discard(app, label);
     use super::panel_popover as panel;
     use super::{
-        commands_popover, downloads_popover, history_overlay, media_popover, permission_popover,
-        privacy_popover, quick_settings_popover, resources_popover, settings_overlay,
-        suggestions_popover, tools_popover, video_download_popover, zoom_popover,
+        commands_popover, downloads_popover, extensions_popover, history_overlay, media_popover,
+        permission_popover, privacy_popover, quick_settings_popover, resources_popover,
+        settings_overlay, suggestions_popover, tools_popover, video_download_popover, zoom_popover,
     };
-    let panels: [(&str, Dismiss); 13] = [
+    let panels: [(&str, Dismiss); 14] = [
         (media_popover::LABEL, |app| media_popover::dismiss(app)),
         (history_overlay::LABEL, |app| history_overlay::dismiss(app)),
         (zoom_popover::LABEL, |app| zoom_popover::dismiss(app)),
@@ -67,6 +67,9 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
             suggestions_popover::dismiss(app)
         }),
         (panel::COMMANDS_LABEL, |app| commands_popover::dismiss(app)),
+        (panel::EXTENSIONS_LABEL, |app| {
+            extensions_popover::dismiss(app)
+        }),
         (panel::RESOURCES_LABEL, |app| {
             resources_popover::dismiss(app)
         }),
@@ -95,9 +98,9 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
 pub fn release_window(app: &AppHandle, window_id: &str) {
     super::error_card::forget(app, window_id);
     use super::{
-        commands_popover, downloads_popover, history_overlay, media_popover, permission_popover,
-        privacy_popover, quick_settings_popover, resources_popover, settings_overlay,
-        suggestions_popover, tools_popover, video_download_popover, zoom_popover,
+        commands_popover, downloads_popover, extensions_popover, history_overlay, media_popover,
+        permission_popover, privacy_popover, quick_settings_popover, resources_popover,
+        settings_overlay, suggestions_popover, tools_popover, video_download_popover, zoom_popover,
     };
     let hosted = |label: &str| host_id(app, label) == window_id && app.get_webview(label).is_some();
     if hosted(media_popover::LABEL) {
@@ -126,6 +129,9 @@ pub fn release_window(app: &AppHandle, window_id: &str) {
     }
     if hosted(super::panel_popover::COMMANDS_LABEL) {
         commands_popover::dismiss(app);
+    }
+    if hosted(super::panel_popover::EXTENSIONS_LABEL) {
+        extensions_popover::dismiss(app);
     }
     if hosted(super::panel_popover::RESOURCES_LABEL) {
         resources_popover::dismiss(app);

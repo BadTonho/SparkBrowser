@@ -146,9 +146,10 @@ use commands::navigation::{
 use commands::notes::{delete_page_note, get_page_note, save_page_note, search_page_notes};
 use commands::overlays::{
     set_bookmark_context_menu_overlay, set_commands_popover, set_downloads_popover, set_error_card,
-    set_history_overlay, set_history_tab, set_media_popover, set_overlay_visibility,
-    set_permission_popover, set_privacy_popover, set_quick_settings_popover, set_resources_popover,
-    set_settings_overlay, set_suggestions_popover, set_tools_popover, set_video_download_popover,
+    set_extensions_popover, set_history_overlay, set_history_tab, set_media_popover,
+    set_overlay_visibility, set_permission_popover, set_privacy_popover,
+    set_quick_settings_popover, set_resources_popover, set_settings_overlay,
+    set_suggestions_popover, set_tools_popover, set_video_download_popover,
     set_workspace_switcher_overlay, set_zoom_popover,
 };
 use commands::persistence::{
@@ -445,6 +446,7 @@ pub fn run() {
         .manage(window::suggestions_popover::SuggestionsPopover::default())
         .manage(window::commands_popover::CommandsPopover::default())
         .manage(window::resources_popover::ResourcesPopover::default())
+        .manage(window::extensions_popover::ExtensionsPopover::default())
         .manage(window::video_download_popover::VideoDownloadPopover::default())
         .manage(resources::Resources::default())
         .manage(vault::service::VaultService::default())
@@ -829,6 +831,7 @@ pub fn run() {
             set_suggestions_popover,
             set_commands_popover,
             set_resources_popover,
+            set_extensions_popover,
             set_video_download_popover,
             clear_browser_data,
             estimate_cleanup,

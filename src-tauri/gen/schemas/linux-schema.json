@@ -1023,6 +1023,12 @@
           "markdownDescription": "Enables the set_experimental_flag command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_extensions_popover command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-extensions-popover",
+          "markdownDescription": "Enables the set_extensions_popover command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_forced_dark_mode command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-forced-dark-mode",
@@ -2155,6 +2161,12 @@
           "type": "string",
           "const": "deny-set-experimental-flag",
           "markdownDescription": "Denies the set_experimental_flag command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_extensions_popover command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-extensions-popover",
+          "markdownDescription": "Denies the set_extensions_popover command without any pre-configured scope."
         },
         {
           "description": "Denies the set_forced_dark_mode command without any pre-configured scope.",

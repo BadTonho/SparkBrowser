@@ -1,4 +1,10 @@
 {
+  "extensions.close": "Fechar",
+  "extensions.details": "Detalhes",
+  "extensions.path": "Caminho",
+  "extensions.cancel": "Cancelar",
+  "extensions.no_matches": "Nenhuma extensão encontrada",
+  "extensions.working": "Processando…",
   "extensions.title": "Extensões",
   "extensions.manage": "Gerenciar Extensões",
   "extensions.load_unpacked": "Carregar descompactada",
