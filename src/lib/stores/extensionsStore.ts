@@ -8,7 +8,10 @@ import {
   toggleNativeExtension,
   removeNativeExtension,
 } from "../services/tauri-bridge";
-import { openNativeExtensionOptions, openNativeExtensionPopup, type PopupAnchor } from "../services/bridge/extensions";
+import {
+  fetchExtensionAutoUpdate, openNativeExtensionOptions, openNativeExtensionPopup, saveExtensionAutoUpdate,
+  type PopupAnchor,
+} from "../services/bridge/extensions";
 import { notifyOpening } from "../services/bridge/overlays";
 import { setExtensionsPopover } from "../services/bridge/extensions-popover";
 import { logIgnored } from "../services/ignored-error";
@@ -24,6 +27,26 @@ function visibleButton(selector: string) {
 }
 export const extensionsLoading = writable(false);
 export const extensionsError = writable<string | null>(null);
+/** Whether store extensions update by themselves; `null` until it is read (or where unsupported). */
+export const extensionsAutoUpdate = writable<boolean | null>(null);
+
+export async function refreshExtensionAutoUpdate(): Promise<void> {
+  try {
+    extensionsAutoUpdate.set(await fetchExtensionAutoUpdate());
+  } catch (e: any) {
+    extensionsError.set(e?.message ?? String(e));
+  }
+}
+
+export async function setExtensionAutoUpdate(enabled: boolean): Promise<void> {
+  try {
+    extensionsError.set(null);
+    extensionsAutoUpdate.set(await saveExtensionAutoUpdate(enabled));
+  } catch (e: any) {
+    extensionsError.set(e?.message ?? String(e));
+    await refreshExtensionAutoUpdate();
+  }
+}
 
 export async function refreshExtensions(): Promise<void> {
   try {
@@ -139,6 +162,7 @@ export async function openExtensionsPanel(trigger?: HTMLElement): Promise<void> 
   lastSession = id;
   extensionsSession.set({ id, anchor });
   void refreshExtensions();
+  void refreshExtensionAutoUpdate();
 }
 
 export async function closeExtensionsPanel(restoreFocus = false): Promise<void> {

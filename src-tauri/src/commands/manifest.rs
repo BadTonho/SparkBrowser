@@ -303,6 +303,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "install_extension_from_archive",
     "open_extension_popup",
     "open_extension_options",
+    "get_extension_auto_update",
+    "set_extension_auto_update",
     "save_qr_code_png",
     "toggle_web_app",
     "report_frontend_error",

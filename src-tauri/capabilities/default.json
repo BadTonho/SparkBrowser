@@ -313,6 +313,8 @@
     "allow-install-extension-from-archive",
     "allow-open-extension-popup",
     "allow-open-extension-options",
+    "allow-get-extension-auto-update",
+    "allow-set-extension-auto-update",
     "allow-save-qr-code-png",
     "allow-toggle-web-app",
     "allow-report-frontend-error",

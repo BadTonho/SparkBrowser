@@ -705,6 +705,12 @@
           "markdownDescription": "Enables the get_extension_action command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_extension_auto_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-extension-auto-update",
+          "markdownDescription": "Enables the get_extension_auto_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_feed_entries command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-feed-entries",
@@ -1513,6 +1519,12 @@
           "type": "string",
           "const": "allow-set-experimental-flag",
           "markdownDescription": "Enables the set_experimental_flag command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_extension_auto_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-extension-auto-update",
+          "markdownDescription": "Enables the set_extension_auto_update command without any pre-configured scope."
         },
         {
           "description": "Enables the set_extensions_popover command without any pre-configured scope.",
@@ -2625,6 +2637,12 @@
           "markdownDescription": "Denies the get_extension_action command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_extension_auto_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-extension-auto-update",
+          "markdownDescription": "Denies the get_extension_auto_update command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_feed_entries command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-feed-entries",
@@ -3433,6 +3451,12 @@
           "type": "string",
           "const": "deny-set-experimental-flag",
           "markdownDescription": "Denies the set_experimental_flag command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_extension_auto_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-extension-auto-update",
+          "markdownDescription": "Denies the set_extension_auto_update command without any pre-configured scope."
         },
         {
           "description": "Denies the set_extensions_popover command without any pre-configured scope.",

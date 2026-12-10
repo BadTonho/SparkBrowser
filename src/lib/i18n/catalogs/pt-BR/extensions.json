@@ -40,5 +40,7 @@
   "extensions.limitation.side_panel": "O painel lateral dela não pode ser aberto.",
   "extensions.limitation.toolbar_click": "Ela responde a um clique no botão dela na barra de ferramentas, que o Spark ainda não tem.",
   "extensions.limitation.identity": "Entrar pela conta do navegador (chrome.identity) pode não funcionar.",
-  "extensions.limitation.native_messaging": "A conversa com um programa instalado no computador pode não funcionar, porque esses programas se registram no Chrome ou no Edge."
+  "extensions.limitation.native_messaging": "A conversa com um programa instalado no computador pode não funcionar, porque esses programas se registram no Chrome ou no Edge.",
+  "extensions.auto_update": "Atualizar extensões automaticamente",
+  "extensions.auto_update_desc": "Pergunta à Chrome Web Store a cada poucas horas se há versões mais novas das extensões instaladas por ela."
 }

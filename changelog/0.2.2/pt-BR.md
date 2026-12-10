@@ -8,6 +8,7 @@
 
 ## Melhorias
 
+- O painel de Extensões ganhou o interruptor **Atualizar extensões automaticamente**, para o Spark parar de perguntar à Chrome Web Store por versões mais novas das extensões instaladas por ela. Ele vem ligado.
 - Pacotes baixados da Chrome Web Store agora também precisam trazer a assinatura da própria loja, como o Chrome exige, além da do desenvolvedor.
 - O painel de Extensões abre abaixo do botão da barra, mantém a página visível enquanto você gerencia extensões e respeita o desfoque configurado no Vidro Líquido.
 - No estilo de janela Liquid glass, os cards das categorias de *Personalizar nova guia*, a barra embaixo dele (posição do painel, posição dos widgets de música e organizar tela) e a lista de grupos à esquerda de *Plano de fundo* e *Música e vídeo* agora têm o mesmo vidro translúcido das linhas com interruptor, em vez de uma superfície escura sólida; o grupo escolhido mantém a borda de destaque e a opção escolhida continua preenchida.

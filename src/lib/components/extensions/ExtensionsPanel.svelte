@@ -11,6 +11,7 @@
   import {
     installedExtensions, extensionsSession, closeExtensionsPanel, toggleExtensionsPanel,
     installUnpacked, installFromWebStore, installArchive, extensionsLoading, extensionsError,
+    extensionsAutoUpdate, setExtensionAutoUpdate,
   } from "../../stores/extensionsStore";
   import ExtensionItem from "./ExtensionItem.svelte";
   import { extensionsPosition } from "./extensions-position";
@@ -122,6 +123,20 @@
             </div>
           {:else if !$extensionsLoading}
             <p class="extensions-empty">{$t(searchQuery.trim() ? "extensions.no_matches" : "extensions.no_extensions")}</p>
+          {/if}
+          {#if supportsExtensions && $extensionsAutoUpdate !== null}
+            <div class="extensions-auto-update">
+              <span class="extensions-auto-update-text">
+                <span id="extensions-auto-update-label">{$t("extensions.auto_update")}</span>
+                <span class="extensions-auto-update-desc">{$t("extensions.auto_update_desc")}</span>
+              </span>
+              <label class="toggle-switch">
+                <input type="checkbox" role="switch" aria-labelledby="extensions-auto-update-label"
+                  checked={$extensionsAutoUpdate} data-testid="extensions-auto-update"
+                  onchange={event => setExtensionAutoUpdate(event.currentTarget.checked)} />
+                <span class="slider"></span>
+              </label>
+            </div>
           {/if}
         </div>
       </div>

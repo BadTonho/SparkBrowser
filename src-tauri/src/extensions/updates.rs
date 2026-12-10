@@ -8,6 +8,23 @@ use tauri::AppHandle;
 
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(60);
 const CHECK_EVERY: Duration = Duration::from_secs(5 * 60 * 60);
+/// Preference that turns the automatic checks off. They are on unless it holds `false`.
+const AUTO_UPDATE_KEY: &str = "extensions_auto_update";
+
+/// Whether store extensions are checked for updates by themselves (on by default, as in Chrome).
+pub fn auto_update(conn: &rusqlite::Connection) -> Result<bool, String> {
+    Ok(crate::database::preferences_repo::load(conn, AUTO_UPDATE_KEY)?.as_deref() != Some("false"))
+}
+
+/// Turns the automatic update checks on or off. The checks send the store the ids and versions of
+/// the store extensions installed, as Chrome does.
+pub fn set_auto_update(conn: &rusqlite::Connection, enabled: bool) -> Result<(), String> {
+    crate::database::preferences_repo::store(
+        conn,
+        AUTO_UPDATE_KEY,
+        if enabled { "true" } else { "false" },
+    )
+}
 
 /// The version in the store's answer when it offers an update: its `<updatecheck>` element has
 /// `status="ok"` and a `version`. `noupdate` and errors give `None`.
@@ -104,6 +121,19 @@ pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_CHECK_AFTER).await;
         loop {
+            let wanted = super::with_database(&app, auto_update).unwrap_or_else(|error| {
+                crate::error_log::report(
+                    crate::error_log::Level::Warning,
+                    "extensions",
+                    "Whether extensions update by themselves could not be read; they are checked",
+                    &error,
+                );
+                true
+            });
+            if !wanted {
+                tokio::time::sleep(CHECK_EVERY).await;
+                continue;
+            }
             if let Err(error) = update_all(&app).await {
                 crate::error_log::report(
                     crate::error_log::Level::Warning,
@@ -120,6 +150,17 @@ pub fn start(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automatic_updates_are_on_until_turned_off() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::database::preferences_repo::initialize_preferences_table(&conn).unwrap();
+        assert!(auto_update(&conn).unwrap());
+        set_auto_update(&conn, false).unwrap();
+        assert!(!auto_update(&conn).unwrap());
+        set_auto_update(&conn, true).unwrap();
+        assert!(auto_update(&conn).unwrap());
+    }
 
     #[test]
     fn reads_the_version_the_store_offers() {

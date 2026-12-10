@@ -125,6 +125,30 @@ pub async fn get_extension_action(
     crate::extensions::get_extension_action(&app, &id)
 }
 
+/// Whether store extensions are updated by themselves.
+#[tauri::command]
+pub async fn get_extension_auto_update(app: AppHandle) -> Result<bool, String> {
+    logged(
+        crate::extensions::with_database(&app, crate::extensions::updates::auto_update),
+        "read whether extensions update by themselves",
+    )
+}
+
+/// Turns the automatic updates of store extensions on or off; returns the recorded value.
+#[tauri::command]
+pub async fn set_extension_auto_update(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    logged(
+        crate::extensions::with_database(&app, |conn| {
+            crate::extensions::updates::set_auto_update(conn, enabled)?;
+            crate::extensions::updates::auto_update(conn)
+        }),
+        &format!(
+            "turn automatic extension updates {}",
+            if enabled { "on" } else { "off" }
+        ),
+    )
+}
+
 /// Opens the popup of an extension's toolbar action under `anchor` in the caller's window.
 #[tauri::command]
 pub async fn open_extension_popup(

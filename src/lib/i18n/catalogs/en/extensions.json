@@ -40,5 +40,7 @@
   "extensions.limitation.side_panel": "Its side panel cannot be opened.",
   "extensions.limitation.toolbar_click": "It reacts to a click on its toolbar button, which Spark does not have yet.",
   "extensions.limitation.identity": "Signing in through the browser (chrome.identity) may not work.",
-  "extensions.limitation.native_messaging": "Talking to a program installed on your computer may not work, because those programs register with Chrome or Edge."
+  "extensions.limitation.native_messaging": "Talking to a program installed on your computer may not work, because those programs register with Chrome or Edge.",
+  "extensions.auto_update": "Update extensions automatically",
+  "extensions.auto_update_desc": "Asks the Chrome Web Store every few hours for newer versions of the extensions installed from it."
 }

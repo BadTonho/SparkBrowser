@@ -52,6 +52,17 @@ export async function openNativeExtensionOptions(id: string): Promise<void> {
   await invoke<void>("open_extension_options", { id });
 }
 
+/** Whether extensions from the Chrome Web Store update by themselves. */
+export async function fetchExtensionAutoUpdate(): Promise<boolean | null> {
+  if (!isTauriRuntime() || !supportsExtensions) return null;
+  return await invoke<boolean>("get_extension_auto_update");
+}
+
+/** Turns automatic updates of store extensions on or off; returns the recorded value. */
+export async function saveExtensionAutoUpdate(enabled: boolean): Promise<boolean> {
+  return await invoke<boolean>("set_extension_auto_update", { enabled });
+}
+
 export async function fetchExtensionAction(id: string): Promise<ExtensionAction | null> {
   if (!isTauriRuntime()) return null;
   return await invoke<ExtensionAction | null>("get_extension_action", { id });

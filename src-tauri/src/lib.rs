@@ -135,9 +135,10 @@ use commands::experiments::{
     get_experimental_flags, reset_experimental_flags, set_experimental_flag,
 };
 use commands::extensions::{
-    get_extension_action, get_installed_extensions, install_extension_from_archive,
-    install_extension_from_url, load_unpacked_extension, open_extension_options,
-    open_extension_popup, remove_extension, toggle_extension,
+    get_extension_action, get_extension_auto_update, get_installed_extensions,
+    install_extension_from_archive, install_extension_from_url, load_unpacked_extension,
+    open_extension_options, open_extension_popup, remove_extension, set_extension_auto_update,
+    toggle_extension,
 };
 use commands::feeds::{delete_feed, get_feed_entries, get_feeds, refresh_feed, save_feed};
 use commands::navigation::{
@@ -885,6 +886,8 @@ pub fn run() {
             install_extension_from_archive,
             open_extension_popup,
             open_extension_options,
+            get_extension_auto_update,
+            set_extension_auto_update,
             save_qr_code_png,
             toggle_web_app,
             report_frontend_error,
