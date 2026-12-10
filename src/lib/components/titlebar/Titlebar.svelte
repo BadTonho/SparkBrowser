@@ -17,7 +17,7 @@
   import { downloadProgressText } from "../../stores/downloadsStore";
   import { t } from "../../i18n";
   import { isNewTab } from "../../services/new-tab";
-  import { openSitePermissions } from "../../stores/sitePermissionsStore";
+  import { openSitePermissions, activeTabPermissionRequests } from "../../stores/sitePermissionsStore";
   import {
     addressInput,
     isAddressEditing,
@@ -290,7 +290,7 @@
 
       <div class="omnibox-wrapper" class:loading={$isLoading} title={$activeNavigation?.error ?? undefined}>
         {#if suspicious}<button type="button" class="suspicious-address" aria-expanded={showSuspiciousHost} title={$t("titlebar.suspicious_address", { host: suspicious.host })} aria-label={$t("titlebar.suspicious_address", { host: suspicious.host })} onclick={() => showSuspiciousHost = !showSuspiciousHost}><AppIcon name="alert" /></button>{#if showSuspiciousHost}<span role="status">{suspicious.host}</span>{/if}{/if}
-        <button class="omnibox-icon" disabled={internalPage} onclick={openSitePermissions} aria-label={internalPage ? $t("newtab.internal") : $t("titlebar.site_permissions_a688")} title={internalPage ? $t("newtab.internal") : $currentUrl.startsWith("https:") ? $t("titlebar.https_connection_site_permissions_9979") : $t("titlebar.unencrypted_connection_site_permissions_7add")}>{internalPage ? "\u25C7" : $currentUrl.startsWith("https:") ? "\u{1F512}" : "\u26A0"}</button>
+        <button class="omnibox-icon" class:permission-pending={!internalPage && $activeTabPermissionRequests.length > 0} disabled={internalPage} onclick={openSitePermissions} aria-label={internalPage ? $t("newtab.internal") : $activeTabPermissionRequests.length ? $t("titlebar.permission_pending") : $t("titlebar.site_permissions_a688")} title={internalPage ? $t("newtab.internal") : $activeTabPermissionRequests.length ? $t("titlebar.permission_pending") : $currentUrl.startsWith("https:") ? $t("titlebar.https_connection_site_permissions_9979") : $t("titlebar.unencrypted_connection_site_permissions_7add")}>{internalPage ? "\u25C7" : $currentUrl.startsWith("https:") ? "\u{1F512}" : "\u26A0"}</button>
         <input
           class="omnibox-input"
           type="text"
@@ -538,9 +538,37 @@
   }
 
   .omnibox-icon {
+    position: relative;
     font-size: 11px;
     opacity: 0.75;
     flex-shrink: 0;
+  }
+
+  /* A site waiting for an answer: the button shows the request again. */
+  .omnibox-icon.permission-pending {
+    opacity: 1;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 55%, transparent);
+    animation: permission-pending-pulse 1.6s ease-in-out infinite;
+  }
+
+  .omnibox-icon.permission-pending::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+  }
+
+  @keyframes permission-pending-pulse {
+    50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 20%, transparent); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .omnibox-icon.permission-pending { animation: none; }
   }
 
   .omnibox-input {

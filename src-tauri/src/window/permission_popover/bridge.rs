@@ -9,9 +9,8 @@ fn valid_action(
 ) -> bool {
     let is_request = mode == "request" && has_request;
     match payload.action.as_str() {
-        "dismiss" => {
-            !is_request && matches!(payload.reason.as_str(), "escape" | "outside" | "trigger")
-        }
+        // Closing a request without choosing leaves it waiting; it is not an answer.
+        "dismiss" => matches!(payload.reason.as_str(), "escape" | "outside" | "trigger"),
         "refresh" | "reload" | "confirm-reload" | "cancel-reload" => !is_request,
         "set-permission" => {
             !is_request
@@ -163,6 +162,19 @@ mod tests {
             "https://site.test",
             true,
             &action(r#"{"action":"respond","decision":"close_tab"}"#)
+        ));
+        // Closing a request without an answer is allowed, for a known reason only.
+        assert!(valid_action(
+            "request",
+            "https://site.test",
+            true,
+            &action(r#"{"action":"dismiss","reason":"outside"}"#)
+        ));
+        assert!(!valid_action(
+            "request",
+            "https://site.test",
+            true,
+            &action(r#"{"action":"dismiss","reason":"other"}"#)
         ));
     }
 }

@@ -3,9 +3,17 @@
 <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Permissões</title><link rel="stylesheet" href="./overlays/permission-popover.css" /></head>
 <body>
-  <section id="permission-popover" role="dialog" aria-modal="false" tabindex="-1" hidden>
-    <header><h2 id="title"></h2><button id="close" type="button" aria-label="Fechar">×</button></header>
-    <p id="origin" class="origin"></p>
+  <span id="caret" class="caret" aria-hidden="true" hidden></span>
+  <section id="permission-popover" role="dialog" aria-modal="false" aria-labelledby="title" tabindex="-1" hidden>
+    <header>
+      <span id="kind-icon" class="kind-icon" aria-hidden="true"></span>
+      <div class="heading">
+        <p id="eyebrow" class="eyebrow"></p>
+        <h2 id="title"></h2>
+        <p id="origin" class="origin"></p>
+      </div>
+      <button id="close" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+    </header>
     <p id="description" class="description" hidden></p>
     <div id="settings" hidden>
       <p id="note" class="note"></p>
@@ -16,9 +24,16 @@
       <button id="reload" class="wide" type="button"></button>
     </div>
     <div id="request" hidden>
-      <details id="details"><summary id="details-label"></summary><div id="details-content"></div></details>
-      <label class="remember"><input id="remember" type="checkbox" /><span id="remember-label"></span></label>
-      <div id="request-actions"><button id="block" class="danger" type="button"></button><button id="allow-once" type="button"></button><button id="allow-always" class="primary" type="button"></button></div>
+      <p id="queued" class="queued" hidden></p>
+      <div id="request-actions">
+        <button id="block" class="quiet" type="button"></button>
+        <button id="allow-once" type="button"></button>
+        <button id="allow-always" class="primary" type="button"></button>
+      </div>
+      <div class="request-footer">
+        <label class="remember"><input id="remember" type="checkbox" /><span id="remember-label"></span></label>
+        <details id="details"><summary id="details-label"></summary><div id="details-content"></div></details>
+      </div>
     </div>
     <p id="error" role="alert" hidden></p>
   </section>

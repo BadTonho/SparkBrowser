@@ -8,6 +8,7 @@
 
 ## Melhorias
 
+- O pedido de permissão do site ganhou visual novo: um ícone do que o site pede, o nome do site em destaque, uma frase curta ("Quer usar seu microfone"), botões que nunca ficam cortados, uma seta apontando para o botão do site na barra de endereço e um aviso quando há mais pedidos na fila. Fechar o pedido sem escolher não bloqueia mais o site: o pedido espera e o botão do site pulsa até você responder.
 - O painel de Extensões ganhou o interruptor **Atualizar extensões automaticamente**, para o Spark parar de perguntar à Chrome Web Store por versões mais novas das extensões instaladas por ela. Ele vem ligado.
 - Pacotes baixados da Chrome Web Store agora também precisam trazer a assinatura da própria loja, como o Chrome exige, além da do desenvolvedor.
 - O painel de Extensões abre abaixo do botão da barra, mantém a página visível enquanto você gerencia extensões e respeita o desfoque configurado no Vidro Líquido.
@@ -27,6 +28,7 @@
 - Corrigida uma extensão atualizada no Windows rodar a versão nova só no perfil da aba ativa, enquanto workspaces isolados, contêineres de conta e abas privadas continuavam com a antiga até reiniciar o Spark.
 - Corrigidos arquivos com dois pontos seguidos no nome (como `jquery..min.js`) ficarem de fora, sem aviso, de extensões instaladas pela Chrome Web Store, por `.crx` ou por `.zip`, o que podia quebrá-las. Agora um arquivo com um caminho que sai da pasta da extensão é recusado com o caminho citado.
 - Corrigida a falha ao carregar uma extensão descompactada que contém uma pasta vinculada (um link simbólico ou uma junção): agora a pasta para a qual ela aponta é copiada.
+- Corrigido o pedido de permissão do site às vezes não funcionar: os botões não faziam nada quando o pedido vinha de outra aba (como o outro lado do split view), ele nunca voltava depois que outro painel abria por cima ou um overlay atrapalhava, e qualquer clique fora dele, até na barra de abas, bloqueava o site. O painel de permissões do site atual também podia parar de abrir depois que outro painel o fechava, e sempre mostrava os botões de confirmação de recarregar.
 - Corrigido um problema no Windows em que extensões como o PreMiD podiam abrir a página de boas-vindas repetidamente em guias efêmeras.
 - Corrigida, no Windows, a janela do Spark aparecendo preta no OBS e em outros gravadores de tela com o método de captura **Automático**: agora eles escolhem a captura que mostra o conteúdo, sem precisar escolher manualmente o método de captura moderno (WGC).
 - Corrigido o plano de fundo da nova guia às vezes ficar em branco ao abrir uma guia até atualizar a página: carregamentos simultâneos na abertura e falhas momentâneas de leitura não travam mais a guia sem tentar de novo, e respostas do plano de fundo do sistema ou do Wallpaper Engine que chegam fora de ordem ou em guias em segundo plano não são mais descartadas.

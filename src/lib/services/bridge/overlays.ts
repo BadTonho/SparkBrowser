@@ -39,6 +39,13 @@ export function onOverlayOpening(callback: (id?: OverlayId) => void): () => void
 }
 export function notifyOpening(id?: OverlayId) { for (const callback of openingListeners) callback(id); }
 
+const visibilityListeners = new Set<(visible: boolean) => void>();
+/** Called once the native side knows an overlay opened (`true`) or closed (`false`). */
+export function onOverlayVisibilityChange(callback: (visible: boolean) => void): () => void {
+  visibilityListeners.add(callback);
+  return () => { visibilityListeners.delete(callback); };
+}
+
 /** Wait for a modal dismissal already queued by its controller before showing a native popover. */
 export async function settleOverlayVisibility(): Promise<void> {
   let pending: Promise<void>;
@@ -65,6 +72,12 @@ export async function setOverlayVisibility(
     .catch(logIgnored)
     .then(() => invoke("set_overlay_visibility", { visible: shouldHideContent }));
   await overlaySyncQueue;
+  for (const callback of visibilityListeners) callback(visible);
+}
+
+/** Whether an overlay that hides the page is open. */
+export function hasBlockingOverlay(): boolean {
+  return [...activeOverlayIds].some(id => !nonBlockingOverlayIds.has(id));
 }
 
 let workspaceSwitcherSyncQueue: Promise<void> = Promise.resolve();

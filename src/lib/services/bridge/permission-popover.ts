@@ -27,5 +27,9 @@ export function setPermissionPopover(visible: boolean, sessionId: number, presen
   queue = queue.catch(() => {}).then(() => invoke<void>("set_permission_popover", { visible, sessionId, presentation: presentation ?? null }));
   return queue;
 }
+export interface PermissionPopoverClosed { sessionId: number; mode: "settings" | "request" }
+/** The native popover closed by itself: another panel opened, or the tab or page changed. */
+export const onPermissionPopoverClosed = (callback: (closed: PermissionPopoverClosed) => void) =>
+  isTauriRuntime() ? listen<PermissionPopoverClosed>("site-permission-popover-closed", event => callback(event.payload)) : Promise.resolve(() => {});
 export const onPermissionPopoverAction = (callback: (action: PermissionPopoverAction) => void) =>
   isTauriRuntime() ? listen<PermissionPopoverAction>("site-permission-popover-action", event => callback(event.payload)) : Promise.resolve(() => {});

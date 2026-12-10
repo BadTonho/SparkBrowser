@@ -67,5 +67,6 @@
   "titlebar.suggest_go": "Go to address",
   "titlebar.suggest_bookmark": "Bookmark",
   "titlebar.suggest_history": "History",
-  "titlebar.suggest_web": "Suggested search"
+  "titlebar.suggest_web": "Suggested search",
+  "titlebar.permission_pending": "This site is asking for a permission. Click to answer."
 }

@@ -4,9 +4,10 @@
   import { locale, plural, t, type MessageKey } from "../../i18n";
   import { tabs, currentUrl, triggerReload } from "../../stores/browserStore";
   import { activeWorkspaceId } from "../../stores/workspaceSelectionStore";
-  import { isSitePermissionsOpen, closeSitePermissions, permissionRequests } from "../../stores/sitePermissionsStore";
+  import { isSitePermissionsOpen, closeSitePermissions, activeTabPermissionRequests, permissionPromptResume } from "../../stores/sitePermissionsStore";
   import { fetchSitePermissions, setSitePermission, respondSitePermission } from "../../services/bridge/site-permissions";
-  import { onPermissionPopoverAction, setPermissionPopover, type PermissionPopoverPresentation, type PermissionPopoverAction } from "../../services/bridge/permission-popover";
+  import { onPermissionPopoverAction, onPermissionPopoverClosed, setPermissionPopover, type PermissionPopoverPresentation, type PermissionPopoverAction, type PermissionPopoverClosed } from "../../services/bridge/permission-popover";
+  import { hasBlockingOverlay, onOverlayVisibilityChange } from "../../services/bridge/overlays";
   import { describeError } from "../../services/user-errors.js";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { logIgnored } from "../../services/ignored-error";
@@ -21,6 +22,9 @@
   let sessionId = $state(0);
   let sessionKey = "";
   let lastPresentation = "";
+  // A request the popover could not show, or that closed because another panel opened. It stays
+  // pending: the address bar's site button shows it again, as does coming back to its tab.
+  let deferred = $state<string | null>(null);
   const activeTab = $derived($tabs.find(tab => tab.is_active));
   const origin = $derived.by(() => { try { const url = new URL($currentUrl); return ["http:", "https:"].includes(url.protocol) ? url.origin : ""; } catch { return ""; } });
 
@@ -55,11 +59,16 @@
       rememberBlock: text("permissions.remember_blocking_for_this_site_76fa"), block: text("permissions.block_211d"),
       allowOnce: text("permissions.allow_once_1685"), allowAlways: text("permissions.always_allow_9776"),
       expiry: text("permissions.requests_expire_after_60_seconds_5d7d"),
-      pending: $plural($permissionRequests.length, text("common.pending_one"), text("common.pending_other")),
+      pending: $plural($activeTabPermissionRequests.length, text("common.pending_one"), text("common.pending_other")),
+      asks: Object.fromEntries(["camera", "microphone", "location", "notifications"].map(kind => [kind, text(`permissions.asks.${kind}` as MessageKey)])),
+      queued: $activeTabPermissionRequests.length > 1
+        ? $plural($activeTabPermissionRequests.length - 1, text("permissions.queued_one"), text("permissions.queued_other"))
+        : "",
     };
   }
   function currentPresentation(): PermissionPopoverPresentation | null {
-    const request = $permissionRequests[0];
+    const first = $activeTabPermissionRequests[0];
+    const request = first && first.id !== deferred ? first : undefined;
     const mode = request ? "request" : $isSitePermissionsOpen ? "settings" : null;
     if (!mode || !activeTab || !anchor.width) return null;
     const key = mode === "request" ? `request:${request!.id}` : `settings:${activeTab.id}:${$currentUrl}`;
@@ -67,7 +76,7 @@
     const kinds = ["camera", "microphone", "location", "notifications"];
     const kindLabels = Object.fromEntries(kinds.map(kind => [kind, text(`common.${kind}` as MessageKey)]));
     const payload: PermissionPopoverPresentation = {
-      mode, tabId: activeTab.id, url: $currentUrl, origin, anchor, pendingCount: $permissionRequests.length,
+      mode, tabId: activeTab.id, url: $currentUrl, origin, anchor, pendingCount: $activeTabPermissionRequests.length,
       request: request ? {
         id: request.id, tabId: request.tab_id, origin: request.origin, topOrigin: request.top_origin,
         frameOrigin: request.frame_origin, kind: request.kind,
@@ -92,7 +101,19 @@
     const serialized = JSON.stringify(payload);
     if (serialized === lastPresentation) return;
     lastPresentation = serialized;
-    try { await setPermissionPopover(true, sessionId, payload); } catch (reason) { error = describeError(reason); lastPresentation = ""; }
+    try { await setPermissionPopover(true, sessionId, payload); } catch (reason) {
+      lastPresentation = "";
+      // A request that cannot be shown right now (a blocking overlay is open) waits instead of
+      // showing an error; it is offered again when overlays change or the site button is used.
+      if (payload.mode === "request" && payload.request) { deferred = payload.request.id; sessionKey = ""; logIgnored(reason); }
+      else error = describeError(reason);
+    }
+  }
+  function closedByItself(closed: PermissionPopoverClosed) {
+    if (closed.sessionId !== sessionId) return;
+    sessionKey = ""; lastPresentation = "";
+    if (closed.mode === "request") deferred = $activeTabPermissionRequests[0]?.id ?? null;
+    else void closeSitePermissions();
   }
   async function refresh() {
     try {
@@ -103,12 +124,20 @@
     await push();
   }
   async function handleAction(action: PermissionPopoverAction) {
-    const request = $permissionRequests[0];
-    if (action.sessionId !== sessionId || !activeTab || action.tabId !== activeTab.id || action.origin !== origin) return;
+    const request = $activeTabPermissionRequests[0];
+    if (action.sessionId !== sessionId) return;
+    if (!activeTab || action.tabId !== activeTab.id || action.origin !== origin) {
+      // The page moved on while the popover was open: start it again for what is shown now.
+      await setPermissionPopover(false, action.sessionId); sessionKey = ""; await push();
+      return;
+    }
     error = "";
     try {
       switch (action.action) {
-        case "dismiss": await closeSitePermissions(); break;
+        case "dismiss":
+          if (action.requestId) { sessionKey = ""; deferred = action.requestId; await setPermissionPopover(false, action.sessionId); }
+          else await closeSitePermissions();
+          break;
         case "refresh": await refresh(); break;
         case "set-permission":
           if (!origin || action.origin !== origin) return;
@@ -124,7 +153,9 @@
         case "confirm-reload": await closeSitePermissions(); await triggerReload(); confirmingReload = false; break;
         case "cancel-reload": confirmingReload = false; break;
         case "respond":
-          if (!request || action.requestId !== request.id || request.tab_id !== activeTab.id) return;
+          // The native side has closed this session: whatever happens, a new one shows what is next.
+          sessionKey = "";
+          if (!request || action.requestId !== request.id) { await setPermissionPopover(false, action.sessionId); break; }
           await respondSitePermission(request.id, action.decision);
           await setPermissionPopover(false, action.sessionId);
           break;
@@ -137,17 +168,19 @@
   }
 
   $effect(() => {
-    void $isSitePermissionsOpen; void $permissionRequests; void $currentUrl; void $tabs; void $activeWorkspaceId;
-    void $locale; void error; void busy; void settings; void confirmingReload; void anchor;
+    void $isSitePermissionsOpen; void $activeTabPermissionRequests; void $currentUrl; void $tabs; void $activeWorkspaceId;
+    void $locale; void error; void busy; void settings; void confirmingReload; void anchor; void deferred;
     untrack(() => { void push(); });
   });
+  // Coming back to a tab, or asking with the site button, shows its waiting request again.
+  $effect(() => { void activeTab?.id; void $permissionPromptResume; untrack(() => { deferred = null; }); });
   $effect(() => {
-    const request = $permissionRequests[0];
+    const request = $activeTabPermissionRequests[0];
     if (request && $isSitePermissionsOpen) untrack(() => { void closeSitePermissions(); });
     if (!request && !$isSitePermissionsOpen) { confirmingReload = false; error = ""; }
   });
   $effect(() => {
-    if (!$isSitePermissionsOpen && !$permissionRequests.length) return;
+    if (!$isSitePermissionsOpen && !$activeTabPermissionRequests.length) return;
     untrack(measure);
     let raf = 0;
     const frame = () => { measure(); raf = requestAnimationFrame(frame); };
@@ -159,8 +192,12 @@
     const stopTheme = native ? observePanelTheme(() => {
       if (sessionKey) void push().catch(logIgnored);
     }) : undefined;
+    let stopClosed: (() => void) | undefined;
     void onPermissionPopoverAction(action => { void handleAction(action); }).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; });
+    void onPermissionPopoverClosed(closedByItself).then(unlisten => { if (disposed) unlisten(); else stopClosed = unlisten; });
+    // Once the overlay that was in the way closes, the waiting request comes back by itself.
+    const stopOverlays = onOverlayVisibilityChange(visible => { if (!visible && deferred && !sessionKey && !hasBlockingOverlay()) deferred = null; });
     void refresh();
-    return () => { disposed = true; stopTheme?.(); stop?.(); if (sessionKey) void setPermissionPopover(false, sessionId); };
+    return () => { disposed = true; stopTheme?.(); stop?.(); stopClosed?.(); stopOverlays(); if (sessionKey) void setPermissionPopover(false, sessionId); };
   });
 </script>

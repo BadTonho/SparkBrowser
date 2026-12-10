@@ -132,6 +132,10 @@ fn valid_context(app: &AppHandle, state: &BrowserState, session: &Session) -> bo
         return false;
     }
     if let Some(request) = &session.presentation.request {
+        // A request is answered from its own tab: the buttons act on the tab shown.
+        if request.tab_id != session.presentation.tab_id {
+            return false;
+        }
         app.try_state::<crate::site_permissions::PermissionRequests>()
             .is_some_and(|requests| {
                 requests.pending.lock().is_ok_and(|items| {
@@ -224,17 +228,38 @@ pub fn is_open(app: &AppHandle) -> bool {
         .lock()
         .map_or(true, |inner| inner.session.is_some())
 }
+/// Closes the popover for a reason the interface did not ask for (another panel opened, the tab
+/// or page changed) and tells the interface, which otherwise keeps waiting on a session that can
+/// no longer be shown: a pending request is offered again later instead of being lost.
 pub fn dismiss(app: &AppHandle) {
     let service = app.state::<PermissionPopover>();
     let Ok(mut inner) = service.0.lock() else {
         return;
     };
-    if let Some(session) = inner.session.take() {
-        inner.closed_session = inner.closed_session.max(session.id);
-        if let Some(view) = app.get_webview(LABEL) {
-            crate::error_log::ignored(view.hide());
-        }
+    let Some(session) = inner.session.take() else {
+        return;
+    };
+    inner.closed_session = inner.closed_session.max(session.id);
+    drop(inner);
+    if let Some(view) = app.get_webview(LABEL) {
+        crate::error_log::ignored(view.hide());
     }
+    crate::error_log::ignored(super::overlay_host::emit_to_host(
+        app,
+        LABEL,
+        "site-permission-popover-closed",
+        ClosedEvent {
+            session_id: session.id,
+            mode: session.presentation.mode,
+        },
+    ));
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClosedEvent {
+    session_id: u64,
+    mode: String,
 }
 pub fn sync(app: &AppHandle, state: &BrowserState) -> Result<(), String> {
     let service = app.state::<PermissionPopover>();

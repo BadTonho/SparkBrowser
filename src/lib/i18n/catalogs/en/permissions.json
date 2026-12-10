@@ -25,5 +25,11 @@
   "permissions.confirm_reload_a5f7": "Confirm reload",
   "permissions.cancel_1976": "Cancel",
   "permissions.reload_when_ready_3a1a": "Reload when ready",
-  "permissions.more_details": "More details"
+  "permissions.more_details": "More details",
+  "permissions.asks.camera": "Wants to use your camera",
+  "permissions.asks.microphone": "Wants to use your microphone",
+  "permissions.asks.location": "Wants to know your location",
+  "permissions.asks.notifications": "Wants to show notifications",
+  "permissions.queued_one": "{count} more request waiting",
+  "permissions.queued_other": "{count} more requests waiting"
 }

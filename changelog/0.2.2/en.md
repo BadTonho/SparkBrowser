@@ -8,6 +8,7 @@
 
 ## Improvements
 
+- The site permission request has a new look: an icon for what the site asks, the site's name in large type, a short sentence ("Wants to use your microphone"), buttons that are never cut off, a pointer to the address bar's site button, and a note when more requests are waiting. Closing it without choosing no longer blocks the site: the request waits and the site button pulses until you answer.
 - The Extensions panel has a switch, **Update extensions automatically**, to stop Spark from asking the Chrome Web Store for newer versions of the extensions installed from it. It is on by default.
 - Packages downloaded from the Chrome Web Store must now also carry the store's own signature, as Chrome requires, besides the developer's.
 - The Extensions panel opens below its toolbar button, keeps the page visible while you manage extensions, and follows your Liquid Glass blur setting.
@@ -27,6 +28,7 @@
 - Fixed an updated extension on Windows running the new version only in the profile of the active tab, while isolated workspaces, account containers and private tabs kept running the old one until Spark was restarted.
 - Fixed files whose name has two dots in a row (such as `jquery..min.js`) being left out, without any message, of extensions installed from the Chrome Web Store, a `.crx` or a `.zip`, which could break them. An archive with a path that leaves the extension folder is now refused with the path named.
 - Fixed loading an unpacked extension that contains a linked folder (a symbolic link or a junction) failing: the folder it points to is now copied.
+- Fixed the site permission request sometimes not working: its buttons did nothing when the request came from another tab (such as the other side of a split view), it never came back after another panel opened over it or an overlay was in the way, and any click outside it, even on the tab bar, blocked the site. The current-site permissions panel could also stop opening after another panel closed it, and always showed the reload confirmation buttons.
 - Fixed an issue on Windows where extensions such as PreMiD could open their welcome page repeatedly in ephemeral tabs.
 - Fixed, on Windows, the Spark window showing up black in OBS and other screen recorders with the **Automatic** capture method: they now pick the capture that shows its content, without having to choose the modern capture method (WGC) by hand.
 - Fixed the new tab background sometimes staying blank when opening a tab until the page was refreshed: concurrent startup loads and transient storage read failures no longer lock the tab blank, and desktop or Wallpaper Engine replies arriving out of order or for background tabs are no longer dropped.

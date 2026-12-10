@@ -67,5 +67,6 @@
   "titlebar.suggest_go": "Ir para o endereço",
   "titlebar.suggest_bookmark": "Favorito",
   "titlebar.suggest_history": "Histórico",
-  "titlebar.suggest_web": "Pesquisa sugerida"
+  "titlebar.suggest_web": "Pesquisa sugerida",
+  "titlebar.permission_pending": "Este site está pedindo uma permissão. Clique para responder."
 }

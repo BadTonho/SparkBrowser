@@ -25,5 +25,11 @@
   "permissions.confirm_reload_a5f7": "Confirmar recarregamento",
   "permissions.cancel_1976": "Cancelar",
   "permissions.reload_when_ready_3a1a": "Recarregar quando estiver pronto",
-  "permissions.more_details": "Mais detalhes"
+  "permissions.more_details": "Mais detalhes",
+  "permissions.asks.camera": "Quer usar sua câmera",
+  "permissions.asks.microphone": "Quer usar seu microfone",
+  "permissions.asks.location": "Quer saber sua localização",
+  "permissions.asks.notifications": "Quer mostrar notificações",
+  "permissions.queued_one": "Mais {count} pedido na fila",
+  "permissions.queued_other": "Mais {count} pedidos na fila"
 }
