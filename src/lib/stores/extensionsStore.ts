@@ -105,7 +105,7 @@ export async function toggleExtension(id: string, enabled: boolean): Promise<voi
       list.map(ext => (ext.id === id ? { ...ext, enabled } : ext))
     );
   } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+    await showFailure(e);
   }
 }
 
@@ -114,8 +114,17 @@ export async function removeExtension(id: string): Promise<void> {
     await removeNativeExtension(id);
     installedExtensions.update(list => list.filter(ext => ext.id !== id));
   } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+    await showFailure(e);
   }
+}
+
+/**
+ * Shows a failed toggle or removal after reloading the list: the change may have been recorded
+ * before a later step failed, so the panel shows what is really installed.
+ */
+async function showFailure(error: any): Promise<void> {
+  await refreshExtensions();
+  extensionsError.set(error?.message ?? String(error));
 }
 
 export async function openExtensionsPanel(trigger?: HTMLElement): Promise<void> {

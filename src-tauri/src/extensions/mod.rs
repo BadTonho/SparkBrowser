@@ -491,18 +491,77 @@ pub async fn toggle_extension(app: &AppHandle, id: &str, enabled: bool) -> Resul
     apply_everywhere(app).await
 }
 
-/// Removes an extension from the database, every open profile and the disk.
+/// Removes an extension from the database, every open profile and the disk. Once it has left the
+/// database it is uninstalled: a profile that could not drop it yet drops it when one of its tabs
+/// is created, and a folder the engine still holds is deleted at the next start
+/// (`clean_storage`), so neither is reported as a failed removal.
 pub async fn remove_extension(app: &AppHandle, id: &str) -> Result<(), String> {
     ensure_supported()?;
     let _operation = operation_lock().await;
     let record =
         with_database(app, |conn| extensions_repo::get(conn, id))?.ok_or("Extension not found")?;
     with_database(app, |conn| extensions_repo::delete(conn, id))?;
-    // A profile that could not drop it now drops it when one of its tabs is created.
-    let engine = apply_everywhere(app).await;
+    // Each failed step is logged with its profile.
+    crate::error_log::ignored(apply_everywhere(app).await);
     let worker_app = app.clone();
-    io::run(move || storage::remove_extension_dir(&worker_app, Path::new(&record.path))).await?;
-    engine
+    let path = record.path.clone();
+    if let Err(error) =
+        io::run(move || storage::remove_extension_dir(&worker_app, Path::new(&path))).await
+    {
+        crate::error_log::report(
+            crate::error_log::Level::Info,
+            "extensions",
+            &format!("The folder of removed extension {id} is deleted at the next start"),
+            &format!("{}: {error}", record.path),
+        );
+    }
+    Ok(())
+}
+
+/// Deletes, in the background, extension folders no installed extension uses: those of extensions
+/// whose folder was still held by the engine when they were removed. Starts with the browser,
+/// before profiles load extensions, and holds `operation_lock` so an install that has put its
+/// folder in place but not yet recorded it is never mistaken for one of them.
+pub fn clean_storage(app: &AppHandle, conn: &rusqlite::Connection) {
+    if ensure_supported().is_err() {
+        return;
+    }
+    // Until the database is handed to the browser state no install can run, so this list holds.
+    let at_start: Vec<String> = match extensions_repo::get_all(conn) {
+        Ok(records) => records.into_iter().map(|record| record.path).collect(),
+        Err(error) => {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "extensions",
+                "Unused extension folders were not cleaned: the installed list could not be read",
+                &error,
+            );
+            return;
+        }
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _operation = operation_lock().await;
+        let kept = with_database(&app, extensions_repo::get_all)
+            .map(|records| records.into_iter().map(|record| record.path).collect())
+            .unwrap_or(at_start);
+        let worker_app = app.clone();
+        let cleaned = io::run(move || {
+            let base = storage::extensions_dir(&worker_app)?;
+            storage::clean_leftovers(&base);
+            storage::remove_orphans(&base, &kept);
+            Ok(())
+        })
+        .await;
+        if let Err(error) = cleaned {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "extensions",
+                "Unused extension folders were not cleaned",
+                &error,
+            );
+        }
+    });
 }
 
 /// Retrieves action/popup info for an installed extension.

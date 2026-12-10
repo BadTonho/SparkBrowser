@@ -61,6 +61,7 @@ pub fn setup(
             &error,
         );
     }
+    extensions::clean_storage(app.handle(), &conn);
     if app_lock::ops::is_enabled(&conn).map_err(std::io::Error::other)? {
         app.state::<app_lock::AppLockService>().set_locked(true);
     }

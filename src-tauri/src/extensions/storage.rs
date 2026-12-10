@@ -122,6 +122,50 @@ pub fn clean_leftovers(base: &Path) {
     }
 }
 
+/// Removes extension folders in managed storage `base` that no installed extension uses: those
+/// whose removal failed because the engine still held their files. `kept` are the paths of the
+/// installed extensions. Returns the names of the folders that could not be removed yet.
+pub fn remove_orphans(base: &Path, kept: &[String]) -> Vec<String> {
+    let kept: Vec<_> = kept
+        .iter()
+        .filter_map(|path| Path::new(path).file_name().map(|name| name.to_os_string()))
+        .collect();
+    let Ok(entries) = fs::read_dir(base) else {
+        return Vec::new();
+    };
+    let mut left = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let text = name.to_string_lossy().to_string();
+        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if !is_dir
+            || kept.contains(&name)
+            || text.starts_with(STAGING_PREFIX)
+            || text.starts_with(PREVIOUS_PREFIX)
+        {
+            continue;
+        }
+        match fs::remove_dir_all(entry.path()) {
+            Ok(()) => crate::error_log::report(
+                crate::error_log::Level::Info,
+                "extensions",
+                "The folder of an extension removed earlier was deleted",
+                &text,
+            ),
+            Err(error) => {
+                crate::error_log::report(
+                    crate::error_log::Level::Info,
+                    "extensions",
+                    "The folder of a removed extension could not be deleted yet",
+                    &format!("{text}: {error}"),
+                );
+                left.push(text);
+            }
+        }
+    }
+    left
+}
+
 pub fn remove_extension_dir(app: &AppHandle, target: &Path) -> Result<(), String> {
     remove_managed_directory(&extensions_dir(app)?, target)
 }
@@ -175,6 +219,25 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left, vec!["abc", "fresh"]);
+    }
+
+    #[test]
+    fn folders_no_installed_extension_uses_are_removed() {
+        let root = tempfile::tempdir().unwrap();
+        let base = root.path().join("extensions");
+        for name in ["kept", "orphan", ".staging-x"] {
+            fs::create_dir_all(base.join(name)).unwrap();
+        }
+        fs::write(base.join("note.txt"), b"not a folder").unwrap();
+        let kept = vec![base.join("kept").to_string_lossy().to_string()];
+        assert!(remove_orphans(&base, &kept).is_empty());
+        let mut left: Vec<_> = fs::read_dir(&base)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        left.sort();
+        // Work folders are left to `clean_leftovers`, files are never touched.
+        assert_eq!(left, vec![".staging-x", "kept", "note.txt"]);
     }
 
     #[test]
