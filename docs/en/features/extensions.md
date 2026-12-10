@@ -59,4 +59,4 @@ On Windows, Spark Browser can load Chrome WebExtensions through WebView2; compat
 * **Linux:** Extension installation and management are unavailable. The interface does not ask for the extension list, and the Extensions panel says so with the install controls disabled. The proposed WebKitGTK integration is described in [linux-extensions-guide.md](../architecture/linux-extensions-guide.md).
 
 
-Archive imports are limited to 64 MiB compressed, 32 MiB per entry, 128 MiB extracted in total, and 2,048 entries.
+Archive imports are limited to 64 MiB compressed, 32 MiB per entry, 128 MiB extracted in total, and 2,048 entries. An archive with an entry that would leave the extension folder (an absolute path, a drive or a `..` folder) is refused as a whole, with the entry named in the error; two dots inside a file name, such as `jquery..min.js`, are kept.

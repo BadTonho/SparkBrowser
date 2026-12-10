@@ -59,4 +59,4 @@ No Windows, o Spark Browser pode carregar extensões do Chrome pelo WebView2; a 
 * **Linux:** A instalação e o gerenciamento de extensões não estão disponíveis. A interface não pede a lista de extensões, e o painel de Extensões informa isso, com os controles de instalação desabilitados. A proposta para WebKitGTK está descrita em [linux-extensions-guide.md](../architecture/linux-extensions-guide.md).
 
 
-Importações de arquivo são limitadas a 64 MiB compactados, 32 MiB por entrada, 128 MiB extraídos no total e 2.048 entradas.
+Importações de arquivo são limitadas a 64 MiB compactados, 32 MiB por entrada, 128 MiB extraídos no total e 2.048 entradas. Um arquivo com uma entrada que sairia da pasta da extensão (um caminho absoluto, uma unidade ou uma pasta `..`) é recusado inteiro, com a entrada citada no erro; dois pontos dentro de um nome de arquivo, como `jquery..min.js`, são mantidos.

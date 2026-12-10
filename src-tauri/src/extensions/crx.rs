@@ -377,24 +377,22 @@ fn extract_from_central_directory(
 
         let entry_data = &bytes[data_start..data_end];
         let safe_name = raw_name.replace('\\', "/");
-        if !safe_name.contains("..") {
-            let out_path = safe_path(target_dir, &safe_name)?;
-            if safe_name.ends_with('/') {
-                fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
-            } else {
-                if let Some(parent) = out_path.parent() {
-                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                }
-
-                let decompressed = decompress_entry(
-                    entry_data,
-                    compression_method,
-                    uncompressed_size,
-                    &mut total,
-                )?;
-
-                fs::write(&out_path, decompressed).map_err(|e| e.to_string())?;
+        let out_path = safe_path(target_dir, &safe_name)?;
+        if safe_name.ends_with('/') {
+            fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
+        } else {
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
+
+            let decompressed = decompress_entry(
+                entry_data,
+                compression_method,
+                uncompressed_size,
+                &mut total,
+            )?;
+
+            fs::write(&out_path, decompressed).map_err(|e| e.to_string())?;
         }
     }
 
@@ -450,25 +448,23 @@ fn extract_local_headers_fallback(bytes: &[u8], target_dir: &Path) -> Result<(),
 
         // Sanitize path against directory traversal
         let safe_name = raw_name.replace('\\', "/");
-        if !safe_name.contains("..") {
-            let out_path = safe_path(target_dir, &safe_name)?;
+        let out_path = safe_path(target_dir, &safe_name)?;
 
-            if safe_name.ends_with('/') {
-                fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
-            } else {
-                if let Some(parent) = out_path.parent() {
-                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                }
-
-                let decompressed = decompress_entry(
-                    entry_data,
-                    compression_method,
-                    uncompressed_size,
-                    &mut total,
-                )?;
-
-                fs::write(&out_path, decompressed).map_err(|e| e.to_string())?;
+        if safe_name.ends_with('/') {
+            fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
+        } else {
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
+
+            let decompressed = decompress_entry(
+                entry_data,
+                compression_method,
+                uncompressed_size,
+                &mut total,
+            )?;
+
+            fs::write(&out_path, decompressed).map_err(|e| e.to_string())?;
         }
 
         cursor = data_end;
@@ -477,16 +473,20 @@ fn extract_local_headers_fallback(bytes: &[u8], target_dir: &Path) -> Result<(),
     Ok(())
 }
 
+/// Where entry `rel` of an archive goes inside `base`. Names that leave the folder (an absolute
+/// path, a drive, or a `..` part) refuse the whole archive, as Chromium does; `..` inside a file
+/// name, such as `jquery..min.js`, is an ordinary name.
 fn safe_path(base: &Path, rel: &str) -> Result<PathBuf, String> {
     if rel.starts_with('/') || rel.contains(':') {
-        return Err("Invalid extension archive path".into());
+        return Err(format!("Invalid extension archive path: {rel}"));
     }
     let mut path = base.to_path_buf();
     for part in rel.split('/') {
-        if part.is_empty() || part == "." || part == ".." {
-            continue;
+        match part {
+            "" | "." => continue,
+            ".." => return Err(format!("Invalid extension archive path: {rel}")),
+            _ => path.push(part),
         }
-        path.push(part);
     }
     Ok(path)
 }
@@ -565,6 +565,17 @@ mod tests {
         assert!(decompress_entry(&[], 0, MAX_ENTRY_BYTES as usize + 1, &mut 0).is_err());
         assert!(safe_path(Path::new("base"), "C:/escape").is_err());
         assert!(safe_path(Path::new("base"), "/escape").is_err());
+        // A `..` part leaves the folder; `..` inside a name does not.
+        assert!(safe_path(Path::new("base"), "../escape.js").is_err());
+        assert!(safe_path(Path::new("base"), "lib/../../escape.js").is_err());
+        assert_eq!(
+            safe_path(Path::new("base"), "lib/jquery..min.js").unwrap(),
+            Path::new("base").join("lib").join("jquery..min.js")
+        );
+        assert_eq!(
+            safe_path(Path::new("base"), "./a//b..c/").unwrap(),
+            Path::new("base").join("a").join("b..c")
+        );
     }
 
     #[test]
