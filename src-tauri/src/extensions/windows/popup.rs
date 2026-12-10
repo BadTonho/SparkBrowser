@@ -24,7 +24,9 @@ const SETTLED_AFTER: u32 = 10;
 /// Whether to measure the popup on `tick`: on every tick until it is shown, every other tick while
 /// its size changed lately (popups often grow after loading their data), then once a second.
 fn measure_now(tick: u32, shown: bool, last_change: u32) -> bool {
-    !shown || (tick - last_change < SETTLED_AFTER && tick % 2 == 0) || tick % 5 == 0
+    !shown
+        || (tick - last_change < SETTLED_AFTER && tick.is_multiple_of(2))
+        || tick.is_multiple_of(5)
 }
 
 async fn measure_popup(view: &Webview) -> Result<Option<(f64, f64)>, String> {
