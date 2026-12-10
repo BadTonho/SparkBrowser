@@ -20,6 +20,7 @@
 ## Fixes
 
 - Fixed, on Windows, any site being able to install a Chrome Web Store extension without asking, by starting the download of a `.crx` file whose address held the extension's id. Only "Add to Chrome" on a page of the Chrome Web Store is now taken, and Spark asks before installing, naming the extension and what it may access; other `.crx` files are ordinary downloads.
+- Fixed an extension loaded from a folder or archive whose manifest has a `key` (common while developing an extension) being treated as a Chrome Web Store extension: it was replaced by the store's version when that was newer, and a backup restored the store's version instead. Spark now records where each extension came from.
 - Fixed an issue on Windows where extensions such as PreMiD could open their welcome page repeatedly in ephemeral tabs.
 - Fixed, on Windows, the Spark window showing up black in OBS and other screen recorders with the **Automatic** capture method: they now pick the capture that shows its content, without having to choose the modern capture method (WGC) by hand.
 - Fixed the new tab background sometimes staying blank when opening a tab until the page was refreshed: concurrent startup loads and transient storage read failures no longer lock the tab blank, and desktop or Wallpaper Engine replies arriving out of order or for background tabs are no longer dropped.

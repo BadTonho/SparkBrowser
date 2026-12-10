@@ -106,6 +106,9 @@ enum Origin {
     Folder,
     /// A `.zip` or `.crx` file the person picked, extracted to a temporary folder.
     Archive,
+    /// A package of the Chrome Web Store, verified as the extension asked for. Only these are
+    /// recorded as store extensions, which are updated from the store and restored from backups.
+    Store,
 }
 
 fn short_hash(seed: &str) -> String {
@@ -140,7 +143,7 @@ fn install_folder_name(
                 .to_string_lossy()
                 .to_lowercase()
         ),
-        Origin::Archive => format!("archive:{}", manifest.name),
+        Origin::Archive | Origin::Store => format!("archive:{}", manifest.name),
     };
     format!("local-{}", short_hash(&seed))
 }
@@ -243,6 +246,10 @@ async fn install_directory(
         description: readable.description.unwrap_or_default(),
         path,
         enabled,
+        store_id: match origin {
+            Origin::Store => key_id.clone(),
+            Origin::Folder | Origin::Archive => None,
+        },
         manifest_json: manifest_raw,
         installed_at: now,
     };
@@ -291,7 +298,7 @@ async fn store_install(
 ) -> Result<ExtensionDetails, String> {
     let extracted = fetch_store_package(id).await?;
     // The manifest now has the package key, so the folder is named after the store id.
-    install_directory(app, extracted.path(), Origin::Archive, enabled).await
+    install_directory(app, extracted.path(), Origin::Store, enabled).await
 }
 
 /// Downloads store extension `id`, checks that it is a signed package of exactly that extension
@@ -336,7 +343,7 @@ pub async fn install_from_page(
         return Ok(None);
     }
     let _operation = operation_lock().await;
-    install_directory(app, extracted.path(), Origin::Archive, true)
+    install_directory(app, extracted.path(), Origin::Store, true)
         .await
         .map(Some)
 }

@@ -51,7 +51,8 @@ pub async fn update_all(app: &AppHandle) -> Result<usize, String> {
     let store: Vec<(String, String, bool)> = super::with_database(app, extensions_repo::get_all)?
         .into_iter()
         .filter_map(|record| {
-            crate::backup::extensions_restore::store_id_of_path(&record.path)
+            record
+                .store_id
                 .map(|id| (id, record.version, record.enabled))
         })
         .collect();
