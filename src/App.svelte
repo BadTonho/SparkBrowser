@@ -68,7 +68,6 @@
   import { startFestiveClock } from "./lib/stores/festiveStore";
   import { currentWindowId } from "./lib/services/bridge/windows";
   import { onSettingsTabLoaded } from "./lib/services/bridge/settings-overlay";
-  import { preparePanel } from "./lib/services/bridge/panels";
   import { startResourceLimits } from "./lib/stores/resourceLimitsController";
   import { startAutoClean } from "./lib/stores/autoCleanStore";
   import { isSettingsQuickOpen } from "./lib/stores/settingsQuickPopoverStore";
@@ -252,7 +251,6 @@
     let stopResourceLimits: (() => void) | undefined;
     let stopAutoClean: (() => void) | undefined;
     let stopNightLight: (() => void) | undefined;
-    let prepareCommandsTimer: number | undefined;
     // Every window follows the festive season of the day on its own (colors and icons).
     const stopFestive = startFestiveClock();
     let stopGameMode: (() => void) | undefined;
@@ -289,8 +287,6 @@
       if (currentWindowId() === "main") stopGameMode = startGameMode();
       stopResourceLimits = startResourceLimits();
       stopAutoClean = startAutoClean();
-      // The command bar opens with a shortcut, not a click on a button, so there is no pointer to warn us: its layer is prepared once the browser is up.
-      prepareCommandsTimer = window.setTimeout(() => preparePanel("commands"), 2500);
       await setHibernationExemptions(get(hibernationExemptions));
       await setAskDownloadDestination(get(askDownloadDestination));
       await Promise.all([setResidentTabLimit(get(residentTabLimit)), loadBookmarks(), initializeKeyboardShortcuts()]);
@@ -405,7 +401,6 @@
       stopPrivateWindow();
       stopDownloadEvents();
       clearInterval(hibernationInterval);
-      if (prepareCommandsTimer !== undefined) clearTimeout(prepareCommandsTimer);
       stopWorkspaceHibernation();
       disposed = true;
       stopResourceLimits?.();

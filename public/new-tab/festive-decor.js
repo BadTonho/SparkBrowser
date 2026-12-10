@@ -226,7 +226,12 @@
     season = null;
     items = [];
     bursts = [];
-    if (canvas) { canvas.hidden = true; context?.clearRect(0, 0, canvas.width, canvas.height); }
+    if (canvas) {
+      canvas.hidden = true;
+      context?.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
   function refresh() {
     const now = wanted();

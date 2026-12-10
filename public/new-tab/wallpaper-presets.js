@@ -125,6 +125,7 @@
     const preview = previewOf(preset);
     const box = el('div', { className: `config-preset-art config-preset-art-${preview.kind}`, 'aria-hidden': 'true' });
     if (preview.kind === 'custom') {
+      if (!visible()) return box;
       const [width, height] = SIZES[sizeName];
       const canvas = el('canvas', { width, height });
       box.appendChild(canvas);
@@ -466,7 +467,7 @@
       if (shown) window.__sparkPageSnapshot?.take();
     }
     for (const key of [...pages.keys()]) if (!keep.has(key.split('|')[0])) pages.delete(key);
-    if (drawn.size > 200) drawn.clear();
+    if (!visible() || drawn.size > 200) drawn.clear();
     listNode.replaceChildren(...(items.length ? items.map(card) : [el('li', { className: 'config-preset-empty', textContent: text('configPresetEmpty') })]));
     renderDialog();
     renderStatus();

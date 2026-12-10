@@ -4,13 +4,34 @@
 //! nor keep it from taking the focus, and losing the focus cancels the tab drag. The pointer stays
 //! with the shell, which received the button press, until the button is released.
 use crate::window::{linux_layout, overlay_host};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use tauri::{AppHandle, LogicalPosition, Manager, WebviewUrl};
 
 const LABEL: &str = "tab-drag-preview";
 const DOCUMENT: &str = "tab-drag-preview.html";
+const DESTROY_AFTER: Duration = Duration::from_secs(60);
+
+/// Changes on every paint and hide, so a delayed close knows a drag happened since.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 pub fn hide(app: &AppHandle) {
+    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     crate::error_log::ignored(linux_layout::set_visible(app, LABEL, false));
+    if app.get_webview(LABEL).is_none() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(DESTROY_AFTER).await;
+        if GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        if let Some(view) = app.get_webview(LABEL) {
+            crate::error_log::ignored(view.close());
+            linux_layout::remove_child(&app, LABEL);
+        }
+    });
 }
 
 fn create(
@@ -57,6 +78,7 @@ fn create(
 }
 
 pub fn paint(app: &AppHandle, window_id: &str, payload: &serde_json::Value) -> Result<(), String> {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
     let revision = payload["revision"]
         .as_u64()
         .ok_or("Missing preview paint revision")?;

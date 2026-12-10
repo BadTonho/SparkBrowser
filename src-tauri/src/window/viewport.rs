@@ -210,13 +210,21 @@ pub(super) fn sync_changed_content_geometry(
                         .map_err(|e| e.to_string())?;
                 }
                 _view.show().map_err(|e| e.to_string())?;
+                crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
+                    &_view, false,
+                ));
             }
         } else {
             super::pane_animation::forget(&label);
             #[cfg(target_os = "linux")]
             super::linux_layout::set_visible(app, &label, false)?;
             #[cfg(not(target_os = "linux"))]
-            _view.hide().map_err(|e| e.to_string())?;
+            {
+                _view.hide().map_err(|e| e.to_string())?;
+                crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
+                    &_view, true,
+                ));
+            }
         }
     }
     Ok(())

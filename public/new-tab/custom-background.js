@@ -14,6 +14,11 @@
   const pictures = new Map();
   const text = key => labels[`newtab.widgets.${key}`] ?? key;
   const nebula = () => window.__sparkNebula;
+  const visible = () => {
+    const settings = $('settings-panel');
+    const panel = $('wallpaper-panel-custom');
+    return (!settings || Boolean(settings.open)) && (!panel || !panel.hidden);
+  };
 
   function read(key) {
     try { return JSON.parse(localStorage.getItem(key) ?? 'null'); }
@@ -47,6 +52,10 @@
     const list = $('wallpaper-presets');
     if (!list) return;
     for (const child of [...list.children]) if (child.id !== 'wallpaper-presets-label') child.remove();
+    if (!visible()) {
+      pictures.clear();
+      return;
+    }
     const saved = presets(), current = active();
     prune(saved);
     if (!saved.length) {
@@ -125,6 +134,14 @@
     apply();
     renderList();
     $('wallpaper-tab-custom')?.addEventListener('click', renderList);
+    const settings = $('settings-panel');
+    if (settings && typeof MutationObserver === 'function') {
+      new MutationObserver(renderList).observe(settings, { attributes: true, attributeFilter: ['open'] });
+    }
+    const panel = $('wallpaper-panel-custom');
+    if (panel && typeof MutationObserver === 'function') {
+      new MutationObserver(renderList).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    }
     window.addEventListener('storage', event => {
       if (event.key === ACTIVE_KEY || event.key === PRESETS_KEY) { apply(); renderList(); }
     });

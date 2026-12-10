@@ -218,6 +218,7 @@
         if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
         panel.classList.remove('open', 'closing');
         state = null; panel.hidden = true; closing = false; autoLoadSentForCount = -1; selected.clear(); closeMenu();
+        $('entries')?.replaceChildren();
       }
       return;
     }

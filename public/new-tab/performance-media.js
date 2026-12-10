@@ -41,7 +41,12 @@
     const canvas = canvases.get(image);
     const showing = !image.hidden && image.getAttribute('src') && image.complete && image.naturalWidth > 0;
     if (!still() || !showing) {
-      if (canvas) canvas.hidden = true;
+      if (canvas) {
+        canvas.hidden = true;
+        canvas.width = 0;
+        canvas.height = 0;
+        delete canvas.dataset.source;
+      }
       setVisibility(image, '');
       return;
     }

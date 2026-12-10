@@ -134,7 +134,7 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
     use tauri::webview::PlatformWebview;
     use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
 
-    fn scaled_png(surface: cairo::Surface) -> Result<Vec<u8>, String> {
+    fn scaled_jpeg(surface: cairo::Surface) -> Result<Vec<u8>, String> {
         let image = cairo::ImageSurface::try_from(surface)
             .map_err(|_| "the snapshot is not an image".to_string())?;
         let (width, height) = (image.width(), image.height());
@@ -156,11 +156,17 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
                 .map_err(|error| error.to_string())?;
             context.paint().map_err(|error| error.to_string())?;
         }
-        let mut bytes = Vec::new();
+        let mut png_bytes = Vec::new();
         target
-            .write_to_png(&mut bytes)
+            .write_to_png(&mut png_bytes)
             .map_err(|error| error.to_string())?;
-        Ok(bytes)
+        let decoded = image::load_from_memory_with_format(&png_bytes, image::ImageFormat::Png)
+            .map_err(|error| error.to_string())?;
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 75)
+            .encode_image(&decoded.to_rgb8())
+            .map_err(|error| error.to_string())?;
+        Ok(out)
     }
 
     let (send, receive) = std::sync::mpsc::channel::<Result<String, String>>();
@@ -172,8 +178,8 @@ pub async fn thumbnail(view: &tauri::Webview) -> Result<String, String> {
             move |result| {
                 let picture = result
                     .map_err(|error| error.to_string())
-                    .and_then(scaled_png)
-                    .map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png)));
+                    .and_then(scaled_jpeg)
+                    .map(|jpeg| format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg)));
                 if send.send(picture).is_err() {
                     crate::error_log::report(
                         crate::error_log::Level::Info,

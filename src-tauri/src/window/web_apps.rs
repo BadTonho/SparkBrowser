@@ -141,6 +141,9 @@ fn show(
     // Opened by the person: it now stays connected and is never unloaded behind their back.
     BACKGROUND_ONLY.fetch_and(!web_app.bit(), Ordering::AcqRel);
     view.show().map_err(|error| error.to_string())?;
+    crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
+        &view, false,
+    ));
     view.set_focus().map_err(|error| error.to_string())?;
     *LAST_ANCHOR.lock().map_err(|error| error.to_string())? = Some(anchor);
     ACTIVE_MODE.store(mode_code(mode), Ordering::Release);
@@ -159,6 +162,9 @@ pub fn preload(app: &AppHandle, web_app: WebApp) -> Result<(), String> {
     if active() != Some(web_app) {
         BACKGROUND_ONLY.fetch_or(web_app.bit(), Ordering::AcqRel);
         view.hide().map_err(|error| error.to_string())?;
+        crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
+            &view, true,
+        ));
     }
     Ok(())
 }
@@ -272,6 +278,9 @@ pub fn hide(app: &AppHandle) -> Result<(), String> {
     set_active(None)?;
     if let Some(view) = app.get_webview(web_app.label()) {
         view.hide().map_err(|error| error.to_string())?;
+        crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
+            &view, true,
+        ));
     }
     Ok(())
 }

@@ -53,5 +53,7 @@ window.setTabHoverCard = ({ revision, locale, title, memory, noPreview, picture,
 window.hideTabHoverCard = () => {
   const backdrop = document.getElementById('tab-hover-backdrop');
   if (backdrop) { backdrop.hidden = true; backdrop.textContent = ''; }
+  const image = document.getElementById('tab-hover-image');
+  if (image) { image.removeAttribute('src'); image.hidden = true; }
   document.getElementById('tab-hover-card').hidden = true;
 };

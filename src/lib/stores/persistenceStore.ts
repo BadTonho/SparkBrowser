@@ -391,6 +391,8 @@ export async function openHistoryDrawer(): Promise<void> {
 export async function closeHistoryDrawer(): Promise<void> {
   ++historyRevision;
   historyBusy.set(false);
+  historyEntries.set([]);
+  historyHasMore.set(false);
   isHistoryDrawerOpen.set(false);
   await setOverlayVisibility(false, "history");
 }

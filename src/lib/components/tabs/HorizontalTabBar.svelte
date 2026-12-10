@@ -47,7 +47,7 @@
     padding: 0 126px 0 10px;
     background: var(--browser-bar-bg, var(--bg-glass-primary));
     border-bottom: 1px solid var(--browser-bar-bottom-edge, var(--browser-bar-edge, var(--border-subtle)));
-    backdrop-filter: var(--browser-bar-filter, blur(20px));
+    backdrop-filter: var(--browser-bar-filter, none);
     z-index: 18;
     user-select: none;
     gap: 8px;

@@ -120,7 +120,7 @@
     flex-shrink: 0;
     background: var(--browser-bar-bg, var(--bg-glass-primary));
     border-right: 1px solid var(--browser-bar-edge, var(--border-subtle));
-    backdrop-filter: var(--browser-bar-filter, blur(24px));
+    backdrop-filter: var(--browser-bar-filter, none);
     will-change: width, opacity;
   }
 

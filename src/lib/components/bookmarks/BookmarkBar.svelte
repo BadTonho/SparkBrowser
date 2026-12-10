@@ -123,8 +123,8 @@
     padding: 0 10px;
     overflow: hidden;
     background: var(--browser-bar-bg, var(--bg-glass-primary));
-    backdrop-filter: var(--browser-bar-filter, blur(20px));
-    -webkit-backdrop-filter: var(--browser-bar-filter, blur(20px));
+    backdrop-filter: var(--browser-bar-filter, none);
+    -webkit-backdrop-filter: var(--browser-bar-filter, none);
     border-bottom: 1px solid var(--browser-bar-bottom-edge, var(--browser-bar-edge, var(--border-subtle)));
   }
 
@@ -168,8 +168,8 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     background: var(--browser-bar-bg, var(--bg-glass-primary));
-    backdrop-filter: var(--browser-bar-filter, blur(20px));
-    -webkit-backdrop-filter: var(--browser-bar-filter, blur(20px));
+    backdrop-filter: var(--browser-bar-filter, none);
+    -webkit-backdrop-filter: var(--browser-bar-filter, none);
     color: var(--text-primary);
     box-shadow: 0 12px 36px rgba(0, 0, 0, .38);
     border-color: var(--window-surface-edge, var(--border-subtle));

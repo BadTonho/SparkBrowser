@@ -16,7 +16,11 @@
     if (raf) window.cancelAnimationFrame(raf); raf = 0;
     window.clearTimeout(expiry); expiry = 0; last = 0;
     target.fill(0); displayed.fill(0); styleStore = {};
-    context?.clearRect(0,0,canvas.width,canvas.height); canvas.hidden = true;
+    if (canvas) {
+      context?.clearRect(0,0,canvas.width,canvas.height);
+      canvas.hidden = true;
+      if (!active()) { canvas.width = 0; canvas.height = 0; }
+    }
   }
   // 100% is where the slider used to end (intensity 2); it now goes up to 200%.
   const percent = (value, unit = 1) => `${Math.round(Number(value) * unit * 100)}%`;
@@ -41,6 +45,7 @@
   function paint(now) {
     raf = 0;
     if (!active()) { clear(); return; }
+    if (!canvas.width || !canvas.height) resize();
     const interval = reduced?.matches ? 100 : 33;
     if (now - lastPaint < interval) { raf = window.requestAnimationFrame(paint); return; }
     const elapsed = Math.min(now - (last || now - interval), 100); last = now; lastPaint = now;
@@ -93,7 +98,7 @@
   $('audio-background-style').addEventListener('change',event=>change({style:event.target.value}));
   window.__sparkAudioRender = (value, saving=false) => {
     config = { ...defaults, ...value };
-    if (config.style !== styleId) { styleId = config.style; styleStore = {}; resize(); }
+    if (config.style !== styleId) { styleId = config.style; styleStore = {}; if (active()) resize(); }
     $('audio-background-settings').hidden = privateWindow;
     $('audio-background-enabled').checked = config.enabled && !privateWindow;
     $('audio-background-options').hidden = !config.enabled || privateWindow;
@@ -128,7 +133,7 @@
   window.addEventListener('spark-performance-mode',()=>{subscription();animate();});
   window.addEventListener('pagehide',()=>{if(subscribed)send('audio_unsubscribe');subscribed=false;clear();});
   window.addEventListener('pageshow',subscription);
-  window.addEventListener('resize',()=>{resize();animate();});
+  window.addEventListener('resize',()=>{if(active()){resize();animate();}});
   reduced?.addEventListener('change',()=>{clear();animate();});
-  resize();
+  if (active()) resize();
 })();
