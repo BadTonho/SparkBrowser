@@ -19,6 +19,9 @@ const SETTLE: Duration = Duration::from_millis(1500);
 pub enum Failure {
     /// The engine process behind this WebView ended: the WebView itself is gone.
     Engine,
+    /// The engine process was ended from outside Spark (Windows: from Task Manager, for instance).
+    /// Someone asked for it to stop, so Spark closes instead of starting again.
+    EngineEnded,
     /// The process that draws the document ended. The WebView survives and can load again.
     Renderer,
     /// The engine says the renderer is slow to answer. `interface_watch` decides what to do.
@@ -51,6 +54,8 @@ pub enum Recovery {
     ReloadInterface,
     DiscardPanel,
     RestartApplication,
+    /// Close Spark: its engine was ended on purpose.
+    Quit,
     /// It keeps failing: rebuilding again would only loop.
     GiveUp,
 }
@@ -59,6 +64,8 @@ pub enum Recovery {
 pub fn decide(failure: Failure, view: View, recent: usize) -> Recovery {
     let looping = recent > RECOVERIES_PER_WINDOW;
     match (failure, view) {
+        // Every view loses the same engine; the first report closes Spark.
+        (Failure::EngineEnded, _) => Recovery::Quit,
         (Failure::Unresponsive | Failure::Helper, _) => Recovery::None,
         (Failure::Renderer, View::Page) => Recovery::LeaveErrorPage,
         (Failure::Engine | Failure::StillHung, View::Interface) => Recovery::RestartApplication,
@@ -132,6 +139,12 @@ async fn recover(app: &AppHandle, label: &str, failure: Failure, details: &str) 
             service.restarting.store(true, Ordering::Release);
             super::engine_restart::restart(app)
         }
+        Recovery::Quit => {
+            // Tabs are saved as they change, so the next start brings them back.
+            service.restarting.store(true, Ordering::Release);
+            app.exit(0);
+            Ok(())
+        }
     };
     if let Err(error) = outcome {
         crate::error_log::report(
@@ -147,11 +160,13 @@ fn report(label: &str, failure: Failure, recovery: Recovery, details: &str) {
     use crate::error_log::Level;
     let level = match (recovery, failure) {
         (Recovery::RestartApplication | Recovery::GiveUp, _) => Level::Critical,
+        (Recovery::Quit, _) => Level::Info,
         (Recovery::None, Failure::Helper) => Level::Warning,
         _ => Level::Error,
     };
     let what = match failure {
         Failure::Engine => "The web engine process ended",
+        Failure::EngineEnded => "The web engine process was ended from outside Spark",
         Failure::Renderer => "The process drawing a web view ended",
         Failure::Unresponsive => "The process drawing a web view stopped answering",
         Failure::Helper => "A helper process of the web engine ended",
@@ -165,6 +180,7 @@ fn report(label: &str, failure: Failure, recovery: Recovery, details: &str) {
         Recovery::ReloadInterface => "the interface is being reloaded",
         Recovery::DiscardPanel => "the panel was discarded and opens again when used",
         Recovery::RestartApplication => "Spark is restarting",
+        Recovery::Quit => "Spark is closing instead of restarting",
         Recovery::GiveUp => "it keeps failing, so it was not opened again",
     };
     crate::error_log::report(
@@ -249,7 +265,25 @@ pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
                     let Some(args) = args else { return Ok(()) };
                     let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
                     unsafe { args.ProcessFailedKind(&mut kind)? };
+                    // Why and how it ended (older engines do not say: then it counts as a failure).
+                    let (reason, exit_code) = windows_core::Interface::cast::<
+                        ICoreWebView2ProcessFailedEventArgs2,
+                    >(&args)
+                    .ok()
+                    .map_or((None, None), |args| {
+                        let mut reason = COREWEBVIEW2_PROCESS_FAILED_REASON::default();
+                        let mut code = 0;
+                        (
+                            unsafe { args.Reason(&mut reason) }.ok().map(|()| reason),
+                            unsafe { args.ExitCode(&mut code) }.ok().map(|()| code),
+                        )
+                    });
                     let failure = match kind {
+                        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                            if ended_from_outside(reason, exit_code) =>
+                        {
+                            Failure::EngineEnded
+                        }
                         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Failure::Engine,
                         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Failure::Renderer,
                         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => {
@@ -261,7 +295,12 @@ pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
                         &app,
                         &watched,
                         failure,
-                        format!("engine failure kind {}", kind.0),
+                        format!(
+                            "engine failure kind {}, reason {}, exit code {}",
+                            kind.0,
+                            reason.map_or("unknown".into(), |reason| reason.0.to_string()),
+                            exit_code.map_or("unknown".into(), |code| format!("{code:#x}")),
+                        ),
                     );
                     Ok(())
                 },
@@ -276,6 +315,25 @@ pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
         }
     })
     .map_err(|e| e.to_string())
+}
+
+/// Whether the engine process was ended by someone else (Task Manager, `taskkill`, a script) rather
+/// than failing. For the engine's main process WebView2 reports no reason (`UNEXPECTED`), so its exit
+/// code decides: ending a process from outside gives it the code the caller chooses, 1 for Task
+/// Manager and `taskkill` (also Chromium's "killed" code) and -1 for .NET and PowerShell, while a
+/// crash ends it with the exception's code (0xC0000005 and the like) and running out of memory or
+/// failing to start have codes and reasons of their own.
+#[cfg(windows)]
+fn ended_from_outside(
+    reason: Option<
+        webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PROCESS_FAILED_REASON,
+    >,
+    exit_code: Option<i32>,
+) -> bool {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    reason == Some(COREWEBVIEW2_PROCESS_FAILED_REASON_TERMINATED)
+        || (matches!(exit_code, Some(1 | -1))
+            && reason.is_none_or(|reason| reason == COREWEBVIEW2_PROCESS_FAILED_REASON_UNEXPECTED))
 }
 
 #[cfg(target_os = "linux")]
@@ -309,6 +367,7 @@ mod tests {
             Failure::Hung,
             Failure::StillHung,
             Failure::Engine,
+            Failure::EngineEnded,
             Failure::Renderer,
             Failure::Unresponsive,
             Failure::Helper,
@@ -347,6 +406,48 @@ mod tests {
             decide(StillHung, View::Interface, 1),
             Recovery::RestartApplication
         );
+    }
+
+    #[test]
+    fn an_engine_ended_from_outside_closes_spark_instead_of_restarting_it() {
+        for view in [View::Interface, View::Page, View::Panel] {
+            for recent in [1, 10] {
+                assert_eq!(decide(Failure::EngineEnded, view, recent), Recovery::Quit);
+            }
+        }
+        // A crash still restarts.
+        assert_eq!(
+            decide(Failure::Engine, View::Interface, 1),
+            Recovery::RestartApplication
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_an_engine_ended_by_someone_else_counts_as_ended_from_outside() {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        let unexpected = Some(COREWEBVIEW2_PROCESS_FAILED_REASON_UNEXPECTED);
+        // Measured on 2026-12-10: PowerShell's Stop-Process on the engine gave reason 0, code -1.
+        assert!(ended_from_outside(unexpected, Some(-1)));
+        assert!(ended_from_outside(unexpected, Some(1)));
+        assert!(ended_from_outside(None, Some(1)));
+        assert!(ended_from_outside(
+            Some(COREWEBVIEW2_PROCESS_FAILED_REASON_TERMINATED),
+            None
+        ));
+        // Crashes: an access violation, a stack overrun, a failed check.
+        for code in [0xC000_0005_u32, 0xC000_0409, 0x8000_0003] {
+            assert!(!ended_from_outside(unexpected, Some(code as i32)));
+        }
+        assert!(!ended_from_outside(unexpected, Some(0)));
+        assert!(!ended_from_outside(unexpected, None));
+        for reason in [
+            COREWEBVIEW2_PROCESS_FAILED_REASON_CRASHED,
+            COREWEBVIEW2_PROCESS_FAILED_REASON_OUT_OF_MEMORY,
+            COREWEBVIEW2_PROCESS_FAILED_REASON_LAUNCH_FAILED,
+        ] {
+            assert!(!ended_from_outside(Some(reason), Some(1)));
+        }
     }
 
     #[test]

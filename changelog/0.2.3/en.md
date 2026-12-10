@@ -12,3 +12,4 @@
 
 - Fixed turning the **Discord widget** off leaving the hidden Discord page loaded, using a few hundred megabytes of memory, until Spark was restarted. It is now closed right away.
 - Fixed Spark sometimes **freezing** while a new tab was open with the **Spotify widget** turned on: the widget's background check waited for the window while holding what the new tab page needed to answer it.
+- Fixed Spark opening again by itself after being ended from **Task Manager** on Windows: it took the stopped web engine for a crash and restarted. It now closes; a real crash of the engine still restarts it.

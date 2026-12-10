@@ -47,10 +47,13 @@ Pages and the interface are drawn by separate processes of the web engine. Every
 | The process drawing a panel or menu | The panel is discarded and created again the next time it is used. |
 | The engine behind pages only (a separate data folder, as with workspace isolation) | Those pages are opened again. |
 | The engine behind the interface | Spark restarts and the saved tabs come back. |
+| Any engine process ended from outside Spark (Windows: **End task** in Task Manager, `taskkill`) | Spark closes instead of restarting: someone asked for it to stop. The saved tabs come back on the next start. |
 
 Recovery cannot loop: after 3 recoveries of the same view in a minute, a page is left closed and an interface escalates to a restart. Spark restarts for this reason at most twice in 10 minutes; after that it closes. The history is kept in the `engine-restarts` file in the data directory.
 
 Without workspace isolation, pages usually share the engine with the interface, so losing that engine restarts Spark.
+
+On Windows, Spark tells the two apart by how the engine's main process ended. WebView2 gives no reason for it (`UNEXPECTED`), so the exit code decides: a process ended from outside gets the code its caller picks, 1 from Task Manager and `taskkill` and -1 from PowerShell, while a crash ends with the exception's code (such as `0xC0000005`). A reason of `TERMINATED` also counts. Running out of memory, failing to start and every other code still restart Spark. Each entry records the kind, the reason and the exit code.
 
 Log entries have the kind `webview-process` and name the view, never the page address.
 

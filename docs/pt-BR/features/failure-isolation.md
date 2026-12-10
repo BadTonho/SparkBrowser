@@ -47,10 +47,13 @@ As páginas e a interface são desenhadas por processos separados do motor web. 
 | O processo que desenha um painel ou menu | O painel é descartado e criado de novo no próximo uso. |
 | O motor usado só pelas páginas (pasta de dados separada, como no isolamento de workspaces) | Essas páginas são abertas de novo. |
 | O motor da interface | O Spark reinicia e as abas salvas voltam. |
+| Qualquer processo do motor encerrado de fora do Spark (Windows: **Finalizar tarefa** no Gerenciador de Tarefas, `taskkill`) | O Spark fecha em vez de reiniciar: alguém pediu para ele parar. As abas salvas voltam na próxima abertura. |
 
 A recuperação não entra em ciclo: depois de 3 recuperações da mesma view em um minuto, uma página fica fechada e uma interface passa a reiniciar o app. Por esse motivo, o Spark reinicia no máximo duas vezes em 10 minutos; depois disso, fecha. O histórico fica no arquivo `engine-restarts`, na pasta de dados.
 
 Sem o isolamento de workspaces, as páginas normalmente compartilham o motor com a interface; então, perder esse motor reinicia o Spark.
+
+No Windows, o Spark diferencia os dois casos pela forma como o processo principal do motor terminou. O WebView2 não informa o motivo (`UNEXPECTED`), então quem decide é o código de saída: um processo encerrado de fora recebe o código escolhido por quem o encerrou, 1 pelo Gerenciador de Tarefas e pelo `taskkill` e -1 pelo PowerShell, enquanto uma queda termina com o código da exceção (como `0xC0000005`). O motivo `TERMINATED` também conta. Falta de memória, falha ao iniciar e qualquer outro código continuam reiniciando o Spark. Cada entrada registra o tipo, o motivo e o código de saída.
 
 As entradas no log têm o tipo `webview-process` e informam a view, nunca o endereço da página.
 

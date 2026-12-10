@@ -12,3 +12,4 @@
 
 - Corrigido o desligamento do **widget do Discord**, que deixava a página escondida do Discord carregada, ocupando algumas centenas de megabytes de memória, até o Spark ser reiniciado. Agora ela é fechada na hora.
 - Corrigido o Spark às vezes **travar** com uma nova aba aberta e o **widget do Spotify** ligado: a checagem em segundo plano do widget esperava pela janela enquanto segurava o que a página da nova aba precisava para responder.
+- Corrigido o Spark abrir de novo sozinho depois de ser encerrado pelo **Gerenciador de Tarefas** no Windows: ele confundia o motor web encerrado com uma queda e reiniciava. Agora ele fecha; uma queda de verdade do motor continua reiniciando o app.
