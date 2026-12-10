@@ -18,6 +18,14 @@ const MEASURE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 const POPUP_TICK: std::time::Duration = std::time::Duration::from_millis(200);
 /// The popup is shown at its first measured size, or at its initial size after this long.
 const SHOW_WITHOUT_SIZE_AFTER: u32 = 8;
+/// Ticks without a size change after which the popup counts as settled.
+const SETTLED_AFTER: u32 = 10;
+
+/// Whether to measure the popup on `tick`: on every tick until it is shown, every other tick while
+/// its size changed lately (popups often grow after loading their data), then once a second.
+fn measure_now(tick: u32, shown: bool, last_change: u32) -> bool {
+    !shown || (tick - last_change < SETTLED_AFTER && tick % 2 == 0) || tick % 5 == 0
+}
 
 async fn measure_popup(view: &Webview) -> Result<Option<(f64, f64)>, String> {
     use webview2_com::ExecuteScriptCompletedHandler;
@@ -123,6 +131,7 @@ pub fn show_popup(
         let mut shown = false;
         let mut size = None;
         let mut was_in_front = false;
+        let mut last_change = 0u32;
         for tick in 0u32.. {
             tokio::time::sleep(POPUP_TICK).await;
             // A newer popup replaced this one, or this one was closed.
@@ -134,10 +143,10 @@ pub fn show_popup(
                 Some(current) => current,
                 None => return,
             };
-            // Measure on every other tick: popups often grow after loading their data.
-            if tick % 2 == 0 || !shown {
+            if measure_now(tick, shown, last_change) {
                 match measure_popup(placement.view()).await {
                     Ok(Some(measured)) if size != Some(measured) => {
+                        last_change = tick;
                         if let Err(error) = placement.apply(&current, measured) {
                             crate::error_log::warn(&format!(
                                 "Could not resize the extension popup: {error}"
@@ -186,4 +195,24 @@ pub fn show_popup(
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_settled_popup_is_measured_less_often() {
+        let measured = |from: u32, to: u32, shown: bool, last_change: u32| {
+            (from..to)
+                .filter(|tick| measure_now(*tick, shown, last_change))
+                .count()
+        };
+        // Every tick before it is shown.
+        assert_eq!(measured(0, 5, false, 0), 5);
+        // Every other tick just after a change.
+        assert_eq!(measured(20, 30, true, 20), 6);
+        // Once a second (every fifth tick of 200 ms) once settled.
+        assert_eq!(measured(40, 50, true, 20), 2);
+    }
 }
