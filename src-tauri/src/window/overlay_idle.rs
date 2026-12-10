@@ -56,10 +56,15 @@ where
         crate::error_log::warn(&format!("Could not schedule the release of {label}"));
         return;
     };
+    let effective_retain = if crate::resources::memory_level::is_ultra_mode() {
+        retain.min(Duration::from_secs(2))
+    } else {
+        retain
+    };
     let app = app.clone();
     let label = label.to_string();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(retain).await;
+        tokio::time::sleep(effective_retain).await;
         crate::error_log::ignored(
             tauri::async_runtime::spawn_blocking(move || {
                 release(&app, &label, generation, creation, is_open);

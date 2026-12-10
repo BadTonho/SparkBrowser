@@ -46,7 +46,8 @@ test("an open game or the ultra level only makes the memory limit stricter", () 
   assert.equal(mode.effectiveRamMb(0, game), mode.GAME_RAM_MB, "no limit of its own");
   assert.equal(mode.effectiveRamMb(512, game), 512, "the user's is stricter");
   assert.equal(mode.effectiveRamMb(4096, game), mode.GAME_RAM_MB);
-  assert.equal(mode.effectiveRamMb(4096, state("ultra", false, false)), mode.GAME_RAM_MB, "ultra caps memory too");
+  assert.equal(mode.effectiveRamMb(4096, state("ultra", false, false)), mode.ULTRA_RAM_MB, "ultra applies a stricter memory cap");
+  assert.equal(mode.effectiveRamMb(256, state("ultra", false, false)), 256, "the user's limit wins when stricter than ultra");
   assert.equal(mode.effectiveRamMb(4096, state("performance", false, false)), 4096, "the performance level keeps the user's limit");
   assert.equal(mode.effectiveRamMb(0, state("off", true, false)), 0);
 });

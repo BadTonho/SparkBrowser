@@ -20,9 +20,14 @@ pub(super) fn schedule<P: Panel>(app: &AppHandle) {
         inner.idle_generation
     };
 
+    let retain = if crate::resources::memory_level::is_ultra_mode() {
+        Duration::from_secs(2)
+    } else {
+        Duration::from_secs(P::RETAIN_SECS)
+    };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(P::RETAIN_SECS)).await;
+        tokio::time::sleep(retain).await;
         crate::error_log::ignored(
             tauri::async_runtime::spawn_blocking(move || release::<P>(&app, generation)).await,
         );

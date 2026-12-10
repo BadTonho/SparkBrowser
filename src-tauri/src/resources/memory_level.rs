@@ -15,6 +15,7 @@ use crate::isolate::PlatformAccess as _;
 use crate::sync::Mutex;
 #[cfg(windows)]
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(windows)]
 use std::sync::OnceLock;
 #[cfg(windows)]
@@ -24,6 +25,44 @@ use tauri::{AppHandle, Manager};
 /// How long a hidden tab stays idle before `TrySuspend` freezes its background timers and memory.
 #[cfg(windows)]
 const SUSPEND_AFTER: Duration = Duration::from_secs(45);
+/// Faster idle suspension delay while the Ultra Performance level is active.
+#[cfg(windows)]
+const SUSPEND_AFTER_ULTRA: Duration = Duration::from_secs(8);
+
+static ULTRA_MODE: AtomicBool = AtomicBool::new(false);
+
+/// True while the Ultra Performance level is active.
+pub fn is_ultra_mode() -> bool {
+    ULTRA_MODE.load(Ordering::Acquire)
+}
+
+/// Switches Ultra Performance memory behavior on or off. Enabling it immediately schedules
+/// fast suspension for every currently hidden tab.
+pub fn set_ultra_mode(app: &AppHandle, ultra: bool) {
+    ULTRA_MODE.store(ultra, Ordering::Release);
+    #[cfg(windows)]
+    if ultra {
+        if let Some(state) = app.try_state::<crate::state::browser_state::BrowserState>() {
+            let hidden_ids: Vec<String> = state
+                .session()
+                .tabs()
+                .lock()
+                .ok()
+                .map(|tabs| {
+                    tabs.iter()
+                        .filter(|tab| !tab.is_active && !tab.is_visible && !tab.is_hibernated)
+                        .map(|tab| tab.id.clone())
+                        .collect()
+                })
+                .unwrap_or_default();
+            for tab_id in hidden_ids {
+                schedule_suspend_tab(app, &tab_id);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}
 
 #[cfg(windows)]
 fn last_levels() -> &'static Mutex<HashMap<String, bool>> {
@@ -236,10 +275,15 @@ pub fn schedule_suspend_tab(app: &AppHandle, tab_id: &str) {
             *entry = entry.wrapping_add(1);
             *entry
         };
+        let delay = if is_ultra_mode() {
+            SUSPEND_AFTER_ULTRA
+        } else {
+            SUSPEND_AFTER
+        };
         let app = app.clone();
         let tab_id = tab_id.to_string();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(SUSPEND_AFTER).await;
+            tokio::time::sleep(delay).await;
             let still_current = suspend_generations()
                 .lock()
                 .is_ok_and(|gens| gens.get(&label) == Some(&generation));

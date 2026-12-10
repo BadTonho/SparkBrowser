@@ -28,9 +28,21 @@ pub fn set_game_mode(app: AppHandle, enabled: bool) {
     resources::game::set_enabled(&app, enabled);
 }
 
-/// The ultra performance level caps the processor like an open game does; the other levels leave it alone.
+/// The ultra performance level caps the processor like an open game does, accelerates idle tab
+/// suspension and overlay release, and unloads background-only web apps.
 #[tauri::command]
 pub fn set_performance_level(app: AppHandle, ultra: bool) -> Result<(), String> {
+    resources::memory_level::set_ultra_mode(&app, ultra);
+    #[cfg(windows)]
+    if ultra {
+        let bg_app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::error_log::ignored(crate::window::web_apps::unload_background(
+                &bg_app,
+                super::web_apps::WebApp::Discord,
+            ));
+        });
+    }
     let cap = if ultra {
         resources::game::GAME_CPU_PERCENT
     } else {

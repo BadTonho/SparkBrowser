@@ -22,8 +22,10 @@ export type PerformanceLevel = (typeof LEVELS)[number];
 
 /** The processor share the pages may use while a game is open or the level is ultra, unless the user's limit is stricter. */
 export const GAME_CPU_PERCENT = 25;
-/** The memory the tabs may use together while a game is open or the level is ultra, unless the user's limit is stricter. */
+/** The memory the tabs may use together while a game is open, unless the user's limit is stricter. */
 export const GAME_RAM_MB = 1024;
+/** The stricter memory cap applied while the ultra performance level is active. */
+export const ULTRA_RAM_MB = 512;
 
 export interface PerformanceState {
   level: PerformanceLevel;
@@ -74,5 +76,6 @@ export function stricterLimit(user: number, cap: number): number {
 
 /** The memory limit in effect: the user's, or the cap while it applies, whichever is lower. */
 export function effectiveRamMb(userRamMb: number, state: PerformanceState): number {
-  return capsActive(state) ? stricterLimit(userRamMb, GAME_RAM_MB) : userRamMb;
+  if (effectiveLevel(state) === "ultra") return stricterLimit(userRamMb, ULTRA_RAM_MB);
+  return gameLimitsActive(state) ? stricterLimit(userRamMb, GAME_RAM_MB) : userRamMb;
 }
