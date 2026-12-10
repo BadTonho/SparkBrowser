@@ -15,19 +15,35 @@ pub fn extensions_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(ext_dir)
 }
 
+/// Deepest folder nesting copied; a link that points back up would otherwise never end.
+const MAX_DEPTH: usize = 32;
+
+/// Copies folder `src` into `dst`. Links are followed, as Chrome does when it loads an unpacked
+/// extension, so a linked file or folder is copied as what it points to.
 pub fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
-    if !dst.exists() {
-        fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    copy_dir_at(src, dst, 0)
+}
+
+fn copy_dir_at(src: &Path, dst: &Path, depth: usize) -> Result<(), String> {
+    if depth > MAX_DEPTH {
+        return Err(format!(
+            "The extension folder is nested too deeply (a link may point to a folder above it): {}",
+            src.display()
+        ));
     }
-    for entry in fs::read_dir(src).map_err(|e| e.to_string())? {
+    if !dst.exists() {
+        fs::create_dir_all(dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+    }
+    for entry in fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))? {
         let entry = entry.map_err(|e| e.to_string())?;
-        let entry_type = entry.file_type().map_err(|e| e.to_string())?;
         let src_path = entry.path();
         let dst_path = dst.join(entry.file_name());
-        if entry_type.is_dir() {
-            copy_dir_all(&src_path, &dst_path)?;
+        // `metadata` follows links, where `DirEntry::file_type` would describe the link itself.
+        let target = fs::metadata(&src_path).map_err(|e| format!("{}: {e}", src_path.display()))?;
+        if target.is_dir() {
+            copy_dir_at(&src_path, &dst_path, depth + 1)?;
         } else {
-            fs::copy(&src_path, &dst_path).map_err(|e| e.to_string())?;
+            fs::copy(&src_path, &dst_path).map_err(|e| format!("{}: {e}", src_path.display()))?;
         }
     }
     Ok(())
@@ -219,6 +235,49 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left, vec!["abc", "fresh"]);
+    }
+
+    /// Links `link` to folder `to`: a symbolic link, or on Windows without the right to make one
+    /// (developer mode or administrator) a junction, which needs no right.
+    fn link_dir(to: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(to, link).is_ok();
+        #[cfg(windows)]
+        return std::os::windows::fs::symlink_dir(to, link).is_ok()
+            || std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(to)
+                .output()
+                .is_ok_and(|out| out.status.success());
+    }
+
+    #[test]
+    fn linked_folders_are_copied_as_what_they_point_to() {
+        let root = tempfile::tempdir().unwrap();
+        let shared = root.path().join("shared");
+        fs::create_dir_all(&shared).unwrap();
+        fs::write(shared.join("lib.js"), b"lib").unwrap();
+        let source = root.path().join("source");
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("manifest.json"), b"{}").unwrap();
+        assert!(link_dir(&shared, &source.join("shared")), "link made");
+        let copy = root.path().join("copy");
+        copy_dir_all(&source, &copy).unwrap();
+        assert_eq!(
+            fs::read(copy.join("shared").join("lib.js")).unwrap(),
+            b"lib"
+        );
+        assert!(!fs::symlink_metadata(copy.join("shared"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+
+        // A link to a folder above it is refused instead of copying forever.
+        assert!(link_dir(&source, &source.join("loop")), "loop made");
+        assert!(copy_dir_all(&source, &root.path().join("again"))
+            .unwrap_err()
+            .contains("nested too deeply"));
     }
 
     #[test]

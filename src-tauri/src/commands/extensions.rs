@@ -18,7 +18,14 @@ fn logged<T>(result: Result<T, String>, what: &str) -> Result<T, String> {
 
 #[tauri::command]
 pub async fn get_installed_extensions(app: AppHandle) -> Result<Vec<ExtensionDetails>, String> {
-    crate::extensions::get_installed_extensions(&app)
+    // Reading icons and locale files is disk work: it stays off the async runtime.
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        crate::extensions::get_installed_extensions(&app)
+    })
+    .await
+    .map_err(|e| format!("Listing the extensions stopped: {e}"))
+    .and_then(|list| list);
+    logged(result, "list the installed extensions")
 }
 
 #[tauri::command]
