@@ -37,3 +37,4 @@
 - Corrigida a possibilidade de copiar pelo id a senha de qualquer login salvo sem confirmar quem você é: agora só dá para copiar a de um login que acabou de ser aberto depois de uma prova (ou com o Windows Hello, quando ele é pedido a cada vez).
 - Corrigida a senha mestra com letras acentuadas que não abria o cofre quando digitada ou colada em outra forma Unicode (por exemplo um `ç` decomposto); a senha do bloqueio do app também.
 - Corrigido um atalho de teclado usado numa janela do Spark que também era executado em todas as outras janelas abertas do Spark (por exemplo, fechando uma aba nas duas). Agora cada janela reage só ao que acontece nela, e não trata mais uma vez por janela aberta o que é para todas.
+- Corrigidos os interruptores do painel de Extensões que mostravam, ligados e com a cor de destaque padrão, uma bolinha branca sobre um trilho branco, o que dificultava saber se estavam ligados.

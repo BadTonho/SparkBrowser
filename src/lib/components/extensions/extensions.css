@@ -214,6 +214,8 @@
   display: inline-block;
   width: 40px;
   height: 22px;
+  /* Its content is all absolutely placed, so in a row with long text it would shrink to nothing. */
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -254,6 +256,8 @@
 
 .extensions-panel input:checked + .slider:before {
   transform: translateX(18px);
+  /* The default accent is near white: a white knob would vanish on it. */
+  background-color: var(--accent-foreground, #111);
 }
 
 .extensions-panel .icon-action-btn {

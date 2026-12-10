@@ -37,3 +37,4 @@
 - Fixed the password of any saved login being copyable by id without confirming who you are: it can now be copied only for a login just opened after a proof (or with Windows Hello, when it is asked each time).
 - Fixed a master password with accented letters failing to open the vault when typed or pasted in another Unicode form (for example a decomposed `ç`); the app lock password too.
 - Fixed a keyboard shortcut pressed in one Spark window also running in every other open Spark window (for example closing a tab in both). Each window now reacts only to what happens in it, and no longer handles once per open window what is meant for all of them.
+- Fixed the on/off switches of the Extensions panel showing a white knob on a white track when on, with the default accent colour, which made it hard to tell whether they were on.
