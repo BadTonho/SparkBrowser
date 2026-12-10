@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const SOURCE = readFileSync('public/new-tab/system-wallpaper.js', 'utf8');
 
-function fixture(stored = {}) {
+function fixture(stored = {}, env = {}) {
   const storage = new Map(Object.entries(stored));
   const listeners = new Map();
   const sent = [];
@@ -31,7 +31,7 @@ function fixture(stored = {}) {
   };
   const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
   class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } }
-  runInNewContext(SOURCE, { window, document, localStorage, CustomEvent, Error });
+  runInNewContext(SOURCE, { window, document, localStorage, CustomEvent, Error, ...env });
   const emit = (type, detail) => window.dispatchEvent(new CustomEvent(type, { detail }));
   emit('spark-new-tab', { labels: { 'newtab.widgets.wallpaperEngineShowing': 'From WE: {title}' } });
   return { window, sent, storage, radios, node, emit };
@@ -173,4 +173,39 @@ test('an out-of-order wallpaper reply still reaches system-wallpaper without ove
   assert.equal(dispatched[1].operation, 'system_wallpaper_follow');
   assert.equal(dispatched[1].staleSnapshot, true);
   assert.equal(dispatched[1].system_wallpaper.status, 'ok');
+});
+
+test('the grid of Wallpaper Engine pictures is emptied once nobody can see it, and drawn again when shown', () => {
+  const timers = [];
+  let watch = null;
+  const env = {
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
+    clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; },
+    MutationObserver: class { constructor(fn) { watch = fn; } observe() {} },
+  };
+  const { window, emit, node, storage } = fixture({ spark_wallpaper_source: 'engine' }, env);
+  const panel = node('settings-panel');
+  panel.open = true;
+  emit('spark-new-tab-widgets', { operation: 'wallpaper_engine_list', wallpaper_engine: { installed: true, items: [{ id: 'w:1', title: 'Day', kind: 'video', supported: true, preview: 'http://spark-wallpaper.localhost/p/1' }] } });
+  const items = node('wallpaper-engine-items');
+  assert.equal(items.children.length, 1);
+  // Another source: the pictures leave once the column had time to slide away.
+  storage.set('spark_wallpaper_source', 'file');
+  window.dispatchEvent({ type: 'storage', key: 'spark_wallpaper_source', newValue: 'file' });
+  assert.equal(items.children.length, 1, 'still drawn while the column slides away');
+  const pending = timers.filter(timer => timer.fn);
+  assert.equal(pending.length, 1);
+  pending[0].fn();
+  assert.equal(items.children.length, 0);
+  // Back to Wallpaper Engine, then the panel closes: the same, and opening it draws the grid again.
+  storage.set('spark_wallpaper_source', 'engine');
+  window.dispatchEvent({ type: 'storage', key: 'spark_wallpaper_source', newValue: 'engine' });
+  assert.equal(items.children.length, 1);
+  panel.open = false;
+  watch();
+  timers.filter(timer => timer.fn).at(-1).fn();
+  assert.equal(items.children.length, 0);
+  panel.open = true;
+  watch();
+  assert.equal(items.children.length, 1);
 });

@@ -36,22 +36,29 @@ export async function checkSystemWallpaper(context){
   });
   assert.equal(refused,'refused','a website must not read the wallpaper');
 
-  // Wallpaper Engine's list, when it is installed: choosing one draws it.
+  // Wallpaper Engine's list, when it is installed: choosing one draws it. The grid is drawn only while the
+  // settings panel shows it, so it is used with the panel open.
   await invoke('create_tab');await ready();
+  await inside(()=>context.click('#widget-settings'));await inside(()=>context.click('#menu-item-wallpaper'));await inside(()=>context.click('#wallpaper-tab-media'));
   await choose('engine');
   const listed=await inside(()=>until(()=>script('const m=document.querySelector("#wallpaper-engine-message").textContent;const n=document.querySelectorAll(".wallpaper-engine-item:not(:disabled)").length;return n||(/not found|não foi encontrado/i.test(m)?-1:0)'),'Wallpaper Engine list answered',30000));
   if(listed>0){
     // The panel's lists scroll with the custom bars (no native arrows).
-    await inside(()=>context.click('#widget-settings'));await inside(()=>context.click('#menu-item-wallpaper'));await inside(()=>context.click('#wallpaper-tab-media'));
     assert.equal(await inside(()=>script('return getComputedStyle(document.querySelector("#wallpaper-engine-items")).scrollbarWidth')),'auto');
     await inside(()=>screenshot('wallpaper-engine-grid'));
-    await inside(()=>context.click('#settings-close'));
     // A video when there is one: it plays through ranges of the file.
+    const video=await inside(()=>script('return Boolean(document.querySelector(".wallpaper-engine-item[data-kind=video]"))'));
     await inside(()=>script('(document.querySelector(".wallpaper-engine-item[data-kind=video]")??document.querySelector(".wallpaper-engine-item:not(:disabled)")).click()'));
     const chosen=await inside(()=>until(()=>script(loaded),'the chosen Wallpaper Engine wallpaper is drawn',20000));
-    if(await inside(()=>script('return Boolean(document.querySelector(".wallpaper-engine-item[data-kind=video]"))')))assert.equal(chosen.tag,'VIDEO');
+    if(video)assert.equal(chosen.tag,'VIDEO');
     await inside(()=>screenshot('wallpaper-engine-choice'));
+    // Closing the panel lets the grid's pictures go; opening it again draws them.
+    await inside(()=>context.click('#settings-close'));
+    await inside(()=>until(()=>script('return document.querySelectorAll(".wallpaper-engine-item").length===0'),'the closed panel empties the grid'));
+    await inside(()=>context.click('#widget-settings'));
+    await inside(()=>until(()=>script('return document.querySelectorAll(".wallpaper-engine-item").length>0'),'the reopened panel draws the grid again'));
   }
+  await inside(()=>context.click('#settings-close'));
 
   // Back to a file: no file was chosen in this profile, so nothing is drawn.
   await choose('file');

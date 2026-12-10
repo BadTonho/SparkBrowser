@@ -415,9 +415,14 @@ pub fn schedule(app: &AppHandle, action: Option<&str>) {
         return;
     }
     let service = app.state::<Widgets>();
+    // `visible` waits for the interface thread, which may itself be waiting for this lock (a reply to
+    // the new tab page reads the Spotify state): ask it with the lock released.
+    let (enabled, sidebar) = {
+        let s = crate::error_log::lock(&service.spotify.runtime);
+        (s.settings.spotify_enabled, s.settings.spotify_sidebar)
+    };
+    let active_anywhere = sidebar || (enabled && super::visible(app));
     let mut s = crate::error_log::lock(&service.spotify.runtime);
-    let active_anywhere =
-        (s.settings.spotify_enabled && super::visible(app)) || s.settings.spotify_sidebar;
     if !active_anywhere
         || s.view.busy
         || s.view.connecting

@@ -16,14 +16,36 @@ function start(canvas: HTMLCanvasElement, report: (error: unknown) => void): Neb
       const params = sanitizeParams(settings);
       renderer.update(params, lutFromParams(params), lookById(look).id);
     },
-    destroy() { renderer.destroy(); },
+    destroy() {
+      renderer.destroy();
+      // The destroyed renderer lost the canvas's context for good, and a canvas never gets a new one: put a
+      // fresh copy in its place so the background can start on it again later.
+      const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+      canvas.replaceWith(fresh);
+    },
   };
 }
 
 /** Seconds into the movement the still pictures are taken at, so a moving look shows its shapes. */
 const PREVIEW_SECONDS = 8;
+/** How long the hidden preview canvas is kept after the last picture, so a list being drawn reuses it. */
+const PREVIEW_RETAIN_MS = 10_000;
 let previewRenderer: Renderer | null = null;
 let previewCanvas: HTMLCanvasElement | null = null;
+let previewRelease: ReturnType<typeof setTimeout> | null = null;
+
+/** Gives back the hidden preview canvas and its WebGL context once no picture was drawn for a while. */
+function releasePreview() {
+  if (previewRelease !== null) clearTimeout(previewRelease);
+  previewRelease = null;
+  previewRenderer?.destroy();
+  previewRenderer = null;
+  previewCanvas = null;
+}
+function schedulePreviewRelease() {
+  if (previewRelease !== null) clearTimeout(previewRelease);
+  previewRelease = setTimeout(releasePreview, PREVIEW_RETAIN_MS);
+}
 
 /** Draws a still picture of some settings into `target` (a 2D canvas, drawn at its own size). One hidden WebGL
  *  canvas serves every picture, so a long list of presets never opens a context each. False when it could not
@@ -39,13 +61,12 @@ function preview(target: HTMLCanvasElement, settings: unknown, look: string | un
   const params = sanitizeParams(settings);
   if (!previewRenderer.stillFrame(params, lutFromParams(params), lookById(look).id, target.width, target.height, PREVIEW_SECONDS)) {
     // A lost context is not coming back for this canvas: start a new one next time.
-    previewRenderer.destroy();
-    previewRenderer = null;
-    previewCanvas = null;
+    releasePreview();
     return false;
   }
   // Copied while the frame is still in the WebGL canvas, before the page returns to the event loop.
   context.drawImage(previewCanvas!, 0, 0, target.width, target.height);
+  schedulePreviewRelease();
   return true;
 }
 

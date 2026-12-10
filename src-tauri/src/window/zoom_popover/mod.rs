@@ -123,7 +123,10 @@ fn action(session: &Session, name: &str, value: Option<f64>, reason: &str) -> Ac
 
 /// Creates the web view, hidden, ahead of the click. See `panel_popover::prepare`.
 pub fn prepare(app: &AppHandle, window_id: &str) -> Result<(), String> {
-    ensure_webview(app, window_id)
+    ensure_webview(app, window_id)?;
+    // Prepared on hover but maybe never opened: released like a closed one.
+    release_later(app);
+    Ok(())
 }
 
 fn ensure_webview(app: &AppHandle, window_id: &str) -> Result<(), String> {
@@ -234,6 +237,7 @@ pub fn dismiss(app: &AppHandle) {
     ));
     if let Some(view) = app.get_webview(LABEL) {
         crate::error_log::ignored(view.hide());
+        release_later(app);
     }
 }
 
@@ -281,6 +285,7 @@ pub fn set(
                 view.eval("window.__sparkSetZoomPopover?.({visible:false});"),
             );
             view.hide().map_err(|e| e.to_string())?;
+            release_later(app);
         }
         if restore_focus {
             if let Some(main) = app.get_webview(&super::overlay_host::host_id(app, LABEL)) {
@@ -382,4 +387,15 @@ pub fn set(
         dismiss(app);
     }
     result
+}
+
+/// Gives the web view back once the popover has stayed closed for a while (created behind the creation lock, which the release holds while it closes the view).
+fn release_later(app: &AppHandle) {
+    super::overlay_idle::schedule(
+        app,
+        LABEL,
+        super::overlay_idle::RETAIN,
+        super::overlay_idle::Creation::Guarded,
+        is_open,
+    );
 }

@@ -1149,6 +1149,13 @@ void main() {
           gl.deleteTexture(texture);
           gl.deleteBuffer(buffer);
         }
+        canvas.width = 1;
+        canvas.height = 1;
+        try {
+          gl.getExtension("WEBGL_lose_context")?.loseContext();
+        } catch (error) {
+          report(new Error(`Background editor: the WebGL context could not be released: ${error instanceof Error ? error.message : String(error)}`, { cause: error }));
+        }
       }
     };
   }
@@ -1343,12 +1350,27 @@ void main() {
       },
       destroy() {
         renderer.destroy();
+        const fresh = canvas.cloneNode(false);
+        canvas.replaceWith(fresh);
       }
     };
   }
   var PREVIEW_SECONDS = 8;
+  var PREVIEW_RETAIN_MS = 1e4;
   var previewRenderer = null;
   var previewCanvas = null;
+  var previewRelease = null;
+  function releasePreview() {
+    if (previewRelease !== null) clearTimeout(previewRelease);
+    previewRelease = null;
+    previewRenderer?.destroy();
+    previewRenderer = null;
+    previewCanvas = null;
+  }
+  function schedulePreviewRelease() {
+    if (previewRelease !== null) clearTimeout(previewRelease);
+    previewRelease = setTimeout(releasePreview, PREVIEW_RETAIN_MS);
+  }
   function preview(target, settings, look, report) {
     const context = target.getContext("2d");
     if (!context) return false;
@@ -1362,12 +1384,11 @@ void main() {
     }
     const params = sanitizeParams(settings);
     if (!previewRenderer.stillFrame(params, lutFromParams(params), lookById(look).id, target.width, target.height, PREVIEW_SECONDS)) {
-      previewRenderer.destroy();
-      previewRenderer = null;
-      previewCanvas = null;
+      releasePreview();
       return false;
     }
     context.drawImage(previewCanvas, 0, 0, target.width, target.height);
+    schedulePreviewRelease();
     return true;
   }
   var api = {

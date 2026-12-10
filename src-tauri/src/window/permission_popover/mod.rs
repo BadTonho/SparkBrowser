@@ -243,6 +243,7 @@ pub fn dismiss(app: &AppHandle) {
     drop(inner);
     if let Some(view) = app.get_webview(LABEL) {
         crate::error_log::ignored(view.hide());
+        release_later(app);
     }
     crate::error_log::ignored(super::overlay_host::emit_to_host(
         app,
@@ -301,6 +302,7 @@ pub fn set(
                 "window.__sparkSetPermissionPopover?.({{visible:false,sessionId:{session_id}}});"
             )));
             view.hide().map_err(|e| e.to_string())?;
+            release_later(app);
         }
         super::content_focus::focus_active_content_webview(
             app,
@@ -393,4 +395,15 @@ pub fn set(
         dismiss(app);
     }
     result
+}
+
+/// Gives the web view back once the popover has stayed closed for a while (its creation can run on the interface thread, so the release must not take the creation lock).
+fn release_later(app: &AppHandle) {
+    super::overlay_idle::schedule(
+        app,
+        LABEL,
+        super::overlay_idle::RETAIN,
+        super::overlay_idle::Creation::Free,
+        is_open,
+    );
 }

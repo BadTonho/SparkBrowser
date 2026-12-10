@@ -1,7 +1,16 @@
+//! The click-through window that draws the dragged tab over the browser window (Windows). It is as
+//! large as the browser window, so once no tab has been dragged for a while it is destroyed rather
+//! than kept hidden; the next drag creates it again.
 use crate::isolate::MainThread as _;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, WebviewUrl, WindowBuilder};
 
 const LABEL: &str = "tab-drag-preview";
+const DESTROY_AFTER: Duration = Duration::from_secs(60);
+
+/// Changes on every paint and hide, so a delayed destroy knows a drag happened since.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 static OWNER: crate::sync::Mutex<String> = crate::sync::Mutex::new(String::new());
 
@@ -16,9 +25,21 @@ fn set_owner(_app: &AppHandle, window_id: &str) {
 }
 
 pub fn hide(app: &AppHandle) {
-    if let Some(window) = app.get_window(LABEL) {
-        crate::error_log::ignored(visibility(&window, None));
-    }
+    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let Some(window) = app.get_window(LABEL) else {
+        return;
+    };
+    crate::error_log::ignored(visibility(&window, None));
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(DESTROY_AFTER).await;
+        if GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        if let Some(window) = app.get_window(LABEL) {
+            crate::error_log::ignored(window.destroy());
+        }
+    });
 }
 
 // Showing an owned preview must preserve the shell's real pointer capture.
@@ -71,6 +92,7 @@ pub fn paint(app: &AppHandle, window_id: &str, payload: &serde_json::Value) -> R
     if !super::paint_is_current(app, revision) {
         return Ok(());
     }
+    GENERATION.fetch_add(1, Ordering::SeqCst);
     let main = app
         .get_window(window_id)
         .ok_or("Browser window not found")?;

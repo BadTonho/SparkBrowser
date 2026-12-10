@@ -399,6 +399,46 @@ pub(super) fn spawn_bookmark_context_menu_webview(
     Ok(())
 }
 
+/// Gives the workspace switcher's web view back once it has stayed closed for a while.
+pub(crate) fn release_workspace_switcher_later(app: &AppHandle) {
+    super::overlay_idle::schedule(
+        app,
+        WORKSPACE_SWITCHER_WEBVIEW_LABEL,
+        super::overlay_idle::RETAIN,
+        super::overlay_idle::Creation::Free,
+        |app| {
+            app.try_state::<crate::state::browser_state::BrowserState>()
+                .is_none_or(|state| {
+                    state
+                        .surfaces()
+                        .workspace_switcher_open()
+                        .lock()
+                        .map_or(true, |open| *open)
+                })
+        },
+    );
+}
+
+/// Gives the bookmark menu's web view back once it has stayed closed for a while.
+pub(crate) fn release_bookmark_context_menu_later(app: &AppHandle) {
+    super::overlay_idle::schedule(
+        app,
+        BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL,
+        super::overlay_idle::RETAIN,
+        super::overlay_idle::Creation::Free,
+        |app| {
+            app.try_state::<crate::state::browser_state::BrowserState>()
+                .is_none_or(|state| {
+                    state
+                        .surfaces()
+                        .bookmark_context_menu_open()
+                        .lock()
+                        .map_or(true, |open| *open)
+                })
+        },
+    );
+}
+
 #[cfg(test)]
 mod menu_action_tests {
     use super::BookmarkContextMenuAction;

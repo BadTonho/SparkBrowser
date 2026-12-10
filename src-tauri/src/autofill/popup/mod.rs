@@ -197,6 +197,29 @@ fn hide_view(app: &AppHandle, surface: Surface) {
     }
 }
 
+/// How long a closed surface keeps its web view: forms are often filled one field after another.
+const RETAIN: Duration = Duration::from_secs(120);
+
+/// Gives a closed surface's web view back after a while. Surfaces can be opened from the interface
+/// thread, so the release does not take the creation lock; it asks again, on that thread, whether the
+/// surface is open before closing it.
+fn release_later(app: &AppHandle, surface: Surface) {
+    crate::window::overlay_idle::schedule(
+        app,
+        surface.label(),
+        RETAIN,
+        crate::window::overlay_idle::Creation::Free,
+        move |app| {
+            app.try_state::<AutofillPopup>().is_some_and(|popup| {
+                popup
+                    .slot(surface)
+                    .lock()
+                    .map_or(true, |slot| slot.is_some())
+            })
+        },
+    );
+}
+
 /// Puts a surface where it belongs, or hides it when its tab is not visible. Nothing is held locked
 /// while the window is asked for its scale.
 fn place(app: &AppHandle, surface: Surface) -> Result<(), String> {
@@ -377,6 +400,7 @@ pub fn dismiss(app: &AppHandle, surface: Surface, tab_label: Option<&str>) {
         return;
     };
     hide_view(app, surface);
+    release_later(app, surface);
     if surface == Surface::List {
         super::send(
             app,

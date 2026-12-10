@@ -15,12 +15,12 @@ const files = readdirSync(ROOT, { recursive: true })
 // Called from another thread, these wait for the interface thread: tauri-runtime-wry sends the
 // question and blocks until the answer, and creating a window or web view does the same.
 // (`eval`, `emit`, `show`, `hide` and the setters only queue the request.)
-const WAITS_FOR_INTERFACE = /\.(url|bounds|inner_size|outer_size|inner_position|outer_position|scale_factor|is_focused|is_visible|is_minimized|is_maximized|is_fullscreen|current_monitor|available_monitors|primary_monitor|add_child)\(\)?|WebviewWindowBuilder::new/;
+const WAITS_FOR_INTERFACE = /\.(url|bounds|inner_size|outer_size|inner_position|outer_position|scale_factor|is_focused|is_visible|is_minimized|is_maximized|is_fullscreen|current_monitor|available_monitors|primary_monitor|add_child)\(\)?|WebviewWindowBuilder::new|(?<![.\w])visible\((?:&?(?:self\.)?app)\)/;
 
 // `let guard = x.lock()…;` or `if let Ok(guard) = x.lock() {`, where nothing after the lock takes
 // the value out of the guard (a `.clone()` or a field read releases it at the end of the line).
 const BINDING = /^\s*(?:let\s+(?:mut\s+)?(\w+)\s*(?::[^=]+)?=|(?:if|while)\s+let\s+(?:Ok|Some)\((?:mut\s+)?(\w+)\)\s*=)/;
-const KEEPS_GUARD = /(?:\.lock\(\)|\.guard\(\)|\.write\(\)|\.read\(\)|creation_guard\(\))(?:\s*\.map_err\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\s*\.unwrap\(\)|\s*\.expect\([^)]*\)|\s*\?)*\s*(?:;|\{|else\s*\{)\s*$/;
+const KEEPS_GUARD = /(?:\.lock\(\)|error_log::lock\(&[\w.]+\)|\.guard\(\)|\.write\(\)|\.read\(\)|creation_guard\(\))(?:\s*\.map_err\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\s*\.unwrap\(\)|\s*\.expect\([^)]*\)|\s*\?)*\s*(?:;|\{|else\s*\{)\s*$/;
 
 /** Calls that wait for the interface thread while a lock is held, as {line, guard, call}. */
 export function heldAcrossWait(source) {
@@ -94,6 +94,25 @@ test('the check follows how long a guard lives', () => {
   assert.deepEqual(heldAcrossWait('let state = a.lock().await;\nwindow.is_focused();'), []);
   assert.equal(heldAcrossWait('let Ok(state) = a.lock() else {\n    return;\n};\nview.url();').length, 0);
   assert.equal(heldAcrossWait('let _creating = creation_guard()?;\nmain.add_child(builder);').length, 1);
+});
+
+test('the check finds the freeze of the Spotify widget that was fixed', () => {
+  // `visible` asks the browser windows whether they are shown; the new tab reply waited for this lock.
+  const before = `
+    let mut s = crate::error_log::lock(&service.spotify.runtime);
+    let active_anywhere =
+        (s.settings.spotify_enabled && super::visible(app)) || s.settings.spotify_sidebar;`;
+  assert.equal(heldAcrossWait(before).length, 1);
+  const after = `
+    let (enabled, sidebar) = {
+        let s = crate::error_log::lock(&service.spotify.runtime);
+        (s.settings.spotify_enabled, s.settings.spotify_sidebar)
+    };
+    let active_anywhere = sidebar || (enabled && super::visible(app));
+    let mut s = crate::error_log::lock(&service.spotify.runtime);`;
+  assert.deepEqual(heldAcrossWait(after), []);
+  // A builder's \`.visible(false)\` only sets an option.
+  assert.deepEqual(heldAcrossWait('let state = a.lock()?;\nbuilder.visible(false);'), []);
 });
 
 test('no lock is held while waiting for the interface thread', () => {

@@ -192,7 +192,10 @@ fn valid_context(state: &BrowserState, session: &Session) -> bool {
 
 /// Creates the web view, hidden, ahead of the click. See `panel_popover::prepare`.
 pub fn prepare(app: &AppHandle, window_id: &str) -> Result<(), String> {
-    ensure_webview(app, window_id)
+    ensure_webview(app, window_id)?;
+    // Prepared on hover but maybe never opened: released like a closed one.
+    release_later(app);
+    Ok(())
 }
 
 fn ensure_webview(app: &AppHandle, window_id: &str) -> Result<(), String> {
@@ -280,6 +283,7 @@ pub fn dismiss(app: &AppHandle) {
         inner.closed_session = inner.closed_session.max(session.id);
         if let Some(view) = app.get_webview(LABEL) {
             crate::error_log::ignored(view.hide());
+            release_later(app);
         }
     }
 }
@@ -325,6 +329,7 @@ pub fn set(
                 "window.__sparkSetHistoryOverlay?.({{visible:false,sessionId:{session_id}}});"
             )));
             view.hide().map_err(|e| e.to_string())?;
+            release_later(app);
         }
         super::content_focus::focus_active_content_webview(
             app,
@@ -404,4 +409,15 @@ pub fn set(
         view.set_focus().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Gives the web view back once the popover has stayed closed for a while (created behind the creation lock, which the release holds while it closes the view).
+fn release_later(app: &AppHandle) {
+    super::overlay_idle::schedule(
+        app,
+        LABEL,
+        super::overlay_idle::RETAIN,
+        super::overlay_idle::Creation::Guarded,
+        is_open,
+    );
 }

@@ -592,6 +592,9 @@ pub fn run() {
                             .get_webview(BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL)
                         {
                             crate::error_log::ignored(webview.hide());
+                            crate::window::internal_overlays::release_bookmark_context_menu_later(
+                                window.app_handle(),
+                            );
                         }
                     }
                     crate::error_log::ignored(crate::security::emit_shell_to(

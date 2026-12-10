@@ -390,9 +390,24 @@ pub async fn set_workspace_switcher_overlay(
     if visible {
         crate::window::webview_manager::host_workspace_switcher(&app, &window_id)?;
     }
-    let webview = app
-        .get_webview(WORKSPACE_SWITCHER_WEBVIEW_LABEL)
-        .ok_or_else(|| "Workspace switcher WebView was not found".to_string())?;
+    let Some(webview) = app.get_webview(WORKSPACE_SWITCHER_WEBVIEW_LABEL) else {
+        if visible {
+            return Err("Workspace switcher WebView was not found".to_string());
+        }
+        // Never opened, or already released: closing only has to clear what the shell may still hold.
+        if let Ok(mut current_token) = state.surfaces().workspace_switcher_token().lock() {
+            *current_token = None;
+        }
+        if let Ok(mut open) = state.surfaces().workspace_switcher_open().lock() {
+            *open = false;
+        }
+        if let Some(content_webview) = active_content_webview_in(&app, &window_id) {
+            crate::error_log::ignored(
+                content_webview.eval("window.__sparkWorkspaceSwitcherOpen = false;"),
+            );
+        }
+        return Ok(());
+    };
 
     // A fresh token also identifies this close animation, so a stale delayed
     // hide cannot hide the WebView after the picker has been reopened.
@@ -463,6 +478,7 @@ pub async fn set_workspace_switcher_overlay(
             drop(current_token);
 
             crate::error_log::ignored(sync_all_webviews(&app_for_hide, &state));
+            crate::window::internal_overlays::release_workspace_switcher_later(&app_for_hide);
             let another_overlay_open = state
                 .surfaces()
                 .is_overlay_open()
@@ -510,9 +526,10 @@ pub async fn set_bookmark_context_menu_overlay(
     if visible {
         crate::window::webview_manager::host_bookmark_context_menu(&app, &window_id)?;
     }
-    let webview = app
-        .get_webview(BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL)
-        .ok_or_else(|| "Bookmark context menu WebView was not found".to_string())?;
+    let webview = app.get_webview(BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL);
+    if visible && webview.is_none() {
+        return Err("Bookmark context menu WebView was not found".to_string());
+    }
 
     if !visible {
         if let Ok(mut token) = state.surfaces().bookmark_context_menu_token().lock() {
@@ -524,10 +541,17 @@ pub async fn set_bookmark_context_menu_overlay(
         if let Ok(mut open) = state.surfaces().bookmark_context_menu_open().lock() {
             *open = false;
         }
-        crate::error_log::ignored(webview.hide());
+        // Never opened, or already released: there is nothing to hide.
+        if let Some(webview) = webview {
+            crate::error_log::ignored(webview.hide());
+            crate::window::internal_overlays::release_bookmark_context_menu_later(&app);
+        }
         sync_all_webviews(&app, &state)?;
         return Ok(());
     }
+    let Some(webview) = webview else {
+        return Err("Bookmark context menu WebView was not found".to_string());
+    };
 
     let presentation = presentation.unwrap_or_default();
     let token = create_internal_bridge_token();

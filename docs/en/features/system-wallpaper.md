@@ -34,6 +34,8 @@ Spark reads the files Wallpaper Engine leaves on disk; it never talks to Wallpap
 | Scene | Drawn by Spark's own scene player (see [Scenes](#scenes)): its pictures, with their effects, animated sprites and mouse parallax, its particles, its text and its 3D models, lights, camera and bloom. What the player cannot draw yet is left out, and a scene it cannot draw at all shows its preview, animated when the folder has one (`preview.gif`, `.webp`, `.mp4` or `.webm`, chosen before a still picture). The grid marks **Preview** only the scenes whose scene file cannot be found. |
 | Application | Not supported: a program cannot run inside a page. It is disabled in the grid; when followed from the desktop, its preview is shown with a message. |
 
+The grid's pictures (many of them animated) are removed 0.6 s after another source is chosen or the settings panel closes, once the column has slid away, and drawn again when the grid is shown, so a new tab does not keep them decoded for as long as it stays open.
+
 Wallpaper Engine does not run natively on Linux, so following it applies to Windows. Choosing an installed wallpaper from the grid works on Linux too when a Steam library (for example under Proton) has them.
 
 ## Scenes

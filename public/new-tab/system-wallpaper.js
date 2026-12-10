@@ -14,6 +14,11 @@
   let listing = false;
   let statusKey = '';
   let statusTitle = '';
+  // The grid of wallpapers is emptied once nobody can see it (another source, or the panel closed), so its
+  // pictures (often animated) are not kept decoded for as long as the tab lives. The wait lets the column
+  // beside the panel slide away with its pictures still in it.
+  const DROP_ITEMS_AFTER_MS = 600;
+  let dropTimer = null;
 
   const text = key => labels[`newtab.widgets.${key}`] ?? key;
   const logFailure = (context, error) => window.__sparkLogIgnored?.(new Error(`${context}: ${error?.message ?? error}`, { cause: error }));
@@ -123,6 +128,14 @@
     }));
   }
 
+  const panelOpen = () => $('settings-panel')?.open !== false;
+
+  function dropItems() {
+    dropTimer = null;
+    if (mode() === 'engine' && panelOpen()) return;
+    $('wallpaper-engine-items')?.replaceChildren();
+  }
+
   function render() {
     const current = mode();
     for (const input of document.querySelectorAll?.('input[name="wallpaper-source"]') ?? []) input.checked = input.value === current;
@@ -135,7 +148,10 @@
     const search = $('wallpaper-engine-search');
     if (search) search.placeholder = text('wallpaperEngineSearch');
     renderStatus();
-    if (current === 'engine') renderItems();
+    if (dropTimer !== null) clearTimeout(dropTimer);
+    dropTimer = null;
+    if (current === 'engine' && panelOpen()) renderItems();
+    else if ($('wallpaper-engine-items')?.children?.length) dropTimer = setTimeout(dropItems, DROP_ITEMS_AFTER_MS);
   }
 
   function choose(value) {
@@ -195,6 +211,11 @@
       try { localStorage.setItem('spark_wallpaper_enabled', 'true'); } catch (error) { logFailure('Wallpaper source: enable', error); }
       choose(`we:${button.dataset.id}`);
     });
+    // Opening the panel draws the grid again; closing it lets render() empty it.
+    const panel = $('settings-panel');
+    if (panel && typeof MutationObserver === 'function') {
+      new MutationObserver(render).observe(panel, { attributes: true, attributeFilter: ['open'] });
+    }
     render();
   }
   if (typeof document !== 'undefined') {

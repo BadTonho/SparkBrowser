@@ -72,12 +72,11 @@ pub fn ensure_active_content_webview(app: &AppHandle) -> Result<(), String> {
     ensure_tab_webview(app, &tab.id, &tab.url, bounds)
 }
 
+/// Creates the page of the active tab at startup. The workspace switcher and the bookmark menu are not
+/// created here: they used to be, hidden, for everyone, and are now made the first time they open
+/// (`host_workspace_switcher`, `host_bookmark_context_menu`) and released once closed for a while.
 pub fn spawn_content_webview(app: &AppHandle) -> Result<(), String> {
     ensure_active_content_webview(app)?;
-    let bounds = app.state::<BrowserState>().surfaces().main_viewport()?;
-    let main = crate::state::tab_model::MAIN_WINDOW_ID;
-    spawn_workspace_switcher_webview(app, main, bounds)?;
-    spawn_bookmark_context_menu_webview(app, main)?;
     sync_all_webviews(app, &app.state::<BrowserState>())?;
     Ok(())
 }

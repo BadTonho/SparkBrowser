@@ -19,6 +19,7 @@ Use the same release build, computer, display scale and local fixture pages for 
 | Select the same tab again | Session rows written | No unchanged row is rewritten |
 | Switch between loaded tabs | IPC duration, native `tabs.switch` time and click-to-first-paint | Existing views keep their documents; only changed panes receive geometry or visibility updates on a resident switch |
 | Open and close Settings, Quick Settings, Tools and Downloads | Auxiliary WebView count and process-tree memory before opening, immediately after closing and after at least 30 seconds idle | Idle panel views are released and can reopen from the shell's current state |
+| Open and close the zoom, history, media, privacy and site permission popovers, the workspace switcher, the bookmark menu, an error card and the autofill list | Auxiliary WebView count before opening, right after closing and after at least 60 seconds idle (120 for autofill) | The closed overlay's web view is released and the next open creates it again |
 | Launch with a cold profile and with an existing profile | Time to usable window and native `startup.filters` and `startup.profile` durations | Filter compilation overlaps profile initialization; the first external navigation is protected |
 | Open 10, 50 and 100 tabs | Resident views and process-tree memory | Soft cap respected unless protected tabs require more views |
 | Search more than 60 history visits | Result continuity and latency | Cursor pages without duplicates or lost visits sharing a timestamp |
@@ -27,6 +28,15 @@ Use the same release build, computer, display scale and local fixture pages for 
 `tabs.switch` measures backend work including time waiting for the operation lock; IPC also includes transport and frontend scheduling. Neither measures first paint. To measure first content, use a local page with a visible marker and measure from the user action to that marker using native integration tools.
 
 Run the explicit synthetic comparison with `cargo test --manifest-path src-tauri/Cargo.toml --offline --lib compare_indexed_search_with_review_baseline -- --ignored --nocapture`. It creates 5,000 notes and 1,000 three-page sessions in memory, warms each query once and prints five paired measurements against the reviewed revision's SQL. It verifies identical result IDs without an environment-dependent time threshold. A debug benchmark does not represent native release UI latency; record the compilation profile with the results. See the [optimization implementation](../architecture/optimization-work.md) for the current design.
+
+## Web views that wait hidden
+
+Every auxiliary web view costs memory while it exists, even hidden. The rules:
+
+- Nothing is created at startup except the shell and the active tab's page. Overlays are created the first time they open, or when the pointer reaches their button (the panels and the zoom, history, privacy and media popovers).
+- A closed overlay gives its web view back after a while: the panels through `panel_popover/idle.rs` (30 or 180 seconds), every other overlay through `window/overlay_idle.rs` (60 seconds; 120 for the autofill surfaces). The tab hover card and, on Windows, the tab drag preview window are destroyed after 60 seconds without use.
+- `overlay_idle` closes nothing while the overlay is open: it asks `is_open` again on the interface thread right before the close. Overlays created behind `panel_popover::creation_guard` also hold that lock during the release; the others must not, because they can be created from the interface thread and the release waits for it.
+- The Discord widget loads its hidden page only while a card is on screen (see [Discord widget](../features/discord-widget.md)).
 
 ## Memory and binaries
 

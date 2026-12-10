@@ -209,6 +209,15 @@ export function createRenderer(canvas: HTMLCanvasElement, report: (error: unknow
         gl.deleteTexture(texture);
         gl.deleteBuffer(buffer);
       }
+      // Deleting the objects leaves the context and its drawing buffer alive until the page is collected.
+      // Shrinking the canvas and losing the context hands that memory (mostly GPU memory) back now.
+      canvas.width = 1;
+      canvas.height = 1;
+      try {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      } catch (error) {
+        report(new Error(`Background editor: the WebGL context could not be released: ${error instanceof Error ? error.message : String(error)}`, { cause: error }));
+      }
     },
   };
 }

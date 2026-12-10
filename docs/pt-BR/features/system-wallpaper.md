@@ -34,6 +34,8 @@ O Spark lê os arquivos que o Wallpaper Engine deixa no disco; ele nunca convers
 | Cena | Desenhada pelo reprodutor de cenas do próprio Spark (veja [Cenas](#cenas)): as imagens dela, com os efeitos, sprites animados e o paralaxe do mouse, as partículas, os textos e os modelos 3D, as luzes, a câmera e o bloom. O que o reprodutor ainda não desenha fica de fora, e uma cena que ele não consegue desenhar mostra a prévia, animada quando a pasta tem uma (`preview.gif`, `.webp`, `.mp4` ou `.webm`, escolhida antes de uma imagem parada). A grade marca como **Prévia** só as cenas cujo arquivo de cena não é encontrado. |
 | Aplicativo | Não suportado: um programa não roda dentro de uma página. Fica desativado na grade; quando seguido pela área de trabalho, a prévia aparece com uma mensagem. |
 
+As imagens da grade (muitas delas animadas) são removidas 0,6 s depois de escolher outra fonte ou fechar o painel de configurações, quando a coluna já saiu de cena, e desenhadas de novo quando a grade aparece; assim, uma nova guia não as mantém decodificadas enquanto ficar aberta.
+
 O Wallpaper Engine não roda nativamente no Linux, então segui-lo vale para o Windows. Escolher um papel de parede instalado na grade também funciona no Linux quando uma biblioteca da Steam (por exemplo, pelo Proton) os tem.
 
 ## Cenas

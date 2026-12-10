@@ -19,6 +19,7 @@ Use o mesmo build de release, computador, escala da tela e páginas locais de te
 | Selecionar a mesma aba novamente | Linhas de sessão gravadas | Nenhuma linha inalterada é regravada |
 | Alternar entre abas carregadas | Duração de IPC, tempo nativo de `tabs.switch` e tempo do clique à primeira pintura | As views existentes conservam seus documentos; na troca entre abas residentes, só os painéis de conteúdo que mudaram recebem atualizações de geometria ou visibilidade |
 | Abrir e fechar Configurações, Configurações rápidas, Ferramentas e Downloads | Contagem de WebViews auxiliares e memória da árvore de processos antes de abrir, logo após fechar e após pelo menos 30 segundos de inatividade | As views auxiliares ociosas são liberadas e podem reabrir com o estado atual da interface principal |
+| Abrir e fechar os popovers de zoom, histórico, mídia, privacidade e permissões do site, o seletor de workspaces, o menu de favoritos, um cartão de erro e a lista do preenchimento automático | Contagem de WebViews auxiliares antes de abrir, logo após fechar e após pelo menos 60 segundos de inatividade (120 no preenchimento automático) | A web view do overlay fechado é liberada e a próxima abertura a cria de novo |
 | Abrir com um perfil novo e com um perfil existente | Tempo até a janela ficar utilizável e durações nativas de `startup.filters` e `startup.profile` | A compilação dos filtros ocorre em paralelo à inicialização do perfil; a primeira navegação externa é protegida |
 | Abrir 10, 50 e 100 abas | Views residentes e memória da árvore de processos | Limite flexível respeitado, salvo quando abas protegidas exigem mais views |
 | Buscar em mais de 60 visitas do histórico | Continuidade dos resultados e latência | Páginas do cursor sem duplicatas ou perda de visitas com o mesmo timestamp |
@@ -27,6 +28,15 @@ Use o mesmo build de release, computador, escala da tela e páginas locais de te
 `tabs.switch` mede o trabalho do backend incluindo a espera pelo bloqueio de operações; IPC inclui também transporte e agendamento do frontend. Nenhuma das métricas mede a primeira pintura. Para medir o primeiro conteúdo, use uma página local com um marcador visível e meça da ação do usuário até esse marcador por ferramentas de integração nativa.
 
 Execute a comparação sintética explícita com `cargo test --manifest-path src-tauri/Cargo.toml --offline --lib compare_indexed_search_with_review_baseline -- --ignored --nocapture`. Ela cria em memória 5.000 notas e 1.000 sessões de três páginas, aquece cada consulta uma vez e imprime cinco medições pareadas contra o SQL da revisão analisada. Ela verifica os mesmos IDs retornados, sem um limite de tempo dependente do ambiente. Um benchmark debug não representa a latência da interface nativa release; registre o perfil de compilação com os resultados. Veja as [otimizações implementadas](../architecture/optimization-work.md) para o desenho atual.
+
+## Web views que esperam escondidas
+
+Cada web view auxiliar custa memória enquanto existe, mesmo escondida. As regras:
+
+- Nada é criado na abertura além da interface principal e da página da aba ativa. Os overlays são criados na primeira vez que abrem, ou quando o ponteiro chega ao botão deles (os painéis e os popovers de zoom, histórico, privacidade e mídia).
+- Um overlay fechado devolve a sua web view depois de um tempo: os painéis por `panel_popover/idle.rs` (30 ou 180 segundos), todos os outros overlays por `window/overlay_idle.rs` (60 segundos; 120 nas superfícies do preenchimento automático). O cartão de prévia da aba e, no Windows, a janela de prévia ao arrastar aba são destruídos depois de 60 segundos sem uso.
+- O `overlay_idle` não fecha nada enquanto o overlay está aberto: ele pergunta `is_open` de novo na thread da interface, logo antes de fechar. Os overlays criados atrás de `panel_popover::creation_guard` também seguram essa trava durante a liberação; os outros não podem, porque podem ser criados pela thread da interface e a liberação espera por ela.
+- O widget do Discord só carrega a sua página escondida enquanto um cartão está na tela (veja [Widget do Discord](../features/discord-widget.md)).
 
 ## Memória e binários
 

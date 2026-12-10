@@ -173,6 +173,7 @@ pub fn set(
         forget(app, window_id);
         if let Some(view) = app.get_webview(&label) {
             view.hide().map_err(|e| e.to_string())?;
+            release_later(app, window_id);
         }
         return Ok(());
     };
@@ -205,6 +206,25 @@ pub fn set(
         forget(app, window_id);
     }
     result
+}
+
+/// Gives the card's web view back once no card was shown in its window for a while. `set` can run on
+/// the interface thread, so the release does not take the creation lock; it asks again, on that
+/// thread, whether a card is shown before closing.
+fn release_later(app: &AppHandle, window_id: &str) {
+    let window = window_id.to_string();
+    super::overlay_idle::schedule(
+        app,
+        &label(window_id),
+        super::overlay_idle::RETAIN,
+        super::overlay_idle::Creation::Free,
+        move |app| {
+            app.state::<ErrorCard>()
+                .0
+                .lock()
+                .map_or(true, |sessions| sessions.contains_key(&window))
+        },
+    );
 }
 
 #[cfg(test)]

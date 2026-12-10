@@ -115,9 +115,10 @@
       background.update(current.params, current.look);
       return;
     }
+    // Stopping releases the WebGL context and puts a fresh canvas in place of this one: hide the new one.
     background?.destroy();
     background = null;
-    canvas.hidden = true;
+    ($('custom-background') ?? canvas).hidden = true;
   }
 
   function start() {
