@@ -12,8 +12,9 @@ Drag a tab out of the window and release it outside to open it in a **new window
 
 ## Closing
 
-- Closing the **first window** closes the browser, with the usual [protected shutdown](./shutdown.md) review. The review covers the pages of every window.
-- Closing **another window** never deletes its tabs: they go to [recently closed tabs](./closed-tabs.md), where they can be reopened.
+- Closing a window while others are open closes **only that window**. Its tabs are never deleted: they go to [recently closed tabs](./closed-tabs.md), where they can be reopened.
+- Closing the **last window** closes the browser, with the usual [protected shutdown](./shutdown.md) review. To have every window back on the next launch, leave them open when you quit: the tabs of a window closed earlier are in recently closed tabs, not in the restored session.
+- Much of Spark lives in the first window, so it never really goes away: closed while another window is open, it takes the place, size, tabs and selection of the newest other window, and that window disappears. The pages taken over reload.
 - Closing the last tab of a window leaves a new-tab page, as in the first window.
 
 ## What comes back on the next launch

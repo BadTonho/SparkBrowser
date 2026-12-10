@@ -79,6 +79,33 @@ export async function checkBrowserWindows(context) {
   await wait(200);
 }
 
+// Closing the first window while another is open closes only it: the browser keeps running, the
+// first window takes over the other one's tabs and its own tabs can be reopened.
+export async function checkCloseFirstWindow(context) {
+  const { invoke, until, fixture, wait } = context;
+  const firstTabs = (await invoke('get_tabs')).tabs.map(tab => tab.id);
+  const { invokeIn } = await openSecondWindow(context);
+  await invokeIn('create_tab', { url: fixture.origin + '/page/b' });
+  const secondTabs = (await invokeIn('get_tabs')).tabs;
+  const selected = secondTabs.find(tab => tab.is_active).id;
+  assert.equal(secondTabs.length, 2);
+
+  await invoke('plugin:window|close', { label: 'main' });
+  await until(async () => (await invoke('get_browser_windows')).length === 1, 'only one window left');
+  const windows = await invoke('get_browser_windows');
+  assert.deepEqual(windows.map(window => window.id), ['main'], 'the first window stays, the other goes');
+  const main = await invoke('get_tabs');
+  assert.equal(main.window_id, 'main');
+  assert.deepEqual(main.tabs.map(tab => tab.id).sort(), secondTabs.map(tab => tab.id).sort(), 'it shows the other window\'s tabs');
+  assert.ok(main.tabs.find(tab => tab.id === selected)?.is_active, 'with the other window\'s selection');
+  assert.ok(main.tabs.every(tab => !firstTabs.includes(tab.id)), 'its own tabs are gone from it');
+  assert.ok((await invoke('get_closed_tabs')).length >= firstTabs.length, 'its own tabs can be reopened');
+  await until(async () => (await invoke('get_tabs')).tabs.find(tab => tab.url.endsWith('/page/b')), 'the page taken over loads again');
+  await wait(500);
+  // Still running: the shell answers after the close.
+  assert.equal((await invoke('get_browser_windows')).length, 1);
+}
+
 // Every window of the last session comes back with its own tabs, also after a crash.
 export async function checkWindowRestore(context) {
   const { invoke, until, fixture, restart } = context;

@@ -12,8 +12,9 @@ Arraste uma aba para fora da janela e solte para abri-la em uma **nova janela** 
 
 ## Fechar
 
-- Fechar a **primeira janela** fecha o navegador, com a revisão de [encerramento protegido](./shutdown.md) de sempre. A revisão cobre as páginas de todas as janelas.
-- Fechar **outra janela** nunca apaga as abas dela: elas vão para as [abas fechadas recentemente](./closed-tabs.md), de onde podem ser reabertas.
+- Fechar uma janela enquanto há outras abertas fecha **só essa janela**. As abas dela nunca são apagadas: vão para as [abas fechadas recentemente](./closed-tabs.md), de onde podem ser reabertas.
+- Fechar a **última janela** fecha o navegador, com a revisão de [encerramento protegido](./shutdown.md) de sempre. Para ter todas as janelas de volta na próxima abertura, deixe-as abertas ao sair: as abas de uma janela fechada antes ficam nas abas fechadas recentemente, não na sessão restaurada.
+- Boa parte do Spark vive na primeira janela, então ela nunca some de fato: fechada com outra janela aberta, ela assume o lugar, o tamanho, as abas e a seleção da outra janela mais nova, e essa janela desaparece. As páginas assumidas recarregam.
 - Fechar a última aba de uma janela deixa uma página de nova aba, como na primeira janela.
 
 ## O que volta na próxima abertura

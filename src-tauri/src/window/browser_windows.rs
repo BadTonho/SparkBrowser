@@ -167,6 +167,69 @@ pub async fn closed(app: &AppHandle, window_id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Closes the main window the user closed while other windows are open, without quitting: the main
+/// window takes the place, size, tabs and selection of the newest other window, which goes away, and
+/// its own tabs move to the recently closed list. Returns `false` when no other window is open, so
+/// the caller quits as before. The pages taken over are rebuilt in the main window, so they reload.
+pub async fn close_main(app: &AppHandle) -> Result<bool, String> {
+    let state = app.state::<BrowserState>();
+    let _operation = state.session().operation().await;
+    let Some(heir) = state
+        .session()
+        .window_ids()
+        .into_iter()
+        .rev()
+        .find(|id| id != MAIN_WINDOW_ID)
+    else {
+        return Ok(false);
+    };
+    // Where the window sits now, not where it sat at the last save.
+    let heir_window = app.get_window(&heir);
+    if let Some(window) = &heir_window {
+        capture_geometry(window);
+    }
+    let geometry = state.surfaces().window_geometry(&heir);
+    super::overlay_host::release_window(app, &heir);
+    super::overlay_host::release_window(app, MAIN_WINDOW_ID);
+    let taken = crate::state::session_ops::windows::main_takes_over(&state, &heir)?;
+    for tab in &taken.closed.tab_ids {
+        if let Err(error) = super::webview_manager::close_tab_webview(app, tab) {
+            crate::error_log::ignored(crate::security::emit_shell(app, "browser-error", error));
+        } else if taken.closed.ephemeral_tab_ids.contains(tab) {
+            super::ephemeral::purge_ephemeral_tab_data(app, tab);
+        }
+    }
+    // These pages live in the window that goes away; they are built again in the main window.
+    for tab in &taken.moved_tab_ids {
+        if let Err(error) = super::webview_manager::close_tab_webview(app, tab) {
+            crate::error_log::ignored(crate::security::emit_shell(app, "browser-error", error));
+        }
+    }
+    #[cfg(target_os = "linux")]
+    super::linux_layout::forget_window(&heir);
+    state.surfaces().forget_window_geometry(&heir);
+    if let Some(main) = app.get_window(MAIN_WINDOW_ID) {
+        if let Some(record) = geometry {
+            if !record.maximized && main.is_maximized().unwrap_or(false) {
+                crate::error_log::ignored(main.unmaximize());
+            }
+            apply_geometry(&main, &record);
+            state.surfaces().set_window_geometry(MAIN_WINDOW_ID, record);
+        }
+    }
+    match heir_window {
+        Some(window) => crate::error_log::ignored(window.destroy()),
+        None => crate::error_log::warn(&format!("No native window to destroy for {heir}")),
+    }
+    super::webview_manager::sync_all_webviews(app, &state)?;
+    crate::state::session_ops::closed_tabs::notify(app, &state);
+    crate::state::publish::publish_tabs(app, &state, MAIN_WINDOW_ID);
+    if let Some(main) = app.get_window(MAIN_WINDOW_ID) {
+        crate::error_log::ignored(main.set_focus());
+    }
+    Ok(true)
+}
+
 pub fn summaries(state: &BrowserState) -> Vec<WindowSummary> {
     let tabs = state.snapshot_tabs();
     state

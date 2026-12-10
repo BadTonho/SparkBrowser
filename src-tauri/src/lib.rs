@@ -531,9 +531,29 @@ pub fn run() {
                             return;
                         }
                         api.prevent_close();
-                        if let Some(service) = window.try_state::<shutdown::ShutdownService>() {
-                            crate::error_log::ignored(service.request(window.app_handle(), None));
-                        }
+                        // With other windows open, closing this one closes only it, as with any
+                        // other window; closing the last one quits.
+                        let app = window.app_handle().clone();
+                        tauri::async_runtime::spawn(async move {
+                            match window::browser_windows::close_main(&app).await {
+                                Ok(true) => {}
+                                Ok(false) => {
+                                    if let Some(service) =
+                                        app.try_state::<shutdown::ShutdownService>()
+                                    {
+                                        crate::error_log::ignored(service.request(&app, None));
+                                    }
+                                }
+                                // Shown and written to the error log by `emit_shell`.
+                                Err(error) => {
+                                    crate::error_log::ignored(crate::security::emit_shell(
+                                        &app,
+                                        "browser-error",
+                                        format!("Could not close this window: {error}"),
+                                    ))
+                                }
+                            }
+                        });
                         return;
                     }
                 }

@@ -257,6 +257,108 @@ pub fn close_window(state: &BrowserState, window_id: &str) -> Result<ClosedWindo
     })
 }
 
+/// What happened when the main window was closed while `heir` stayed open.
+pub struct MainTakeOver {
+    /// The main window's own tabs, now in the recently closed list.
+    pub closed: ClosedWindow,
+    /// `heir`'s tabs, now in the main window; their pages must be rebuilt there.
+    pub moved_tab_ids: Vec<String>,
+}
+
+/// Closes the main window while another window, `heir`, stays open. Much of the browser lives in the
+/// main window, so it never goes away: it takes over `heir`'s tabs and selection, its own tabs move to
+/// the recently closed list (as when any other window closes) and `heir` is removed.
+pub fn main_takes_over(state: &BrowserState, heir: &str) -> Result<MainTakeOver, String> {
+    if heir == MAIN_WINDOW_ID {
+        return Err("windows.cannot_close_main".into());
+    }
+    let heir_state = state.session().window(heir).ok_or("windows.not_found")?;
+    let main_state = state
+        .session()
+        .window(MAIN_WINDOW_ID)
+        .ok_or("windows.not_found")?;
+    let before = TabCheckpoint::capture(state)?;
+    let in_window = |window: &str| -> Vec<String> {
+        before
+            .tabs
+            .iter()
+            .filter(|tab| tab.window_id == window)
+            .map(|tab| tab.id.clone())
+            .collect()
+    };
+    let tab_ids = in_window(MAIN_WINDOW_ID);
+    let moved_tab_ids = in_window(heir);
+    let ephemeral_tab_ids = before
+        .tabs
+        .iter()
+        .filter(|tab| tab.window_id == MAIN_WINDOW_ID && tab.is_ephemeral)
+        .map(|tab| tab.id.clone())
+        .collect();
+    let workspaces = state
+        .session()
+        .edit_workspaces()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    let rows = closed_tabs_repo::records(
+        &before.tabs,
+        &tab_ids,
+        &workspaces,
+        TabInfo::current_epoch_secs() as i64,
+    );
+    let result = (|| {
+        let active_tab = heir_state
+            .edit_active_tab_id()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone();
+        let active_workspace = heir_state
+            .edit_active_workspace_id()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone();
+        {
+            let mut tabs = state
+                .session()
+                .edit_tabs()
+                .lock()
+                .map_err(|e| e.to_string())?;
+            tabs.retain(|tab| tab.window_id != MAIN_WINDOW_ID);
+            for tab in tabs.iter_mut().filter(|tab| tab.window_id == heir) {
+                tab.window_id = MAIN_WINDOW_ID.to_string();
+            }
+        }
+        state
+            .session()
+            .edit_split_layouts()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .retain(|_, layout| tab_ids.iter().all(|id| layout.remove_member(id)));
+        *main_state
+            .edit_active_tab_id()
+            .lock()
+            .map_err(|e| e.to_string())? = active_tab;
+        *main_state
+            .edit_active_workspace_id()
+            .lock()
+            .map_err(|e| e.to_string())? = active_workspace;
+        state.session().close_window(heir)?;
+        state.persist_tab_change(&rows, None)
+    })();
+    if let Err(error) = result {
+        before.restore(state)?;
+        return Err(error);
+    }
+    state.surfaces().forget_viewport(heir);
+    Ok(MainTakeOver {
+        closed: ClosedWindow {
+            tab_ids,
+            ephemeral_tab_ids,
+        },
+        moved_tab_ids,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,6 +411,59 @@ mod tests {
         .unwrap();
         assert_eq!(rows.len(), 1);
         assert!(close_window(&state, MAIN_WINDOW_ID).is_err());
+    }
+
+    #[test]
+    fn closing_main_hands_it_the_other_window_and_keeps_its_own_tabs_as_closed() {
+        let state = state_with_database();
+        let kept = open_window(&state, "window-2", "ws-personal").unwrap();
+        let taken = main_takes_over(&state, "window-2").unwrap();
+        assert_eq!(taken.closed.tab_ids, vec![INITIAL_TAB_ID.to_string()]);
+        assert_eq!(taken.moved_tab_ids, vec![kept.clone()]);
+        assert!(state.session().window("window-2").is_none());
+        assert_eq!(state.session().window_ids(), vec![MAIN_WINDOW_ID]);
+        assert_eq!(state.window_of_tab(&kept).unwrap(), MAIN_WINDOW_ID);
+        assert_eq!(*state.session().edit_active_tab_id().lock().unwrap(), kept);
+        let main = state.snapshot_packet_for(MAIN_WINDOW_ID);
+        assert_eq!(main.tabs.len(), 1);
+        assert!(main.tabs[0].is_active);
+        let rows = closed_tabs_repo::list(
+            state
+                .infrastructure()
+                .db()
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap(),
+            TabInfo::current_epoch_secs() as i64,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(main_takes_over(&state, MAIN_WINDOW_ID).is_err());
+        assert!(main_takes_over(&state, "window-9").is_err());
+    }
+
+    #[test]
+    fn a_failed_take_over_leaves_both_windows_as_they_were() {
+        let state = state_with_database();
+        let kept = open_window(&state, "window-2", "ws-personal").unwrap();
+        state
+            .infrastructure()
+            .db()
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .execute_batch("CREATE TRIGGER fail_take_over BEFORE INSERT ON closed_tabs BEGIN SELECT RAISE(ABORT,'take over failed'); END;")
+            .unwrap();
+        assert!(main_takes_over(&state, "window-2").is_err());
+        assert!(state.session().window("window-2").is_some());
+        assert_eq!(state.window_of_tab(&kept).unwrap(), "window-2");
+        assert_eq!(state.window_of_tab(INITIAL_TAB_ID).unwrap(), MAIN_WINDOW_ID);
+        assert_eq!(
+            *state.session().edit_active_tab_id().lock().unwrap(),
+            INITIAL_TAB_ID
+        );
     }
 
     #[test]
