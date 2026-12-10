@@ -170,7 +170,7 @@ async fn install_directory(
     ensure_supported()?;
     let source_dir = source_dir.to_path_buf();
     let worker_app = app.clone();
-    let (manifest, manifest_raw, installed_path) = io::run(move || {
+    let (manifest, manifest_raw, installed_path, replaced) = io::run(move || {
         if !source_dir.exists() || !source_dir.is_dir() {
             return Err(format!(
                 "Directory does not exist: {}",
@@ -192,19 +192,40 @@ async fn install_directory(
         let folder = install_folder_name(origin, &source_dir, &manifest, &manifest_raw);
         let target = extensions_base.join(folder);
         let staging = storage::stage(&extensions_base, &source_dir)?;
+        let replaced = target.exists();
         if let Err(error) = storage::replace_dir(&staging, &target) {
             crate::error_log::ignored(std::fs::remove_dir_all(&staging));
             return Err(error);
         }
-        Ok((manifest, manifest_raw, target))
+        Ok((manifest, manifest_raw, target, replaced))
     })
     .await?;
 
     // Register persistent directory with browser engine (WebView2 on Windows, stub/bridge on Linux).
     // An extension that stays off is not loaded at all: syncing the profiles records it as off.
     let key_id = manifest::manifest_key_id(&manifest_raw);
-    let engine_id = match (&key_id, enabled) {
-        (Some(id), false) => id.clone(),
+    // An update of an extension that is on: every profile running it loads the new files again,
+    // under the id it already has (the key's, or the one recorded for this folder).
+    let running_id = if replaced && enabled {
+        let path = installed_path.to_string_lossy().to_string();
+        key_id.clone().or(with_database(app, |conn| {
+            Ok(extensions_repo::get_all(conn)?
+                .into_iter()
+                .find(|record| record.path == path)
+                .map(|record| record.id))
+        })?)
+    } else {
+        None
+    };
+    let engine_id = match (&key_id, enabled, running_id) {
+        (Some(id), false, _) => id.clone(),
+        (_, true, Some(id)) => {
+            // Each failed profile is logged; syncing adds it where it is missing.
+            crate::error_log::ignored(
+                platform::reload_everywhere(app, &installed_path.to_string_lossy(), &id).await,
+            );
+            id
+        }
         _ => platform::add_browser_extension(app, &installed_path.to_string_lossy()).await?,
     };
     let extension_id = if engine_id.is_empty() {

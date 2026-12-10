@@ -335,6 +335,43 @@ pub(super) async fn reconcile_all(app: &AppHandle, desired: &Desired) -> Result<
     first_error.map_or(Ok(()), Err)
 }
 
+/// Loads the files of updated extension `id` (now in `path`) again in every open profile that has
+/// it turned on: adding an extension the profile already holds makes the engine reload it from
+/// disk, keeping its data. Profiles without it get it from `reconcile`. Every profile is tried; the
+/// first failure is returned after each one is logged.
+pub(super) async fn reload_everywhere(app: &AppHandle, path: &str, id: &str) -> Result<(), String> {
+    let mut first_error = None;
+    for view in one_view_per_profile(app) {
+        let result = match installed_in(&view).await {
+            Ok(present) if present.get(id) == Some(&true) => add_to(&view, path).await.map(|got| {
+                if got != id {
+                    crate::error_log::report(
+                        crate::error_log::Level::Warning,
+                        "extensions",
+                        "An updated extension got a different id",
+                        &format!("expected {id}, got {got}"),
+                    );
+                }
+            }),
+            Ok(_) => Ok(()),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = result {
+            crate::error_log::report(
+                crate::error_log::Level::Warning,
+                "extensions",
+                &format!(
+                    "Could not load the update of {id} in the profile of {}",
+                    view.label()
+                ),
+                &error,
+            );
+            first_error.get_or_insert(error);
+        }
+    }
+    first_error.map_or(Ok(()), Err)
+}
+
 /// Brings the profile of a newly created tab in line with the database, in the background: the tab
 /// opens at once, and a failure is logged with what failed.
 pub fn sync_new_webview(app: &AppHandle, view: &Webview) -> Result<(), String> {

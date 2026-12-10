@@ -12,6 +12,15 @@ pub async fn add_browser_extension(
     Err("Browser extensions are not supported on Linux yet".into())
 }
 
+/// Loads an updated extension again in the open profiles on Linux.
+pub(super) async fn reload_everywhere(
+    _app: &AppHandle,
+    _path: &str,
+    _id: &str,
+) -> Result<(), String> {
+    Err("Browser extensions are not supported on Linux yet".into())
+}
+
 /// Applies the installed extensions to the open profiles on Linux.
 pub(super) async fn reconcile_all(
     _app: &AppHandle,
