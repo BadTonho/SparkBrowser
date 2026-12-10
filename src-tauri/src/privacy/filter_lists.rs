@@ -4,7 +4,9 @@ use crate::sync::RwLock;
 use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 use adblock::{engine::Engine, request::Request};
 use serde::{Deserialize, Serialize};
-use std::{io::Write, path::PathBuf, sync::Arc};
+#[cfg(test)]
+use std::sync::Arc;
+use std::{io::Write, path::PathBuf};
 
 mod snapshots;
 mod updates;
@@ -28,7 +30,9 @@ fn cache_stamp(path: &std::path::Path) -> Option<(u64, Option<std::time::SystemT
 
 pub struct FilterLists {
     engine: RwLock<Engine>,
-    /// Generic element-hiding selectors of the current lists.
+    /// Generic element-hiding selectors kept only for unit/timing tests; runtime uses on-demand
+    /// `hidden_class_id_selectors` instead of injecting a ~1.2 MB global stylesheet per tab.
+    #[cfg(test)]
     generic_hide: RwLock<Arc<super::cosmetic::GenericHide>>,
     /// Cached UI metadata keyed by cache file metadata so `status()` avoids re-reading ~3.6 MB JSON.
     status: RwLock<CachedStatus>,
@@ -145,6 +149,7 @@ impl FilterLists {
             stamp,
             info: summarize_status(&snapshots),
         };
+        #[cfg(test)]
         let generic_hide = RwLock::new(Arc::new(super::cosmetic::GenericHide::new(
             super::cosmetic::generic_selectors(&snapshots.lists),
         )));
@@ -158,6 +163,7 @@ impl FilterLists {
         };
         Self {
             engine: RwLock::new(engine),
+            #[cfg(test)]
             generic_hide,
             status: RwLock::new(status),
             cache,
@@ -208,8 +214,55 @@ impl FilterLists {
         }
         serde_json::to_string(&rules).ok()
     }
+    /// Site-specific hiding selectors for `url`, plus whether generic on-demand hiding is allowed.
+    pub fn site_cosmetics(&self, url: &str) -> (Vec<String>, bool) {
+        let Ok(engine) = self.engine.read() else {
+            return (Vec::new(), false);
+        };
+        let resources = engine.url_cosmetic_resources(url);
+        drop(engine);
+        let mut site: Vec<String> = resources
+            .hide_selectors
+            .iter()
+            .filter(|selector| super::cosmetic::is_plain_selector(selector))
+            .cloned()
+            .collect();
+        site.sort();
+        site.dedup();
+        (site, !resources.generichide)
+    }
+
+    /// Generic hiding selectors that match the classes or IDs actually present in the page DOM.
+    /// Respects `$generichide` and site-specific `#@#` exceptions without injecting ~1.2 MB of CSS.
+    pub fn hidden_class_id_selectors(
+        &self,
+        url: &str,
+        classes: &[String],
+        ids: &[String],
+    ) -> Vec<String> {
+        if classes.is_empty() && ids.is_empty() {
+            return Vec::new();
+        }
+        let Ok(engine) = self.engine.read() else {
+            return Vec::new();
+        };
+        let resources = engine.url_cosmetic_resources(url);
+        if resources.generichide {
+            return Vec::new();
+        }
+        let mut matched: Vec<String> = engine
+            .hidden_class_id_selectors(classes, ids, &resources.exceptions)
+            .into_iter()
+            .filter(|selector| super::cosmetic::is_plain_selector(selector))
+            .collect();
+        matched.sort();
+        matched.dedup();
+        matched
+    }
+
     /// The rules that hide ads on the page at `url`: the ones written for its site plus the generic
     /// ones, unless the lists say not to use those there.
+    #[cfg(test)]
     pub fn cosmetics(&self, url: &str) -> super::cosmetic::PageCosmetics {
         let Ok(engine) = self.engine.read() else {
             return super::cosmetic::PageCosmetics::new(&[], None, &Default::default());
@@ -254,6 +307,7 @@ impl FilterLists {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
         serde_json::to_writer(&mut file, &snapshots).map_err(|e| e.to_string())?;
+        #[cfg(test)]
         let generic = Arc::new(super::cosmetic::GenericHide::new(
             super::cosmetic::generic_selectors(&snapshots.lists),
         ));
@@ -263,7 +317,10 @@ impl FilterLists {
         file.persist(&self.cache).map_err(|e| e.to_string())?;
         save_cached_engine(&self.cache, &fingerprint, &engine);
         *self.engine.write().map_err(|e| e.to_string())? = engine;
-        *self.generic_hide.write().map_err(|e| e.to_string())? = generic;
+        #[cfg(test)]
+        {
+            *self.generic_hide.write().map_err(|e| e.to_string())? = generic;
+        }
         *self.status.write().map_err(|e| e.to_string())? = CachedStatus {
             stamp: cache_stamp(&self.cache),
             info: status,
@@ -332,6 +389,20 @@ mod tests {
             .cosmetic_css("https://quiet.example/")
             .contains(".everywhere-box"));
         assert!(other.starts_with(":is(") && other.contains("display:none!important"));
+        // On-demand generic query returns only selectors matching observed DOM classes/IDs and
+        // honors site-level `#@#` exceptions.
+        let matched = service.hidden_class_id_selectors(
+            "https://other.example/",
+            &["everywhere-box".into(), "unrelated".into()],
+            &[],
+        );
+        assert!(matched.iter().any(|s| s == ".everywhere-box"));
+        let excepted = service.hidden_class_id_selectors(
+            "https://quiet.example/",
+            &["everywhere-box".into()],
+            &[],
+        );
+        assert!(excepted.is_empty());
     }
 
     #[test]

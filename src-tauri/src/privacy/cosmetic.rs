@@ -4,9 +4,10 @@
 //!
 //! Only plain CSS selectors are used. Rules that need a script to evaluate them (`:has-text(...)`,
 //! `:xpath(...)`, and so on) are skipped, and so is anything that could break out of a style rule.
+#[cfg(test)]
 use std::collections::HashSet;
 use std::sync::Arc;
-use tauri::{Manager, Webview};
+use tauri::{AppHandle, Manager, Url, Webview};
 
 /// Selectors per `:is()` group: invalid ones inside it are ignored by the browser instead of
 /// invalidating the whole rule, and grouping keeps the style sheet small.
@@ -71,6 +72,7 @@ pub fn is_plain_selector(selector: &str) -> bool {
 
 /// Generic hiding rules (`##.ad-banner`, `###sponsored`) of the lists, minus the generic exceptions
 /// (`#@#.ad-banner`). Site-specific rules are not here: the engine returns those per address.
+#[cfg(test)]
 pub fn generic_selectors(lists: &[String]) -> Vec<String> {
     let mut hide = Vec::new();
     let mut allowed = HashSet::new();
@@ -102,14 +104,15 @@ pub fn stylesheet(selectors: &[String]) -> String {
     css
 }
 
-/// The generic hiding rules with their style sheet, made once per list update instead of once per
-/// page: there are thousands of them and they are the same on every site that does not except any.
+/// The generic hiding rules with their style sheet, kept for unit and timing tests.
+#[cfg(test)]
 pub struct GenericHide {
     selectors: Vec<String>,
     /// The style sheet as a JavaScript string literal, ready for the injection script.
     json: String,
 }
 
+#[cfg(test)]
 impl GenericHide {
     pub fn new(selectors: Vec<String>) -> Self {
         let json = json_text(&stylesheet(&selectors));
@@ -118,11 +121,13 @@ impl GenericHide {
 }
 
 /// The hiding rules of one page: its own, and the generic ones that apply there.
+#[cfg(test)]
 pub struct PageCosmetics {
     site: String,
     generic: Generic,
 }
 
+#[cfg(test)]
 enum Generic {
     /// The site turns generic hiding off (`$generichide`).
     Off,
@@ -132,6 +137,7 @@ enum Generic {
     Filtered(String),
 }
 
+#[cfg(test)]
 impl PageCosmetics {
     pub fn new(
         site: &[String],
@@ -203,6 +209,7 @@ pub fn injection_script(css: &str) -> String {
 /// A script that adds the style sheet that the JavaScript expression `css` evaluates to. A
 /// constructed style sheet is used first because a page's content security policy can refuse an
 /// inline `<style>` but not this.
+#[cfg(test)]
 fn injection_expression(css: &str) -> String {
     format!(
         "(()=>{{try{{const css={css};const key='__sparkShieldCosmetic';\
@@ -212,6 +219,154 @@ fn injection_expression(css: &str) -> String {
          catch(e){{const style=document.createElement('style');style.textContent=css;\
          (document.head||document.documentElement).appendChild(style);}}}}catch(e){{}}}})();"
     )
+}
+
+/// Builds the lightweight per-page cosmetic script: injects only the site-specific CSS rules up
+/// front, and when generic hiding is enabled, observes DOM classes/IDs and queries the Rust engine
+/// via the authenticated `sparkContent` channel so only matching selectors are injected.
+pub fn page_script(
+    site_selectors: &[String],
+    allow_generic: bool,
+    token: Option<&str>,
+) -> Option<String> {
+    let site_css = stylesheet(site_selectors);
+    let observer = allow_generic.then_some(token).flatten();
+    if site_css.is_empty() && observer.is_none() {
+        return None;
+    }
+    let site_json = json_text(&site_css);
+    let token_json = observer.map(json_text).unwrap_or_else(|| "null".into());
+    Some(format!(
+        "(()=>{{try{{\
+         const key='__sparkShieldCosmetic';\
+         if(window[key])return;window[key]=true;\
+         const apply=(css)=>{{if(!css)return;\
+           try{{\
+             if(!window.__sparkCosmeticSheet){{\
+               const s=new CSSStyleSheet();s.replaceSync(css);\
+               document.adoptedStyleSheets=[...document.adoptedStyleSheets,s];\
+               window.__sparkCosmeticSheet=s;window.__sparkCosmeticCss=css;\
+             }}else{{\
+               window.__sparkCosmeticCss=(window.__sparkCosmeticCss||'')+css;\
+               window.__sparkCosmeticSheet.replaceSync(window.__sparkCosmeticCss);\
+             }}\
+           }}catch(e){{\
+             const st=document.createElement('style');st.textContent=css;\
+             (document.head||document.documentElement).appendChild(st);\
+           }}\
+         }};\
+         window.__sparkCosmeticApply=apply;\
+         apply({site_json});\
+         const tok={token_json};\
+         if(!tok)return;\
+         const post=(u)=>{{const m=JSON.stringify({{sparkContent:u}});\
+           if(window.chrome?.webview?.postMessage)window.chrome.webview.postMessage(m);\
+           else if(window.webkit?.messageHandlers?.sparkContent?.postMessage)window.webkit.messageHandlers.sparkContent.postMessage(m);\
+         }};\
+         const seenC=new Set(),seenI=new Set();\
+         let qC=[],qI=[],timer=0;\
+         const MAX_SEEN=2000;\
+         const addEl=(el)=>{{if(!el||el.nodeType!==1)return;\
+           if(el.id&&seenI.size<MAX_SEEN&&!seenI.has(el.id)){{seenI.add(el.id);qI.push(el.id);}}\
+           const cl=el.classList;\
+           if(cl&&cl.length){{for(let i=0;i<cl.length&&seenC.size<MAX_SEEN;i++){{\
+             const c=cl[i];if(c&&!seenC.has(c)){{seenC.add(c);qC.push(c);}}\
+           }}}}\
+         }};\
+         const flush=()=>{{timer=0;\
+           if(!qC.length&&!qI.length)return;\
+           const c=qC.splice(0,250).join(','),i=qI.splice(0,150).join(',');\
+           post('spark-internal://cosmetic/query?token='+encodeURIComponent(tok)+'&c='+encodeURIComponent(c)+'&i='+encodeURIComponent(i));\
+           if(qC.length||qI.length)timer=setTimeout(flush,60);\
+         }};\
+         const schedule=()=>{{if(!timer)timer=setTimeout(flush,200);}};\
+         const scan=(root)=>{{if(!root||root.nodeType!==1)return;addEl(root);\
+           const list=root.querySelectorAll('[class],[id]');\
+           for(let i=0;i<list.length&&seenC.size<MAX_SEEN;i++)addEl(list[i]);\
+         }};\
+         scan(document.documentElement);\
+         flush();\
+         if(typeof MutationObserver==='function'&&document.documentElement){{\
+           new MutationObserver((muts)=>{{\
+             for(const m of muts){{\
+               if(m.type==='attributes')addEl(m.target);\
+               else for(const n of m.addedNodes)scan(n);\
+             }}\
+             if(qC.length||qI.length)schedule();\
+           }}).observe(document.documentElement,{{childList:true,subtree:true,attributes:true,attributeFilter:['class','id']}});\
+         }}\
+         }}catch(e){{}}}})();"
+    ))
+}
+
+/// Appends a small batch of matched generic selectors to the page's cosmetic stylesheet.
+pub fn append_rules_script(selectors: &[String]) -> Option<String> {
+    if selectors.is_empty() {
+        return None;
+    }
+    let css_json = json_text(&stylesheet(selectors));
+    Some(format!(
+        "(()=>{{try{{window.__sparkCosmeticApply?.({css_json});}}catch(e){{}}}})();"
+    ))
+}
+
+/// Handles an authenticated `spark-internal://cosmetic/query` message from a protected page.
+pub fn handle_query(app: &AppHandle, label: &str, token: &str, nav_url: &Url) {
+    if nav_url.path() != "/query" {
+        return;
+    }
+    let Some(values) = crate::security::bridge::query(nav_url, &["token", "c", "i"]) else {
+        return;
+    };
+    if values.get("token").map(String::as_str) != Some(token)
+        || !crate::window::navigation_state::is_current_generation(app, label, token)
+    {
+        return;
+    }
+    let Some(view) = app.get_webview(label) else {
+        return;
+    };
+    let Ok(page_url) = view.url() else {
+        return;
+    };
+    let url_str = page_url.as_str();
+    let Some(state) = app.try_state::<crate::state::browser_state::BrowserState>() else {
+        return;
+    };
+    let on = state
+        .policies()
+        .shield_enabled()
+        .lock()
+        .map(|enabled| *enabled)
+        .unwrap_or(false);
+    if !on
+        || !matches!(page_url.scheme(), "http" | "https")
+        || !super::adblock_engine::site_is_protected(&state, url_str)
+    {
+        return;
+    }
+    let parse_list = |key: &str, limit: usize| -> Vec<String> {
+        values
+            .get(key)
+            .map(|raw| {
+                raw.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && s.len() <= 128)
+                    .take(limit)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let classes = parse_list("c", 300);
+    let ids = parse_list("i", 200);
+    let Some(lists) = app.try_state::<Arc<super::filter_lists::FilterLists>>() else {
+        return;
+    };
+    let matched = lists.hidden_class_id_selectors(url_str, &classes, &ids);
+    if let Some(script) = append_rules_script(&matched) {
+        crate::error_log::ignored(view.eval(script));
+    }
 }
 
 /// Hides the ads of the page that just loaded in `view`, when the shield is on for its site.
@@ -232,7 +387,14 @@ pub fn loaded(view: &Webview, state: &crate::state::browser_state::BrowserState,
     else {
         return;
     };
-    if let Some(script) = lists.cosmetics(url).script() {
+    let (site, allow_generic) = lists.site_cosmetics(url);
+    let token = state
+        .security()
+        .keyboard_bridge_tokens()
+        .lock()
+        .ok()
+        .and_then(|tokens| tokens.get(view.label()).cloned());
+    if let Some(script) = page_script(&site, allow_generic, token.as_deref()) {
         crate::error_log::ignored(view.eval(script));
     }
 }

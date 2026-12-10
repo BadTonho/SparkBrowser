@@ -209,6 +209,7 @@ pub(super) fn sync_changed_content_geometry(
                         })
                         .map_err(|e| e.to_string())?;
                 }
+                crate::resources::memory_level::resume_tab(app, tab_id);
                 _view.show().map_err(|e| e.to_string())?;
                 crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
                     &_view, false,
@@ -224,6 +225,7 @@ pub(super) fn sync_changed_content_geometry(
                 crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
                     &_view, true,
                 ));
+                crate::resources::memory_level::schedule_suspend_tab(app, tab_id);
             }
         }
     }

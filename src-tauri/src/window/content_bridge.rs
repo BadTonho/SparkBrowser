@@ -37,6 +37,10 @@ pub(super) fn handle(
         crate::autofill::handle(app, label, token, nav_url);
         return false;
     }
+    if nav_url.scheme() == "spark-internal" && nav_url.host_str() == Some("cosmetic") {
+        crate::privacy::cosmetic::handle_query(app, label, token, nav_url);
+        return false;
+    }
     if nav_url.scheme() == "spark-internal" && nav_url.host_str() == Some("page-activity") {
         if nav_url.path() != "/state" {
             return false;
@@ -148,7 +152,14 @@ fn message_url(json: &str, source: &str, current: &str, document: OwnDocument) -
     (url.scheme() == "spark-internal"
         && (matches!(
             url.host_str(),
-            Some("new-tab" | "page-activity" | "autofill" | "keyboard-shortcut" | "pane-focus")
+            Some(
+                "new-tab"
+                    | "page-activity"
+                    | "autofill"
+                    | "cosmetic"
+                    | "keyboard-shortcut"
+                    | "pane-focus"
+            )
         ) || (settings_document && url.host_str() == Some("settings-tab"))
             || (document == OwnDocument::History && url.host_str() == Some("history-tab")))
         && (url.host_str() == Some("settings-tab") || json.len() <= 262_144))
