@@ -1,4 +1,4 @@
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "./window-events";
 import type { DownloadTask } from "../../types/browser";
 import type { PanelPresentation, PanelViewAction } from "../panel-presentation";
 import type { FfmpegStatus } from "./ffmpeg";

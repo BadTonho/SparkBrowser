@@ -9,7 +9,7 @@
     extensionsError,
   } from "../../stores/extensionsStore";
   import { showToast } from "../../stores/notificationStore";
-  import { listen } from "@tauri-apps/api/event";
+  import { listen } from "../../services/bridge/window-events";
   import { isTauriRuntime } from "../../services/tauri-bridge";
   import type { ExtensionDetails } from "../../types/extensions";
 

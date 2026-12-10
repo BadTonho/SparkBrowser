@@ -1,5 +1,5 @@
 import { get, writable } from "svelte/store";
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "../services/bridge/window-events";
 import { isTauriRuntime } from "../services/bridge/runtime";
 import {
   changeVaultPassword, scanVaultQr, copyVaultPassword, copyVaultText, createVault, deleteVaultEntry, devRemoveVault, devSeedVault, disableVaultHello, disableVaultPassword,

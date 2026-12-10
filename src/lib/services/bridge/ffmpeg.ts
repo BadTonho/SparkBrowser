@@ -1,4 +1,4 @@
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 
 /** Spark's own FFmpeg, downloaded on demand (src-tauri/src/tools/ffmpeg). */

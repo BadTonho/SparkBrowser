@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { listen } from "@tauri-apps/api/event";
+  import { listen } from "../../services/bridge/window-events";
   import { t } from "../../i18n";
   import { tabs } from "../../stores/browserStore";
   import { isTauriRuntime } from "../../services/bridge/runtime";

@@ -1,4 +1,4 @@
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { PanelPresentation, PanelViewAction } from "../panel-presentation";
 import { errorDetails } from "../user-errors.js";

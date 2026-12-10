@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "../services/bridge/window-events";
 import { createSharedLifecycle } from "../services/lifecycle.js";
 import { isTauriRuntime } from "../services/bridge/runtime";
 import { logIgnored } from "../services/ignored-error";

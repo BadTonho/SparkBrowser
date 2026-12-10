@@ -5,7 +5,7 @@
   import { t } from "../../i18n";
   import { onMount } from "svelte";
   import { hasStorageFailure } from "../../services/storage.js";
-  import { listen } from "@tauri-apps/api/event";
+  import { listen } from "../../services/bridge/window-events";
   import { isTauriRuntime } from "../../services/tauri-bridge";
 
   let message = $state("");

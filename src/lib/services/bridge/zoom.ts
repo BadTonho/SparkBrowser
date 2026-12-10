@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { ZoomSnapshot } from "../../types/zoom";
 export const fetchSiteZoom = () => isTauriRuntime() ? invoke<ZoomSnapshot>("get_site_zoom") : Promise.resolve({ revision: 0, sites: [] });

@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { ShutdownState } from "../../types/shutdown";
 export const idleShutdown: ShutdownState = { purpose: "exit", revision: 0, phase: "idle", attempt: null, update_version: null, review: null, error: null };

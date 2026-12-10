@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import type { ErrorReport } from "../../stores/errorReportStore";
 import { logIgnored } from "../ignored-error";
 import { invoke, isTauriRuntime } from "./runtime";

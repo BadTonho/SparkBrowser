@@ -1,5 +1,5 @@
 import { invoke, isTauriRuntime } from "./runtime";
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import type { ClosedTab, ReopenClosedTabResult } from "../../types/closed-tabs";
 export const fetchClosedTabs = () => invoke<ClosedTab[]>("get_closed_tabs");
 export const reopenClosedTab = (id: number | null) => invoke<ReopenClosedTabResult | null>("reopen_closed_tab", { id });

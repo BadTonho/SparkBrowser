@@ -1,5 +1,5 @@
 import { derived, get, writable } from "svelte/store";
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "../services/bridge/window-events";
 import { safeStorage } from "../services/storage.js";
 import { invoke, isTauriRuntime } from "../services/bridge/runtime";
 import { logIgnored } from "../services/ignored-error";

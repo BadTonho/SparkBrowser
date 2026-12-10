@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 
 /** Cached icons (as `data:` URLs) for the given page addresses; pages with no cached icon are absent. */

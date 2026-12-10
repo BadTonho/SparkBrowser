@@ -1,5 +1,5 @@
 import { invoke } from "./runtime";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "./window-events";
 
 import type { DownloadItem, DownloadTask, DownloadVisual, DownloadVisualSource } from "../../types/browser";
 

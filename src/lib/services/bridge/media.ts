@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { MediaSnapshot } from "../../types/media";
 export const fetchTabMedia = () => isTauriRuntime() ? invoke<MediaSnapshot>("get_tab_media") : Promise.resolve({revision: 0, tabs: []});

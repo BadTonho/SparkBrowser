@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { listen } from "@tauri-apps/api/event";
+  import { listen } from "../../services/bridge/window-events";
   import { locale, t } from "../../i18n";
   import { createNewTab, isTauriRuntime } from "../../services/tauri-bridge";
   import { fetchAutoErrorReport, fetchUnseenErrors, onErrorCardAction, setAutoErrorReport, setErrorCard, type AutoErrorReport, type ErrorCardAction } from "../../services/bridge/error-card";

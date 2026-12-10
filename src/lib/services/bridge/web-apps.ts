@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { isTauriRuntime } from "./runtime";
 import { isWebAppId, type WebAppId } from "../web-apps";
 

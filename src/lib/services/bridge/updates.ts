@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { UpdateChannel, UpdateState } from "../../types/updates";
 import { version } from "../../../../package.json";

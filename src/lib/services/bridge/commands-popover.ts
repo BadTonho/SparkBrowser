@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import { logIgnored } from "../ignored-error";
 import type { PanelPresentation, PanelViewAction } from "../panel-presentation";

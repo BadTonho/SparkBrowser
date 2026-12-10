@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { PanelAnchor } from "../panel-presentation";
 import type { SiteProtection } from "./privacy";

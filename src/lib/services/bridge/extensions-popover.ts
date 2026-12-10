@@ -1,4 +1,4 @@
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 import { settleOverlayVisibility } from "./overlays";
 import { logIgnored } from "../ignored-error";

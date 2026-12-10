@@ -1,7 +1,7 @@
 import { get } from "svelte/store";
 import { locale, tr } from "../../i18n";
 import { invoke } from "./runtime";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "./window-events";
 
 import type { WorkspaceItem } from "../../types/browser";
 
