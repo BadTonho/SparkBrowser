@@ -218,12 +218,16 @@ pub fn download_webstore_crx(extension_id: &str) -> Result<Vec<u8>, String> {
     read_bounded(response, MAX_ARCHIVE_BYTES)
 }
 
-/// Checks a package downloaded from the store: a signed CRX3 of exactly that extension.
+/// Checks a package downloaded from the store: a signed CRX3 of exactly that extension, signed by
+/// the store as well, as Chromium requires of packages installed from it.
 pub fn verify_webstore_package(bytes: &[u8], id: &str) -> Result<(), String> {
     if !super::crx_verify::is_crx(bytes) {
         return Err("The Chrome Web Store did not send a signed extension package".into());
     }
-    super::crx_verify::verify(bytes, Some(id)).map(|_| ())
+    if !super::crx_verify::verify(bytes, Some(id))?.store_signed {
+        return Err("The extension package is not signed by the Chrome Web Store".into());
+    }
+    Ok(())
 }
 
 /// Extracts a `.crx` or standard `.zip` archive into target_dir.

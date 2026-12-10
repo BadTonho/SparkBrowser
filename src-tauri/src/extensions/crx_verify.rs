@@ -15,6 +15,12 @@ const FIELD_RSA: u64 = 2;
 const FIELD_ECDSA: u64 = 3;
 const FIELD_SIGNED_HEADER_DATA: u64 = 10000;
 const MAX_PROOFS: usize = 16;
+/// SHA-256 of the Chrome Web Store's publisher key (Chromium's `kPublisherKeyHash`): every package
+/// the store serves carries a proof made with it besides the developer's.
+const PUBLISHER_KEY_HASH: [u8; 32] = [
+    0x61, 0xf7, 0xf2, 0xa6, 0xbf, 0xcf, 0x74, 0xcd, 0x0b, 0xc1, 0xfe, 0x24, 0x97, 0xcc, 0x9b, 0x04,
+    0x25, 0x4c, 0x65, 0x8f, 0x79, 0xf2, 0x14, 0x53, 0x92, 0x86, 0x7e, 0xa8, 0x36, 0x63, 0x67, 0xcf,
+];
 
 /// A checked package: its id, the developer's public key (DER `SubjectPublicKeyInfo`, the value the
 /// manifest `key` field holds in base64) and its ZIP archive.
@@ -23,6 +29,8 @@ pub struct Verified<'a> {
     pub id: String,
     pub public_key: &'a [u8],
     pub archive: &'a [u8],
+    /// Whether the Chrome Web Store signed the package too, as it signs every package it serves.
+    pub store_signed: bool,
 }
 
 /// Whether the bytes are a CRX package of any version.
@@ -79,6 +87,7 @@ pub fn verify<'a>(bytes: &'a [u8], expected_id: Option<&str>) -> Result<Verified
 
     // Every proof present must hold (as in Chromium), and one of them must be the developer key.
     let mut developer_key = None;
+    let mut store_signed = false;
     for (field, (spki, signature)) in &proofs {
         let key = subject_public_key(spki)?;
         let valid = if *field == FIELD_RSA {
@@ -92,9 +101,11 @@ pub fn verify<'a>(bytes: &'a [u8], expected_id: Option<&str>) -> Result<Verified
                     .into(),
             );
         }
-        if Sha256::digest(spki)[..16] == *crx_id {
+        let hash = Sha256::digest(spki);
+        if hash[..16] == *crx_id {
             developer_key = Some(*spki);
         }
+        store_signed |= hash[..] == PUBLISHER_KEY_HASH;
     }
     let Some(public_key) = developer_key else {
         return Err("The extension package is not signed by the key of its extension ID".into());
@@ -111,6 +122,7 @@ pub fn verify<'a>(bytes: &'a [u8], expected_id: Option<&str>) -> Result<Verified
         id,
         public_key,
         archive,
+        store_signed,
     })
 }
 
@@ -296,6 +308,13 @@ mod tests {
         assert_eq!(checked.id.len(), 32);
         assert!(checked.id.bytes().all(|c| (b'a'..=b'p').contains(&c)));
         assert!(verify(&bytes, Some(&checked.id)).is_ok());
+        // Only the developer signed it: it is not a package served by the store.
+        assert!(!checked.store_signed);
+        assert!(
+            super::super::crx::verify_webstore_package(&bytes, &checked.id)
+                .unwrap_err()
+                .contains("Chrome Web Store")
+        );
     }
 
     #[test]
@@ -351,7 +370,10 @@ mod tests {
         assert!(super::super::crx::engine_version().is_some());
         let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";
         let bytes = super::super::crx::download_webstore_crx(id).unwrap();
-        assert_eq!(verify(&bytes, Some(id)).unwrap().id, id);
+        let checked = verify(&bytes, Some(id)).unwrap();
+        assert_eq!(checked.id, id);
+        assert!(checked.store_signed, "the store signed it");
+        super::super::crx::verify_webstore_package(&bytes, id).unwrap();
     }
 
     /// The `key` written into a real store package's manifest gives back its store id (network).

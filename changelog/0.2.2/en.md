@@ -8,6 +8,7 @@
 
 ## Improvements
 
+- Packages downloaded from the Chrome Web Store must now also carry the store's own signature, as Chrome requires, besides the developer's.
 - The Extensions panel opens below its toolbar button, keeps the page visible while you manage extensions, and follows your Liquid Glass blur setting.
 - In the Liquid glass window style, the category cards of *Customize new tab*, the bar at its bottom (panel position, music widgets position and arrange screen) and the list of groups on the left of *Wallpaper* and *Music and video* now have the same see-through glass as the switch rows, instead of a dark solid surface; the chosen group keeps the accent edge and the chosen option stays filled.
 - In *Customize new tab*, opening a category now makes its card grow into the category page, with its name flying to the title and the other cards shrinking away, and the options coming in one after the other; **Back** shrinks the page back into its card. Where this cannot run, the page now slides in from the right instead of the left.
