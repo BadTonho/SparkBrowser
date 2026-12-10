@@ -6,7 +6,9 @@
 //! no bridge to the browser. What comes back is untrusted: it is bounded and checked here. Names,
 //! counters, profile pictures (fetched here, only from Discord's picture hosts) and one picture a
 //! second of a shared screen being watched are kept in memory, never logged or saved. While the widget
-//! is on, the panel is loaded hidden so it stays connected. Windows only.
+//! is on and its card is on screen, the panel is loaded hidden so it stays connected. A Discord client
+//! takes a few hundred megabytes, so the page is closed again when the widget is turned off, and after
+//! `UNLOAD_AFTER` without the card on screen. Windows only.
 #![cfg_attr(not(windows), allow(dead_code))]
 use super::*;
 use crate::error_log::{self, Level};
@@ -37,6 +39,9 @@ const RELOAD_EVERY: Duration = Duration::from_secs(60);
 const START_DELAY: Duration = Duration::from_secs(6);
 /// Signed in but without the expected page for this long: Discord probably changed.
 const UNREADABLE_AFTER: Duration = Duration::from_secs(60);
+/// Without the card on screen this long, the page is closed to give its memory back. Not shorter than
+/// `RELOAD_EVERY`, so the page can be loaded again as soon as the card comes back.
+const UNLOAD_AFTER: Duration = Duration::from_secs(120);
 const EVENT: &str = "discord-widget";
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -146,6 +151,8 @@ struct Inner {
     waiting: bool,
     loaded: Option<Instant>,
     enabled_since: Option<Instant>,
+    /// Since when no card shows Discord; `None` while one does.
+    off_screen_since: Option<Instant>,
     lost_since: Option<Instant>,
     reported: bool,
     /// What the pages and the sidebar were last told.
@@ -414,6 +421,29 @@ fn connect(app: &AppHandle) {
     }
 }
 
+/// Closes the page if only the widget loaded it (one the person opened stays). Waits for the interface
+/// thread, so it runs on a blocking thread of its own.
+#[cfg(windows)]
+fn unload(app: &AppHandle) {
+    if !crate::window::web_apps::loaded_in_background(crate::commands::web_apps::WebApp::Discord) {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(details) = crate::window::web_apps::unload_background(
+            &app,
+            crate::commands::web_apps::WebApp::Discord,
+        ) {
+            error_log::report(
+                Level::Warning,
+                "discord-widget",
+                "The Discord panel loaded for the widget could not be closed",
+                &details,
+            );
+        }
+    });
+}
+
 /// Asks the page for its state. The answer arrives later, on the interface thread.
 #[cfg(windows)]
 fn ask(app: &AppHandle, view: &tauri::Webview) {
@@ -551,37 +581,59 @@ fn tick(app: &AppHandle) {
     if !on {
         if let Ok(mut inner) = service.discord.inner.lock() {
             inner.enabled_since = None;
+            inner.off_screen_since = None;
             inner.card = Card::default();
             inner.pictures.clear();
             inner.frame = None;
         }
         publish(app);
+        // Turned off: the page the widget loaded is closed, not kept until the next start.
+        #[cfg(windows)]
+        if page(app).is_some() {
+            unload(app);
+        }
         return;
     }
     #[cfg(windows)]
     {
         let view = page(app);
-        // Pictures of a shared screen are only taken while a card that shows them is on screen. Asked
-        // before the lock: it waits for the interface thread.
+        // Asked before the lock: it waits for the interface thread.
         let (new_tab, sidebar) = settings(app);
         let on_screen = sidebar || (new_tab && super::visible(app));
         // Decide under the lock; call the engine only after it is released.
-        let (load, read, frame) = {
+        let (load, read, frame, close) = {
             let Ok(mut inner) = service.discord.inner.lock() else {
                 return;
             };
             let since = *inner.enabled_since.get_or_insert_with(Instant::now);
+            let off_screen = if on_screen {
+                inner.off_screen_since = None;
+                None
+            } else {
+                Some(*inner.off_screen_since.get_or_insert_with(Instant::now))
+            };
             match &view {
                 None => {
                     inner.card = Card::default();
                     inner.frame = None;
                     inner.waiting = false;
-                    let load = since.elapsed() >= START_DELAY
+                    // Loaded only for a card on screen: nobody needs it connected otherwise.
+                    let load = on_screen
+                        && since.elapsed() >= START_DELAY
                         && inner.loaded.is_none_or(|at| at.elapsed() >= RELOAD_EVERY);
                     if load {
                         inner.loaded = Some(Instant::now());
                     }
-                    (load, false, false)
+                    (load, false, false, false)
+                }
+                Some(_) if off_screen.is_some_and(|at| at.elapsed() >= UNLOAD_AFTER) => {
+                    // Long out of sight: give the memory back. The card starts empty when it comes back.
+                    inner.off_screen_since = None;
+                    inner.card = Card::default();
+                    inner.frame = None;
+                    inner.waiting = false;
+                    inner.asked = None;
+                    (false, false, false, true)
                 }
                 Some(_) => {
                     let every = if inner.card.call.is_some() {
@@ -607,10 +659,15 @@ fn tick(app: &AppHandle) {
                         inner.frame_asked = Some(Instant::now());
                         inner.frame_waiting = true;
                     }
-                    (false, read, frame)
+                    (false, read, frame, false)
                 }
             }
         };
+        if close {
+            unload(app);
+            publish(app);
+            return;
+        }
         if load {
             connect(app);
         }

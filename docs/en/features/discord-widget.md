@@ -19,7 +19,12 @@ The Discord logo on the card opens the panel. The people in a call are listed on
 
 ## Connection
 
-With either option on, Spark loads the Discord panel hidden a few seconds after it starts, so the card works without opening the panel. This uses more memory, and Discord shows you as online. It does not happen in a private window or while the [app lock](./app-lock.md) is closed. If the panel's page dies, it is loaded again at most once a minute. Turning the widget off stops the reading; a panel already loaded stays until Spark closes.
+While a card is on screen, Spark loads the Discord panel hidden (a few seconds after it starts), so the card works without opening the panel. A Discord client takes a few hundred megabytes, and Discord shows you as online while it is loaded. It does not happen in a private window or while the [app lock](./app-lock.md) is closed. If the panel's page dies, it is loaded again at most once a minute.
+
+- **On screen** means: **Show in the vertical tabs sidebar** is on, or a new tab page with the card is visible in a window that is not minimized.
+- After **2 minutes** with no card on screen, the hidden page is closed to give its memory back. When a card comes back, it starts empty and fills in as the page reconnects, which takes a few seconds.
+- **Turning the widget off** closes the hidden page right away.
+- A panel **you opened** yourself (its toolbar button) is never closed by the widget: it stays connected until Spark closes, as before.
 
 The page is read every 2 seconds during a call and every 5 seconds otherwise.
 

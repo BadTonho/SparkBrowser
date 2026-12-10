@@ -5,7 +5,7 @@
 //! a new browser tab.
 use crate::commands::web_apps::{Anchor, DisplayMode, WebApp};
 use crate::error_log::{self, Level};
-use crate::isolate::PlatformAccess as _;
+use crate::isolate::{MainThread as _, PlatformAccess as _};
 use crate::state::browser_state::{BrowserState, ViewportBounds};
 use crate::state::session_ops::tabs::{open_url_in_window, popup_target_allowed};
 use crate::state::tab_model::MAIN_WINDOW_ID;
@@ -36,6 +36,11 @@ const MODE_SIDE_PANEL: u8 = 1;
 static ACTIVE: Mutex<Option<WebApp>> = Mutex::new(None);
 static ACTIVE_MODE: AtomicU8 = AtomicU8::new(MODE_POPOVER);
 static LAST_ANCHOR: Mutex<Option<Anchor>> = Mutex::new(None);
+/// The apps loaded only in the background by a widget and never opened by the person, one bit each.
+/// Only these may be unloaded again; an app the person opened stays connected, as before.
+static BACKGROUND_ONLY: AtomicU8 = AtomicU8::new(0);
+/// How long the interface thread may take to close a background app.
+const UNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl WebApp {
     pub fn label(self) -> &'static str {
@@ -43,6 +48,14 @@ impl WebApp {
             Self::WhatsApp => "whatsapp-popover-webview",
             Self::Discord => "discord-popover-webview",
             Self::ChatGpt => "chatgpt-popover-webview",
+        }
+    }
+
+    fn bit(self) -> u8 {
+        match self {
+            Self::WhatsApp => 1,
+            Self::Discord => 2,
+            Self::ChatGpt => 4,
         }
     }
 
@@ -125,6 +138,8 @@ fn show(
         height,
         scale,
     );
+    // Opened by the person: it now stays connected and is never unloaded behind their back.
+    BACKGROUND_ONLY.fetch_and(!web_app.bit(), Ordering::AcqRel);
     view.show().map_err(|error| error.to_string())?;
     view.set_focus().map_err(|error| error.to_string())?;
     *LAST_ANCHOR.lock().map_err(|error| error.to_string())? = Some(anchor);
@@ -142,9 +157,46 @@ pub fn preload(app: &AppHandle, web_app: WebApp) -> Result<(), String> {
     let view = create(app, &main, web_app, -2.0 * WIDTH, 0.0, WIDTH, HEIGHT)?;
     // The person may have opened it while it was being created.
     if active() != Some(web_app) {
+        BACKGROUND_ONLY.fetch_or(web_app.bit(), Ordering::AcqRel);
         view.hide().map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Whether the app was loaded only by a widget, and so may be unloaded by it.
+pub fn loaded_in_background(web_app: WebApp) -> bool {
+    BACKGROUND_ONLY.load(Ordering::Acquire) & web_app.bit() != 0
+}
+
+/// Closes an app that only a widget loaded, to give back its memory (a whole Discord client is a few
+/// hundred megabytes). Nothing happens when the person opened it, or opens it meanwhile. Returns
+/// whether a close was started. Waits for the interface thread, with a limit: call it on a blocking
+/// thread, holding no lock.
+pub fn unload_background(app: &AppHandle, web_app: WebApp) -> Result<bool, String> {
+    if BACKGROUND_ONLY.fetch_and(!web_app.bit(), Ordering::AcqRel) & web_app.bit() == 0 {
+        return Ok(false);
+    }
+    let (finished, wait) = std::sync::mpsc::channel();
+    let main_app = app.clone();
+    app.run_on_main_thread_isolated(move || {
+        // Checked again here: a click on its button may have shown it since.
+        let result = if active() == Some(web_app) {
+            Ok(())
+        } else if let Some(view) = main_app.get_webview(web_app.label()) {
+            view.close().map_err(|error| error.to_string())
+        } else {
+            Ok(())
+        };
+        error_log::ignored(finished.send(result));
+    })
+    .map_err(|error| error.to_string())?;
+    match wait.recv_timeout(UNLOAD_TIMEOUT) {
+        Ok(result) => result.map(|()| true),
+        Err(error) => Err(format!(
+            "The interface thread did not close {} in time: {error}",
+            web_app.label()
+        )),
+    }
 }
 
 /// Keeps the active child aligned with the visible browser viewport while the window changes.
@@ -423,6 +475,17 @@ fn popover_rect(anchor: Anchor, window_width: f64, window_height: f64) -> (f64, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_app_has_its_own_background_mark() {
+        let apps = [WebApp::WhatsApp, WebApp::Discord, WebApp::ChatGpt];
+        let mut all = 0u8;
+        for app in apps {
+            assert_eq!(app.bit().count_ones(), 1);
+            assert_eq!(all & app.bit(), 0, "{app:?} shares its mark");
+            all |= app.bit();
+        }
+    }
 
     #[test]
     fn each_app_has_its_own_view_and_secure_address() {

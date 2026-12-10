@@ -19,7 +19,12 @@ O logo do Discord no card abre o painel. As pessoas de uma chamada só são list
 
 ## Conexão
 
-Com uma das opções ligada, o Spark carrega o painel do Discord escondido alguns segundos depois de iniciar, então o card funciona sem abrir o painel. Isso usa mais memória, e o Discord mostra você como online. Não acontece em janela privada nem com o [bloqueio do app](./app-lock.md) fechado. Se a página do painel cair, ela é carregada de novo no máximo uma vez por minuto. Desligar o widget para a leitura; um painel já carregado fica até o Spark fechar.
+Enquanto um card está na tela, o Spark carrega o painel do Discord escondido (alguns segundos depois de iniciar), então o card funciona sem abrir o painel. Um cliente do Discord ocupa algumas centenas de megabytes, e o Discord mostra você como online enquanto ele está carregado. Não acontece em janela privada nem com o [bloqueio do app](./app-lock.md) fechado. Se a página do painel cair, ela é carregada de novo no máximo uma vez por minuto.
+
+- **Na tela** quer dizer: **Mostrar na barra lateral de guias verticais** está ligado, ou uma página de nova aba com o card está visível numa janela que não está minimizada.
+- Depois de **2 minutos** sem nenhum card na tela, a página escondida é fechada para devolver a memória. Quando um card volta, ele começa vazio e se preenche quando a página reconecta, o que leva alguns segundos.
+- **Desligar o widget** fecha a página escondida na hora.
+- Um painel que **você abriu** (pelo botão da barra) nunca é fechado pelo widget: ele continua conectado até o Spark fechar, como antes.
 
 A página é lida a cada 2 segundos durante uma chamada e a cada 5 segundos nos demais momentos.
 
