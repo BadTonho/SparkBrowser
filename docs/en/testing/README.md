@@ -105,8 +105,8 @@ On 2026-12-02, the `fast` test build from the working tree on `51d15cc` ran on t
 
 - [x] `cargo clippy --all-targets` without errors or warnings (2026-12-05, see [Validation on Linux for 0.2.0](#validation-on-linux-for-020)).
 - [ ] Run the whole [native suite on Linux](../contributing/native-tests.md). The build and the critical scenarios passed on 2026-12-05. The scenarios of each feature are in the areas; run one with `npm run test:native -- --case <name>`. If one fails only because the script assumes how one engine behaves, record that before concluding that the feature failed.
-- [ ] Before releasing 0.1.9, check the fixes the changelog does not limit to Windows (fingerprinting in frames and other tabs kept). If they do not hold on Linux, fix them or name the platform in the text.
+- [ ] Before releasing 0.2.3, check the fixes and optimizations the changelog does not limit to Windows (including cached WebKit content rules, fingerprinting in frames, and preserved tabs). If they do not hold on Linux, fix them or name the platform in the text.
 
 ### Windows
 
-- [ ] Test the packaged 0.1.9 application and its production installer.
+- [ ] Test the packaged 0.2.3 application and its production installer.

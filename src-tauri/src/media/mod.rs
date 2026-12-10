@@ -185,7 +185,9 @@ impl MediaService {
                 return;
             }
             #[cfg(any(windows, target_os = "linux"))]
-            let changed = inner.tabs.iter().find(|t| t.tab_id == id).unwrap().clone();
+            let Some(changed) = inner.tabs.iter().find(|t| t.tab_id == id).cloned() else {
+                return;
+            };
             // Dispatch can need the UI thread, which also reads media state in PiP callbacks.
             let snapshot = inner.clone();
             drop(inner);

@@ -11,7 +11,7 @@
   import { describeError } from "../../services/user-errors.js";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { logIgnored } from "../../services/ignored-error";
-  import { observePanelTheme, readGlassFrame } from "../panels/panel-host";
+  import { observeAnchor, observePanelTheme, readGlassFrame } from "../panels/panel-host";
 
   const native = isTauriRuntime();
   let anchor = $state({ left: 0, top: 0, width: 0, height: 0 });
@@ -182,10 +182,7 @@
   $effect(() => {
     if (!$isSitePermissionsOpen && !$activeTabPermissionRequests.length) return;
     untrack(measure);
-    let raf = 0;
-    const frame = () => { measure(); raf = requestAnimationFrame(frame); };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return observeAnchor(null, measure);
   });
   onMount(() => {
     let disposed = false, stop: (() => void) | undefined;

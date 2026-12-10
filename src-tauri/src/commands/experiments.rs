@@ -9,7 +9,7 @@ pub struct Flags {
 }
 #[tauri::command]
 pub async fn get_experimental_flags(app: AppHandle) -> Result<Flags, String> {
-    executor::run(app, |db| {
+    executor::read(app, |db| {
         Ok(Flags {
             compact_feed_cards: preferences_repo::load_bool(db, KEY)?,
         })

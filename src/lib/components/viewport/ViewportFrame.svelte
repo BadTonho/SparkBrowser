@@ -39,13 +39,13 @@
   let sidePanelOpen = $derived($openWebApp !== null && $activeWebAppDisplayMode === "side_panel");
   let resizingPanel = $state(false);
 
-  function resizeWebAppPanel(clientX: number): void {
+  function resizeWebAppPanel(clientX: number, persist = false): void {
     if (!viewportShell) return;
     const shell = viewportShell.getBoundingClientRect();
     const pad = $roundedContentFrame && !$isZenMode ? 8 : 0;
     const maxAllowed = Math.max(MIN_WEB_APP_PANEL_WIDTH, Math.min(MAX_WEB_APP_PANEL_WIDTH, Math.round(shell.width - pad * 2 - 108)));
     const next = Math.round(shell.right - pad - clientX - 4);
-    setWebAppPanelWidth(Math.max(MIN_WEB_APP_PANEL_WIDTH, Math.min(maxAllowed, next)));
+    setWebAppPanelWidth(Math.max(MIN_WEB_APP_PANEL_WIDTH, Math.min(maxAllowed, next)), persist);
   }
 
   let anyOverlayOpen = $derived(
@@ -169,11 +169,15 @@
       onpointerup={() => {
         if (resizingPanel) {
           resizingPanel = false;
+          setWebAppPanelWidth($webAppPanelWidth, true);
           void viewportSync.flush();
         }
       }}
       onpointercancel={() => {
-        resizingPanel = false;
+        if (resizingPanel) {
+          resizingPanel = false;
+          setWebAppPanelWidth($webAppPanelWidth, true);
+        }
       }}
       onkeydown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;

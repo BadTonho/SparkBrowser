@@ -188,13 +188,19 @@ impl Policies {
             *count = count.saturating_add(1);
         }
     }
+    /// Bounds per-host blocked counters so long browsing sessions cannot grow unboundedly.
+    const MAX_SITE_BLOCKED_HOSTS: usize = 1_000;
+
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn record_site_blocked_request(&self, host: &str) {
         self.record_blocked_request();
         if let Some(canonical) = crate::privacy::site_protections::normalize_site_host(host) {
             if let Ok(mut map) = self.site_blocked_counts.lock() {
-                let entry = map.entry(canonical).or_insert(0);
-                *entry = entry.saturating_add(1);
+                if let Some(entry) = map.get_mut(&canonical) {
+                    *entry = entry.saturating_add(1);
+                } else if map.len() < Self::MAX_SITE_BLOCKED_HOSTS {
+                    map.insert(canonical, 1);
+                }
             }
         }
     }

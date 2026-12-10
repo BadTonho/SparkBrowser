@@ -9,6 +9,7 @@
   import { onOverlayOpening } from "../../services/bridge/overlays";
   import { onMediaPopoverAction, setMediaPopover } from "../../services/bridge/media-popover";
   import { describeError } from "../../services/user-errors.js";
+  import { observeAnchor } from "../panels/panel-host";
 
   const native = isTauriRuntime();
   const active = $derived($tabs.find(tab => tab.is_active));
@@ -36,16 +37,10 @@
     const session = $mediaPopover;
     if (!session) return;
     untrack(measure);
-    let frame = 0;
-    // CSS focus transforms and sidebar animations can move the trigger without
-    // resizing it. Read one rectangle while open; send only changed geometry.
-    const followAnchor = () => {
+    return observeAnchor(session.anchor, () => {
       if (!session.anchor.isConnected || !session.anchor.getClientRects().length) { void closeMedia(); return; }
       measure();
-      frame = requestAnimationFrame(followAnchor);
-    };
-    frame = requestAnimationFrame(followAnchor);
-    return () => cancelAnimationFrame(frame);
+    });
   });
 
   $effect(() => {

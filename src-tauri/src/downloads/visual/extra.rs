@@ -11,7 +11,7 @@ use std::{
 };
 
 pub(super) const MAX_PNG: usize = 64 * 1024;
-const MAX_EXE: u64 = 128 * 1024 * 1024;
+const MAX_EXE: u64 = 32 * 1024 * 1024;
 const MAX_ICON: usize = 512 * 1024;
 const WEBP_MAX_SIDE: u32 = 16_384;
 pub(super) type Preview = Result<Option<Vec<u8>>, &'static str>;

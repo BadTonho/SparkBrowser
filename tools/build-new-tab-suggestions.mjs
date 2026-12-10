@@ -12,6 +12,7 @@ export async function bundle() {
   const result = await build({
     entryPoints: [fileURLToPath(new URL('src/lib/services/address-suggestions.js', root))],
     bundle: true,
+    minify: true,
     write: false,
     format: 'iife',
     globalName: 'SparkSuggestions',

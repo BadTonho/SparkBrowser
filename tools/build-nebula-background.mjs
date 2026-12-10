@@ -12,6 +12,7 @@ export async function bundle() {
   const result = await build({
     entryPoints: [fileURLToPath(new URL('src/lib/wallpaper/background-entry.ts', root))],
     bundle: true,
+    minify: true,
     write: false,
     format: 'iife',
     target: 'es2020',

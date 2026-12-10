@@ -18,6 +18,7 @@
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { onOverlayOpening } from "../../services/bridge/overlays";
   import { onPrivacyPopoverAction, setPrivacyPopover, type PrivacyPopoverAction } from "../../services/bridge/privacy-popover";
+  import { observeAnchor } from "../panels/panel-host";
   import {
     DEFAULT_SITE_PROTECTION,
     fetchSiteProtection,
@@ -135,13 +136,10 @@
     if (!session) return;
     void refreshSiteProtection(session.url);
     untrack(measure);
-    let frame = 0;
-    const follow = () => {
+    return observeAnchor(session.anchor, () => {
       if (!session.anchor.isConnected || !session.anchor.getClientRects().length) { void closePrivacy(); return; }
-      measure(); frame = requestAnimationFrame(follow);
-    };
-    frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
+      measure();
+    });
   });
 
   $effect(() => {

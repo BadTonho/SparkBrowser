@@ -153,27 +153,31 @@ impl BrowserState {
         if tabs[index].workspace_id == workspace_id {
             return Ok(());
         }
-        let mut layouts = self
-            .session()
-            .edit_split_layouts()
-            .lock()
-            .map_err(|e| e.to_string())?;
-        layouts.retain(|_, layout| {
-            layout.normalize(&tabs);
-            if layout.workspace_id == tabs[index].workspace_id {
-                layout.remove_member(tab_id)
-            } else {
-                true
+        {
+            let mut layouts = self
+                .session()
+                .edit_split_layouts()
+                .lock()
+                .map_err(|e| e.to_string())?;
+            layouts.retain(|_, layout| {
+                layout.normalize(&tabs);
+                if layout.workspace_id == tabs[index].workspace_id {
+                    layout.remove_member(tab_id)
+                } else {
+                    true
+                }
+            });
+            tabs[index].workspace_id = workspace_id.to_string();
+            for layout in layouts.values_mut() {
+                layout.normalize(&tabs);
             }
-        });
-        tabs[index].workspace_id = workspace_id.to_string();
-        for layout in layouts.values_mut() {
-            layout.normalize(&tabs);
+            if *active == tab_id {
+                if let Some(layout) = layouts.get_mut(workspace_id) {
+                    layout.focus_tab(tab_id);
+                }
+            }
         }
         if *active == tab_id {
-            if let Some(layout) = layouts.get_mut(workspace_id) {
-                layout.focus_tab(tab_id);
-            }
             *window
                 .edit_active_workspace_id()
                 .lock()
@@ -280,13 +284,8 @@ impl BrowserState {
 
     /// The tabs and split layout of one window.
     pub fn snapshot_packet_for(&self, window_id: &str) -> TabSnapshot {
-        let mut revision = self
-            .session()
-            .edit_snapshot_revision()
-            .lock()
-            .expect("snapshot revision poisoned");
-        self.refresh_visible_tabs()
-            .expect("visible tab state poisoned");
+        let mut revision = self.session().edit_snapshot_revision().guard();
+        crate::error_log::ignored(self.refresh_visible_tabs());
         let tabs: Vec<_> = self
             .snapshot_tabs()
             .into_iter()

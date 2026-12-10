@@ -25,8 +25,14 @@ export const openWebApp = writable<WebAppId | null>(null);
 export const activeWebAppDisplayMode = writable<WebAppDisplayMode>("popover");
 export const webAppPanelWidth = writable<number>(getInitialSidePanelWidth());
 
-export function setWebAppPanelWidth(width: number): void {
+export function setWebAppPanelWidth(width: number, persist = true): void {
   const next = clampSidePanelWidth(width);
   webAppPanelWidth.set(next);
-  safeStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(next));
+  if (persist) {
+    safeStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(next));
+  }
+}
+
+export function persistWebAppPanelWidth(width: number): void {
+  safeStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(clampSidePanelWidth(width)));
 }

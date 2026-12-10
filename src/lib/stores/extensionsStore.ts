@@ -30,11 +30,15 @@ export const extensionsError = writable<string | null>(null);
 /** Whether store extensions update by themselves; `null` until it is read (or where unsupported). */
 export const extensionsAutoUpdate = writable<boolean | null>(null);
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export async function refreshExtensionAutoUpdate(): Promise<void> {
   try {
     extensionsAutoUpdate.set(await fetchExtensionAutoUpdate());
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
   }
 }
 
@@ -42,8 +46,8 @@ export async function setExtensionAutoUpdate(enabled: boolean): Promise<void> {
   try {
     extensionsError.set(null);
     extensionsAutoUpdate.set(await saveExtensionAutoUpdate(enabled));
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
     await refreshExtensionAutoUpdate();
   }
 }
@@ -54,8 +58,8 @@ export async function refreshExtensions(): Promise<void> {
     extensionsError.set(null);
     const list = await fetchInstalledExtensions();
     installedExtensions.set(list);
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
   } finally {
     extensionsLoading.set(false);
   }
@@ -73,8 +77,8 @@ export async function installUnpacked(path?: string): Promise<ExtensionDetails |
       });
     }
     return result;
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
     return null;
   } finally {
     extensionsLoading.set(false);
@@ -93,8 +97,8 @@ export async function installFromWebStore(url: string): Promise<ExtensionDetails
       });
     }
     return result;
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
     return null;
   } finally {
     extensionsLoading.set(false);
@@ -113,8 +117,8 @@ export async function installArchive(path?: string): Promise<ExtensionDetails | 
       });
     }
     return result;
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
     return null;
   } finally {
     extensionsLoading.set(false);
@@ -127,7 +131,7 @@ export async function toggleExtension(id: string, enabled: boolean): Promise<voi
     installedExtensions.update(list =>
       list.map(ext => (ext.id === id ? { ...ext, enabled } : ext))
     );
-  } catch (e: any) {
+  } catch (e: unknown) {
     await showFailure(e);
   }
 }
@@ -136,7 +140,7 @@ export async function removeExtension(id: string): Promise<void> {
   try {
     await removeNativeExtension(id);
     installedExtensions.update(list => list.filter(ext => ext.id !== id));
-  } catch (e: any) {
+  } catch (e: unknown) {
     await showFailure(e);
   }
 }
@@ -145,9 +149,9 @@ export async function removeExtension(id: string): Promise<void> {
  * Shows a failed toggle or removal after reloading the list: the change may have been recorded
  * before a later step failed, so the panel shows what is really installed.
  */
-async function showFailure(error: any): Promise<void> {
+async function showFailure(error: unknown): Promise<void> {
   await refreshExtensions();
-  extensionsError.set(error?.message ?? String(error));
+  extensionsError.set(errorMessage(error));
 }
 
 export async function openExtensionsPanel(trigger?: HTMLElement): Promise<void> {
@@ -191,8 +195,8 @@ export async function openExtensionOptions(ext: ExtensionDetails): Promise<void>
     extensionsError.set(null);
     await openNativeExtensionOptions(ext.id);
     if (get(extensionsSession)) await closeExtensionsPanel();
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
   }
 }
 
@@ -214,8 +218,8 @@ export async function openExtensionPopup(ext: ExtensionDetails, from?: Element):
     extensionsError.set(null);
     if (get(extensionsSession)) await closeExtensionsPanel();
     await openNativeExtensionPopup(ext.id, anchor);
-  } catch (e: any) {
-    extensionsError.set(e?.message ?? String(e));
+  } catch (e: unknown) {
+    extensionsError.set(errorMessage(e));
   }
 }
 

@@ -278,8 +278,11 @@ pub(super) fn enqueue(
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(60)).await;
         let dispatch = app.clone();
-        let _ = dispatch
-            .run_on_main_thread_isolated(move || finish(&app, &id, PermissionState::Block, false));
+        crate::error_log::ignored(
+            dispatch.run_on_main_thread_isolated(move || {
+                finish(&app, &id, PermissionState::Block, false)
+            }),
+        );
     });
     Ok(())
 }

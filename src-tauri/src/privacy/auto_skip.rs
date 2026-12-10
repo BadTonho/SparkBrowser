@@ -55,15 +55,30 @@ pub fn loaded(view: &tauri::Webview, state: &BrowserState, token: &str) {
 fn ensure_watcher(_app: &AppHandle) {}
 
 #[cfg(windows)]
+fn watcher_notify() -> &'static tokio::sync::Notify {
+    static NOTIFY: std::sync::OnceLock<tokio::sync::Notify> = std::sync::OnceLock::new();
+    NOTIFY.get_or_init(tokio::sync::Notify::new)
+}
+
+#[cfg(windows)]
 fn ensure_watcher(app: &AppHandle) {
     use std::sync::OnceLock;
     static WATCHER: OnceLock<()> = OnceLock::new();
     let app = app.clone();
     WATCHER.get_or_init(|| {
         tauri::async_runtime::spawn(async move {
+            let notify = watcher_notify();
             let mut tick = tokio::time::interval(std::time::Duration::from_millis(700));
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
+                let enabled = app
+                    .try_state::<BrowserState>()
+                    .is_some_and(|state| state.policies().auto_skip_ads_enabled());
+                if !enabled {
+                    notify.notified().await;
+                    tick.reset();
+                    continue;
+                }
                 tick.tick().await;
                 let Some(state) = app.try_state::<BrowserState>() else {
                     continue;
@@ -78,25 +93,37 @@ fn ensure_watcher(app: &AppHandle) {
             }
         });
     });
+    watcher_notify().notify_one();
 }
 
 #[cfg(windows)]
 fn youtube_watch_targets(state: &BrowserState) -> Vec<(String, String)> {
-    let tabs = state.snapshot_tabs();
+    let Ok(tabs) = state.session().tabs().lock() else {
+        return Vec::new();
+    };
+    let matching_labels: Vec<String> = tabs
+        .iter()
+        .filter(|tab| !tab.is_hibernated && is_youtube_watch(&tab.url))
+        .map(|tab| crate::state::tab_model::webview_label_for_tab(&tab.id))
+        .collect();
+    drop(tabs);
+    if matching_labels.is_empty() {
+        return Vec::new();
+    }
     let Ok(tokens) = state.security().keyboard_bridge_tokens().lock() else {
         return Vec::new();
     };
-    tabs.into_iter()
-        .filter(|tab| !tab.is_hibernated && is_youtube_watch(&tab.url))
-        .filter_map(|tab| {
-            let label = crate::state::tab_model::webview_label_for_tab(&tab.id);
-            tokens.get(&label).cloned().map(|token| (label, token))
-        })
+    matching_labels
+        .into_iter()
+        .filter_map(|label| tokens.get(&label).cloned().map(|token| (label, token)))
         .collect()
 }
 
 #[cfg(windows)]
 fn is_youtube_watch(raw: &str) -> bool {
+    if !raw.starts_with("https://") || !raw.contains("youtube.com/watch") {
+        return false;
+    }
     let Ok(url) = tauri::Url::parse(raw) else {
         return false;
     };

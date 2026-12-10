@@ -6,6 +6,7 @@
   import { closeQrCode, isQrCodeOpen } from "../../stores/qrCodeStore";
   import { copyPngImage, makeQrPng, savePngImage } from "../../services/qr-code";
   import { focusDialog } from "../../actions/focusDialog";
+  import { logIgnored } from "../../services/ignored-error";
 
   let png = $state("");
   let error = $state("");
@@ -27,7 +28,8 @@
     if (!valid) { error = $t("qr_code.http_only"); return; }
     void makeQrPng(url).then(value => {
       if (current === generation) png = value;
-    }).catch(() => {
+    }).catch(err => {
+      logIgnored(err);
       if (current === generation) error = $t("qr_code.too_long");
     });
   });

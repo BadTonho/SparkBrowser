@@ -47,6 +47,7 @@ pub fn initialize_schema(conn: &Connection) -> Result<(), String> {
         "
         PRAGMA journal_mode = WAL;
         PRAGMA synchronous = NORMAL;
+        PRAGMA foreign_keys = ON;
         PRAGMA busy_timeout = 5000;
         PRAGMA temp_store = MEMORY;
         PRAGMA cache_size = -8000;
@@ -122,6 +123,12 @@ pub fn initialize_schema(conn: &Connection) -> Result<(), String> {
             "CREATE INDEX IF NOT EXISTS idx_history_recent ON history(visited_at DESC, id DESC);
          CREATE INDEX IF NOT EXISTS idx_downloads_recent ON downloads(created_at DESC, id DESC);
          CREATE INDEX IF NOT EXISTS idx_tab_usage_time ON tab_usage_events(activated_at);",
+        )
+        .map_err(|e| e.to_string())
+    })?;
+    crate::database::migrations::apply(conn, "history-url-index-v1", |conn| {
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_history_url_recent ON history(url, visited_at DESC, id DESC);",
         )
         .map_err(|e| e.to_string())
     })?;

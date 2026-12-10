@@ -38,26 +38,20 @@ if (
   document.documentElement.dataset.platform = "linux";
 }
 
-const component = new URLSearchParams(location.search).get("surface") === "tools"
-  ? import("./lib/components/tools/ToolsSurface.svelte")
-  : new URLSearchParams(location.search).get("surface") === "downloads"
-    ? import("./lib/components/downloads/DownloadsSurface.svelte")
-    : new URLSearchParams(location.search).get("surface") === "settings-quick"
-      ? import("./lib/components/settings/SettingsQuickSurface.svelte")
-      : new URLSearchParams(location.search).get("surface") === "video-download"
-      ? import("./lib/components/video-download/VideoDownloadSurface.svelte")
-      : new URLSearchParams(location.search).get("surface") === "extensions"
-      ? import("./lib/components/extensions/ExtensionsSurface.svelte")
-      : new URLSearchParams(location.search).get("surface") === "resources"
-      ? import("./lib/components/resources/ResourcesSurface.svelte")
-      : new URLSearchParams(location.search).get("surface") === "commands"
-        ? import("./lib/components/commandbar/CommandsSurface.svelte")
-        : new URLSearchParams(location.search).get("surface") === "suggestions"
-        ? import("./lib/components/titlebar/SuggestionsSurface.svelte")
-        : new URLSearchParams(location.search).get("surface") === "wallpaper-editor"
-        ? import("./lib/components/wallpaper/WallpaperEditorSurface.svelte")
-        : ["settings", "settings-tab"].includes(new URLSearchParams(location.search).get("surface") ?? "")
-        ? import("./lib/components/settings/SettingsSurface.svelte")
-        : import("./LaunchGate.svelte");
+const surface = new URLSearchParams(location.search).get("surface") ?? "";
+const surfaceComponents: Record<string, () => Promise<{ default: import("svelte").Component }>> = {
+  "tools": () => import("./lib/components/tools/ToolsSurface.svelte"),
+  "downloads": () => import("./lib/components/downloads/DownloadsSurface.svelte"),
+  "settings-quick": () => import("./lib/components/settings/SettingsQuickSurface.svelte"),
+  "video-download": () => import("./lib/components/video-download/VideoDownloadSurface.svelte"),
+  "extensions": () => import("./lib/components/extensions/ExtensionsSurface.svelte"),
+  "resources": () => import("./lib/components/resources/ResourcesSurface.svelte"),
+  "commands": () => import("./lib/components/commandbar/CommandsSurface.svelte"),
+  "suggestions": () => import("./lib/components/titlebar/SuggestionsSurface.svelte"),
+  "wallpaper-editor": () => import("./lib/components/wallpaper/WallpaperEditorSurface.svelte"),
+  "settings": () => import("./lib/components/settings/SettingsSurface.svelte"),
+  "settings-tab": () => import("./lib/components/settings/SettingsSurface.svelte"),
+};
+const component = (surfaceComponents[surface] ?? (() => import("./LaunchGate.svelte")))();
 // The window opens in its language: the Portuguese text is a separate file read in parallel.
 void Promise.all([component, translationsReady()]).then(([{ default: view }]) => mount(view, { target: document.getElementById("app")! }));

@@ -32,9 +32,13 @@
   import { splitLayout } from "../../stores/splitViewStore";
   import { splitDragPreview } from "../../stores/tabDragStore";
   import { enterSplitView, exitSplitView } from "../../stores/splitViewActions";
+  import { performanceOn } from "../../stores/performanceModeStore";
 
   type SplitPane = "left" | "right" | "other";
   const PANES: SplitPane[] = ["left", "right", "other"];
+  const prefersReducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let slideDuration = $derived(prefersReducedMotion || $performanceOn ? 0 : 220);
+  let separatorSlideDuration = $derived(prefersReducedMotion || $performanceOn ? 0 : 160);
 
   let listEl = $state<HTMLDivElement>();
   const flip = createListFlip(() => listEl, ".tab-row, .tab-divider:not(.dragging)");
@@ -46,12 +50,16 @@
   );
   /** The split being shown in this workspace, if any. */
   let activeSplit = $derived($splitLayout && $splitLayout.workspace_id === $activeWorkspaceId ? $splitLayout : null);
+  let leftPaneIds = $derived(new Set(activeSplit?.left_tab_ids ?? []));
+  let rightPaneIds = $derived(new Set(activeSplit?.right_tab_ids ?? []));
+  let selectedSet = $derived(new Set($selectedTabIds));
+  let groupById = $derived(new Map($tabGroups.groups.map((item) => [item.id, item])));
   /** Which side of the split a tab belongs to; "other" for tabs that are not in the split. */
   const paneOf = (tabId: string): SplitPane => {
     // A tab being dragged to the other side is already shown there, so the drop place is visible.
     if (activeSplit && $splitDragPreview?.id === tabId) return $splitDragPreview.side;
-    if (activeSplit?.left_tab_ids.includes(tabId)) return "left";
-    if (activeSplit?.right_tab_ids.includes(tabId)) return "right";
+    if (leftPaneIds.has(tabId)) return "left";
+    if (rightPaneIds.has(tabId)) return "right";
     return "other";
   };
   /** Tabs in the order they are shown: the tabs of a group are gathered where its first tab is. */
@@ -60,7 +68,13 @@
     const present = new Map<string, typeof workspaceTabs>();
     for (const tab of workspaceTabs) {
       const group = members[tab.id];
-      if (group) present.set(group, [...(present.get(group) ?? []), tab]);
+      if (!group) continue;
+      let bucket = present.get(group);
+      if (!bucket) {
+        bucket = [];
+        present.set(group, bucket);
+      }
+      bucket.push(tab);
     }
     const shown = new Set<string>();
     return workspaceTabs.flatMap((tab) => {
@@ -99,21 +113,29 @@
       : [],
   );
   /** One entry per group that has a tab in this workspace, placed just before its first tab. */
-  let visibleGroups = $derived(
-    $tabGroups.groups.flatMap((group) => {
-      const first = displayTabs.findIndex((tab) => $tabGroups.members[tab.id] === group.id);
-      const count = displayTabs.filter((tab) => $tabGroups.members[tab.id] === group.id).length;
-      return first >= 0 ? [{ group, count, order: 4 * (first + 1) - 2 }] : [];
-    }),
-  );
+  let visibleGroups = $derived.by(() => {
+    const members = $tabGroups.members;
+    const stats = new Map<string, { first: number; count: number }>();
+    for (let i = 0; i < displayTabs.length; i += 1) {
+      const groupId = members[displayTabs[i].id];
+      if (!groupId) continue;
+      const existing = stats.get(groupId);
+      if (existing) existing.count += 1;
+      else stats.set(groupId, { first: i, count: 1 });
+    }
+    return $tabGroups.groups.flatMap((group) => {
+      const entry = stats.get(group.id);
+      return entry ? [{ group, count: entry.count, order: 4 * (entry.first + 1) - 2 }] : [];
+    });
+  });
   /** A tab of a collapsed group is hidden, unless it is the one being viewed. */
   const isHidden = (tab: (typeof workspaceTabs)[number]) => {
-    const group = $tabGroups.groups.find((item) => item.id === $tabGroups.members[tab.id]);
+    const group = groupById.get($tabGroups.members[tab.id]);
     if (!group) return false;
     // A side-list group keeps all of its tabs in the list; a folded one keeps only the tab being viewed.
     return group.mode === "popup" || (group.collapsed && !tab.is_active);
   };
-  const groupOf = (tabId: string) => $tabGroups.groups.find((item) => item.id === $tabGroups.members[tabId]);
+  const groupOf = (tabId: string) => groupById.get($tabGroups.members[tabId]);
   onMount(() => { void loadTabGroups(); });
   let visibleDividers = $derived(
     $tabDividers.flatMap((divider) => {
@@ -170,7 +192,7 @@
     removeTab(tabId);
   }
 
-  function getTabMemoryLabel(tabItem: any, memoryBytes?: number): string {
+  function getTabMemoryLabel(tabItem: (typeof workspaceTabs)[number], memoryBytes?: number): string {
     return tabItem.is_hibernated
       ? $t("tabs.sleeping_savings", { savings: formatTabSavings(tabItem.id) })
       : $t("tabs.memory_usage", { usage: formatTabMemory(memoryBytes, $t("tabs.memory_unavailable")) });
@@ -249,7 +271,7 @@
   <div class="tabs-list" bind:this={listEl}>
     <!-- Rendered before the group headers: on the same slot, the separator then stays above the header. -->
     {#each paneSeparators as item (item.pane)}
-      <div class="pane-separator" style:order={item.order} data-pane-side={item.pane === "other" ? undefined : item.pane} data-testid={`split-separator-${item.pane}`} role="separator" aria-label={$t(`tabs.split_pane_${item.pane}`)} transition:slide={{ duration: 160, easing: cubicOut }}>
+      <div class="pane-separator" style:order={item.order} data-pane-side={item.pane === "other" ? undefined : item.pane} data-testid={`split-separator-${item.pane}`} role="separator" aria-label={$t(`tabs.split_pane_${item.pane}`)} transition:slide={{ duration: separatorSlideDuration, easing: cubicOut }}>
         <span class="line"></span>
         {#if item.pane === "right"}
           <button class="split-toggle" data-testid="split-exit" onpointerdown={(event) => event.stopPropagation()} onclick={() => void exitSplitView()} title={$t("tabs.split_exit")} aria-label={$t("tabs.split_exit")}>✕</button>
@@ -261,16 +283,19 @@
     {/each}
     {#each displayTabs as tab, index (tab.id)}
       {#if !isHidden(tab)}
+      {@const tabGroup = groupOf(tab.id)}
+      {@const tabPane = activeSplit ? paneOf(tab.id) : "other"}
+      {@const isSelected = selectedSet.has(tab.id)}
       <div
         class="tab-row"
-        class:in-group={!!groupOf(tab.id)}
-        data-pane-side={activeSplit && paneOf(tab.id) !== "other" ? paneOf(tab.id) : undefined}
-        data-group-id={groupOf(tab.id)?.id}
-        data-color={groupOf(tab.id)?.color}
+        class:in-group={!!tabGroup}
+        data-pane-side={tabPane !== "other" ? tabPane : undefined}
+        data-group-id={tabGroup?.id}
+        data-color={tabGroup?.color}
         style:order={4 * (index + 1)}
         data-tab-id={tab.id}
         class:active={tab.is_active}
-        class:multi-selected={$selectedTabIds.includes(tab.id)}
+        class:multi-selected={isSelected}
         class:hibernated={tab.is_hibernated}
         class:ephemeral={tab.is_ephemeral}
         class:is-dragging={$tabDrag?.id === tab.id && $tabDrag.dragging}
@@ -279,10 +304,10 @@
         onkeydown={(e) => handleKeydown(e, tab.id)}
         role="button"
         tabindex="0"
-        aria-pressed={$selectedTabIds.includes(tab.id)}
+        aria-pressed={isSelected}
         onpointerenter={() => refreshTabsMemory()}
         use:tabHoverCard={{ tabId: tab.id, title: tab.title, memory: getTabMemoryLabel(tab, $tabsMemory[tab.id]), noPreview: $t("tabs.hover_no_preview"), placement: "right" }}
-        transition:slide={{ duration: 220, easing: cubicOut }}
+        transition:slide={{ duration: slideDuration, easing: cubicOut }}
       >
         <div class="drag-grip" title={$t("tabs.drag_to_reorder_ef86")}>
           <svg width="7" height="13" viewBox="0 0 8 14" fill="currentColor">

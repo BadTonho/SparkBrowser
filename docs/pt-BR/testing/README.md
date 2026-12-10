@@ -105,8 +105,8 @@ Em 2026-12-02, o build de teste `fast` das alterações locais sobre `51d15cc` r
 
 - [x] `cargo clippy --all-targets` sem erros nem avisos (2026-12-05, veja [Validação no Linux para a 0.2.0](#validação-no-linux-para-a-020)).
 - [ ] Executar todo o [conjunto nativo no Linux](../contributing/native-tests.md). O build e os cenários críticos passaram em 2026-12-05. Os cenários de cada funcionalidade estão nas áreas; execute um com `npm run test:native -- --case <nome>`. Se um falhar apenas porque o script presume o comportamento de um motor, registre isso antes de concluir que a funcionalidade falhou.
-- [ ] Antes de lançar a 0.1.9, conferir as correções que o changelog não restringe ao Windows (impressão digital em quadros e outras abas preservadas). Se não valerem no Linux, corrigir ou indicar a plataforma no texto.
+- [ ] Antes de lançar a 0.2.3, conferir as correções e otimizações que o changelog não restringe ao Windows (incluindo cache de regras de conteúdo WebKit, impressão digital em quadros e abas preservadas). Se não valerem no Linux, corrigir ou indicar a plataforma no texto.
 
 ### Windows
 
-- [ ] Testar o aplicativo 0.1.9 empacotado e seu instalador de produção.
+- [ ] Testar o aplicativo 0.2.3 empacotado e seu instalador de produção.

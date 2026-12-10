@@ -211,16 +211,14 @@ pub fn persist_detected_gdrive_email(app: &AppHandle) {
     let Some(email) = email else {
         return;
     };
-    let Some(state) = app.try_state::<BrowserState>() else {
-        return;
-    };
-    let Ok(db) = state.infrastructure().db().lock() else {
-        return;
-    };
-    if let Some(conn) = db.as_ref() {
-        let _ =
-            preferences_repo::store(conn, preferences_repo::BACKUP_SYNC_GDRIVE_EMAIL_KEY, &email);
-    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = crate::database::executor::run(app, move |conn| {
+            preferences_repo::store(conn, preferences_repo::BACKUP_SYNC_GDRIVE_EMAIL_KEY, &email)
+        })
+        .await;
+        crate::error_log::ignored(result);
+    });
 }
 
 pub fn handle_bridge_navigation(app: &AppHandle, nav_url: &Url) {
@@ -358,8 +356,9 @@ async fn wait_until_webview_ready(app: &AppHandle) -> Result<(tauri::Webview, St
             _ => {
                 if attempt > 0 && attempt % 10 == 0 {
                     if let Ok(encoded_token) = serde_json::to_string(&token) {
-                        let _ =
-                            webview.eval(format!("window.__sparkGDrivePing?.({encoded_token});"));
+                        crate::error_log::ignored(
+                            webview.eval(format!("window.__sparkGDrivePing?.({encoded_token});")),
+                        );
                     }
                 }
                 tokio::time::sleep(Duration::from_millis(200)).await;

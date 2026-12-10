@@ -1,5 +1,6 @@
 import { get, writable } from "svelte/store";
 import { fetchSiteIcons, onSiteIconsChanged } from "../services/bridge/site-icons";
+import { logIgnored } from "../services/ignored-error";
 
 /**
  * Site icons by site key. The native side saves each page's real icon as it loads (see the favicon
@@ -35,7 +36,7 @@ async function load(urls: string[]) {
       if (key && next[key] !== icon) { next[key] = icon; changed = true; }
     }
     if (changed) siteIcons.set(next);
-  } catch { /* the generic glyph stays */ }
+  } catch (error) { logIgnored(error); }
 }
 
 function flush() {

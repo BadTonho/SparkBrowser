@@ -1,5 +1,4 @@
-import { listen, type UnlistenFn } from "./window-events";
-import { invoke, isTauriRuntime } from "./runtime";
+import { createPanelBridge } from "./panel-bridge";
 import type { PanelPresentation, PanelViewAction } from "../panel-presentation";
 
 export interface SettingsQuickPopoverEvent {
@@ -8,12 +7,7 @@ export interface SettingsQuickPopoverEvent {
   action: PanelViewAction;
 }
 
-let queue: Promise<void> = Promise.resolve();
-export function setSettingsQuickPopover(visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false): Promise<void> {
-  if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_quick_settings_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
-  return queue;
-}
-
-export const onSettingsQuickPopoverAction = (callback: (event: SettingsQuickPopoverEvent) => void): Promise<UnlistenFn> =>
-  isTauriRuntime() ? listen<SettingsQuickPopoverEvent>("quick-settings-popover-action", event => callback(event.payload)) : Promise.resolve(() => {});
+const bridge = createPanelBridge<PanelPresentation, SettingsQuickPopoverEvent>("set_quick_settings_popover", "quick-settings-popover-action");
+export const setSettingsQuickPopover = (visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false): Promise<void> =>
+  bridge.set(visible, sessionId, presentation, restoreFocus);
+export const onSettingsQuickPopoverAction = bridge.listen;

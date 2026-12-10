@@ -11,6 +11,7 @@ use webkit2gtk::{LoadEvent, UserContentManager, WebViewExt};
 use webkit2gtk_sys as ffi;
 
 const IDENTIFIER: &str = "spark-network-rules";
+const FINGERPRINT_FILE: &str = "fingerprint.txt";
 
 struct Filter(*mut ffi::WebKitUserContentFilter);
 
@@ -31,12 +32,37 @@ thread_local! {
     static VIEWS: RefCell<HashMap<String, View>> = RefCell::new(HashMap::new());
 }
 
-/// Compiles the current lists in the background and applies them to every page when ready.
+/// Loads cached WebKit content rules when the filter lists have not changed, or compiles them in
+/// the background and applies them to every page when ready.
 pub fn refresh(app: &AppHandle) {
     let lists = app
         .state::<Arc<super::filter_lists::FilterLists>>()
         .inner()
         .clone();
+    let expected = lists.fingerprint();
+    let cached_matches = app
+        .path()
+        .app_cache_dir()
+        .ok()
+        .map(|dir| dir.join("content-rules").join(FINGERPRINT_FILE))
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .is_some_and(|saved| saved.trim() == expected);
+    if cached_matches {
+        let main = app.clone();
+        let app_clone = app.clone();
+        crate::error_log::ignored(
+            main.run_on_main_thread_isolated(move || load_cached(&app_clone, expected)),
+        );
+        return;
+    }
+    compile_and_save(app, lists, expected);
+}
+
+fn compile_and_save(
+    app: &AppHandle,
+    lists: Arc<super::filter_lists::FilterLists>,
+    fingerprint: String,
+) {
     let app = app.clone();
     crate::error_log::ignored(
         std::thread::Builder::new()
@@ -48,13 +74,73 @@ pub fn refresh(app: &AppHandle) {
                 };
                 let main = app.clone();
                 crate::error_log::ignored(
-                    main.run_on_main_thread_isolated(move || save(&app, json)),
+                    main.run_on_main_thread_isolated(move || save(&app, json, fingerprint)),
                 );
             }),
     );
 }
 
-fn save(app: &AppHandle, json: String) {
+fn load_cached(app: &AppHandle, fingerprint: String) {
+    let Ok(directory) = app
+        .path()
+        .app_cache_dir()
+        .map(|dir| dir.join("content-rules"))
+    else {
+        return;
+    };
+    let (Some(path), Ok(identifier)) = (directory.to_str(), CString::new(IDENTIFIER)) else {
+        return;
+    };
+    let Ok(path) = CString::new(path) else {
+        return;
+    };
+    struct LoadContext {
+        app: AppHandle,
+        fingerprint: String,
+    }
+    unsafe extern "C" fn finished(
+        source: *mut glib::gobject_ffi::GObject,
+        result: *mut gtk::gio::ffi::GAsyncResult,
+        data: glib::ffi::gpointer,
+    ) {
+        let ctx = Box::from_raw(data as *mut LoadContext);
+        let mut error = ptr::null_mut();
+        let filter = ffi::webkit_user_content_filter_store_load_finish(
+            source as *mut ffi::WebKitUserContentFilterStore,
+            result,
+            &mut error,
+        );
+        glib::gobject_ffi::g_object_unref(source);
+        if !error.is_null() {
+            glib::ffi::g_error_free(error);
+        }
+        if filter.is_null() {
+            let lists = ctx
+                .app
+                .state::<Arc<super::filter_lists::FilterLists>>()
+                .inner()
+                .clone();
+            compile_and_save(&ctx.app, lists, ctx.fingerprint);
+            return;
+        }
+        replace(&ctx.app, Filter(filter));
+    }
+    unsafe {
+        let store = ffi::webkit_user_content_filter_store_new(path.as_ptr());
+        ffi::webkit_user_content_filter_store_load(
+            store,
+            identifier.as_ptr(),
+            ptr::null_mut(),
+            Some(finished),
+            Box::into_raw(Box::new(LoadContext {
+                app: app.clone(),
+                fingerprint,
+            })) as glib::ffi::gpointer,
+        );
+    }
+}
+
+fn save(app: &AppHandle, json: String, fingerprint: String) {
     let Ok(directory) = app
         .path()
         .app_cache_dir()
@@ -72,12 +158,17 @@ fn save(app: &AppHandle, json: String) {
         return;
     };
     let bytes = glib::Bytes::from_owned(json.into_bytes());
+    struct SaveContext {
+        app: AppHandle,
+        fingerprint_path: std::path::PathBuf,
+        fingerprint: String,
+    }
     unsafe extern "C" fn finished(
         source: *mut glib::gobject_ffi::GObject,
         result: *mut gtk::gio::ffi::GAsyncResult,
         data: glib::ffi::gpointer,
     ) {
-        let app = Box::from_raw(data as *mut AppHandle);
+        let ctx = Box::from_raw(data as *mut SaveContext);
         let mut error = ptr::null_mut();
         let filter = ffi::webkit_user_content_filter_store_save_finish(
             source as *mut ffi::WebKitUserContentFilterStore,
@@ -95,7 +186,8 @@ fn save(app: &AppHandle, json: String) {
             }
             return;
         }
-        replace(&app, Filter(filter));
+        crate::error_log::ignored(std::fs::write(&ctx.fingerprint_path, &ctx.fingerprint));
+        replace(&ctx.app, Filter(filter));
     }
     unsafe {
         let store = ffi::webkit_user_content_filter_store_new(path.as_ptr());
@@ -105,7 +197,11 @@ fn save(app: &AppHandle, json: String) {
             bytes.to_glib_none().0,
             ptr::null_mut(),
             Some(finished),
-            Box::into_raw(Box::new(app.clone())) as glib::ffi::gpointer,
+            Box::into_raw(Box::new(SaveContext {
+                app: app.clone(),
+                fingerprint_path: directory.join(FINGERPRINT_FILE),
+                fingerprint,
+            })) as glib::ffi::gpointer,
         );
     }
 }

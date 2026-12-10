@@ -21,16 +21,14 @@ pub fn apply(
 ) -> Result<(), String> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY)")
         .map_err(|e| e.to_string())?;
-    if conn
-        .query_row(
-            "SELECT 1 FROM app_migrations WHERE name = ?1",
-            [name],
-            |_| Ok(()),
-        )
+    let applied = conn
+        .prepare_cached("SELECT 1 FROM app_migrations WHERE name = ?1")
+        .map_err(|e| e.to_string())?
+        .query_row([name], |_| Ok(()))
         .optional()
         .map_err(|e| e.to_string())?
-        .is_some()
-    {
+        .is_some();
+    if applied {
         return Ok(());
     }
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;

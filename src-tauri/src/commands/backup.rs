@@ -184,7 +184,7 @@ pub async fn get_backup_sync_state(
     app: AppHandle,
 ) -> Result<backup::sync::SyncStateSnapshot, String> {
     let worker_app = app.clone();
-    crate::database::executor::run(app, move |conn| {
+    crate::database::executor::read(app, move |conn| {
         let service = worker_app.state::<backup::service::BackupService>();
         backup::sync::snapshot(conn, &service.sync)
     })

@@ -1,6 +1,11 @@
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Minimum seconds between automatic history-retention prunes triggered by `record_visit`.
+const PRUNE_INTERVAL_SECS: i64 = 1_800;
+static LAST_AUTO_PRUNE: AtomicI64 = AtomicI64::new(0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -94,12 +99,18 @@ pub fn record_visit(
     }
 
     let now = current_unix_timestamp();
-    prune_expired(conn, retention, now)?;
-    conn.execute(
-        "INSERT INTO history (title, url, visited_at) VALUES (?1, ?2, ?3)",
-        params![title, url, now],
-    )
-    .map_err(|e| format!("Failed to record history visit: {}", e))?;
+    let last = LAST_AUTO_PRUNE.load(Ordering::Relaxed);
+    if now.saturating_sub(last) >= PRUNE_INTERVAL_SECS
+        && LAST_AUTO_PRUNE
+            .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
+            .is_ok()
+    {
+        prune_expired(conn, retention, now)?;
+    }
+    conn.prepare_cached("INSERT INTO history (title, url, visited_at) VALUES (?1, ?2, ?3)")
+        .map_err(|e| format!("Failed to record history visit: {}", e))?
+        .execute(params![title, url, now])
+        .map_err(|e| format!("Failed to record history visit: {}", e))?;
 
     Ok(())
 }
@@ -110,12 +121,13 @@ pub fn retitle_latest_visit(conn: &Connection, url: &str, title: &str) -> Result
     if title.trim().is_empty() {
         return Ok(());
     }
-    conn.execute(
+    conn.prepare_cached(
         "UPDATE history SET title = ?1 WHERE id = \
          (SELECT id FROM history WHERE url = ?2 ORDER BY visited_at DESC, id DESC LIMIT 1) \
          AND title IS NOT ?1",
-        params![title, url],
     )
+    .map_err(|e| format!("Failed to update the title of a history visit: {e}"))?
+    .execute(params![title, url])
     .map_err(|e| format!("Failed to update the title of a history visit: {e}"))?;
     Ok(())
 }
@@ -129,7 +141,9 @@ pub fn prune_expired(
         return Ok(());
     };
     let cutoff = now.saturating_sub(i64::from(months) * 30 * 24 * 60 * 60);
-    conn.execute("DELETE FROM history WHERE visited_at < ?1", [cutoff])
+    conn.prepare_cached("DELETE FROM history WHERE visited_at < ?1")
+        .map_err(|e| format!("Failed to prune browsing history: {e}"))?
+        .execute([cutoff])
         .map_err(|e| format!("Failed to prune browsing history: {e}"))?;
     Ok(())
 }

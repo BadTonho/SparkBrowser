@@ -39,7 +39,7 @@ pub fn prepare(
     document_key: &str,
 ) -> String {
     let id = create_internal_bridge_token();
-    *SESSION.lock().expect("PiP session") = Some(Session {
+    *SESSION.guard() = Some(Session {
         id: id.clone(),
         tab: tab.into(),
         token: token.into(),

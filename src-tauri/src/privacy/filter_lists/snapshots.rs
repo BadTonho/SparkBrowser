@@ -4,6 +4,7 @@ use adblock::{
     lists::{FilterSet, ParseOptions, RuleTypes},
 };
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::path::Path;
 
 pub(super) const MAX_SIZE: u64 = 5 * 1024 * 1024;
@@ -57,6 +58,17 @@ impl Snapshots {
 
     pub(super) fn updated_at_ms(&self, index: usize) -> Option<u64> {
         self.updated_at_ms.and_then(|times| times[index])
+    }
+
+    /// Deterministic SHA-256 digest of the three filter lists, used to validate the
+    /// serialized `adblock::Engine` cache and Linux WebKit content-rule store.
+    pub(super) fn fingerprint(&self) -> [u8; 32] {
+        let mut hasher = Sha256::new();
+        for list in &self.lists {
+            hasher.update((list.len() as u64).to_le_bytes());
+            hasher.update(list.as_bytes());
+        }
+        hasher.finalize().into()
     }
 
     /// Puts a newly downloaded list in place of the one at `index`.

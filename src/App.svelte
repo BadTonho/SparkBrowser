@@ -5,7 +5,6 @@
   import { focusAddressBar } from "./lib/services/bridge/navigation";
   import { isReloadKey } from "./lib/services/reload-key.js";
   import { observeRestoredWindow, openBrowserWindow } from "./lib/services/bridge/windows";
-  import ShutdownDialog from "./lib/components/shutdown/ShutdownDialog.svelte";
   import { initializeShutdown, shutdownState } from "./lib/stores/shutdownStore";
   import { quitBrowser } from "./lib/services/bridge/shutdown";
   import { isPrivateWindow } from "./lib/stores/privateWindowStore";
@@ -27,16 +26,18 @@
   import { initializeGithubBackup } from "./lib/stores/githubBackupStore";
   import { initializePrivateWindow } from "./lib/stores/privateWindowStore";
   import { initializeBrowserSession } from "./lib/stores/browser/lifecycle";
-  import { onMount } from "svelte";
+  import { onMount, type Component } from "svelte";
   import { startGameMode, performanceOn } from "./lib/stores/performanceModeStore";
   import { initializeUpdates } from "./lib/stores/updatesStore";
   import UpdateNotice from "./lib/components/status/UpdateNotice.svelte";
   import PermissionPrompt from "./lib/components/permissions/PermissionPrompt.svelte";
   import PermissionPopoverHost from "./lib/components/permissions/PermissionPopoverHost.svelte";
   import { initializePermissionEvents } from "./lib/stores/sitePermissionsStore";
-  import PrivacyPanel from "./lib/components/privacy/PrivacyPanel.svelte";
-  import MediaPanel from "./lib/components/media/MediaPanel.svelte";
-  import ZoomPanel from "./lib/components/titlebar/ZoomPanel.svelte";
+  import { privacyPopover } from "./lib/stores/privacyPopoverStore";
+  import { mediaPopover } from "./lib/stores/mediaPopoverStore";
+  import { zoomPopover } from "./lib/stores/zoomPopoverStore";
+  import { isQrCodeOpen } from "./lib/stores/qrCodeStore";
+  import { isCommandBarOpen } from "./lib/stores/commandBarStore";
   import MediaNotice from "./lib/components/media/MediaNotice.svelte";
   import BrowserErrorBanner from "./lib/components/status/BrowserErrorBanner.svelte";
   import HttpsOnlyNotice from "./lib/components/status/HttpsOnlyNotice.svelte";
@@ -48,7 +49,6 @@
   import Titlebar from "./lib/components/titlebar/Titlebar.svelte";
   import AddressSuggestions from "./lib/components/titlebar/AddressSuggestions.svelte";
   import TitlebarMenu from "./lib/components/titlebar/TitlebarMenu.svelte";
-  import QrCodePanel from "./lib/components/titlebar/QrCodePanel.svelte";
   import { isVideoDownloadOpen } from "./lib/stores/videoDownloadStore";
   import Sidebar from "./lib/components/sidebar/Sidebar.svelte";
   import SidebarDock from "./lib/components/sidebar/SidebarDock.svelte";
@@ -58,7 +58,6 @@
   import TitlebarActions from "./lib/components/titlebar/TitlebarActions.svelte";
   import { actionBarPosition } from "./lib/stores/actionBarPositionStore";
   import ViewportFrame from "./lib/components/viewport/ViewportFrame.svelte";
-  import CommandBar from "./lib/components/commandbar/CommandBar.svelte";
   import TabSelectionActions from "./lib/components/tabs/TabSelectionActions.svelte";
   import { refreshExtensions, isExtensionsPanelOpen } from "./lib/stores/extensionsStore";
   import { isHistoryDrawerOpen, bookmarkEditorState } from "./lib/stores/persistenceStore";
@@ -156,8 +155,8 @@
   );
 
   // Load hidden surfaces independently on their first opening.
-  let Lazy = $state.raw<Record<string, any>>({});
-  const surfaceLoaders: Record<string, () => Promise<{default: any}>> = {
+  let Lazy = $state.raw<Record<string, Component | undefined>>({});
+  const surfaceLoaders: Record<string, () => Promise<{ default: Component }>> = {
         HistoryDrawer: () => import("./lib/components/history/HistoryDrawer.svelte"),
         DownloadsDrawer: () => import("./lib/components/downloads/DownloadsDrawer.svelte"),
         SettingsModal: () => import("./lib/components/settings/SettingsModal.svelte"),
@@ -169,6 +168,12 @@
         BookmarkEditor: () => import("./lib/components/bookmarks/BookmarkEditor.svelte"),
         ExtensionsPanel: () => import("./lib/components/extensions/ExtensionsPanel.svelte"),
         ReaderOverlay: () => import("./lib/components/reader/ReaderOverlay.svelte"),
+        ShutdownDialog: () => import("./lib/components/shutdown/ShutdownDialog.svelte"),
+        QrCodePanel: () => import("./lib/components/titlebar/QrCodePanel.svelte"),
+        CommandBar: () => import("./lib/components/commandbar/CommandBar.svelte"),
+        PrivacyPanel: () => import("./lib/components/privacy/PrivacyPanel.svelte"),
+        MediaPanel: () => import("./lib/components/media/MediaPanel.svelte"),
+        ZoomPanel: () => import("./lib/components/titlebar/ZoomPanel.svelte"),
   };
   const pendingSurfaces = new Set<string>();
   async function loadSurface(name: string) {
@@ -195,6 +200,12 @@
     if ($bookmarkEditorState) void loadSurface("BookmarkEditor");
     if ($isExtensionsPanelOpen) void loadSurface("ExtensionsPanel");
     if ($isReaderOpen) void loadSurface("ReaderOverlay");
+    if ($shutdownState.phase !== "idle") void loadSurface("ShutdownDialog");
+    if ($isQrCodeOpen) void loadSurface("QrCodePanel");
+    if ($isCommandBarOpen) void loadSurface("CommandBar");
+    if ($privacyPopover) void loadSurface("PrivacyPanel");
+    if ($mediaPopover) void loadSurface("MediaPanel");
+    if ($zoomPopover) void loadSurface("ZoomPanel");
   });
 
   $effect(() => {
@@ -241,6 +252,7 @@
     let stopResourceLimits: (() => void) | undefined;
     let stopAutoClean: (() => void) | undefined;
     let stopNightLight: (() => void) | undefined;
+    let prepareCommandsTimer: number | undefined;
     // Every window follows the festive season of the day on its own (colors and icons).
     const stopFestive = startFestiveClock();
     let stopGameMode: (() => void) | undefined;
@@ -278,7 +290,7 @@
       stopResourceLimits = startResourceLimits();
       stopAutoClean = startAutoClean();
       // The command bar opens with a shortcut, not a click on a button, so there is no pointer to warn us: its layer is prepared once the browser is up.
-      window.setTimeout(() => preparePanel("commands"), 2500);
+      prepareCommandsTimer = window.setTimeout(() => preparePanel("commands"), 2500);
       await setHibernationExemptions(get(hibernationExemptions));
       await setAskDownloadDestination(get(askDownloadDestination));
       await Promise.all([setResidentTabLimit(get(residentTabLimit)), loadBookmarks(), initializeKeyboardShortcuts()]);
@@ -393,6 +405,7 @@
       stopPrivateWindow();
       stopDownloadEvents();
       clearInterval(hibernationInterval);
+      if (prepareCommandsTimer !== undefined) clearTimeout(prepareCommandsTimer);
       stopWorkspaceHibernation();
       disposed = true;
       stopResourceLimits?.();
@@ -451,8 +464,8 @@
       case "move-tab-down":
       case "move-tab-down-ctrl-shift": moveActiveTabDown(get(activeWorkspaceId)); break;
       case "new-tab": addTab(undefined, get(activeWorkspaceId)); break;
-      case "new-window": openBrowserWindow().catch((error) => console.warn(error)); break;
-      case "private-window": openPrivateWindow().catch((error) => console.warn(error)); break;
+      case "new-window": openBrowserWindow().catch(logIgnored); break;
+      case "private-window": openPrivateWindow().catch(logIgnored); break;
       // A private window is a browser of its own: quitting there would close only it.
       case "quit": if (!get(isPrivateWindow)) quitBrowser().catch(logIgnored); break;
       case "navigate-back": void triggerBack(); break;
@@ -490,9 +503,6 @@
   <ToastNotification />
   <ErrorReportToast />
   <MediaNotice />
-  <MediaPanel />
-  <ZoomPanel />
-  <PrivacyPanel />
   <div class="browser-chrome">
     {#if $tabLayout === "horizontal" && !$isZenMode}
       <div class="horizontal-tabs-host" class:below-address={Boolean($splitLayout)}>
@@ -526,10 +536,13 @@
       <TitlebarActions vertical />
     {/if}
   </div>
-  <ShutdownDialog />
+  {#if Lazy.ShutdownDialog}<Lazy.ShutdownDialog />{/if}
   <TitlebarMenu />
-  <QrCodePanel />
-  <CommandBar />
+  {#if Lazy.QrCodePanel}<Lazy.QrCodePanel />{/if}
+  {#if Lazy.CommandBar}<Lazy.CommandBar />{/if}
+  {#if Lazy.PrivacyPanel}<Lazy.PrivacyPanel />{/if}
+  {#if Lazy.MediaPanel}<Lazy.MediaPanel />{/if}
+  {#if Lazy.ZoomPanel}<Lazy.ZoomPanel />{/if}
   <AddressLauncher />
   <TabSelectionActions />
   {#if Lazy.HistoryDrawer}<Lazy.HistoryDrawer />{/if}

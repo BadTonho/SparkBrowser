@@ -41,7 +41,7 @@ pub struct AutoErrorReport {
 #[tauri::command]
 pub async fn get_auto_error_report(app: tauri::AppHandle) -> Result<AutoErrorReport, String> {
     let supported = crate::auto_report::supported(&app);
-    let saved = executor::run(app, |conn| {
+    let saved = executor::read(app, |conn| {
         preferences_repo::load(conn, preferences_repo::AUTO_ERROR_REPORT_KEY)
     })
     .await?;

@@ -29,6 +29,8 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -93,6 +95,8 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Install Linux dependencies
         run: |
@@ -112,6 +116,7 @@ jobs:
           npm run validate:quick
           npm run security:check
           cargo fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Linux packages (deb, AppImage & rpm)
@@ -157,7 +162,7 @@ jobs:
         with:
           name: linux-release
           path: linux-artifacts/*
-          if-no-files-found: warn
+          if-no-files-found: error
 
   appstream:
     name: AppStream metadata

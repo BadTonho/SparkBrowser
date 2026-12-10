@@ -24,7 +24,7 @@ pub async fn vault_records_list(
 ) -> Result<RecordListing, String> {
     super::vault::allowed_read(&app)?;
     let service = service.inner().clone();
-    executor::run(app, move |conn| {
+    executor::read(app, move |conn| {
         records::list(conn, &service, &kind, Instant::now())
     })
     .await

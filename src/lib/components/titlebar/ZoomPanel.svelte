@@ -12,6 +12,7 @@
   import { onOverlayOpening } from "../../services/bridge/overlays";
   import { onZoomPopoverAction, setZoomPopover } from "../../services/bridge/zoom-popover";
   import { describeError } from "../../services/user-errors.js";
+  import { observeAnchor } from "../panels/panel-host";
 
   const active = $derived($tabs.find(tab => tab.is_active));
   let anchor = $state({ left:0, top:0, width:0, height:0 });
@@ -35,13 +36,10 @@
     const session = $zoomPopover;
     if (!session) return;
     untrack(measure);
-    let frame = 0;
-    const follow = () => {
+    return observeAnchor(session.anchor, () => {
       if (!session.anchor.isConnected || !session.anchor.getClientRects().length) { void closeZoom(); return; }
-      measure(); frame = requestAnimationFrame(follow);
-    };
-    frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
+      measure();
+    });
   });
   $effect(() => {
     const session = $zoomPopover;

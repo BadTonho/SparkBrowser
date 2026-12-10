@@ -16,20 +16,33 @@ const SOURCES: [&str; 3] = [
     "https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin.txt",
 ];
 
+struct CachedStatus {
+    stamp: Option<(u64, Option<std::time::SystemTime>)>,
+    info: Vec<FilterListInfo>,
+}
+
+fn cache_stamp(path: &std::path::Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
 pub struct FilterLists {
     engine: RwLock<Engine>,
     /// Generic element-hiding selectors of the current lists.
     generic_hide: RwLock<Arc<super::cosmetic::GenericHide>>,
+    /// Cached UI metadata keyed by cache file metadata so `status()` avoids re-reading ~3.6 MB JSON.
+    status: RwLock<CachedStatus>,
     cache: PathBuf,
-    /// The lists the engine was built from, kept to derive the WebKit content rules.
+    /// Hex fingerprint of the active lists so Linux WebKit rules only recompile when lists change.
     #[cfg(target_os = "linux")]
-    lists: RwLock<Vec<String>>,
+    fingerprint: RwLock<String>,
     /// Called after an update replaces the engine.
     #[cfg(target_os = "linux")]
     on_update: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 const LIST_NAMES: [&str; 3] = ["EasyList", "EasyPrivacy", "NoCoin"];
+const ENGINE_CACHE_MAGIC: &[u8; 8] = b"SPKENG01";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,44 +53,116 @@ pub struct FilterListInfo {
     pub updated_at_ms: Option<u64>,
 }
 
+fn summarize_status(saved: &Snapshots) -> Vec<FilterListInfo> {
+    saved
+        .lists
+        .iter()
+        .enumerate()
+        .map(|(idx, content)| {
+            let rule_count = content
+                .lines()
+                .filter(|line| {
+                    let trimmed = line.trim();
+                    !trimmed.is_empty() && !trimmed.starts_with(['!', '['])
+                })
+                .count();
+            FilterListInfo {
+                name: LIST_NAMES[idx].to_string(),
+                source: SOURCES[idx].to_string(),
+                rule_count,
+                updated_at_ms: saved.updated_at_ms(idx),
+            }
+        })
+        .collect()
+}
+
+fn engine_cache_path(cache: &std::path::Path) -> PathBuf {
+    cache.with_extension("engine.bin")
+}
+
+fn load_cached_engine(cache: &std::path::Path, fingerprint: &[u8; 32]) -> Option<Engine> {
+    let bytes = std::fs::read(engine_cache_path(cache)).ok()?;
+    let header_len = ENGINE_CACHE_MAGIC.len() + fingerprint.len();
+    if bytes.len() <= header_len
+        || &bytes[..ENGINE_CACHE_MAGIC.len()] != ENGINE_CACHE_MAGIC
+        || &bytes[ENGINE_CACHE_MAGIC.len()..header_len] != fingerprint
+    {
+        return None;
+    }
+    let mut engine = Engine::default();
+    engine.deserialize(&bytes[header_len..]).ok()?;
+    Some(engine)
+}
+
+fn save_cached_engine(cache: &std::path::Path, fingerprint: &[u8; 32], engine: &Engine) {
+    let Some(parent) = cache.parent() else {
+        return;
+    };
+    if !parent.exists() {
+        return;
+    }
+    let serialized = engine.serialize();
+    let Ok(mut file) = tempfile::NamedTempFile::new_in(parent) else {
+        return;
+    };
+    let write_res = file
+        .write_all(ENGINE_CACHE_MAGIC)
+        .and_then(|()| file.write_all(fingerprint))
+        .and_then(|()| file.write_all(&serialized))
+        .and_then(|()| file.flush());
+    if write_res.is_ok() {
+        crate::error_log::ignored(file.persist(engine_cache_path(cache)));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn hex_digest(bytes: &[u8; 32]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 impl FilterLists {
     pub fn status(&self) -> Vec<FilterListInfo> {
+        let stamp = cache_stamp(&self.cache);
+        if let Ok(cached) = self.status.read() {
+            if cached.stamp == stamp {
+                return cached.info.clone();
+            }
+        }
         let saved = Snapshots::load(&self.cache);
-        saved
-            .lists
-            .iter()
-            .enumerate()
-            .map(|(idx, content)| {
-                let rule_count = content
-                    .lines()
-                    .filter(|line| {
-                        let trimmed = line.trim();
-                        !trimmed.is_empty() && !trimmed.starts_with(['!', '['])
-                    })
-                    .count();
-                FilterListInfo {
-                    name: LIST_NAMES[idx].to_string(),
-                    source: SOURCES[idx].to_string(),
-                    rule_count,
-                    updated_at_ms: saved.updated_at_ms(idx),
-                }
-            })
-            .collect()
+        let info = summarize_status(&saved);
+        if let Ok(mut cached) = self.status.write() {
+            cached.stamp = stamp;
+            cached.info = info.clone();
+        }
+        info
     }
 
     pub fn new(cache: PathBuf) -> Self {
+        let stamp = cache_stamp(&cache);
         let snapshots = Snapshots::load(&cache);
+        let fingerprint = snapshots.fingerprint();
+        let status = CachedStatus {
+            stamp,
+            info: summarize_status(&snapshots),
+        };
         let generic_hide = RwLock::new(Arc::new(super::cosmetic::GenericHide::new(
             super::cosmetic::generic_selectors(&snapshots.lists),
         )));
-        #[cfg(target_os = "linux")]
-        let lists = RwLock::new(snapshots.lists.to_vec());
+        let engine = match load_cached_engine(&cache, &fingerprint) {
+            Some(cached) => cached,
+            None => {
+                let compiled = snapshots.compile();
+                save_cached_engine(&cache, &fingerprint, &compiled);
+                compiled
+            }
+        };
         Self {
-            engine: RwLock::new(snapshots.compile()),
+            engine: RwLock::new(engine),
             generic_hide,
+            status: RwLock::new(status),
             cache,
             #[cfg(target_os = "linux")]
-            lists,
+            fingerprint: RwLock::new(hex_digest(&fingerprint)),
             #[cfg(target_os = "linux")]
             on_update: std::sync::OnceLock::new(),
         }
@@ -87,12 +172,20 @@ impl FilterLists {
     pub fn set_on_update(&self, hook: impl Fn() + Send + Sync + 'static) {
         let _ = self.on_update.set(Box::new(hook));
     }
+    /// Fingerprint of the active filter lists, used to avoid recompiling unchanged WebKit rules.
+    #[cfg(target_os = "linux")]
+    pub fn fingerprint(&self) -> String {
+        self.fingerprint
+            .read()
+            .map(|value| value.clone())
+            .unwrap_or_default()
+    }
     /// The current network rules in the JSON format of WebKit content rule lists.
     #[cfg(target_os = "linux")]
     pub fn content_blocking_json(&self) -> Option<String> {
-        let lists = self.lists.read().ok()?.clone();
+        let snapshots = Snapshots::load(&self.cache);
         let mut set = FilterSet::new(true);
-        for list in lists {
+        for list in snapshots.lists {
             set.add_filter_list(
                 list,
                 ParseOptions {
@@ -155,8 +248,8 @@ impl FilterLists {
     }
     fn install(&self, snapshots: Snapshots) -> Result<(), String> {
         snapshots.validate()?;
-        #[cfg(target_os = "linux")]
-        let lists = snapshots.lists.to_vec();
+        let fingerprint = snapshots.fingerprint();
+        let status = summarize_status(&snapshots);
         let parent = self.cache.parent().ok_or("Invalid cache path")?;
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
@@ -168,12 +261,17 @@ impl FilterLists {
         file.flush().map_err(|e| e.to_string())?;
         file.as_file().sync_all().map_err(|e| e.to_string())?;
         file.persist(&self.cache).map_err(|e| e.to_string())?;
+        save_cached_engine(&self.cache, &fingerprint, &engine);
         *self.engine.write().map_err(|e| e.to_string())? = engine;
         *self.generic_hide.write().map_err(|e| e.to_string())? = generic;
+        *self.status.write().map_err(|e| e.to_string())? = CachedStatus {
+            stamp: cache_stamp(&self.cache),
+            info: status,
+        };
         #[cfg(target_os = "linux")]
         {
-            if let Ok(mut current) = self.lists.write() {
-                *current = lists;
+            if let Ok(mut current) = self.fingerprint.write() {
+                *current = hex_digest(&fingerprint);
             }
             if let Some(hook) = self.on_update.get() {
                 hook();

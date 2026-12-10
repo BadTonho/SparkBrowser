@@ -240,7 +240,6 @@
 
   onMount(() => {
     let disposed = false;
-    let stop: (() => void) | undefined;
     const stopTheme = native ? observePanelTheme(() => {
       if (nativeSessionKey) void pushNativeOverlay().catch(logIgnored);
       if (historyTab) void pushHistoryTab(true).catch(logIgnored);
@@ -253,7 +252,6 @@
     return () => {
       disposed = true;
       stopTheme?.();
-      stop?.();
       for (const unlisten of stops.splice(0)) unlisten();
       if (nativeSessionKey) void setHistoryOverlay(false, nativeSessionId);
     };

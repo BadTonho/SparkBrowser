@@ -1,13 +1,8 @@
-import { listen } from "./window-events";
-import { invoke, isTauriRuntime } from "./runtime";
+import { createPanelBridge } from "./panel-bridge";
 import type { PanelPresentation, PanelViewAction } from "../panel-presentation";
 
 export interface DownloadsPopoverEvent { sessionId: number; sequence: number; action: PanelViewAction }
-let queue: Promise<void> = Promise.resolve();
-export function setDownloadsPopover(visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false) {
-  if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_downloads_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
-  return queue;
-}
-export const onDownloadsPopoverAction = (callback: (event: DownloadsPopoverEvent) => void) =>
-  isTauriRuntime() ? listen<DownloadsPopoverEvent>("downloads-popover-action", event => callback(event.payload)) : Promise.resolve(() => {});
+const bridge = createPanelBridge<PanelPresentation, DownloadsPopoverEvent>("set_downloads_popover", "downloads-popover-action");
+export const setDownloadsPopover = (visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false) =>
+  bridge.set(visible, sessionId, presentation, restoreFocus);
+export const onDownloadsPopoverAction = bridge.listen;

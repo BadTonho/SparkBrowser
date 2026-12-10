@@ -52,10 +52,10 @@
           message: $extensionsError || $t("extensions.error_loading"),
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast({
         type: "error",
-        message: err?.message || String(err),
+        message: err instanceof Error ? err.message : String(err),
       });
     } finally {
       installing = false;
@@ -167,7 +167,7 @@
     color: #ffffff;
     border: 1px solid rgba(255, 255, 255, 0.2);
     box-shadow: 0 1px 4px rgba(37, 99, 235, 0.35);
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
     flex-shrink: 0;
     user-select: none;
     margin-right: 4px;

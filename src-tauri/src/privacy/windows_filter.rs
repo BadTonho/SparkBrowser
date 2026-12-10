@@ -7,7 +7,7 @@ use webview2_com::{
     CoTaskMemPWSTR, Microsoft::Web::WebView2::Win32::*, NavigationStartingEventHandler,
     WebResourceRequestedEventHandler,
 };
-use windows_core::{Interface, HSTRING, PWSTR};
+use windows_core::{w, Interface, HSTRING, PWSTR};
 
 pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
     let app = app.clone();
@@ -77,6 +77,10 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                 &mut navigation_token,
             )?;
             let env = platform.environment();
+            let filter_lists = app
+                .state::<Arc<super::filter_lists::FilterLists>>()
+                .inner()
+                .clone();
             let mut token = 0;
             core.add_WebResourceRequested(
                 &WebResourceRequestedEventHandler::create(crate::isolate::com::event(Box::new(move |sender, args| {
@@ -96,10 +100,13 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                     let source = CoTaskMemPWSTR::from(value).to_string();
                     let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                     args.ResourceContext(&mut context)?;
+                    // Parse the request URL once and reuse it for navigation matching,
+                    // tracking-parameter cleanup, and shield policy checks.
+                    let mut target = url::Url::parse(&url).ok();
                     let top_document = context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT
                         && pending.lock().ok().is_some_and(|mut slot| {
-                            if slot.as_ref() == canonical_request_url(&url).as_ref()
-                                && slot.is_some()
+                            if slot.is_some()
+                                && slot.as_ref() == canonical_parsed_url(target.as_ref()).as_ref()
                             {
                                 *slot = None;
                                 true
@@ -108,14 +115,15 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                             }
                         });
                     if top_document && method.eq_ignore_ascii_case("GET") {
-                        if let (Ok(parsed), Ok(settings)) = (
-                            url::Url::parse(&url),
+                        if let (Some(parsed), Ok(settings)) = (
+                            target.as_ref(),
                             state.policies().tracking_settings().lock(),
                         ) {
-                            let cleaned = super::tracking_parameters::clean(&parsed, &settings);
-                            if cleaned != parsed {
+                            let cleaned = super::tracking_parameters::clean(parsed, &settings);
+                            if &cleaned != parsed {
                                 request.SetUri(&HSTRING::from(cleaned.as_str()))?;
                                 url = cleaned.to_string();
+                                target = Some(cleaned);
                             }
                         }
                     }
@@ -139,8 +147,6 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                     } else {
                         url.as_str()
                     };
-                    // Each address is parsed once: this runs for every request of every page.
-                    let target = url::Url::parse(&url).ok();
                     let owner = if source == url.as_str() {
                         target.clone()
                     } else {
@@ -186,15 +192,13 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                     let block_script_req = site_active && site_rule.block_scripts && kind == "script";
                     let block_tracker_req = site_active
                         && site_rule.block_trackers
-                        && app
-                            .state::<Arc<super::filter_lists::FilterLists>>()
-                            .blocks(&url, source, kind, &method);
+                        && filter_lists.blocks(&url, source, kind, &method);
                     if block_script_req || block_tracker_req {
                         let response = env.CreateWebResourceResponse(
                             None,
                             403,
-                            &HSTRING::from("Blocked"),
-                            &HSTRING::from("Cache-Control: no-store\r\n"),
+                            w!("Blocked"),
+                            w!("Cache-Control: no-store\r\n"),
                         )?;
                         args.SetResponse(&response)?;
                         state.policies().record_site_blocked_request(owner_host);
@@ -209,18 +213,14 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
                             };
                             if strip_cookies {
                                 if let Ok(headers) = request.Headers() {
-                                    crate::error_log::ignored(
-                                        headers.RemoveHeader(&HSTRING::from("Cookie")),
-                                    );
+                                    crate::error_log::ignored(headers.RemoveHeader(w!("Cookie")));
                                 }
                             }
                         }
                         if let Ok(settings) = state.policies().gpc_settings().lock() {
                             if let (Some(target), Some(owner)) = (&target, &owner) {
                                 if settings.applies_to(target) && settings.applies_to(owner) {
-                                    request
-                                        .Headers()?
-                                        .SetHeader(&HSTRING::from("Sec-GPC"), &HSTRING::from("1"))?;
+                                    request.Headers()?.SetHeader(w!("Sec-GPC"), w!("1"))?;
                                 }
                             }
                         }
@@ -247,6 +247,12 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
 
 fn canonical_request_url(raw: &str) -> Option<String> {
     let mut url = url::Url::parse(raw).ok()?;
+    url.set_fragment(None);
+    Some(url.to_string())
+}
+
+fn canonical_parsed_url(parsed: Option<&url::Url>) -> Option<String> {
+    let mut url = parsed?.clone();
     url.set_fragment(None);
     Some(url.to_string())
 }

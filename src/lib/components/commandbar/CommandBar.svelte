@@ -107,10 +107,11 @@
       selectedId = null;
       // The projected input receives focus when the native panel is shown.
       if (!native) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           inputEl?.focus();
           inputEl?.select();
         }, 20);
+        return () => clearTimeout(timer);
       }
     }
   });
@@ -182,6 +183,8 @@
       action: () => openSavedSession(session.id, () => closeCommandBar(false)),
     });
 
+    const workspaceNames = new Map($workspaces.map((workspace) => [workspace.id, workspace.name]));
+
     // Matching open tabs
     for (const tab of $tabs) {
       if (
@@ -189,7 +192,7 @@
         normalizeSearch(tab.title).includes(q) ||
         normalizeSearch(tab.url).includes(q)
       ) {
-        const workspaceName = $workspaces.find((workspace) => workspace.id === tab.workspace_id)?.name ?? tab.workspace_id;
+        const workspaceName = workspaceNames.get(tab.workspace_id) ?? tab.workspace_id;
         items.push({
           id: `switch-${tab.id}`,
           title: tab.title,
@@ -225,7 +228,8 @@
       }
     }
 
-    // Matching SQLite Bookmarks
+    // Matching SQLite Bookmarks (bounded so large bookmark libraries stay responsive)
+    let matchedBookmarks = 0;
     for (const bm of $bookmarks) {
       if (!q || normalizeSearch(bm.title).includes(q) || normalizeSearch(bm.url).includes(q)) {
         items.push({
@@ -239,6 +243,7 @@
             await addTab(bm.url);
           },
         });
+        if (++matchedBookmarks >= 60) break;
       }
     }
 
