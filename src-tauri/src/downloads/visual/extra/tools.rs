@@ -1,7 +1,9 @@
 use super::{decode, encode, Preview, MAX_PNG};
 use image::ImageFormat;
+#[cfg(windows)]
+use std::env;
 use std::{
-    env, fs,
+    fs,
     io::{self, Read},
     path::Path,
     process::{Command, Stdio},
