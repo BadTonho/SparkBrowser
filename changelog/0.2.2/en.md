@@ -6,6 +6,8 @@
 
 - **Ad-blocking fixes no longer wait for a Spark update.** The shield's own rules (the ad and tracking hosts it blocks, the ad boxes it hides, and what YouTube ad removal and *Auto skip ads* look for) are now published separately, signed with a key built into Spark, and Spark checks for newer ones every few hours. When YouTube changes something, the fix reaches Spark within hours. The rules are data only, and a file that fails a check is refused as a whole.
 
+- **Quit Spark with every window open.** *⋯ More → Quit Spark* (or **Ctrl+Shift+Q**) closes the whole browser, with the usual close review, and all windows come back on the next launch. Closing a window now closes only that window, so this is the way to quit with several open.
+
 ## Improvements
 
 - The site permission request has a new look: an icon for what the site asks, the site's name in large type, a short sentence ("Wants to use your microphone"), buttons that are never cut off, a pointer to the address bar's site button, and a note when more requests are waiting. Closing it without choosing no longer blocks the site: the request waits and the site button pulses until you answer.
@@ -39,3 +41,4 @@
 - Fixed a keyboard shortcut pressed in one Spark window also running in every other open Spark window (for example closing a tab in both). Each window now reacts only to what happens in it, and no longer handles once per open window what is meant for all of them.
 - Fixed the on/off switches of the Extensions panel showing a white knob on a white track when on, with the default accent colour, which made it hard to tell whether they were on.
 - Fixed closing the first Spark window with the close button closing every window and quitting Spark. With other windows open, it now closes only that window, and its tabs go to recently closed tabs, as with the other windows; closing the last window quits as before.
+- Fixed the **Show in the vertical tabs sidebar** switch of the new tab Spotify widget doing nothing: it was never saved, so Spotify never appeared at the bottom of the vertical-tabs sidebar.

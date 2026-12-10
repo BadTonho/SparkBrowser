@@ -33,6 +33,7 @@ pub const SHORTCUT_IDS: &[&str] = &[
     "zoom-reset",
     "private-window",
     "new-window",
+    "quit",
     "reopen-tab",
     "switch-tabs",
     "next-tab",

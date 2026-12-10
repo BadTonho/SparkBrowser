@@ -4,6 +4,8 @@
 
 Keep **Ctrl** pressed and press/release **W** repeatedly to close consecutive active tabs. Each distinct W press closes one tab; holding W does not repeatedly close pages. **Ctrl + Shift + T** reopens recently closed tabs. These bindings remain configurable in Settings.
 
+**Ctrl + Shift + Q** quits Spark with every window still open, so they all come back on the next launch (see [several windows](windows.md)). It does nothing in a private window, which is a browser of its own. It can be changed in Settings.
+
 **Ctrl+Tab** and **Ctrl+Shift+Tab** select the next/previous tab, wrapping within the focused split group or the whole workspace outside split. Numbered selection (Ctrl+1–9, with 9 selecting the last tab), new tabs (Ctrl+T) and tab reordering also target the focused group. Selecting a tab from the unified vertical list focuses its owning pane. See [split view](split-view.md).
 
 In a compact horizontal split header, focus **More** and press Enter, Space or Down to open its menu. Up/Down cycle through actions, Home/End select the first/last action, and Enter/Space activate it. Escape or Tab closes the menu and returns focus to More. Dialogs opened from the menu also return focus to that button when dismissed.

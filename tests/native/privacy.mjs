@@ -125,7 +125,11 @@ export async function checkPrivacy(context) {
 
   // Exercise the unchanged production controller against a local real DOM with
   // a lexical URL/window facade. The production allowlist remains unchanged.
-  const source = readFileSync('src-tauri/src/privacy/auto_skip.js', 'utf8').replace('__AUTO_SKIP_TOKEN__', JSON.stringify('fixture-auto-skip'));
+  // Filled in like privacy::auto_skip::initializer does, with the shield rules shipped in the app.
+  const rules = JSON.parse(JSON.parse(readFileSync('src-tauri/src/privacy/shield_rules/bundled.json', 'utf8')).payload).rules;
+  const source = readFileSync('src-tauri/src/privacy/auto_skip.js', 'utf8')
+    .replace('__AUTO_SKIP_TOKEN__', JSON.stringify('fixture-auto-skip'))
+    .replace('__AUTO_SKIP_RULES__', JSON.stringify(rules.youtube));
   await withWebview('/page/privacy/spa', async () => {
     await script(`const player=document.createElement('div');player.id='movie_player';player.className='ad-showing';
       player.innerHTML='<button class="ytp-ad-skip-button">Skip</button>';document.body.prepend(player);

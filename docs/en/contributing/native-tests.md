@@ -31,7 +31,13 @@ npm run test:native
 
 The Edge driver installer matches the installed WebView2 runtime. Builds use `.cache/native-target` and identifier `org.spark.browser.native-tests`. Each scenario receives a fresh directory under `.cache/native-runs/` with separate `data`, `profile`, `config`, `cache`, `logs` and `artifacts` folders. Restarts within a scenario reuse those paths. Only the test identifier accepts `SPARK_NATIVE_TEST_RUN_DIR`, restricted to this root; production ignores it. The runner verifies both runtime identity and data directory before changing state.
 
-For local iteration, `npm run test:native:build:fast` uses a less optimized isolated build; rerun `npm run test:native:build` for release-profile validation. The build metadata records which profile was used.
+There are three isolated builds. The build metadata (`.cache/native-target/test-build.json`) records which one was used.
+
+| Command | Profile | Use |
+|---|---|---|
+| `npm run test:native:build` | `release`: the release profile itself (opt-level 3, thin LTO, one codegen unit) | Validating a release: the binary users get. Slowest, because LLVM optimizes Spark's own crate on a single core. |
+| `npm run test:native:build:parallel` | `parallel`: the release profile with 16 codegen units | A full run when time matters: same optimizations, but LLVM uses several cores. Slightly less optimized than release, so a timing problem may show in one and not the other. |
+| `npm run test:native:build:fast` | `fast`: opt-level 1, no LTO, 16 codegen units | Iterating on a test or a fix. |
 
 The Windows `account-containers` scenario enables `SPARK_NATIVE_REAL_PROFILES=1` only in the isolated application. Before runtime creation, it removes EdgeDriver's `WEBVIEW2_USER_DATA_FOLDER` override, which otherwise [takes precedence over each WebView's directory](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl). Separate profile processes report synthetic cookie, localStorage and IndexedDB values through the loopback fixture, while WebDriver controls the shell. The test waits for the initial document and normal profile-process exit, then checks storage again after restarting. Directory confinement is checked using canonical paths; native APIs receive conventional drive paths on Windows. Other driver scenarios cover UI/session behavior using the driver-selected profile; they do not prove storage isolation. Production ignores both native-test environment switches.
 

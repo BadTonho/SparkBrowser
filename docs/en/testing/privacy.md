@@ -66,6 +66,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Windows:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Windows 11 build 26300 with WebView2 158.0.4370.45. The JavaScript suite and native `privacy` scenario passed. Live YouTube verification with site protections off is pending.
 - **Linux:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Ubuntu 22.04 on GitHub Actions. The JavaScript suite passed, including the Auto skip tests. Native WebKitGTK and live YouTube checks are pending. [CI results](README.md#automated-validation-for-019)
 - **Windows, rules:** 2026-12-08, 0.2.2 in development, commit `e1b9b1e` + working tree, Windows 11 build 26300, W-auto. The skip buttons, ad classes and markers now come from the [shield rules](ad-blocking.md#shield-rules); `tests/auto-skip.test.mjs` passed with the rules built into Spark. The native scenario and live YouTube were not run.
+- **Windows, native:** 2026-12-10, 0.2.2 in development, working tree on `a4aee95`, W-native (`parallel` build). The `privacy` scenario passed with the script filled in with the shield rules built into Spark, as the app does. Live YouTube was not run.
 - **Linux:** not tested since the script reads the shield rules.
 
 ## Password vault & autofill hardening

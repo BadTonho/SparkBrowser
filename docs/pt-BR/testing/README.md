@@ -87,6 +87,18 @@ Em 2026-12-02, o build de teste `fast` das alterações locais sobre `51d15cc` r
 - `npm audit` não encontrou vulnerabilidades; `cargo audit --no-fetch` terminou com quatro avisos permitidos.
 - **Falta:** verificações manuais, o aplicativo empacotado e o instalador, e `test:updater:build`. As marcas dos arquivos de área não foram revistas a partir desta execução.
 
+## Validação no Windows para a 0.2.2
+
+2026-12-10, 0.2.2 em desenvolvimento (a versão nos arquivos é 0.2.2-beta.1), alterações locais sobre `a4aee95`, Windows 11 build 26300, WebView2 158.0.4370.61, Node 24.18.0.
+
+- No `a4aee95` sem alterações: passaram 836 testes JavaScript e 751 Rust (13 ignorados), checagens do Svelte, rustfmt, Clippy, build da interface, checagens de arquitetura e de segurança do repositório. O build isolado no perfil de lançamento levou cerca de 18 minutos; 81 dos 85 cenários nativos passaram. `new-tab` e `new-tab-widgets` ainda usavam o formulário de Client ID do Spotify, que foi removido; `privacy` não preenchia as regras do escudo no script do Auto skip; e `window-restore` não conseguia sair com duas janelas abertas, porque fechar a primeira janela passou a fechar só ela.
+- Uma primeira rodada completa falhou em todos os cenários de uma vez: o harness comparava o caminho do binário de teste com a pasta de trabalho diferenciando maiúsculas, e a pasta começava com `d:\`. Isso foi corrigido em `tests/native/test-binary.mjs`.
+- Corrigido na mesma mudança: os testes acima, **Sair do Spark** (para poder manter todas as janelas ao sair), a opção da barra lateral do Spotify que nunca era salva (achada pelo `new-tab-widgets` reescrito) e um build isolado `parallel` (otimizações de lançamento com 16 unidades de codegen, cerca de 7 minutos em vez de 18).
+- Com essas mudanças: passaram 844 testes JavaScript e 751 Rust (13 ignorados), checagens do Svelte, rustfmt e Clippy. No build `parallel`, 83 dos 85 cenários nativos passaram na rodada completa; os outros dois, `new-tab` e `new-tab-widgets`, falharam em um passo do novo teste do Spotify e passaram em execuções isoladas no mesmo binário depois que o teste foi corrigido. `media-linux` e `keyboard-linux` valem só para o Linux e não exercitam nada aqui.
+- Intermitentes em uma rodada completa e aprovados em execuções isoladas no mesmo binário: `autofill` (esgotou o tempo esperando o número do cartão) e `caret-browsing` (a entrada real do ponteiro não chegou à janela de teste).
+- Depois, no build de lançamento (cerca de 20 minutos para compilar): 83 dos 85 cenários nativos passaram na rodada completa. `error-card` (o primeiro cenário; esgotou o tempo abrindo o formulário externo de relatório) passou em uma execução isolada no mesmo binário. `privacy` esgotou o tempo fechando as configurações rápidas, como na rodada completa no build de lançamento sobre `a4aee95`, antes de qualquer mudança; ele passou em três execuções isoladas no mesmo binário. Até agora só falha dentro do conjunto inteiro, e a causa não é conhecida.
+- **Falta:** verificações manuais, o aplicativo empacotado e o instalador, e o Linux.
+
 ## Pendências da plataforma inteira
 
 ### Linux

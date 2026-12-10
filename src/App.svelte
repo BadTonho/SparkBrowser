@@ -7,6 +7,8 @@
   import { observeRestoredWindow, openBrowserWindow } from "./lib/services/bridge/windows";
   import ShutdownDialog from "./lib/components/shutdown/ShutdownDialog.svelte";
   import { initializeShutdown, shutdownState } from "./lib/stores/shutdownStore";
+  import { quitBrowser } from "./lib/services/bridge/shutdown";
+  import { isPrivateWindow } from "./lib/stores/privateWindowStore";
   import { initializeTabDrag } from "./lib/stores/tabDragStore";
   import { splitLayout } from "./lib/stores/splitViewStore";
   import { toggleSplitView } from "./lib/stores/splitViewActions";
@@ -451,6 +453,8 @@
       case "new-tab": addTab(undefined, get(activeWorkspaceId)); break;
       case "new-window": openBrowserWindow().catch((error) => console.warn(error)); break;
       case "private-window": openPrivateWindow().catch((error) => console.warn(error)); break;
+      // A private window is a browser of its own: quitting there would close only it.
+      case "quit": if (!get(isPrivateWindow)) quitBrowser().catch(logIgnored); break;
       case "navigate-back": void triggerBack(); break;
       case "navigate-forward": void triggerForward(); break;
       case "command-bar": toggleCommandBar(); break;

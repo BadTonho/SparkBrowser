@@ -87,6 +87,18 @@ On 2026-12-02, the `fast` test build from the working tree on `51d15cc` ran on t
 - `npm audit` found no vulnerabilities; `cargo audit --no-fetch` finished with four allowed warnings.
 - **Missing:** manual checks, the packaged application and installer, and `test:updater:build`. The marks in the area files were not revised from this run.
 
+## Validation on Windows for 0.2.2
+
+2026-12-10, 0.2.2 in development (the version in the files is 0.2.2-beta.1), working tree on `a4aee95`, Windows 11 build 26300, WebView2 158.0.4370.61, Node 24.18.0.
+
+- On `a4aee95` without changes: 836 JavaScript and 751 Rust tests (13 ignored), Svelte checks, rustfmt, Clippy, frontend build, architecture and repository security checks passed. The release-profile isolated build took about 18 minutes; 81 of the 85 native scenarios passed. `new-tab` and `new-tab-widgets` still drove the Spotify Client ID form that was removed, `privacy` did not fill in the shield rules of the Auto skip script, and `window-restore` could not quit with two windows open after closing the first window started closing only it.
+- A first full run failed every scenario at once: the harness compared the test binary path with the working folder case-sensitively, and the folder started with `d:\`. This was fixed in `tests/native/test-binary.mjs`.
+- Fixed in the same change: the tests above, **Quit Spark** (so that every window can be kept when quitting), the Spotify sidebar switch that was never saved (found by the rewritten `new-tab-widgets`), and a `parallel` isolated build (release optimizations with 16 codegen units, about 7 minutes instead of 18).
+- With those changes: 844 JavaScript and 751 Rust tests (13 ignored), Svelte checks, rustfmt and Clippy passed. On the `parallel` build, 83 of the 85 native scenarios passed in the full run; the other two, `new-tab` and `new-tab-widgets`, failed on a step of the new Spotify test and passed in isolated runs on the same binary after the test was corrected. `media-linux` and `keyboard-linux` apply only to Linux and exercise nothing here.
+- Intermittent in one full run and passing in isolated reruns on the same binary: `autofill` (timed out waiting for the card number) and `caret-browsing` (the real pointer input did not reach the test window).
+- Then on the release-profile build (about 20 minutes to build): 83 of the 85 native scenarios passed in the full run. `error-card` (the first scenario, timed out opening the external report form) passed in an isolated rerun on the same binary. `privacy` timed out closing the quick settings, as it did in the full release-profile run on `a4aee95` before any change; it passed in three isolated reruns on the same binary. It only fails within the whole suite so far, and the cause is not known.
+- **Missing:** manual checks, the packaged application and installer, and Linux.
+
 ## Pending for a whole platform
 
 ### Linux

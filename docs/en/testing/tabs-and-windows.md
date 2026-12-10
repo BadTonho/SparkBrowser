@@ -15,9 +15,10 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Linux: settings changed just before closing are kept | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + working tree |
 | Close review: lost page downloads by name, stale page downloads ignored, "Don't ask again" only when it applies | ⬜ | ⬜ | — | — |
 | Session recovery | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
-| Multiple windows | 🟡 0.1.9 | ⬜ | `browser-windows` | `6ff76d5` |
+| Multiple windows | 🟡 0.2.2 | ⬜ | `browser-windows`, `window-restore` | Working tree on `a4aee95` |
 | Multiple windows: shortcuts and events reach only their own window | 🟡 0.2.2 | ⬜ | `window-events.test.mjs`, `browser-windows`, `keyboard` | Working tree on `651081c` |
-| Multiple windows: closing the first window with others open closes only it | 🟡 0.2.2 | ⬜ | Rust `session_ops::windows` tests; `close-first-window` written, not run | Working tree on `0baae29` |
+| Multiple windows: closing the first window with others open closes only it | ✅ 0.2.2 | ⬜ | Rust `session_ops::windows` tests, `close-first-window` | Working tree on `a4aee95` |
+| Quit Spark: quitting with every window open brings them all back (⋯ More menu and Ctrl+Shift+Q, not in private windows) | 🟡 0.2.2 | ⬜ | `window-restore` (quits through the `quit_browser` command), `quit-browser.test.mjs`, `split-tab-groups` (menu order) | Working tree on `a4aee95` |
 | Window capture in OBS with the Automatic method (window class `SparkBrowserChrome`) | 🟡 0.2.2 | ➖ | `window-class.test.mjs`, manual test | Working tree on `25e6908` |
 | Closed tabs | 🟡 0.1.9 | ⬜ | `closed-tabs` | `6ff76d5` |
 | Ephemeral tab cleanup | 🟡 0.1.9 | ⬜ | `ephemeral-cleanup` | `6ff76d5` |

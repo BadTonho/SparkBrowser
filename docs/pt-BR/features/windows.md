@@ -13,7 +13,8 @@ Arraste uma aba para fora da janela e solte para abri-la em uma **nova janela** 
 ## Fechar
 
 - Fechar uma janela enquanto há outras abertas fecha **só essa janela**. As abas dela nunca são apagadas: vão para as [abas fechadas recentemente](./closed-tabs.md), de onde podem ser reabertas.
-- Fechar a **última janela** fecha o navegador, com a revisão de [encerramento protegido](./shutdown.md) de sempre. Para ter todas as janelas de volta na próxima abertura, deixe-as abertas ao sair: as abas de uma janela fechada antes ficam nas abas fechadas recentemente, não na sessão restaurada.
+- Fechar a **última janela** fecha o navegador, com a revisão de [encerramento protegido](./shutdown.md) de sempre.
+- Para sair com **todas as janelas ainda abertas**, use **⋯ Mais** → **Sair do Spark** ou **Ctrl+Shift+Q**. Isso fecha o navegador inteiro, com a mesma revisão, e todas as janelas voltam na próxima abertura. As abas de uma janela fechada antes ficam nas abas fechadas recentemente, não na sessão restaurada. Uma janela privada não tem *Sair do Spark*: ela é um navegador à parte, fechado pelo botão de fechar.
 - Boa parte do Spark vive na primeira janela, então ela nunca some de fato: fechada com outra janela aberta, ela assume o lugar, o tamanho, as abas e a seleção da outra janela mais nova, e essa janela desaparece. As páginas assumidas recarregam.
 - Fechar a última aba de uma janela deixa uma página de nova aba, como na primeira janela.
 
@@ -36,4 +37,4 @@ node tools/testing/native-smoke.mjs --case browser-windows
 node tools/testing/native-smoke.mjs --case window-restore
 ```
 
-`browser-windows` abre uma segunda janela, confere que as abas continuam separadas, move uma aba, prepara os painéis nas duas janelas e fecha a janela. `window-restore` reinicia o app, primeiro matando o processo e depois com uma saída normal, e confere que as duas janelas voltam com as suas abas.
+`browser-windows` abre uma segunda janela, confere que as abas continuam separadas, move uma aba, prepara os painéis nas duas janelas e fecha a janela. `window-restore` reinicia o app, primeiro matando o processo e depois com **Sair do Spark**, e confere que as duas janelas voltam com as suas abas. `close-first-window` fecha a primeira janela com outra aberta e confere que só ela fecha.

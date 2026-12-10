@@ -13,7 +13,8 @@ Drag a tab out of the window and release it outside to open it in a **new window
 ## Closing
 
 - Closing a window while others are open closes **only that window**. Its tabs are never deleted: they go to [recently closed tabs](./closed-tabs.md), where they can be reopened.
-- Closing the **last window** closes the browser, with the usual [protected shutdown](./shutdown.md) review. To have every window back on the next launch, leave them open when you quit: the tabs of a window closed earlier are in recently closed tabs, not in the restored session.
+- Closing the **last window** closes the browser, with the usual [protected shutdown](./shutdown.md) review.
+- To quit with **every window still open**, use **⋯ More** → **Quit Spark** or **Ctrl+Shift+Q**. It closes the whole browser, with the same review, and all windows come back on the next launch. The tabs of a window closed earlier are in recently closed tabs, not in the restored session. A private window has no *Quit Spark*: it is a browser of its own, closed with its close button.
 - Much of Spark lives in the first window, so it never really goes away: closed while another window is open, it takes the place, size, tabs and selection of the newest other window, and that window disappears. The pages taken over reload.
 - Closing the last tab of a window leaves a new-tab page, as in the first window.
 
@@ -36,4 +37,4 @@ node tools/testing/native-smoke.mjs --case browser-windows
 node tools/testing/native-smoke.mjs --case window-restore
 ```
 
-`browser-windows` opens a second window, checks that tabs stay separate, moves a tab, prepares panels in both windows and closes the window. `window-restore` restarts the app, first by killing it and then with a normal exit, and checks that both windows return with their tabs.
+`browser-windows` opens a second window, checks that tabs stay separate, moves a tab, prepares panels in both windows and closes the window. `window-restore` restarts the app, first by killing it and then with **Quit Spark**, and checks that both windows return with their tabs. `close-first-window` closes the first window while another is open and checks that only it closes.

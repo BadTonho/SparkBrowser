@@ -31,7 +31,13 @@ npm run test:native
 
 O instalador do driver Edge acompanha o runtime WebView2 instalado. As builds usam `.cache/native-target` e o identificador `org.spark.browser.native-tests`. Cada cenário recebe um diretório novo em `.cache/native-runs/`, com pastas separadas `data`, `profile`, `config`, `cache`, `logs` e `artifacts`. Reinícios dentro do cenário reutilizam esses caminhos. Somente o identificador de testes aceita `SPARK_NATIVE_TEST_RUN_DIR`, restrito a essa raiz; a versão de produção o ignora. O executor verifica identidade e diretório de dados antes de alterar estado.
 
-Para iteração local, `npm run test:native:build:fast` usa um build isolado menos otimizado; execute novamente `npm run test:native:build` para validação com o perfil de release. Os metadados do build registram o perfil utilizado.
+Há três builds isolados. Os metadados do build (`.cache/native-target/test-build.json`) registram qual foi usado.
+
+| Comando | Perfil | Uso |
+|---|---|---|
+| `npm run test:native:build` | `release`: o próprio perfil de release (opt-level 3, thin LTO, uma unidade de codegen) | Validar uma versão: é o binário que os usuários recebem. O mais lento, porque o LLVM otimiza o crate do próprio Spark em um só núcleo. |
+| `npm run test:native:build:parallel` | `parallel`: o perfil de release com 16 unidades de codegen | Uma rodada completa quando o tempo importa: as mesmas otimizações, mas o LLVM usa vários núcleos. Um pouco menos otimizado que o release, então um problema de tempo pode aparecer em um e não no outro. |
+| `npm run test:native:build:fast` | `fast`: opt-level 1, sem LTO, 16 unidades de codegen | Iterar em um teste ou em uma correção. |
 
 O cenário Windows `account-containers` ativa `SPARK_NATIVE_REAL_PROFILES=1` somente no aplicativo isolado. Antes de criar o runtime, ele remove a variável `WEBVIEW2_USER_DATA_FOLDER` definida pelo EdgeDriver, que normalmente [tem precedência sobre o diretório de cada WebView](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl). Os processos de perfis separados informam valores sintéticos de cookies, localStorage e IndexedDB pela fixture local, enquanto o WebDriver controla a interface principal. O teste aguarda o documento inicial e o encerramento normal dos processos de perfil, então confere o armazenamento novamente após reiniciar. A contenção dos diretórios usa caminhos canônicos; no Windows, as APIs nativas recebem caminhos convencionais de unidade. Os demais cenários do driver cobrem interface e sessão no perfil escolhido pelo driver; eles não comprovam isolamento do armazenamento. A produção ignora ambas as variáveis exclusivas dos testes nativos.
 

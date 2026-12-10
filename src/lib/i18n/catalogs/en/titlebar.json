@@ -62,6 +62,7 @@
   "chatgpt.open": "Open ChatGPT",
   "whatsapp.open": "Open WhatsApp",
   "titlebar.new_window": "New window",
+  "titlebar.quit": "Quit Spark",
   "titlebar.suggestions_label": "Address suggestions",
   "titlebar.suggest_search": "Search with {engine}",
   "titlebar.suggest_go": "Go to address",

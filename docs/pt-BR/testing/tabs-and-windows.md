@@ -15,9 +15,10 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Linux: configurações mudadas pouco antes de fechar são mantidas | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + alterações locais |
 | Revisão ao fechar: downloads de páginas perdidos pelo nome, downloads antigos ignorados, "Não perguntar de novo" só quando vale | ⬜ | ⬜ | — | — |
 | Recuperação de sessão | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
-| Várias janelas | 🟡 0.1.9 | ⬜ | `browser-windows` | `6ff76d5` |
+| Várias janelas | 🟡 0.2.2 | ⬜ | `browser-windows`, `window-restore` | Alterações locais sobre `a4aee95` |
 | Várias janelas: atalhos e eventos chegam só à própria janela | 🟡 0.2.2 | ⬜ | `window-events.test.mjs`, `browser-windows`, `keyboard` | Alterações locais sobre `651081c` |
-| Várias janelas: fechar a primeira janela com outras abertas fecha só ela | 🟡 0.2.2 | ⬜ | Testes Rust `session_ops::windows`; `close-first-window` escrito, não executado | Alterações locais sobre `0baae29` |
+| Várias janelas: fechar a primeira janela com outras abertas fecha só ela | ✅ 0.2.2 | ⬜ | Testes Rust `session_ops::windows`, `close-first-window` | Alterações locais sobre `a4aee95` |
+| Sair do Spark: sair com todas as janelas abertas traz todas de volta (menu ⋯ Mais e Ctrl+Shift+Q, fora de janelas privadas) | 🟡 0.2.2 | ⬜ | `window-restore` (sai pelo comando `quit_browser`), `quit-browser.test.mjs`, `split-tab-groups` (ordem do menu) | Alterações locais sobre `a4aee95` |
 | Captura de janela no OBS com o método Automático (classe de janela `SparkBrowserChrome`) | 🟡 0.2.2 | ➖ | `window-class.test.mjs`, teste manual | Alterações locais sobre `25e6908` |
 | Abas fechadas | 🟡 0.1.9 | ⬜ | `closed-tabs` | `6ff76d5` |
 | Limpeza de abas efêmeras | 🟡 0.1.9 | ⬜ | `ephemeral-cleanup` | `6ff76d5` |

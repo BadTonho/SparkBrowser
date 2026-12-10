@@ -116,7 +116,7 @@ export async function checkWindowRestore(context) {
   assert.equal(secondTabs.length, 2);
   const windowsBack = async count => until(async () => (await invoke('get_browser_windows')).length === count, `${count} windows open`);
   for (const crash of [true, false]) {
-    await restart({ crash });
+    await restart({ crash, quit: !crash });
     await windowsBack(2);
     const windows = await invoke('get_browser_windows');
     assert.deepEqual(windows.map(window => window.id).sort(), ['main', 'window-2']);

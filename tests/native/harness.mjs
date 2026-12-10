@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { resolve, toNamespacedPath } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { createFixture } from './fixture.mjs';
 import { cleanRunData, createRunDirectory } from './run-directory.mjs';
 import { nativeDriverPath } from './driver-path.mjs';
 import { stopDriverProcess, stopRunProcesses, waitForAppExit } from './driver-cleanup.mjs';
+import { nativeTestBinary } from './test-binary.mjs';
 
 export async function runScenario(name, scenario) {
   if (!['win32', 'linux'].includes(process.platform)) throw new Error('This direct tauri-driver suite supports Windows/Linux. Use an embedded WebDriver service on macOS.');
-  const build = JSON.parse(readFileSync('.cache/native-target/test-build.json', 'utf8'));
-  assert.equal(build.identifier, 'org.spark.browser.native-tests', 'Build the isolated native test application first');
-  const binary = resolve(build.executable);
-  assert.ok(binary.startsWith(resolve('.cache/native-target') + (process.platform === 'win32' ? '\\' : '/')));
+  const binary = nativeTestBinary();
   const directory = createRunDirectory(name);
   const port = Number(process.env.SPARK_DRIVER_PORT ?? 4444);
   const endpoint = `http://127.0.0.1:${port}`;
@@ -310,10 +308,13 @@ export async function runScenario(name, scenario) {
       await wait(250);
     }
   }
-  async function restart({ crash = false, beforeStart, expectFailure = false, launcher = false, lockScreen = false, profileId } = {}) {
+  // A normal exit closes the first window, which quits when it is the only one. With several
+  // windows open, closing one closes only it: `quit` uses Quit Spark, which keeps them all.
+  async function restart({ crash = false, quit = false, beforeStart, expectFailure = false, launcher = false, lockScreen = false, profileId } = {}) {
     if (session && !crash) {
       await invoke('get_history', { limit: 10 });
-      await script(`window.__TAURI_INTERNALS__.invoke('plugin:window|close', { label: 'main' }); return null;`).catch(() => {});
+      const exit = quit ? `window.__TAURI_INTERNALS__.invoke('quit_browser')` : `window.__TAURI_INTERNALS__.invoke('plugin:window|close', { label: 'main' })`;
+      await script(`${exit}; return null;`).catch(() => {});
       await until(async () => {
         try {
           const state = await invoke('get_shutdown_state');

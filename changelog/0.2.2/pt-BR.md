@@ -6,6 +6,8 @@
 
 - **Correções do bloqueador de anúncios não dependem mais de uma atualização do Spark.** As regras próprias do escudo (os hosts de anúncio e rastreamento que ele bloqueia, as caixas de anúncio que ele esconde e o que a remoção de anúncios do YouTube e o *Pular anúncios automaticamente* procuram) agora são publicadas à parte, assinadas com uma chave embutida no Spark, e o Spark procura regras mais novas a cada poucas horas. Quando o YouTube muda algo, a correção chega ao Spark em poucas horas. As regras são só dados, e um arquivo que falha numa verificação é recusado inteiro.
 
+- **Sair do Spark com todas as janelas abertas.** *⋯ Mais → Sair do Spark* (ou **Ctrl+Shift+Q**) fecha o navegador inteiro, com a revisão de fechamento de sempre, e todas as janelas voltam na próxima abertura. Fechar uma janela agora fecha só ela, então este é o jeito de sair com várias abertas.
+
 ## Melhorias
 
 - O pedido de permissão do site ganhou visual novo: um ícone do que o site pede, o nome do site em destaque, uma frase curta ("Quer usar seu microfone"), botões que nunca ficam cortados, uma seta apontando para o botão do site na barra de endereço e um aviso quando há mais pedidos na fila. Fechar o pedido sem escolher não bloqueia mais o site: o pedido espera e o botão do site pulsa até você responder.
@@ -39,3 +41,4 @@
 - Corrigido um atalho de teclado usado numa janela do Spark que também era executado em todas as outras janelas abertas do Spark (por exemplo, fechando uma aba nas duas). Agora cada janela reage só ao que acontece nela, e não trata mais uma vez por janela aberta o que é para todas.
 - Corrigidos os interruptores do painel de Extensões que mostravam, ligados e com a cor de destaque padrão, uma bolinha branca sobre um trilho branco, o que dificultava saber se estavam ligados.
 - Corrigido o fechamento da primeira janela do Spark pelo botão de fechar, que fechava todas as janelas e encerrava o Spark. Com outras janelas abertas, agora ele fecha só essa janela, e as abas dela vão para as abas fechadas recentemente, como nas outras janelas; fechar a última janela encerra o Spark como antes.
+- Corrigida a opção **Mostrar na barra lateral de guias verticais** do widget do Spotify na nova aba, que não fazia nada: ela nunca era salva, então o Spotify nunca aparecia no fim da barra lateral de abas verticais.

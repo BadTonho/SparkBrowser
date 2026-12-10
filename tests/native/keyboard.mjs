@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { nativeTestBinary } from './test-binary.mjs';
 
 export async function checkKeyboard(context) {
   if (process.platform !== 'win32') return;
   const {invoke,until,fixture,wait,script,click,focusWindow}=context;
-  const build=JSON.parse(readFileSync('.cache/native-target/test-build.json','utf8'));
-  assert.equal(build.identifier,'org.spark.browser.native-tests');
-  const executable=resolve(build.executable);
-  assert.ok(executable.startsWith(resolve('.cache/native-target')+'\\'));
+  const executable=nativeTestBinary();
   const key=(code,up=false)=>new Promise((resolveKey,reject)=>{
     const child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',resolve('tests/native/windows-input.ps1'),'-Executable',executable,'-Key',String(code),...(up?['-Up']:[])],{windowsHide:true,stdio:['ignore','ignore','pipe']});
     let error='';child.stderr.on('data',data=>error+=data);child.on('error',reject);child.on('exit',code=>code===0?resolveKey():reject(new Error(error||'Native key helper failed')));

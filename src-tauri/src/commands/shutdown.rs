@@ -4,6 +4,22 @@ use tauri::{AppHandle, State};
 pub fn get_shutdown_state(service: State<'_, ShutdownService>) -> Result<ShutdownState, String> {
     service.snapshot()
 }
+/// Quits the whole browser with every window still open, so they all come back on the next
+/// launch. Closing a window closes only that one; this is the way to quit with several open.
+#[tauri::command]
+pub fn quit_browser(
+    app: AppHandle,
+    service: State<'_, ShutdownService>,
+) -> Result<ShutdownState, String> {
+    service.request(&app, None).inspect_err(|error| {
+        crate::error_log::report(
+            crate::error_log::Level::Error,
+            "shutdown",
+            "Quit Spark could not start the protected shutdown",
+            error,
+        )
+    })
+}
 #[tauri::command]
 pub fn prepare_shutdown(
     app: AppHandle,

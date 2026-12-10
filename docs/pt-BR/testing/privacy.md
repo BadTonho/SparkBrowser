@@ -66,6 +66,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Windows:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Windows 11 build 26300 com WebView2 158.0.4370.45. A suíte JavaScript e o cenário nativo `privacy` passaram. Falta verificar no YouTube real com as proteções do site desligadas.
 - **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. A suíte JavaScript passou, incluindo os testes de Auto skip. As verificações nativas no WebKitGTK e no YouTube real estão pendentes. [Resultados do CI](README.md#validação-automatizada-da-019)
 - **Windows, regras:** 2026-12-08, 0.2.2 em desenvolvimento, commit `e1b9b1e` + alterações locais, Windows 11 build 26300, W-auto. Os botões de pular, as classes de anúncio e os marcadores agora vêm das [regras do escudo](ad-blocking.md#regras-do-escudo); o `tests/auto-skip.test.mjs` passou com as regras embutidas no Spark. O cenário nativo e o YouTube real não foram executados.
+- **Windows, nativo:** 2026-12-10, 0.2.2 em desenvolvimento, alterações locais sobre `a4aee95`, W-nativo (build `parallel`). O cenário `privacy` passou com o script preenchido com as regras do escudo embutidas no Spark, como o app faz. O YouTube real não foi testado.
 - **Linux:** não testado desde que o script passou a ler as regras do escudo.
 
 ## Endurecimento do cofre de senhas e autofill

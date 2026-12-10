@@ -12,6 +12,7 @@
   import { openPrivacy } from "../../stores/privacyPopoverStore";
   import { openPrivateWindow } from "../../services/bridge/navigation";
   import { openBrowserWindow } from "../../services/bridge/windows";
+  import { quitBrowser } from "../../services/bridge/shutdown";
   import { isPrivateWindow } from "../../stores/privateWindowStore";
   import { keyboardShortcuts, shortcutLabel } from "../../stores/shortcutsStore";
 
@@ -24,7 +25,7 @@
     if (anchor) position = { top: anchor.bottom + 6, right: Math.max(8, window.innerWidth - anchor.right) };
   }
 
-  async function run(action: "window" | "private" | "tools" | "bookmarks" | "commands" | "history" | "downloads" | "privacy" | "settings" | "zen") {
+  async function run(action: "window" | "private" | "tools" | "bookmarks" | "commands" | "history" | "downloads" | "privacy" | "settings" | "zen" | "quit") {
     const session = get(titlebarMenu);
     if (!session || busy) return;
     busy = true;
@@ -41,6 +42,8 @@
         case "downloads": await closeTitlebarMenu(); await openDownloadsDrawer(session.anchor); break;
         case "settings": await openSettingsModal(); break;
         case "zen": toggleZenMode(); break;
+        // Every window stays open, so they all come back on the next launch.
+        case "quit": await closeTitlebarMenu(); await quitBrowser(); break;
         case "privacy":
           // The native privacy popover requires ordinary page visibility and a persistent anchor.
           await closeTitlebarMenu();
@@ -113,6 +116,9 @@
       <button role="menuitem" data-testid="open-privacy" disabled={busy} onclick={() => run("privacy")}>{$t("privacy.controls")}</button>
       <button role="menuitem" data-testid="open-settings" disabled={busy} onclick={() => run("settings")}>{$t("titlebar.settings_74a8")}</button>
       <button role="menuitem" data-testid="toggle-zen" disabled={busy} onclick={() => run("zen")}>{$t("titlebar.zen_mode_826b")}</button>
+      {#if !$isPrivateWindow}
+        <button role="menuitem" data-testid="quit-browser" disabled={busy} onclick={() => run("quit")}>{$t("titlebar.quit")}<small> · {$keyboardShortcuts && shortcutLabel("quit")}</small></button>
+      {/if}
     </div>
   </div>
 {/if}

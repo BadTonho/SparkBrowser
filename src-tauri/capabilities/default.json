@@ -296,6 +296,7 @@
     "allow-clear-closed-tabs",
     "allow-get-shutdown-state",
     "allow-prepare-shutdown",
+    "allow-quit-browser",
     "allow-confirm-shutdown",
     "allow-cancel-shutdown",
     "allow-get-site-zoom",

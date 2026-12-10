@@ -121,9 +121,10 @@
     render(); flush();
   }
   window.addEventListener('spark-spotify-setting', event => {
-    const patch = event.detail;
-    if (typeof patch.spotify_enabled === 'boolean') change({ spotify_enabled: patch.spotify_enabled });
-    else if (typeof patch.spotify_client_id === 'string') change({ spotify_client_id: patch.spotify_client_id });
+    const patch = {};
+    for (const key of ['spotify_enabled', 'spotify_sidebar']) if (typeof event.detail[key] === 'boolean') patch[key] = event.detail[key];
+    if (typeof event.detail.spotify_client_id === 'string') patch.spotify_client_id = event.detail.spotify_client_id;
+    if (Object.keys(patch).length) change(patch);
   });
   window.addEventListener('spark-youtube-setting', event => {
     const patch = {};

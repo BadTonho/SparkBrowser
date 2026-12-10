@@ -62,6 +62,9 @@ test('Spotify works automatically without Client ID setup and saves through the 
   assert.match(f.nodes.get('spotify-status').textContent,/Open Spotify/);
   assert.equal(f.nodes.get('spotify-client-id'),undefined);
   assert.equal(f.nodes.get('spotify-widget-connect'),undefined);
+  // The sidebar switch is saved too, not only the new tab one.
+  change(f.nodes.get('spotify-sidebar'),'checked',true);
+  assert.equal(f.actions.at(-1).data.settings.spotify_sidebar,true);
 });
 test('Spotify renders safe metadata, toggles playback and honors busy/restricted controls',()=>{
   const f=fixture();const settings={...f.settings,spotify_enabled:true,spotify_client_id:''};

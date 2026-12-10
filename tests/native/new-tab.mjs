@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
-import {readFileSync} from 'node:fs';
+import {nativeTestBinary} from './test-binary.mjs';
 import { withScenarioDatabase } from './persistence/database.mjs';
 import {checkNewTabWidgets} from './new-tab-widgets.mjs';
 import {newTabDriver} from './new-tab-driver.mjs';
@@ -129,9 +129,7 @@ export async function checkNewTab(context) {
   await inside(()=>request('POST',`/session/${sessionId()}/actions`,{actions:[{type:'key',id:'new-tab-keys',actions:[{type:'keyDown',value:'\uE004'},{type:'keyUp',value:'\uE004'}]}]}));
   await inside(()=>until(()=>script('return document.activeElement.id==="submit"'),'Tab reaches search button'));
   if(process.platform==='win32') {
-    const build=JSON.parse(readFileSync('.cache/native-target/test-build.json','utf8'));
-    assert.equal(build.identifier,'org.spark.browser.native-tests');
-    const executable=resolve(build.executable);assert.ok(executable.startsWith(resolve('.cache/native-target')+'\\'));
+    const executable=nativeTestBinary();
     const key=(code,up=false)=>new Promise((done,fail)=>{
       const child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',resolve('tests/native/windows-input.ps1'),'-Executable',executable,'-Key',String(code),...(up?['-Up']:[])],{windowsHide:true,stdio:['ignore','ignore','pipe']});
       let error='';child.stderr.on('data',chunk=>error+=chunk);child.on('error',fail);child.on('exit',code=>code===0?done():fail(Error(error||'Native new-tab keyboard input failed')));

@@ -6,6 +6,8 @@
 
 Mantenha **Ctrl** pressionado e pressione/solte **W** repetidamente para fechar abas ativas consecutivas. Cada novo pressionamento de W fecha uma aba; segurar W não fecha páginas repetidamente. **Ctrl + Shift + T** reabre abas fechadas recentemente. As combinações continuam configuráveis nas Configurações.
 
+**Ctrl + Shift + Q** sai do Spark com todas as janelas ainda abertas, para todas voltarem na próxima abertura (veja [várias janelas](windows.md)). Ele não faz nada em uma janela privada, que é um navegador à parte. Pode ser alterado nas Configurações.
+
 No cabeçalho compacto da divisão horizontal, dê foco a **Mais** e pressione Enter, Espaço ou Seta para baixo para abrir o menu. As setas para cima/baixo percorrem as ações, Home/End selecionam a primeira/última ação e Enter/Espaço a ativam. Escape ou Tab fecha o menu e devolve o foco a Mais. Diálogos abertos pelo menu também devolvem o foco a esse botão ao fechar.
 
 No Windows, os aceleradores nativos das WebViews consultam o estado atual dos modificadores independentemente da fila de mensagens da página anterior. O fechamento por atalho transfere o foco do teclado à página selecionada após reconciliar as WebViews. A transferência é ignorada quando há overlay ou preparação de encerramento, a seleção já mudou ou a janela está minimizada. Fechamentos em segundo plano e reconciliações comuns de layout/resize não solicitam foco.

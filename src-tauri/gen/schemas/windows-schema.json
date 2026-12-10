@@ -1185,6 +1185,12 @@
           "markdownDescription": "Enables the push_github_backup command without any pre-configured scope."
         },
         {
+          "description": "Enables the quit_browser command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-quit-browser",
+          "markdownDescription": "Enables the quit_browser command without any pre-configured scope."
+        },
+        {
           "description": "Enables the refresh_feed command without any pre-configured scope.",
           "type": "string",
           "const": "allow-refresh-feed",
@@ -3115,6 +3121,12 @@
           "type": "string",
           "const": "deny-push-github-backup",
           "markdownDescription": "Denies the push_github_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the quit_browser command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-quit-browser",
+          "markdownDescription": "Denies the quit_browser command without any pre-configured scope."
         },
         {
           "description": "Denies the refresh_feed command without any pre-configured scope.",

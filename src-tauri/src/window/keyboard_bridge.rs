@@ -624,6 +624,7 @@ fn valid_action(action: &str) -> bool {
             | "reopen-tab"
             | "close-tab"
             | "reload-tab"
+            | "quit"
             | "toggle-caret-browsing"
     )
 }

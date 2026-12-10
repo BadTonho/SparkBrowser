@@ -38,6 +38,7 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
   { id: "reopen-tab", label: "Reopen closed tab", description: "Restore the most recently closed tab", defaults: [combo("T", { ctrl: true, shift: true })] },
   { id: "new-window", label: "Open new window", description: "Open another browser window with its own tabs", defaults: [combo("N", { ctrl: true })] },
   { id: "private-window", label: "Open private window", description: "Open a separate window that keeps no history, cookies or session", defaults: [combo("N", { ctrl: true, shift: true })] },
+  { id: "quit", label: "Quit Spark", description: "Close the browser with every window, so they all come back next time", defaults: [combo("Q", { ctrl: true, shift: true })] },
   { id: "switch-tabs", label: "Switch to Tab 1–9 (9: Last Tab)", description: "Switch tabs by number", defaults: [combo("Digit", { ctrl: true })], sequence: "digit" },
   { id: "workspace-picker", label: "Open the workspace picker", description: "Hold a modifier to show workspaces", defaults: [combo("Alt")], hold: true },
   { id: "switch-workspaces", label: "Switch workspaces by list order", description: "Switch to a workspace by number", defaults: [combo("Digit", { alt: true })], sequence: "digit" },

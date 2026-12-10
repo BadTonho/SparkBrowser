@@ -33,7 +33,7 @@ export async function checkSplitTabHeader(context, originalLayout) {
   await until(() => script('return document.activeElement?.matches("[data-testid=titlebar-menu] [data-testid=open-new-window]")'), 'ArrowDown opens More at first item');
   await visible('hidden');
   await key('End');
-  assert.equal(await script('return document.activeElement?.dataset.testid'), 'toggle-zen');
+  assert.equal(await script('return document.activeElement?.dataset.testid'), 'quit-browser');
   await key('Home'); await key('ArrowDown');
   assert.equal(await script('return document.activeElement?.dataset.testid'), 'open-private-window');
   await key('Escape'); await closed();

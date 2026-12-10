@@ -1,24 +1,31 @@
 import assert from 'node:assert/strict';
 
-export async function checkSpotifyWidget(context,{inside},provider){
+// The Spotify card finds playback on its own (an open.spotify.com tab or the desktop app); it has
+// no Client ID or sign-in. The isolated test app has neither source, so the card must show its
+// "nothing playing" hint, keep its controls hidden, and still follow its settings and layout.
+// Rendering of real playback is covered by tests/new-tab-widgets.test.mjs.
+export async function checkSpotifyWidget(context,{inside}){
   const {script,until,click,resizeWindow}=context;
   const checked=(id,value)=>inside(()=>script('const n=document.getElementById(arguments[0]);n.checked=arguments[1];n.dispatchEvent(new Event("change"))',id,value));
   await inside(()=>click('#widget-settings'));
   await inside(()=>click('#menu-item-spotify'));
+  assert.equal(await inside(()=>script('return document.getElementById("spotify-client-id")===null&&document.getElementById("spotify-connect")===null')),true,'no Client ID or sign-in is asked for');
   await checked('spotify-enabled',true);
   await inside(()=>until(()=>script('return !document.querySelector("#spotify-options").hidden'),'Spotify settings enabled'));
-  await inside(()=>script('const n=document.querySelector("#spotify-client-id");n.value="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";n.dispatchEvent(new Event("input"));document.querySelector("#spotify-save-client").click()'));
-  await inside(()=>until(()=>script('return !document.querySelector("#spotify-connect").disabled'),'Spotify Client ID saved'));
-  await inside(()=>click('#spotify-connect'));
-  await inside(()=>until(()=>script('return document.querySelector("#spotify-title").textContent==="Artificial Spotify track"'),'Spotify playback loaded'));
-  assert.equal(provider.spotify.authorizations.length,1);
-  assert.equal(provider.spotify.authorizations[0].searchParams.get('scope'),'user-read-playback-state user-modify-playback-state');
-  assert.equal(provider.spotify.grants[0].has('client_secret'),false);
+  await inside(()=>until(()=>script('return !document.querySelector("#spotify-widget").hidden'),'Spotify card shown'));
+  await inside(()=>until(()=>script('return document.querySelector("#spotify-status").textContent.trim().length>0'),'Spotify nothing-playing hint'));
+  assert.equal(await inside(()=>script('return document.querySelector("#spotify-content").hidden&&document.querySelector("#spotify-controls").hidden')),true,'no playback without a source');
+  // The thumbnail choice applies to the card at once.
+  await inside(()=>script('const n=document.querySelector("#spotify-thumb");n.value="cover";n.dispatchEvent(new Event("change"))'));
+  await inside(()=>until(()=>script('return document.querySelector("#spotify-widget").getAttribute("data-thumb")==="cover"'),'Spotify cover thumbnail'));
+  await inside(()=>script('const n=document.querySelector("#spotify-thumb");n.value="small";n.dispatchEvent(new Event("change"))'));
+  await inside(()=>until(()=>script('return document.querySelector("#spotify-widget").getAttribute("data-thumb")==="small"'),'Spotify small thumbnail'));
+  // The sidebar option shows its example while it is on.
+  await checked('spotify-sidebar',true);
+  await inside(()=>until(()=>script('return !document.querySelector("#spotify-sidebar-example").hidden'),'Spotify sidebar example shown'));
+  await checked('spotify-sidebar',false);
+  await inside(()=>until(()=>script('return document.querySelector("#spotify-sidebar-example").hidden'),'Spotify sidebar example hidden'));
   await inside(()=>click('#settings-close'));
-  await inside(()=>click('#spotify-toggle'));
-  await inside(()=>until(()=>script('return document.querySelector("#spotify-toggle").textContent==="▶"&&!document.querySelector("#spotify-toggle").disabled'),'Spotify paused'));
-  await inside(()=>click('#spotify-next'));
-  await inside(()=>until(()=>script('return document.querySelector("#spotify-title").textContent==="Artificial next track"'),'Spotify next track'));
   await inside(()=>click('#widget-settings'));
   await inside(()=>click('#menu-item-weather'));
   await checked('weather-enabled',true);
@@ -32,15 +39,8 @@ export async function checkSpotifyWidget(context,{inside},provider){
     assert.equal(await script('return document.querySelector("#spotify-widget").getBoundingClientRect().bottom<=document.querySelector("#gmail-widget").getBoundingClientRect().top||document.querySelector("#gmail-widget").hidden'),true);
   });
   await resizeWindow(1440,1000);
-  // A command-triggered read stays in flight while the connection is removed.
-  provider.spotify.delay=true;
-  await inside(()=>click('#spotify-toggle'));
-  await until(()=>provider.spotify.pending.length>0,'Spotify delayed playback');
-  await inside(()=>click('#widget-settings'));await inside(()=>click('#menu-item-spotify'));
-  await inside(()=>click('#spotify-disconnect'));
-  await inside(()=>until(()=>script('return document.querySelector("#spotify-disconnect").hidden'),'Spotify disconnected'));
-  provider.spotify.release();provider.spotify.delay=false;
-  await inside(()=>until(()=>script('return document.querySelector("#spotify-content").hidden'),'late Spotify data discarded'));
+  await inside(()=>click('#widget-settings'));
+  await inside(()=>click('#menu-item-spotify'));
   await checked('spotify-enabled',false);
   await inside(()=>until(()=>script('return document.querySelector("#spotify-widget").hidden'),'Spotify disabled'));
   await inside(()=>click('#settings-close'));

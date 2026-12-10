@@ -53,6 +53,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "apply_backup_zoom",
     "get_shutdown_state",
     "prepare_shutdown",
+    "quit_browser",
     "confirm_shutdown",
     "cancel_shutdown",
     "control_download",
