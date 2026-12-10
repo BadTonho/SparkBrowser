@@ -97,6 +97,41 @@ pub fn parse_webstore_id(input: &str) -> Option<String> {
     None
 }
 
+/// Whether `page` is a page of the Chrome Web Store.
+fn is_store_page(page: &url::Url) -> bool {
+    page.scheme() == "https"
+        && match page.host_str() {
+            Some("chromewebstore.google.com") => true,
+            Some("chrome.google.com") => page.path().starts_with("/webstore"),
+            _ => false,
+        }
+}
+
+/// The store extension a download asks for when it is the Chrome Web Store's "Add to Chrome": a
+/// request to the store's update service (`https://clients2.google.com/service/update2/crx`) made
+/// by a page of the store. Any other download, `.crx` files from other sites included, gives
+/// `None` and stays an ordinary download.
+pub fn store_request(download: &url::Url, page: Option<&url::Url>) -> Option<String> {
+    if download.scheme() != "https"
+        || download.host_str() != Some("clients2.google.com")
+        || download.path() != "/service/update2/crx"
+        || !page.is_some_and(is_store_page)
+    {
+        return None;
+    }
+    // `x=id%3D<id>%26uc`, decoded by the query parser to `id=<id>&uc`.
+    download
+        .query_pairs()
+        .filter(|(name, _)| name == "x")
+        .find_map(|(_, value)| {
+            value
+                .split('&')
+                .find_map(|part| part.strip_prefix("id="))
+                .filter(|id| id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b)))
+                .map(str::to_string)
+        })
+}
+
 /// Used when the engine version cannot be read.
 const FALLBACK_ENGINE_VERSION: &str = "130.0.0.0";
 
@@ -459,6 +494,63 @@ fn safe_path(base: &Path, rel: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_add_to_chrome_on_a_store_page_is_taken() {
+        let parse = |text: &str| url::Url::parse(text).unwrap();
+        let id = "cjpalhdlnbpafiamejdnhcphjbkeiagm";
+        let store_download = parse(&format!(
+            "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=158.0&acceptformat=crx3&x=id%3D{id}%26uc"
+        ));
+        let store_page = parse(&format!(
+            "https://chromewebstore.google.com/detail/ublock-origin/{id}"
+        ));
+        let old_store = parse(&format!("https://chrome.google.com/webstore/detail/x/{id}"));
+        assert_eq!(
+            store_request(&store_download, Some(&store_page)).as_deref(),
+            Some(id)
+        );
+        assert_eq!(
+            store_request(&store_download, Some(&old_store)).as_deref(),
+            Some(id)
+        );
+        // Another site, even one sending the very same request, is not taken.
+        let other = parse("https://evil.example/page");
+        assert_eq!(store_request(&store_download, Some(&other)), None);
+        assert_eq!(store_request(&store_download, None), None);
+        assert_eq!(
+            store_request(
+                &store_download,
+                Some(&parse("https://chrome.google.com/search"))
+            ),
+            None
+        );
+        // A `.crx` named after an id, or the store address hidden in another URL, is not taken.
+        for download in [
+            format!("https://evil.example/{id}.crx"),
+            format!("https://evil.example/?u=clients2.google.com/service/update2/crx&x=id%3D{id}"),
+            format!("http://clients2.google.com/service/update2/crx?x=id%3D{id}%26uc"),
+            "https://clients2.google.com/service/update2/crx?x=id%3Dnot-an-id%26uc".to_string(),
+        ] {
+            assert_eq!(
+                store_request(&parse(&download), Some(&store_page)),
+                None,
+                "{download}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_question_names_the_extension_and_its_access() {
+        let access: Vec<String> = (0..22).map(|i| format!("perm{i}")).collect();
+        let (title, body, add) = super::super::install_question("Tool", &access, "pt-BR");
+        assert_eq!(title, "Adicionar \"Tool\"?");
+        assert!(body.contains("• perm0") && body.contains("• perm19") && !body.contains("perm20"));
+        assert!(body.contains("e mais 2"));
+        assert_eq!(add, "Adicionar extensão");
+        let (_, body, _) = super::super::install_question("Tool", &[], "en");
+        assert!(!body.contains("access"));
+    }
 
     #[test]
     fn rejects_oversized_and_misrepresented_entries() {

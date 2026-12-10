@@ -289,18 +289,126 @@ async fn store_install(
     id: &str,
     enabled: bool,
 ) -> Result<ExtensionDetails, String> {
+    let extracted = fetch_store_package(id).await?;
+    // The manifest now has the package key, so the folder is named after the store id.
+    install_directory(app, extracted.path(), Origin::Archive, enabled).await
+}
+
+/// Downloads store extension `id`, checks that it is a signed package of exactly that extension
+/// and extracts it to a temporary folder.
+async fn fetch_store_package(id: &str) -> Result<tempfile::TempDir, String> {
     let download_id = id.to_string();
     let bytes = io::run(move || crx::download_webstore_crx(&download_id)).await?;
     let expected = id.to_string();
-    let extracted = io::run(move || {
+    io::run(move || {
         crx::verify_webstore_package(&bytes, &expected)?;
         let temp_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
         crx::extract_crx_or_zip(&bytes, temp_dir.path(), Some(&expected))?;
         Ok(temp_dir)
     })
-    .await?;
-    // The manifest now has the package key, so the folder is named after the store id.
-    install_directory(app, extracted.path(), Origin::Archive, enabled).await
+    .await
+}
+
+/// Installs store extension `id` that a web page asked for (the Chrome Web Store's "Add to
+/// Chrome"), as Chrome does: the package is downloaded and checked first, then the person is asked,
+/// with the extension's name and what it may access, before anything is installed. Returns `None`
+/// when the person declines.
+pub async fn install_from_page(
+    app: &AppHandle,
+    id: &str,
+) -> Result<Option<ExtensionDetails>, String> {
+    ensure_supported()?;
+    let extracted = fetch_store_package(id).await?;
+    let folder = extracted.path().to_path_buf();
+    let (mut manifest, manifest_raw) =
+        io::run(move || manifest::read_manifest_from_directory(&folder)).await?;
+    let language = interface_language(app);
+    manifest::localize(extracted.path(), &mut manifest, &manifest_raw, &language);
+    let mut access = manifest.permissions.clone();
+    access.extend(manifest.host_permissions.iter().cloned());
+    if !confirm_install(app, &manifest.name, &access, &language).await? {
+        crate::error_log::report(
+            crate::error_log::Level::Info,
+            "extensions",
+            &format!("The installation of {id} asked by a page was declined"),
+            &manifest.name,
+        );
+        return Ok(None);
+    }
+    let _operation = operation_lock().await;
+    install_directory(app, extracted.path(), Origin::Archive, true)
+        .await
+        .map(Some)
+}
+
+/// The text of the question asked before a page installs an extension.
+fn install_question(name: &str, access: &[String], language: &str) -> (String, String, String) {
+    let portuguese = language == "pt-BR";
+    let title = if portuguese {
+        format!("Adicionar \"{name}\"?")
+    } else {
+        format!("Add \"{name}\"?")
+    };
+    let mut body = if portuguese {
+        format!("Uma página pediu para instalar a extensão \"{name}\" no Spark.")
+    } else {
+        format!("A page asked to install the extension \"{name}\" in Spark.")
+    };
+    if !access.is_empty() {
+        body.push_str(if portuguese {
+            "\n\nEla pede acesso a:\n"
+        } else {
+            "\n\nIt asks for access to:\n"
+        });
+        for item in access.iter().take(20) {
+            body.push_str(&format!("• {item}\n"));
+        }
+        if access.len() > 20 {
+            body.push_str(&if portuguese {
+                format!("… e mais {}\n", access.len() - 20)
+            } else {
+                format!("… and {} more\n", access.len() - 20)
+            });
+        }
+    }
+    let add = if portuguese {
+        "Adicionar extensão"
+    } else {
+        "Add extension"
+    };
+    (title, body, add.into())
+}
+
+/// Asks the person whether to install the extension a page asked for.
+async fn confirm_install(
+    app: &AppHandle,
+    name: &str,
+    access: &[String],
+    language: &str,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let (title, body, add) = install_question(name, access, language);
+    let cancel = if language == "pt-BR" {
+        "Cancelar"
+    } else {
+        "Cancel"
+    }
+    .to_string();
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app
+            .dialog()
+            .message(body)
+            .title(title)
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(add, cancel));
+        if let Some(window) = app.get_window(crate::state::tab_model::MAIN_WINDOW_ID) {
+            dialog = dialog.parent(&window);
+        }
+        dialog.blocking_show()
+    })
+    .await
+    .map_err(|e| format!("The installation question could not be shown: {e}"))
 }
 
 /// Installs an extension from a local `.crx` or `.zip` archive.

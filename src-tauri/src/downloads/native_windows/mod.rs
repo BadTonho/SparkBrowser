@@ -352,7 +352,7 @@ pub fn install(
             let a = app.clone();
             let mut registration = 0;
             let handler = DownloadStartingEventHandler::create(crate::isolate::com::event(
-                Box::new(move |_, args| {
+                Box::new(move |sender, args| {
                     let Some(args) = args else {
                         return Ok(());
                     };
@@ -368,45 +368,49 @@ pub fn install(
                         let parsed =
                             tauri::Url::parse(&url).map_err(|_| "downloads.invalid_url")?;
 
-                        // If it is a Chrome Web Store extension or CRX package, intercept and install natively into Spark
-                        let is_crx = url.contains("clients2.google.com/service/update2/crx")
-                            || parsed.path().ends_with(".crx");
-                        if is_crx {
-                            if let Some(ext_id) = crate::extensions::crx::parse_webstore_id(&url) {
-                                let install_app = a.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    match crate::extensions::install_from_webstore(
-                                        &install_app,
-                                        &ext_id,
-                                    )
+                        // The Chrome Web Store's "Add to Chrome" downloads the package from the
+                        // store's update service: Spark installs it itself, after asking the
+                        // person. Only that request from a store page is taken; any other `.crx`
+                        // is an ordinary download.
+                        let page = sender.as_ref().and_then(|core| {
+                            let mut source = Default::default();
+                            unsafe { core.Source(&mut source) }.ok()?;
+                            tauri::Url::parse(&CoTaskMemPWSTR::from(source).to_string()).ok()
+                        });
+                        if let Some(ext_id) =
+                            crate::extensions::crx::store_request(&parsed, page.as_ref())
+                        {
+                            let install_app = a.clone();
+                            tauri::async_runtime::spawn(async move {
+                                match crate::extensions::install_from_page(&install_app, &ext_id)
                                     .await
-                                    {
-                                        Ok(details) => {
-                                            crate::error_log::ignored(crate::security::emit_shell(
-                                                &install_app,
-                                                "extension-installed",
-                                                details,
-                                            ));
-                                        }
-                                        Err(err) => {
-                                            crate::error_log::warn(&format!(
-                                                "Failed to install extension {}: {}",
-                                                ext_id, err
-                                            ));
-                                            crate::error_log::ignored(crate::security::emit_shell(
-                                                &install_app,
-                                                "extension-install-failed",
-                                                serde_json::json!({ "id": ext_id, "error": err }),
-                                            ));
-                                        }
+                                {
+                                    Ok(None) => {}
+                                    Ok(Some(details)) => {
+                                        crate::error_log::ignored(crate::security::emit_shell(
+                                            &install_app,
+                                            "extension-installed",
+                                            details,
+                                        ));
                                     }
-                                });
-                                unsafe {
-                                    crate::error_log::ignored(args.SetCancel(true));
-                                    crate::error_log::ignored(args.SetHandled(true));
+                                    Err(err) => {
+                                        crate::error_log::warn(&format!(
+                                            "Failed to install extension {}: {}",
+                                            ext_id, err
+                                        ));
+                                        crate::error_log::ignored(crate::security::emit_shell(
+                                            &install_app,
+                                            "extension-install-failed",
+                                            serde_json::json!({ "id": ext_id, "error": err }),
+                                        ));
+                                    }
                                 }
-                                return Ok(());
+                            });
+                            unsafe {
+                                crate::error_log::ignored(args.SetCancel(true));
+                                crate::error_log::ignored(args.SetHandled(true));
                             }
+                            return Ok(());
                         }
                         if !matches!(parsed.scheme(), "http" | "https" | "blob")
                             || !parsed.username().is_empty()
