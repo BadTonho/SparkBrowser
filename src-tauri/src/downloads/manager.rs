@@ -557,7 +557,7 @@ impl DownloadManager {
             .lock()
             .is_ok_and(|m| m.values().any(|v| v.worker))
         {
-            if started.elapsed() > Duration::from_secs(30) {
+            if started.elapsed() > Duration::from_secs(5) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(20));

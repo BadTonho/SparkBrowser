@@ -75,4 +75,17 @@ test('shutdown store re-confirms refreshed auto-approved reviews instead of stal
   assert.match(store, /async function confirmWhileAutoApproved\(initial: ShutdownState\)/);
   assert.match(store, /await confirmWhileAutoApproved\(state\);/, 'retryShutdown loops on auto-approved refreshed reviews');
   assert.match(store, /await confirmWhileAutoApproved\(next\);/, 'exitAnyway loops on auto-approved refreshed reviews');
+  assert.match(store, /NOTE_FLUSH_TIMEOUT_MS/, 'note flush is bounded by a timeout');
+  assert.match(store, /SHUTDOWN_WORK_TIMEOUT_MS/, 'prepare and confirm calls are bounded by a timeout');
+  assert.match(store, /!get\(shutdownBusy\)/, 'flushing events received while busy are never dropped');
+});
+
+test('backend shutdown wait steps are bounded so closing or updating can never hang indefinitely', () => {
+  const shutdown = readFileSync('src-tauri/src/shutdown/mod.rs', 'utf8');
+  const writer = readFileSync('src-tauri/src/database/navigation_writer.rs', 'utf8');
+  const updates = readFileSync('src-tauri/src/updates/service.rs', 'utf8');
+  assert.match(shutdown, /tokio::time::timeout\(\s*PERSIST_TIMEOUT/, 'shutdown persist has an outer timeout');
+  assert.match(writer, /recv_timeout\(FLUSH_TIMEOUT\)/, 'NavigationWriter::flush has a bounded timeout');
+  assert.match(updates, /SETTLE_TIMEOUT/, 'UpdateService::settle_for_exit has a bounded timeout');
+  assert.doesNotMatch(updates, /pub fn settle_for_exit[\s\S]*?blocking_lock\(\)/, 'settle_for_exit never blocks indefinitely on a stuck update request');
 });

@@ -777,6 +777,6 @@ pub fn stop_for_exit(app: &AppHandle) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?;
     receive
-        .recv_timeout(Duration::from_secs(20))
+        .recv_timeout(Duration::from_secs(5))
         .map_err(|e| e.to_string())?
 }

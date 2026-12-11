@@ -146,12 +146,17 @@ impl ShutdownService {
             state.clone()
         };
         self.publish(&app)?;
+        const PERSIST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
         let purpose = approved.purpose;
         let a = app.clone();
-        let result = tauri::async_runtime::spawn_blocking(move || persist(&a, &approved))
-            .await
-            .map_err(|e| e.to_string())
-            .and_then(|r| r);
+        let result = tokio::time::timeout(
+            PERSIST_TIMEOUT,
+            tauri::async_runtime::spawn_blocking(move || persist(&a, &approved)),
+        )
+        .await
+        .map_err(|_| "shutdown.persist_timeout".to_owned())
+        .and_then(|joined| joined.map_err(|e| e.to_string()))
+        .and_then(|r| r);
         match result {
             Ok(Some(changed)) => {
                 let mut state = self.0.lock().map_err(|e| e.to_string())?;

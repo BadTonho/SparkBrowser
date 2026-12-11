@@ -93,7 +93,8 @@ impl UpdateService {
             .snapshot
             .clone())
     }
-    /// Off the UI thread: cancel a background request, then wait for its operation to settle.
+    /// Off the UI thread: cancel a background request, then wait briefly for its operation to settle.
+    /// Never blocks exit forever if a network request is stalled.
     pub fn settle_for_exit(&self) -> Result<(), String> {
         {
             let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
@@ -103,7 +104,17 @@ impl UpdateService {
                 self.changed.notify_waiters();
             }
         }
-        let _operation = self.operation.blocking_lock();
+        const SETTLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+        let started = std::time::Instant::now();
+        while self.operation.try_lock().is_err() {
+            if started.elapsed() >= SETTLE_TIMEOUT {
+                crate::error_log::warn(
+                    "UpdateService: background update operation did not settle within 5s on exit; continuing shutdown",
+                );
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
         Ok(())
     }
     pub fn publish(&self, app: &AppHandle) -> Result<UpdateState, String> {

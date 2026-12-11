@@ -39,41 +39,81 @@ export function setSkipExitReview(enabled: boolean): boolean {
   skipExitReview.set(enabled);
   return safeStorage.setItem(SKIP_EXIT_REVIEW_KEY, String(enabled));
 }
+const NOTE_FLUSH_TIMEOUT_MS = 5_000;
+const SHUTDOWN_WORK_TIMEOUT_MS = 20_000;
+const MAX_AUTO_CONFIRM_RETRIES = 3;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, code: string, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new UserError(code, message)), ms);
+    promise.then(
+      value => { clearTimeout(timer); resolve(value); },
+      error => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 let flushing: string | null = null;
 function apply(state: ShutdownState) {
   if (state.revision < get(shutdownState).revision) return;
   shutdownState.set(state);
   shutdownError.set(state.error ? describeError(new UserError(state.error.split(":")[0], state.error)) : "");
   present(state);
-  if (state.phase === "flushing" && state.attempt && flushing !== state.attempt) {
+  if (state.phase === "flushing" && state.attempt && flushing !== state.attempt && !get(shutdownBusy)) {
     flushing = state.attempt;
     void retryShutdown();
   }
   if (state.phase === "idle") flushing = null;
 }
 export { apply as applyShutdownState };
-const MAX_AUTO_CONFIRM_RETRIES = 3;
 async function confirmWhileAutoApproved(initial: ShutdownState): Promise<void> {
   let state = initial;
   for (let step = 0; step < MAX_AUTO_CONFIRM_RETRIES; step += 1) {
     if (state.phase !== "review" || !state.attempt || !state.review) return;
     if (reviewNeedsAttention(state, get(skipExitReview))) return;
-    state = await confirmShutdown(state.attempt, state.review.revision);
+    state = await withTimeout(
+      confirmShutdown(state.attempt, state.review.revision),
+      SHUTDOWN_WORK_TIMEOUT_MS,
+      "shutdown.save_failed",
+      "Saving timed out while closing Spark.",
+    );
     apply(state);
+  }
+  if (state.phase === "review" && !reviewNeedsAttention(state, get(skipExitReview))) {
+    shutdownError.set(describeError(new UserError("shutdown.save_failed", "Page activity kept changing while closing Spark.")));
+    setVisible(true);
   }
 }
 export async function retryShutdown() {
   const attempt = get(shutdownState).attempt;
   if (!attempt || get(shutdownBusy)) return;
+  flushing = attempt;
   shutdownBusy.set(true); shutdownError.set("");
   try {
     cancelPendingBackupTimers();
-    await noteWriter.flushAll();
-    const state = await prepareShutdown(attempt);
+    await withTimeout(
+      noteWriter.flushAll(),
+      NOTE_FLUSH_TIMEOUT_MS,
+      "notes.flush_failed",
+      "Saving page notes timed out before closing.",
+    );
+    const state = await withTimeout(
+      prepareShutdown(attempt),
+      SHUTDOWN_WORK_TIMEOUT_MS,
+      "shutdown.save_failed",
+      "Preparing shutdown timed out.",
+    );
     apply(state);
     await confirmWhileAutoApproved(state);
-  } catch (error) { shutdownError.set(describeError(error)); }
-  finally { shutdownBusy.set(false); }
+  } catch (error) { shutdownError.set(describeError(error)); setVisible(true); }
+  finally {
+    shutdownBusy.set(false);
+    const current = get(shutdownState);
+    if (current.phase === "flushing" && current.attempt && flushing !== current.attempt) {
+      flushing = current.attempt;
+      void retryShutdown();
+    }
+  }
 }
 export async function exitAnyway(dontAskAgain = false) {
   const state = get(shutdownState);
@@ -81,18 +121,23 @@ export async function exitAnyway(dontAskAgain = false) {
   if (dontAskAgain && state.purpose === "exit" && !state.update_version) setSkipExitReview(true);
   shutdownBusy.set(true); shutdownError.set("");
   try {
-    const next = await confirmShutdown(state.attempt, state.review.revision);
+    const next = await withTimeout(
+      confirmShutdown(state.attempt, state.review.revision),
+      SHUTDOWN_WORK_TIMEOUT_MS,
+      "shutdown.save_failed",
+      "Saving timed out while closing Spark.",
+    );
     apply(next);
     await confirmWhileAutoApproved(next);
   }
-  catch (error) { shutdownError.set(describeError(error)); }
+  catch (error) { shutdownError.set(describeError(error)); setVisible(true); }
   finally { shutdownBusy.set(false); }
 }
 export async function continueBrowsing() {
   const attempt = get(shutdownState).attempt;
   if (!attempt || get(shutdownBusy)) return;
   try { apply(await cancelShutdown(attempt)); }
-  catch (error) { shutdownError.set(describeError(error)); }
+  catch (error) { shutdownError.set(describeError(error)); setVisible(true); }
 }
 function startShutdown() {
   let disposed = false;

@@ -127,11 +127,14 @@ impl NavigationWriter {
 
     /// Call off the UI thread; acknowledges all earlier writes and their failures.
     pub fn flush(&self) -> Result<(), String> {
+        const FLUSH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
         let (send, receive) = mpsc::channel();
         self.send
             .send(Write::Flush(send))
             .map_err(|e| e.to_string())?;
-        receive.recv().map_err(|e| e.to_string())?
+        receive
+            .recv_timeout(FLUSH_TIMEOUT)
+            .map_err(|e| format!("navigation_writer.flush_timeout: {e}"))?
     }
 
     /// Stop accepting navigation writes before draining the queue for an installer exit.
