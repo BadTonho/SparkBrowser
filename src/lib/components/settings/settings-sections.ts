@@ -7,6 +7,7 @@ import type { SettingsCategory } from "../../stores/settingsStore";
 type Section = Component<any>;
 
 const loaders: Record<SettingsCategory, () => Promise<{ default: Section }>> = {
+  whats_new: () => import("./WhatsNewSettings.svelte"),
   appearance_layout: () => import("./AppearanceSettings.svelte"),
   search_navigation: () => import("./NavigationSettings.svelte"),
   workspaces: () => import("./WorkspaceSettings.svelte"),

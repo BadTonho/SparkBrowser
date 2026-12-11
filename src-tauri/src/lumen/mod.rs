@@ -108,13 +108,28 @@ impl LumenService {
             }
         }
         let (w, h) = clamp_dimensions(width, height);
-        let session = Arc::new(std::sync::Mutex::new(NavigatorSession::new(
-            RenderOptions {
-                width: w,
-                height: h,
-                ..RenderOptions::default()
-            },
-        )));
+        let mut options = RenderOptions {
+            width: w,
+            height: h,
+            ..RenderOptions::default()
+        };
+        // Desktop browser budgets for heavy modern web applications (YouTube, SPA shells, etc.).
+        options.limits.max_css_bytes = options.limits.max_css_bytes.max(8 * 1024 * 1024);
+        options.limits.max_css_rules = options.limits.max_css_rules.max(32_768);
+        options.limits.max_declarations_per_rule =
+            options.limits.max_declarations_per_rule.max(512);
+        options.limits.max_http_body_bytes =
+            options.limits.max_http_body_bytes.max(16 * 1024 * 1024);
+        options.limits.max_script_bytes = options.limits.max_script_bytes.max(32 * 1024 * 1024);
+        options.limits.max_script_steps = options.limits.max_script_steps.max(500_000);
+        options.limits.max_script_heap_bytes =
+            options.limits.max_script_heap_bytes.max(32 * 1024 * 1024);
+        options.limits.max_external_scripts = options.limits.max_external_scripts.max(64);
+        options.limits.max_web_fonts = options.limits.max_web_fonts.max(64);
+        options.limits.max_keyframes_rules = options.limits.max_keyframes_rules.max(1024);
+        options.limits.max_subresources_per_document =
+            options.limits.max_subresources_per_document.max(128);
+        let session = Arc::new(std::sync::Mutex::new(NavigatorSession::new(options)));
         guard.insert(tab_id.to_string(), Arc::clone(&session));
         Ok(session)
     }

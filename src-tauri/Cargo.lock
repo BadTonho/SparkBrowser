@@ -2144,7 +2144,7 @@ dependencies = [
 [[package]]
 name = "lumen-css"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-dom",
  "lumen-error",
@@ -2154,7 +2154,7 @@ dependencies = [
 [[package]]
 name = "lumen-display"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-error",
  "lumen-limits",
@@ -2163,7 +2163,7 @@ dependencies = [
 [[package]]
 name = "lumen-dom"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-error",
  "lumen-limits",
@@ -2172,7 +2172,7 @@ dependencies = [
 [[package]]
 name = "lumen-engine"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-css",
  "lumen-display",
@@ -2193,7 +2193,7 @@ dependencies = [
 [[package]]
 name = "lumen-error"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-limits",
 ]
@@ -2201,7 +2201,7 @@ dependencies = [
 [[package]]
 name = "lumen-font"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-error",
  "lumen-limits",
@@ -2210,7 +2210,7 @@ dependencies = [
 [[package]]
 name = "lumen-html"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-dom",
  "lumen-error",
@@ -2220,7 +2220,7 @@ dependencies = [
 [[package]]
 name = "lumen-image"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-error",
  "lumen-limits",
@@ -2229,7 +2229,7 @@ dependencies = [
 [[package]]
 name = "lumen-ipc"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-display",
  "lumen-error",
@@ -2239,7 +2239,7 @@ dependencies = [
 [[package]]
 name = "lumen-layout"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-css",
  "lumen-display",
@@ -2252,12 +2252,12 @@ dependencies = [
 [[package]]
 name = "lumen-limits"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 
 [[package]]
 name = "lumen-net"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-error",
  "lumen-image",
@@ -2269,7 +2269,7 @@ dependencies = [
 [[package]]
 name = "lumen-raster-cpu"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-display",
  "lumen-error",
@@ -2280,7 +2280,7 @@ dependencies = [
 [[package]]
 name = "lumen-script"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-css",
  "lumen-dom",
@@ -2292,7 +2292,7 @@ dependencies = [
 [[package]]
 name = "lumen-window"
 version = "0.16.0"
-source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#b7bf245d993f75e5bb4cf9dead6a0f5fc1afb816"
 dependencies = [
  "lumen-display",
  "lumen-error",

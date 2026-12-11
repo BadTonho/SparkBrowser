@@ -541,6 +541,7 @@ if (typeof window !== "undefined") window.addEventListener("storage", event => {
 });
 
 export type SettingsCategory =
+  | "whats_new"
   | "data_backup"
   | "updates"
   | "appearance_layout"
@@ -556,6 +557,7 @@ export type SettingsCategory =
   | "changelog";
 
 const settingsCategories: SettingsCategory[] = [
+  "whats_new",
   "data_backup",
   "updates",
   "appearance_layout",

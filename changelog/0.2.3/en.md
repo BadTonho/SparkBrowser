@@ -3,6 +3,7 @@
 ## New features
 
 - **Secondary Lumen web engine (experimental):** added an opt-in experimental flag (*Settings → Diagnostics → Experiments*) that lets you open and interact with HTTP/HTTPS tabs using the secondary **Lumen** web rendering engine (`TonhoStudios/lumen`), complete with clicks, scrolling, resizing, history navigation, live render telemetry and a one-click return to the default engine.
+- **"What's New" section in Settings:** added a dedicated **What's New** entry at the top of the Settings sidebar that surfaces the new interactive controls introduced in each release (synced live with their regular sections, plus a quick link to jump to each option's original section).
 
 ## Improvements
 

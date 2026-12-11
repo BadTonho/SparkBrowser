@@ -3,6 +3,7 @@
 ## Novas funcionalidades
 
 - **Motor web secundário Lumen (experimental):** adicionada uma flag experimental opcional (*Configurações → Diagnóstico → Experimentos*) que permite abrir e interagir com abas HTTP/HTTPS usando o motor de renderização **Lumen** (`TonhoStudios/lumen`), com cliques, rolagem, redimensionamento, voltar/avançar, métricas de renderização ao vivo e retorno em 1 clique para o motor padrão.
+- **Seção "Novidades" nas Configurações:** adicionado um botão **Novidades** no topo da barra lateral das Configurações que reúne os novos controles interativos lançados em cada versão (sincronizados ao vivo com as seções normais, além de um atalho direto para a seção original de cada opção).
 
 ## Melhorias
 

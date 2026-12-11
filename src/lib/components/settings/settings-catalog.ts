@@ -8,6 +8,7 @@ export const categories: {
   icon: string;
   label: string;
 }[] = [
+    { id: "whats_new", icon: "sparkles", label: "What's New" },
     { id: "appearance_layout", icon: "monitor", label: "Appearance & Layout" },
     { id: "search_navigation", icon: "search", label: "Search & Navigation" },
     { id: "workspaces", icon: "palette", label: "Workspaces & Theme" },
@@ -52,6 +53,7 @@ export const searchableSettings: SearchEntry[] = [
   { id: "rounded-content-frame", title: "Rounded Content Corners", description: "Show or hide the frame around the main WebView area.", category: "appearance_layout", targetId: "setting-rounded-content-frame", keywords: "rounded corners border frame webview cantos arredondados borda moldura" },
   { id: "data-backup", title: "Data & Backup", description: "Export or merge a local backup.", category: "data_backup", targetId: "backup-heading", keywords: "backup import export restore data dados importar exportar restaurar sync sincronizacao google drive onedrive mega pendrive webdav" },
   { id: "updates", title: "About & Updates", description: "Check for signed releases and choose Stable or Beta.", category: "updates", targetId: "updates-heading", keywords: "version upgrade update github release channel stable beta" },
+  { id: "whats-new", title: "What's New", description: "Try the newest settings introduced in recent Spark releases right here.", category: "whats_new", targetId: "whats-new-heading", keywords: "whats new novidades release features opções novas lumen ultra desempenho multi profile" },
   { id: "changelog", title: "Changelog", description: "Read what is new and what was fixed in each version of Spark.", category: "changelog", targetId: "changelog-heading", keywords: "changelog release notes what is new novelties novidades notas de versão versions history histórico changes mudanças" },
   { id: "auto-update", title: "Automatic updates", description: "Download updates in the background and install them the next time Spark opens.", category: "updates", targetId: "setting-auto-update", keywords: "automatic update auto upgrade install restart background atualização automática atualizar reiniciar" },
   { id: "passwords", title: "Passwords", description: "Save logins in an encrypted vault protected by a master password.", category: "passwords", targetId: "passwords-heading", keywords: "password passwords vault manager master key recovery login credentials senha senhas cofre gerenciador de senhas mestra chave recuperação logins credenciais" },
