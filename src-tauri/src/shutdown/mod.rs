@@ -132,11 +132,7 @@ impl ShutdownService {
                 return Err("shutdown.stale_attempt".into());
             }
             let current = review(&app)?;
-            if !state
-                .review
-                .as_ref()
-                .is_some_and(|r| r.same_activity(&current))
-            {
+            if !state.review.as_ref().is_some_and(|r| r.covers(&current)) {
                 state.revision += 1;
                 state.review = Some(ShutdownReview {
                     revision: state.revision,
@@ -286,11 +282,7 @@ fn persist(app: &AppHandle, approved: &ShutdownState) -> Result<Option<ShutdownR
     let writer = app.state::<NavigationWriter>();
     writer.freeze()?;
     let current = review(app)?;
-    if !approved
-        .review
-        .as_ref()
-        .is_some_and(|r| r.same_activity(&current))
-    {
+    if !approved.review.as_ref().is_some_and(|r| r.covers(&current)) {
         writer.resume();
         return Ok(Some(current));
     }

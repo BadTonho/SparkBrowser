@@ -21,3 +21,4 @@
 - Fixed turning the **Discord widget** off leaving the hidden Discord page loaded, using a few hundred megabytes of memory, until Spark was restarted. It is now closed right away.
 - Fixed Spark sometimes **freezing** while a new tab was open with the **Spotify widget** turned on: the widget's background check waited for the window while holding what the new tab page needed to answer it.
 - Fixed Spark opening again by itself after being ended from **Task Manager** on Windows: it took the stopped web engine for a crash and restarted. It now closes; a real crash of the engine still restarts it.
+- Fixed Spark getting stuck on **"Saving your changes…"** or reporting the **New tab** page as *"Media playing"* when closing or restarting to update while an animated/video wallpaper is active: internal browser pages no longer count as playing media for shutdown review, and the shutdown confirmation flow no longer stalls when tab activity ends before commit.

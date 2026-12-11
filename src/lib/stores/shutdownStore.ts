@@ -52,6 +52,16 @@ function apply(state: ShutdownState) {
   if (state.phase === "idle") flushing = null;
 }
 export { apply as applyShutdownState };
+const MAX_AUTO_CONFIRM_RETRIES = 3;
+async function confirmWhileAutoApproved(initial: ShutdownState): Promise<void> {
+  let state = initial;
+  for (let step = 0; step < MAX_AUTO_CONFIRM_RETRIES; step += 1) {
+    if (state.phase !== "review" || !state.attempt || !state.review) return;
+    if (reviewNeedsAttention(state, get(skipExitReview))) return;
+    state = await confirmShutdown(state.attempt, state.review.revision);
+    apply(state);
+  }
+}
 export async function retryShutdown() {
   const attempt = get(shutdownState).attempt;
   if (!attempt || get(shutdownBusy)) return;
@@ -61,9 +71,7 @@ export async function retryShutdown() {
     await noteWriter.flushAll();
     const state = await prepareShutdown(attempt);
     apply(state);
-    if (state.review && !reviewNeedsAttention(state, get(skipExitReview))) {
-      apply(await confirmShutdown(attempt, state.review.revision));
-    }
+    await confirmWhileAutoApproved(state);
   } catch (error) { shutdownError.set(describeError(error)); }
   finally { shutdownBusy.set(false); }
 }
@@ -72,7 +80,11 @@ export async function exitAnyway(dontAskAgain = false) {
   if (!state.attempt || !state.review || get(shutdownBusy)) return;
   if (dontAskAgain && state.purpose === "exit" && !state.update_version) setSkipExitReview(true);
   shutdownBusy.set(true); shutdownError.set("");
-  try { apply(await confirmShutdown(state.attempt, state.review.revision)); }
+  try {
+    const next = await confirmShutdown(state.attempt, state.review.revision);
+    apply(next);
+    await confirmWhileAutoApproved(next);
+  }
   catch (error) { shutdownError.set(describeError(error)); }
   finally { shutdownBusy.set(false); }
 }

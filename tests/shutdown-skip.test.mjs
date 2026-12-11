@@ -69,3 +69,10 @@ test('persistent changes save continuously in the background only after startup 
   assert.match(backup, /function notifyPersistentDataChanged\(\): void \{\s*if \(!changeTracker\.ready\) return;\s*localChanges \+= 1;/);
   assert.match(backup, /const changesAtStart = localChanges;[\s\S]*localSavedChanges = changesAtStart;/);
 });
+
+test('shutdown store re-confirms refreshed auto-approved reviews instead of stalling in working state', () => {
+  const store = readFileSync('src/lib/stores/shutdownStore.ts', 'utf8');
+  assert.match(store, /async function confirmWhileAutoApproved\(initial: ShutdownState\)/);
+  assert.match(store, /await confirmWhileAutoApproved\(state\);/, 'retryShutdown loops on auto-approved refreshed reviews');
+  assert.match(store, /await confirmWhileAutoApproved\(next\);/, 'exitAnyway loops on auto-approved refreshed reviews');
+});

@@ -5,9 +5,10 @@ use crate::isolate::PlatformAccess as _;
 use crate::state::browser_state::BrowserState;
 use tauri::{AppHandle, Manager, Url};
 
-/// Edits only count as unsaved work on web pages. The browser's own pages (new tab, settings) apply every
-/// control as soon as it changes, so flagging them made the exit review appear for no reason.
-fn tracks_form_edits(url: &str) -> bool {
+/// Activity tracking (unsaved form edits and playing media) only applies to web pages. The browser's
+/// own pages (new tab, settings, wallpaper, history) apply controls immediately and may play ambient
+/// background videos (such as animated wallpapers) that must not block closing or updating Spark.
+fn tracks_page_activity(url: &str) -> bool {
     !super::new_tab::is_new_tab(url)
         && !super::settings_tab::is_settings_url(url)
         && !super::wallpaper_tab::is_wallpaper_url(url)
@@ -75,9 +76,10 @@ pub(super) fn handle(
                 })
         {
             update_navigation(app, tab_id, label, token, |tab| {
-                // The new tab and settings pages apply their controls immediately; nothing there is unsaved.
-                tab.activity.dirty_form = dirty && tracks_form_edits(&tab.url);
-                tab.activity.document_media = media;
+                // Internal pages apply controls immediately and ambient wallpapers are not user media.
+                let track = tracks_page_activity(&tab.url);
+                tab.activity.dirty_form = dirty && track;
+                tab.activity.document_media = media && track;
                 tab.activity.refresh_media();
             });
         }
@@ -304,9 +306,11 @@ mod tests {
     }
 
     #[test]
-    fn only_web_pages_track_form_edits() {
-        assert!(tracks_form_edits("https://example.com/form"));
-        assert!(!tracks_form_edits("spark://newtab"));
-        assert!(!tracks_form_edits("spark://settings"));
+    fn only_web_pages_track_page_activity() {
+        assert!(tracks_page_activity("https://example.com/form"));
+        assert!(!tracks_page_activity("spark://newtab"));
+        assert!(!tracks_page_activity("spark://settings"));
+        assert!(!tracks_page_activity("spark://wallpaper"));
+        assert!(!tracks_page_activity("spark://history"));
     }
 }
