@@ -1,5 +1,6 @@
 //! Site icons on Linux: WebKitGTK reports the page icon as a cairo surface, which is stored as a
 //! small PNG exactly like the Windows capture does.
+use super::super::workspace_data::{content_directory, ContentProfile};
 use super::*;
 use crate::isolate::PlatformAccess as _;
 use std::sync::{
@@ -17,9 +18,21 @@ pub fn install(
     tab_id: &str,
     token: &str,
 ) -> Result<(), String> {
-    let directory = super::super::workspace_data::content_directory(app, tab_id)?
-        .or_else(|| app.path().app_cache_dir().ok())
-        .map(|dir| dir.join("favicons"));
+    let directory = match content_directory(app, tab_id)? {
+        ContentProfile::Directory(dir) => Some(dir),
+        ContentProfile::Default => match app.path().app_cache_dir() {
+            Ok(dir) => Some(dir),
+            Err(error) => {
+                crate::error_log::warn(&format!(
+                    "Linux favicon cache directory unavailable: {error}"
+                ));
+                None
+            }
+        },
+        // Named profiles are specific to WebView2. Never use the shared cache for one.
+        ContentProfile::Named(_) => None,
+    }
+    .map(|dir| dir.join("favicons"));
     let (app, label, token) = (app.clone(), view.label().to_owned(), token.to_owned());
     view.with_webview_isolated(move |platform| {
         let web_view = platform.inner();

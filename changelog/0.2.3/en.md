@@ -21,6 +21,7 @@
 
 ## Fixes
 
+- Fixed a Linux build failure in favicon setup. WebKitGTK uses the app cache for the default profile and keeps favicon databases in the corresponding directories for isolated profiles.
 - Fixed a potential lock-order deadlock when moving tabs between workspaces and moved Google Drive account persistence off the WebView UI thread onto the database worker.
 - Fixed several errors in the interface and native backend that could be discarded or logged only to the browser console instead of reaching the error log.
 

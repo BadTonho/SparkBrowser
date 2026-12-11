@@ -21,6 +21,7 @@
 
 ## Correções
 
+- Corrigida uma falha de compilação no Linux na configuração dos favicons. O WebKitGTK usa o cache do aplicativo para o perfil padrão e mantém os bancos de favicons nos diretórios correspondentes dos perfis isolados.
 - Corrigido um possível deadlock por inversão de ordem de travas ao mover abas entre workspaces e movida a gravação da conta do Google Drive para fora da thread de interface do WebView, para o worker do banco de dados.
 - Corrigidos erros na interface e no backend nativo que podiam ser descartados ou gravados apenas no console em vez de chegar ao registro de erros.
 

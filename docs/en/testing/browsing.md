@@ -10,6 +10,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Secondary Lumen web engine (experimental flag, per-tab interactive viewport & one-click return) | 🟡 0.2.3 | ⬜ | Rust `lumen` and `experiments` tests | Working tree on `3606bb5` |
 | Settings "What's New" section surfacing live release controls | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Working tree on `95c7e58` |
 | New tab page | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + working tree |
+| WebKitGTK favicon database for default and isolated profiles | ➖ | ⬜ | Pending native check of favicon capture and database locations | — |
 | Site pop-ups | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Forced dark mode | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |
 | Autofill | 🟡 0.2.0 | ⬜ | `autofill` | working tree on `cd26d6e` (list drawn by the browser); Linux last passed on `b17ee2c0` before that change |

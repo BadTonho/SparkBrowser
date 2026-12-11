@@ -10,6 +10,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Motor web secundário Lumen (flag experimental, viewport interativo por aba e retorno em 1 clique) | 🟡 0.2.3 | ⬜ | Testes Rust `lumen` e `experiments` | Alterações locais sobre `3606bb5` |
 | Seção "Novidades" nas Configurações com controles reais de cada versão | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Alterações locais sobre `95c7e58` |
 | Nova guia | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
+| Banco de favicons do WebKitGTK para perfis padrão e isolados | ➖ | ⬜ | Pendente a verificação nativa da captura e dos diretórios dos bancos de favicons | — |
 | Pop-ups de sites | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Modo escuro forçado | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |
 | Preenchimento automático | 🟡 0.2.0 | ⬜ | `autofill` | alterações locais sobre `cd26d6e` (lista desenhada pelo navegador); no Linux passou pela última vez em `b17ee2c0`, antes dessa mudança |
