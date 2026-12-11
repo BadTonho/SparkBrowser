@@ -1,5 +1,6 @@
 //! An explicitly selected, persistent cookie profile and Google account index.
 use super::*;
+use crate::window::workspace_data::ContentProfile;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -13,12 +14,48 @@ pub(super) fn login(reason: &str) -> String {
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Binding {
+    #[serde(default)]
     directory: Option<PathBuf>,
+    #[serde(default)]
+    named_profile: Option<[u8; 16]>,
     authuser: String,
     email: Option<String>,
 }
 
 impl Binding {
+    fn from_profile(profile: ContentProfile, authuser: String) -> Self {
+        match profile {
+            ContentProfile::Default => Self {
+                directory: None,
+                named_profile: None,
+                authuser,
+                email: None,
+            },
+            ContentProfile::Directory(dir) => Self {
+                directory: Some(dir),
+                named_profile: None,
+                authuser,
+                email: None,
+            },
+            ContentProfile::Named(id) => Self {
+                directory: None,
+                named_profile: Some(id),
+                authuser,
+                email: None,
+            },
+        }
+    }
+
+    fn profile(&self) -> ContentProfile {
+        if let Some(id) = self.named_profile {
+            ContentProfile::Named(id)
+        } else if let Some(dir) = &self.directory {
+            ContentProfile::Directory(dir.clone())
+        } else {
+            ContentProfile::Default
+        }
+    }
+
     fn accept_email(&mut self, email: Option<&str>) -> Result<(), String> {
         let email = email
             .filter(|value| !value.is_empty())
@@ -37,15 +74,15 @@ impl Binding {
 
 fn select_profile_view(
     tabs: Vec<crate::state::tab_model::TabInfo>,
-    directory: &Option<PathBuf>,
-    mut profile: impl FnMut(&str) -> Result<Option<PathBuf>, String>,
+    expected: &ContentProfile,
+    mut profile: impl FnMut(&str) -> Result<ContentProfile, String>,
     mut resident: impl FnMut(&str) -> bool,
 ) -> Option<String> {
     tabs.into_iter()
         .find(|tab| {
             !tab.is_ephemeral
                 && resident(&tab.id)
-                && profile(&tab.id).is_ok_and(|actual| &actual == directory)
+                && profile(&tab.id).is_ok_and(|actual| &actual == expected)
         })
         .map(|tab| tab.id)
 }
@@ -66,11 +103,10 @@ pub(crate) fn bind(app: &AppHandle, id: &str) -> Result<(), String> {
     {
         return Err(login("tab-webview-missing"));
     }
-    let binding = Binding {
-        directory: crate::window::workspace_data::content_directory(app, id)?,
+    let binding = Binding::from_profile(
+        crate::window::workspace_data::content_directory(app, id)?,
         authuser,
-        email: None,
-    };
+    );
     let db = state
         .infrastructure()
         .db()
@@ -124,21 +160,22 @@ fn load(app: &AppHandle) -> Result<Binding, String> {
 
 pub(super) fn resolve_gdrive_session_context(
     app: &AppHandle,
-) -> Result<(Option<PathBuf>, String, Option<String>), String> {
+) -> Result<(ContentProfile, String, Option<String>), String> {
     let binding = load(app)?;
+    let expected = binding.profile();
     let state = app.state::<BrowserState>();
     // Any resident view in the *same* persistent profile has the same cookie
     // manager. Never switch to an active tab in another profile or to main.
     let id = select_profile_view(
         state.snapshot_tabs(),
-        &binding.directory,
+        &expected,
         |id| crate::window::workspace_data::content_directory(app, id),
         |id| {
             app.get_webview(&crate::state::tab_model::webview_label_for_tab(id))
                 .is_some()
         },
     );
-    Ok((binding.directory, binding.authuser, id))
+    Ok((expected, binding.authuser, id))
 }
 
 /// An account index can be reassigned after Google login/logout. Verify the
@@ -187,8 +224,14 @@ mod tests {
             })
             .collect();
         tabs[1].is_ephemeral = true;
-        let chosen = Some(PathBuf::from("selected-profile"));
-        let profile = |id: &str| Ok(if id == "other" { None } else { chosen.clone() });
+        let chosen = ContentProfile::Directory(PathBuf::from("selected-profile"));
+        let profile = |id: &str| {
+            Ok(if id == "other" {
+                ContentProfile::Default
+            } else {
+                chosen.clone()
+            })
+        };
         assert_eq!(
             select_profile_view(tabs.clone(), &chosen, profile, |_| true).as_deref(),
             Some("selected")
@@ -199,11 +242,7 @@ mod tests {
         assert!(
             select_profile_view(tabs, &chosen, |_| Err("unavailable".into()), |_| true).is_none()
         );
-        let mut binding = Binding {
-            directory: chosen,
-            authuser: "0".into(),
-            email: None,
-        };
+        let mut binding = Binding::from_profile(chosen, "0".into());
         assert!(binding.accept_email(None).is_err());
         binding.accept_email(Some("fixture@example.test")).unwrap();
         assert!(binding.accept_email(Some("other@example.test")).is_err());

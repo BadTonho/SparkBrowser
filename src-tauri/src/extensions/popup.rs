@@ -127,7 +127,7 @@ pub async fn open(
         Some(tab) if !tab.is_empty() => {
             crate::window::workspace_data::content_directory(app, &tab)?
         }
-        _ => None,
+        _ => crate::window::workspace_data::ContentProfile::Default,
     };
 
     let main = app
@@ -191,10 +191,7 @@ pub async fn open(
             );
             tauri::webview::NewWindowResponse::Deny
         }));
-    let builder = match profile {
-        Some(directory) => builder.data_directory(directory),
-        None => builder,
-    };
+    let builder = profile.apply(builder);
     let built = window
         .add_child(
             builder,

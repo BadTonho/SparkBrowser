@@ -4,6 +4,7 @@ use super::keyboard_bridge::install_workspace_shortcut_accelerator;
 use super::webview_manager::{
     create_internal_bridge_token, resolve_input_to_url_with_search_engine,
 };
+use super::workspace_data::ContentProfile;
 #[cfg(not(windows))]
 use crate::privacy::adblock_engine::build_content_shield_script_with_exceptions;
 use crate::privacy::adblock_engine::should_block_url;
@@ -16,7 +17,7 @@ pub(super) fn create_tab_webview(
     tab_id: &str,
     initial_url_str: &str,
     bounds: ViewportBounds,
-    profile: Option<std::path::PathBuf>,
+    profile: ContentProfile,
 ) -> Result<(), String> {
     let label = webview_label_for_tab(tab_id);
     if app.get_webview(&label).is_some() {
@@ -196,10 +197,12 @@ pub(super) fn create_tab_webview(
             None => webview_builder,
         };
 
-    // Opt-in workspace isolation gives every tab's WebView its own data folder.
+    // Opt-in workspace/account isolation uses a named WebView2 profile on Windows (sharing one
+    // browser/GPU/network tree) or a dedicated data folder (Linux, ephemeral tabs, legacy folders).
     let webview_builder = match profile {
-        Some(directory) => webview_builder.data_directory(directory),
-        None => webview_builder,
+        ContentProfile::Default => webview_builder,
+        ContentProfile::Directory(directory) => webview_builder.data_directory(directory),
+        ContentProfile::Named(id) => webview_builder.data_store_identifier(id),
     };
 
     // Windows and Linux take downloads from the web engine itself (see `downloads::native`).

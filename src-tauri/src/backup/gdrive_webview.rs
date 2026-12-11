@@ -257,7 +257,7 @@ fn reset_gdrive_webview(app: &AppHandle, webview: &tauri::Webview) {
 
 fn ensure_hidden_gdrive_webview(app: &AppHandle) -> Result<(tauri::Webview, String), String> {
     let service = app.state::<BackupService>();
-    let (data_dir, authuser, _) = resolve_gdrive_session_context(app)?;
+    let (profile, authuser, _) = resolve_gdrive_session_context(app)?;
 
     if let Some(existing) = app.get_webview(GDRIVE_SYNC_WEBVIEW_LABEL) {
         crate::error_log::ignored(existing.close());
@@ -305,10 +305,7 @@ fn ensure_hidden_gdrive_webview(app: &AppHandle) -> Result<(tauri::Webview, Stri
         is_allowed_gdrive_host(nav_url)
     }));
 
-    let builder = match data_dir {
-        Some(dir) => builder.data_directory(dir),
-        None => builder,
-    };
+    let builder = profile.apply(builder);
 
     let webview = main_window
         .add_child(

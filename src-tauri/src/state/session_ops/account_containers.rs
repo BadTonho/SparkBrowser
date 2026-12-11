@@ -240,6 +240,10 @@ pub async fn delete_account_container(
         std::fs::remove_dir_all(directory)
             .map_err(|e| format!("Container removal pending: {e}"))?;
     }
+    crate::window::workspace_data::delete_named_profile(
+        &app,
+        crate::window::workspace_data::account_profile_id(&id),
+    );
     let db = state
         .infrastructure()
         .db()

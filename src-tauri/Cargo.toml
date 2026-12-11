@@ -84,3 +84,8 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
+# Forward WebviewBuilder::data_store_identifier to wry::WebViewBuilderExtWindows::with_profile_name
+# so Windows WebView2 workspaces/containers share one Browser/GPU/Network process tree.
+[patch.crates-io]
+tauri-runtime-wry = { path = "patches/tauri-runtime-wry" }
+

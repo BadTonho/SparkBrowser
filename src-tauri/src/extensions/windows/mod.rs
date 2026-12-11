@@ -315,8 +315,14 @@ fn one_view_per_profile(app: &AppHandle) -> Vec<Webview> {
         .content_profiles()
         .one_label_per_profile()
         .unwrap_or_default();
-    if !labels.iter().any(|(_, profile)| profile.is_none()) {
-        labels.push(("main".into(), None));
+    if !labels
+        .iter()
+        .any(|(_, profile)| *profile == crate::window::workspace_data::ContentProfile::Default)
+    {
+        labels.push((
+            "main".into(),
+            crate::window::workspace_data::ContentProfile::Default,
+        ));
     }
     labels
         .into_iter()
