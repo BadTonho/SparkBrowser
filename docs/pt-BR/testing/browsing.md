@@ -7,6 +7,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
 | Voltar, avançar e troca do escudo sem recarregar | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
+| Motor web secundário Lumen (flag experimental, viewport interativo por aba e retorno em 1 clique) | 🟡 0.2.3 | ⬜ | Testes Rust `lumen` e `experiments` | Alterações locais sobre `3606bb5` |
 | Nova guia | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
 | Pop-ups de sites | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Modo escuro forçado | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |

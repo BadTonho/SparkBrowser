@@ -328,3 +328,31 @@ fn resume(app: &AppHandle) -> Result<(), String> {
     app.state::<NavigationWriter>().resume();
     result
 }
+
+/// Arms a 3-second final teardown watchdog once `RunEvent::Exit` has already flushed all state
+/// and written `clean_exit()`. If WebView2/COM DLL teardown deadlocks after windows close, this
+/// terminates the zombie process so it can never keep holding the profile lock in the background.
+pub fn arm_exit_watchdog() {
+    crate::error_log::ignored(
+        std::thread::Builder::new()
+            .name("exit-watchdog".into())
+            .spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                force_terminate_self();
+            }),
+    );
+}
+
+fn force_terminate_self() -> ! {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        let _ = TerminateProcess(GetCurrentProcess(), 0);
+    }
+    #[cfg(target_os = "linux")]
+    unsafe {
+        libc::_exit(0);
+    }
+    #[allow(unreachable_code)]
+    std::process::exit(0)
+}

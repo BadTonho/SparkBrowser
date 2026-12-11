@@ -1,0 +1,104 @@
+import { get, writable } from "svelte/store";
+import { invoke, isTauriRuntime } from "../services/bridge/runtime";
+import { setOverlayVisibility } from "../services/bridge/overlays";
+import {
+  closeLumenPage,
+  interactLumenPage,
+  openLumenPage,
+  type LumenAction,
+  type LumenFrame,
+} from "../services/bridge/lumen";
+import { describeError } from "../services/user-errors.js";
+import { logIgnored } from "../services/ignored-error";
+
+export const lumenEnabled = writable<boolean>(false);
+export const isLumenOpen = writable<boolean>(false);
+export const lumenTabId = writable<string | null>(null);
+export const lumenFrame = writable<LumenFrame | null>(null);
+export const lumenLoading = writable<boolean>(false);
+export const lumenError = writable<string | null>(null);
+
+export async function refreshLumenFlag(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    const flags = await invoke<{ compact_feed_cards: boolean; lumen_engine?: boolean }>(
+      "get_experimental_flags",
+    );
+    const enabled = Boolean(flags.lumen_engine);
+    lumenEnabled.set(enabled);
+    if (!enabled && get(isLumenOpen)) {
+      await closeLumenMode();
+    }
+  } catch (error) {
+    logIgnored(error);
+  }
+}
+
+export function syncLumenFlag(enabled: boolean): void {
+  lumenEnabled.set(enabled);
+  if (!enabled && get(isLumenOpen)) {
+    void closeLumenMode();
+  }
+}
+
+export async function openLumenMode(
+  tabId: string,
+  url: string,
+  width = 1024,
+  height = 720,
+): Promise<void> {
+  if (!tabId || !url) return;
+  lumenTabId.set(tabId);
+  lumenLoading.set(true);
+  lumenError.set(null);
+  isLumenOpen.set(true);
+  await setOverlayVisibility(true, "lumen-engine");
+
+  if (!isTauriRuntime()) {
+    lumenLoading.set(false);
+    return;
+  }
+
+  try {
+    const frame = await openLumenPage(tabId, url, Math.round(width), Math.round(height));
+    if (get(lumenTabId) === tabId && get(isLumenOpen)) {
+      lumenFrame.set(frame);
+    }
+  } catch (error) {
+    lumenError.set(describeError(error));
+  } finally {
+    lumenLoading.set(false);
+  }
+}
+
+export async function sendLumenAction(action: LumenAction): Promise<void> {
+  const tabId = get(lumenTabId);
+  if (!tabId || !get(isLumenOpen) || !isTauriRuntime()) return;
+  const silent = action.kind === "hover" || action.kind === "scroll";
+  if (!silent) lumenLoading.set(true);
+  try {
+    const frame = await interactLumenPage(tabId, action);
+    if (get(lumenTabId) === tabId && get(isLumenOpen)) {
+      lumenFrame.set(frame);
+      lumenError.set(null);
+    }
+  } catch (error) {
+    if (!silent) lumenError.set(describeError(error));
+    else logIgnored(error);
+  } finally {
+    if (!silent) lumenLoading.set(false);
+  }
+}
+
+export async function closeLumenMode(): Promise<void> {
+  const tabId = get(lumenTabId);
+  isLumenOpen.set(false);
+  lumenTabId.set(null);
+  lumenFrame.set(null);
+  lumenError.set(null);
+  lumenLoading.set(false);
+  await setOverlayVisibility(false, "lumen-engine");
+  if (tabId && isTauriRuntime()) {
+    await closeLumenPage(tabId).catch(logIgnored);
+  }
+}

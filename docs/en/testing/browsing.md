@@ -7,6 +7,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
 | Back, forward and switching the shield without a reload | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
+| Secondary Lumen web engine (experimental flag, per-tab interactive viewport & one-click return) | 🟡 0.2.3 | ⬜ | Rust `lumen` and `experiments` tests | Working tree on `3606bb5` |
 | New tab page | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + working tree |
 | Site pop-ups | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |
 | Forced dark mode | 🟡 0.1.9 | ⬜ | `forced-dark` | `6ff76d5` |

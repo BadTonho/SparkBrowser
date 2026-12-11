@@ -51,6 +51,7 @@
   "settings.experiments_heading": "Experimental features",
   "settings.experiments_description": "Experimental features may change. They are off by default and cannot disable required security protections. Changes apply when reopening the feeds panel.",
   "settings.experiments_compact_feeds": "Compact feed cards: hide article previews",
+  "settings.experiments_lumen_engine": "Lumen web engine (experimental): show button to open tabs in the secondary Lumen engine",
   "settings.experiments_reset": "Reset experiments",
   "settings.experiments_error": "Could not update experimental features.",
   "settings.next_tab": "Next tab",

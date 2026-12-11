@@ -25,6 +25,7 @@ export type OverlayId =
   | "bookmark-editor"
   | "extensions"
   | "reader-mode"
+  | "lumen-engine"
   | "video-download"
   | "qr-code";
 

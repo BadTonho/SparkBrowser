@@ -5,6 +5,7 @@
   import MediaButton from "../media/MediaButton.svelte";
   import PipButton from "../media/PipButton.svelte";
   import ReaderModeButton from "../reader/ReaderModeButton.svelte";
+  import LumenModeButton from "../lumen/LumenModeButton.svelte";
   import WebStoreInstallButton from "./WebStoreInstallButton.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import TitlebarActions from "./TitlebarActions.svelte";
@@ -180,6 +181,7 @@
   <PipButton />
   <WebStoreInstallButton />
   <ReaderModeButton />
+  <LumenModeButton />
   <ZoomControls />
   <button
     class="star-btn"

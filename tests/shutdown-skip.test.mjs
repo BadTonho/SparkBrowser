@@ -88,4 +88,6 @@ test('backend shutdown wait steps are bounded so closing or updating can never h
   assert.match(writer, /recv_timeout\(FLUSH_TIMEOUT\)/, 'NavigationWriter::flush has a bounded timeout');
   assert.match(updates, /SETTLE_TIMEOUT/, 'UpdateService::settle_for_exit has a bounded timeout');
   assert.doesNotMatch(updates, /pub fn settle_for_exit[\s\S]*?blocking_lock\(\)/, 'settle_for_exit never blocks indefinitely on a stuck update request');
+  const lib = readFileSync('src-tauri/src/lib.rs', 'utf8');
+  assert.match(lib, /RunEvent::Exit\s*=>\s*\{[\s\S]*?error_log::clean_exit\(\);[\s\S]*?shutdown::arm_exit_watchdog\(\);/, 'RunEvent::Exit arms the final teardown watchdog after clean_exit');
 });

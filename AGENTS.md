@@ -57,3 +57,7 @@ These rules are mandatory for all development, file operations, documentation, a
 - Marks: ✅ tested, 🟡 partial (say what is missing), ❌ failed, ⬜ not tested, ➖ not applicable (never for something only still to be done). Next to a mark goes the version of the last test, and each recorded test states the date, version, commit, environment and how it was done.
 - **Never mark as tested without an observed result.** Building is not testing, and a simulated or partial test is 🟡 at most.
 - When code changes, the mark of an affected system where the change was not tested goes back to ⬜ or 🟡. A test made later updates the mark, even without a code change.
+
+## 11. Local Lumen Engine Override & `Cargo.lock` Hygiene
+- For simultaneous local development of the secondary **Lumen** web engine (`TonhoStudios/lumen`), local `.cargo/config.toml` and `src-tauri/.cargo/config.toml` files (both gitignored) may override `https://github.com/TonhoStudios/lumen.git` with the local checkout (`D:/code/ProjetosCode/projetos/webmotor/crates/lumen-engine`).
+- **Never commit a `Cargo.lock` whose `lumen-*` entries lack the GitHub `source = "git+https://github.com/TonhoStudios/lumen.git..."`:** before committing or pushing `src-tauri/Cargo.lock`, always push any local Lumen changes to `TonhoStudios/lumen` first, temporarily bypass the local `.cargo/config.toml` override, and refresh `Cargo.lock` (`cargo update -p lumen-engine`) so GitHub Actions CI and fresh clones resolve `lumen-engine` cleanly from GitHub.

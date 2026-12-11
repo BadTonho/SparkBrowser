@@ -46,6 +46,8 @@ Cargo.lock.bak
 *.pdb
 *.dwo
 WixTools/
+.cargo/config.toml
+src-tauri/.cargo/config.toml
 
 # =============================================================================
 # 3. FRONTEND / NODE / SVELTE ARTIFACTS

@@ -7,12 +7,14 @@
   import { logIgnored } from "../../services/ignored-error";
   import { copyText } from "../../services/clipboard";
   import { invoke, isTauriRuntime } from "../../services/bridge/runtime";
+  import { syncLumenFlag } from "../../stores/lumenStore";
 
   let ipc = $state(ipcDiagnostics.snapshot());
   let native = $state<NativeDiagnostics | null>(null);
   let error = $state("");
   let disposed = false;
   let compactFeeds = $state(false);
+  let lumenEngine = $state(false);
   let experimentError = $state("");
   type LevelFilter = "ALL" | RecentErrorEntry["level"];
   const LEVELS: RecentErrorEntry["level"][] = ["CRITICAL", "ERROR", "WARN", "INFO"];
@@ -51,8 +53,12 @@
     try { await invoke("set_experimental_flag", { name: "compact_feed_cards", enabled }); compactFeeds = enabled; experimentError = ""; }
     catch { experimentError = $t("settings.experiments_error"); }
   }
+  async function setLumenEngine(enabled: boolean) {
+    try { await invoke("set_experimental_flag", { name: "lumen_engine", enabled }); lumenEngine = enabled; syncLumenFlag(enabled); experimentError = ""; }
+    catch { experimentError = $t("settings.experiments_error"); }
+  }
   async function resetExperiments() {
-    try { await invoke("reset_experimental_flags"); compactFeeds = false; experimentError = ""; }
+    try { await invoke("reset_experimental_flags"); compactFeeds = false; lumenEngine = false; syncLumenFlag(false); experimentError = ""; }
     catch { experimentError = $t("settings.experiments_error"); }
   }
   async function refresh() {
@@ -67,7 +73,7 @@
       if (!disposed) error = "Could not read local diagnostics";
     }
   }
-  onMount(() => { void refresh(); if (isTauriRuntime()) void invoke<{compact_feed_cards:boolean}>("get_experimental_flags").then(flags => compactFeeds = flags.compact_feed_cards).catch(() => experimentError = $t("settings.experiments_error")); return () => { disposed = true; }; });
+  onMount(() => { void refresh(); if (isTauriRuntime()) void invoke<{compact_feed_cards:boolean; lumen_engine?:boolean}>("get_experimental_flags").then(flags => { compactFeeds = flags.compact_feed_cards; lumenEngine = Boolean(flags.lumen_engine); syncLumenFlag(lumenEngine); }).catch(() => experimentError = $t("settings.experiments_error")); return () => { disposed = true; }; });
 </script>
 
 <section class="setting-group" aria-labelledby="diagnostics-heading">
@@ -100,6 +106,7 @@
   <h2 class="group-title">{$t("settings.experiments_heading")}</h2>
   <p>{$t("settings.experiments_description")}</p>
   <label><input type="checkbox" checked={compactFeeds} disabled={!isTauriRuntime()} onchange={(event) => { const input = event.currentTarget as HTMLInputElement; const value = input.checked; input.checked = compactFeeds; void setCompact(value); }} /> {$t("settings.experiments_compact_feeds")}</label>
+  <label><input type="checkbox" checked={lumenEngine} disabled={!isTauriRuntime()} onchange={(event) => { const input = event.currentTarget as HTMLInputElement; const value = input.checked; input.checked = lumenEngine; void setLumenEngine(value); }} /> {$t("settings.experiments_lumen_engine")}</label>
   <button class="pill-action" disabled={!isTauriRuntime()} onclick={resetExperiments}>{$t("settings.experiments_reset")}</button>
   {#if experimentError}<p role="alert">{experimentError}</p>{/if}
   <details class="performance">

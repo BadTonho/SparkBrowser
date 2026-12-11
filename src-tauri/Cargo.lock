@@ -2142,6 +2142,164 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-css"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-dom",
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-display"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-dom"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-engine"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-css",
+ "lumen-display",
+ "lumen-dom",
+ "lumen-error",
+ "lumen-font",
+ "lumen-html",
+ "lumen-image",
+ "lumen-ipc",
+ "lumen-layout",
+ "lumen-limits",
+ "lumen-net",
+ "lumen-raster-cpu",
+ "lumen-script",
+ "lumen-window",
+]
+
+[[package]]
+name = "lumen-error"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-font"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-html"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-dom",
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-image"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-ipc"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-display",
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-layout"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-css",
+ "lumen-display",
+ "lumen-dom",
+ "lumen-error",
+ "lumen-font",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-limits"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+
+[[package]]
+name = "lumen-net"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-error",
+ "lumen-image",
+ "lumen-limits",
+ "rustls",
+ "webpki-roots",
+]
+
+[[package]]
+name = "lumen-raster-cpu"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-display",
+ "lumen-error",
+ "lumen-font",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-script"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-css",
+ "lumen-dom",
+ "lumen-error",
+ "lumen-html",
+ "lumen-limits",
+]
+
+[[package]]
+name = "lumen-window"
+version = "0.16.0"
+source = "git+https://github.com/TonhoStudios/lumen.git?branch=main#8b6b968b978a00bee10ca0cfb02050eca8a81604"
+dependencies = [
+ "lumen-display",
+ "lumen-error",
+ "lumen-limits",
+]
+
+[[package]]
 name = "markup5ever"
 version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3691,6 +3849,7 @@ dependencies = [
  "javascriptcore-rs",
  "libc",
  "libloading 0.8.9",
+ "lumen-engine",
  "pelite",
  "png 0.17.16",
  "psl",
@@ -4915,6 +5074,15 @@ name = "webpki-root-certs"
 version = "1.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e49d0e65abc00c142e8f9428da991da9f1a250c39be97459901eb12b9b49f62a"
+dependencies = [
+ "rustls-pki-types",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
 ]

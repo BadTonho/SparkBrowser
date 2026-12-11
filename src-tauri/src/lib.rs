@@ -37,6 +37,7 @@ use commands::error_report::{
     set_auto_error_report,
 };
 use commands::graphics::{get_graphics_status, restart_for_graphics, set_hardware_acceleration};
+use commands::lumen::{lumen_close, lumen_interact, lumen_open};
 use commands::network::{get_network_status, restart_for_network, set_doh_provider};
 use commands::new_tab::set_new_tab_preferences;
 use commands::panels::prepare_panel;
@@ -88,6 +89,7 @@ pub mod instance_link;
 pub mod isolate;
 pub mod launch_action;
 pub mod legacy;
+pub mod lumen;
 pub mod media;
 mod native_tests;
 pub mod network;
@@ -427,6 +429,7 @@ pub fn run() {
         .manage(pending_launches)
         .manage(taskbar::TaskbarService::default())
         .manage(BrowserState::default())
+        .manage(lumen::LumenService::default())
         .manage(autofill::AutofillService::default())
         .manage(autofill::popup::AutofillPopup::default())
         .manage(window::fullscreen::FullscreenState::default())
@@ -928,7 +931,10 @@ pub fn run() {
             get_auto_error_report,
             set_auto_error_report,
             get_default_browser_status,
-            set_default_browser
+            set_default_browser,
+            lumen_open,
+            lumen_interact,
+            lumen_close
         ]))
         .build(context)
         .expect("error while building Spark")
@@ -947,7 +953,8 @@ pub fn run() {
             }
             tauri::RunEvent::Exit => {
                 vault::clipboard::clear_on_exit(app);
-                error_log::clean_exit()
+                error_log::clean_exit();
+                shutdown::arm_exit_watchdog();
             }
             _ => {}
         });

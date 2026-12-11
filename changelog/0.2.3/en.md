@@ -1,5 +1,9 @@
 # Spark 0.2.3
 
+## New features
+
+- **Secondary Lumen web engine (experimental):** added an opt-in experimental flag (*Settings → Diagnostics → Experiments*) that lets you open and interact with HTTP/HTTPS tabs using the secondary **Lumen** web rendering engine (`TonhoStudios/lumen`), complete with clicks, scrolling, resizing, history navigation, live render telemetry and a one-click return to the default engine.
+
 ## Improvements
 
 - The **Discord widget** no longer keeps a whole Discord client (a few hundred megabytes) loaded all the time: the hidden Discord page is loaded only while a card is on screen (the vertical-tabs sidebar, or a visible new tab), and closed after 2 minutes out of sight. When a card comes back, it fills in again within a few seconds. A Discord panel you opened yourself stays connected, as before.
@@ -22,5 +26,5 @@
 - Fixed turning the **Discord widget** off leaving the hidden Discord page loaded, using a few hundred megabytes of memory, until Spark was restarted. It is now closed right away.
 - Fixed Spark sometimes **freezing** while a new tab was open with the **Spotify widget** turned on: the widget's background check waited for the window while holding what the new tab page needed to answer it.
 - Fixed Spark opening again by itself after being ended from **Task Manager** on Windows: it took the stopped web engine for a crash and restarted. It now closes; a real crash of the engine still restarts it.
-- Fixed Spark getting stuck on **"Saving your changes…"** or reporting the **New tab** page as *"Media playing"* when closing or restarting to update while an animated/video wallpaper is active: internal browser pages no longer count as playing media for shutdown review, the shutdown confirmation flow no longer stalls when tab activity ends before commit, and all shutdown/update wait steps (note flushing, navigation writer, background update settling, download shutdown and session persistence) now have bounded timeouts so nothing can hang closing or updating indefinitely.
+- Fixed Spark getting stuck on **"Saving your changes…"** or reporting the **New tab** page as *"Media playing"* when closing or restarting to update while an animated/video wallpaper is active: internal browser pages no longer count as playing media for shutdown review, the shutdown confirmation flow no longer stalls when tab activity ends before commit, all shutdown/update wait steps (note flushing, navigation writer, background update settling, download shutdown and session persistence) now have bounded timeouts, and a 3-second final teardown watchdog after `RunEvent::Exit` prevents zombie `spark-browser` processes from holding the profile lock if WebView2/COM teardown stalls.
 - Fixed the **Picture-in-Picture (floating video)** window allowing free-form resizing that stretched or added black bars around the video: the popup now opens at and locks resizing to the original video's aspect ratio (supporting landscape, 4:3 and vertical videos cleanly on Windows and Linux).

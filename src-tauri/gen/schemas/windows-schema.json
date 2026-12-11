@@ -1047,6 +1047,24 @@
           "markdownDescription": "Enables the load_unpacked_extension command without any pre-configured scope."
         },
         {
+          "description": "Enables the lumen_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lumen-close",
+          "markdownDescription": "Enables the lumen_close command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lumen_interact command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lumen-interact",
+          "markdownDescription": "Enables the lumen_interact command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lumen_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lumen-open",
+          "markdownDescription": "Enables the lumen_open command without any pre-configured scope."
+        },
+        {
           "description": "Enables the move_tab_in_split command without any pre-configured scope.",
           "type": "string",
           "const": "allow-move-tab-in-split",
@@ -2983,6 +3001,24 @@
           "type": "string",
           "const": "deny-load-unpacked-extension",
           "markdownDescription": "Denies the load_unpacked_extension command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lumen_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lumen-close",
+          "markdownDescription": "Denies the lumen_close command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lumen_interact command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lumen-interact",
+          "markdownDescription": "Denies the lumen_interact command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lumen_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lumen-open",
+          "markdownDescription": "Denies the lumen_open command without any pre-configured scope."
         },
         {
           "description": "Denies the move_tab_in_split command without any pre-configured scope.",

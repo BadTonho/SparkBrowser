@@ -42,6 +42,11 @@ pub(super) fn close_and_clean(app: &AppHandle, label: &str) -> Result<(), String
     if let Some(autofill) = app.try_state::<crate::autofill::AutofillService>() {
         autofill.clear_view(label);
     }
+    if let Some(tab_id) = label.strip_prefix(CONTENT_WEBVIEW_PREFIX) {
+        if let Some(lumen) = app.try_state::<crate::lumen::LumenService>() {
+            lumen.close(tab_id);
+        }
+    }
     crate::autofill::popup::forget_view(app, label);
     state.surfaces().content_profiles().forget(label)?;
     state

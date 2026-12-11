@@ -6,6 +6,7 @@ pub mod downloads;
 pub mod error_report;
 pub mod experiments;
 pub mod feeds;
+pub mod lumen;
 pub mod navigation;
 pub mod night_light;
 pub mod notes;

@@ -75,6 +75,7 @@
   import { isToolsOpen } from "./lib/stores/toolsStore";
   import { isSitePermissionsOpen } from "./lib/stores/sitePermissionsStore";
   import { isReaderOpen } from "./lib/stores/readerStore";
+  import { isLumenOpen } from "./lib/stores/lumenStore";
   import HorizontalTabBar from "./lib/components/tabs/HorizontalTabBar.svelte";
   import BookmarkBar from "./lib/components/bookmarks/BookmarkBar.svelte";
   import BookmarkContextMenu from "./lib/components/bookmarks/BookmarkContextMenu.svelte";
@@ -167,6 +168,7 @@
         BookmarkEditor: () => import("./lib/components/bookmarks/BookmarkEditor.svelte"),
         ExtensionsPanel: () => import("./lib/components/extensions/ExtensionsPanel.svelte"),
         ReaderOverlay: () => import("./lib/components/reader/ReaderOverlay.svelte"),
+        LumenViewport: () => import("./lib/components/lumen/LumenViewport.svelte"),
         ShutdownDialog: () => import("./lib/components/shutdown/ShutdownDialog.svelte"),
         QrCodePanel: () => import("./lib/components/titlebar/QrCodePanel.svelte"),
         CommandBar: () => import("./lib/components/commandbar/CommandBar.svelte"),
@@ -199,6 +201,7 @@
     if ($bookmarkEditorState) void loadSurface("BookmarkEditor");
     if ($isExtensionsPanelOpen) void loadSurface("ExtensionsPanel");
     if ($isReaderOpen) void loadSurface("ReaderOverlay");
+    if ($isLumenOpen) void loadSurface("LumenViewport");
     if ($shutdownState.phase !== "idle") void loadSurface("ShutdownDialog");
     if ($isQrCodeOpen) void loadSurface("QrCodePanel");
     if ($isCommandBarOpen) void loadSurface("CommandBar");
@@ -555,6 +558,7 @@
   <WorkspaceSwitcherOverlay />
   {#if Lazy.ExtensionsPanel}<Lazy.ExtensionsPanel />{/if}
   {#if Lazy.ReaderOverlay}<Lazy.ReaderOverlay />{/if}
+  {#if Lazy.LumenViewport}<Lazy.LumenViewport />{/if}
 </div>
 
 <style>

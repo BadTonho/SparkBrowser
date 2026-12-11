@@ -1,5 +1,9 @@
 # Spark 0.2.3
 
+## Novas funcionalidades
+
+- **Motor web secundário Lumen (experimental):** adicionada uma flag experimental opcional (*Configurações → Diagnóstico → Experimentos*) que permite abrir e interagir com abas HTTP/HTTPS usando o motor de renderização **Lumen** (`TonhoStudios/lumen`), com cliques, rolagem, redimensionamento, voltar/avançar, métricas de renderização ao vivo e retorno em 1 clique para o motor padrão.
+
 ## Melhorias
 
 - O **widget do Discord** não mantém mais um cliente inteiro do Discord (algumas centenas de megabytes) carregado o tempo todo: a página escondida do Discord é carregada só enquanto um card está na tela (a barra lateral de guias verticais ou uma nova aba visível) e é fechada depois de 2 minutos fora de vista. Quando um card volta, ele se preenche de novo em alguns segundos. Um painel do Discord que você abriu continua conectado, como antes.
@@ -22,5 +26,5 @@
 - Corrigido o desligamento do **widget do Discord**, que deixava a página escondida do Discord carregada, ocupando algumas centenas de megabytes de memória, até o Spark ser reiniciado. Agora ela é fechada na hora.
 - Corrigido o Spark às vezes **travar** com uma nova aba aberta e o **widget do Spotify** ligado: a checagem em segundo plano do widget esperava pela janela enquanto segurava o que a página da nova aba precisava para responder.
 - Corrigido o Spark abrir de novo sozinho depois de ser encerrado pelo **Gerenciador de Tarefas** no Windows: ele confundia o motor web encerrado com uma queda e reiniciava. Agora ele fecha; uma queda de verdade do motor continua reiniciando o app.
-- Corrigido o Spark travar indefinidamente em **"Salvando suas alterações…"** ou apontar a **Nova guia** como *"Mídia em reprodução"* ao fechar ou reiniciar para atualizar com um papel de parede animado/em vídeo ativo: páginas internas do navegador não contam mais como mídia em reprodução na revisão de encerramento, a confirmação de fechamento não trava mais quando a atividade de uma aba termina antes de salvar, e todas as etapas de espera ao fechar/atualizar (notas, gravação de navegação, checagem de atualização em segundo plano, encerramento de downloads e persistência de sessão) agora têm tempo limite para que nada possa travar o fechamento ou a atualização indefinidamente.
+- Corrigido o Spark travar indefinidamente em **"Salvando suas alterações…"** ou apontar a **Nova guia** como *"Mídia em reprodução"* ao fechar ou reiniciar para atualizar com um papel de parede animado/em vídeo ativo: páginas internas do navegador não contam mais como mídia em reprodução na revisão de encerramento, a confirmação de fechamento não trava mais quando a atividade de uma aba termina antes de salvar, todas as etapas de espera ao fechar/atualizar (notas, gravação de navegação, checagem de atualização em segundo plano, encerramento de downloads e persistência de sessão) agora têm tempo limite, e um watchdog final de 3 segundos após `RunEvent::Exit` impede que processos zumbis de `spark-browser` fiquem presos segurando o lock do perfil caso o teardown do WebView2/COM trave.
 - Corrigido o redimensionamento livre da janela de **vídeo flutuante (Picture-in-Picture)** que deixava faixas pretas ao redor do vídeo: o popup agora abre e trava o redimensionamento na proporção original do vídeo (suportando vídeos horizontais, 4:3 e verticais no Windows e no Linux).
