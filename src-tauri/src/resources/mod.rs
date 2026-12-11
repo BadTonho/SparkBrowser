@@ -19,8 +19,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::time::Instant;
 use tauri::AppHandle;
 
+pub mod engine_flags;
 pub mod game;
 pub mod memory_level;
+pub mod webkit_memory;
 
 #[cfg(windows)]
 mod windows;

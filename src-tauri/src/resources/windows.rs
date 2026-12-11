@@ -289,6 +289,38 @@ fn listen_for_data(core: &ICoreWebView2) {
     }
 }
 
+/// Trims cold pages from the working sets of Spark and its WebView2 child processes.
+/// Called off the UI thread when all windows are minimized or after a background tab is suspended.
+pub(super) fn trim_working_sets() {
+    use windows::Win32::System::Memory::{
+        SetProcessWorkingSetSizeEx, SETPROCESSWORKINGSETSIZEEX_FLAGS,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    unsafe {
+        crate::error_log::ignored(SetProcessWorkingSetSizeEx(
+            GetCurrentProcess(),
+            usize::MAX,
+            usize::MAX,
+            SETPROCESSWORKINGSETSIZEEX_FLAGS(0),
+        ));
+    }
+    for pid in descendants() {
+        unsafe {
+            let Ok(handle) = OpenProcess(PROCESS_SET_QUOTA, false, pid) else {
+                continue;
+            };
+            crate::error_log::ignored(SetProcessWorkingSetSizeEx(
+                handle,
+                usize::MAX,
+                usize::MAX,
+                SETPROCESSWORKINGSETSIZEEX_FLAGS(0),
+            ));
+            crate::error_log::ignored(CloseHandle(handle));
+        }
+    }
+}
+
 /// `encodedDataLength` of a `Network.dataReceived` event: the bytes that crossed the wire for that chunk.
 fn encoded_length(json: &str) -> Option<u64> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;

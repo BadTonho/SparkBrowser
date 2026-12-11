@@ -37,9 +37,16 @@ pub fn is_ultra_mode() -> bool {
 }
 
 /// Switches Ultra Performance memory behavior on or off. Enabling it immediately schedules
-/// fast suspension for every currently hidden tab.
+/// fast suspension for every currently hidden tab, persists startup flags for the next launch,
+/// and updates Linux WebKitGTK memory pressure settings.
 pub fn set_ultra_mode(app: &AppHandle, ultra: bool) {
     ULTRA_MODE.store(ultra, Ordering::Release);
+    if let Ok(dir) = app.path().app_data_dir() {
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::error_log::ignored(super::engine_flags::save(&dir, ultra));
+        });
+    }
+    super::webkit_memory::apply_to_app(app, ultra);
     #[cfg(windows)]
     if ultra {
         if let Some(state) = app.try_state::<crate::state::browser_state::BrowserState>() {
@@ -59,6 +66,45 @@ pub fn set_ultra_mode(app: &AppHandle, ultra: bool) {
                 schedule_suspend_tab(app, &tab_id);
             }
         }
+        trim_idle_working_sets();
+    }
+}
+
+/// Throttled working-set trim for idle/suspended WebView2 processes on Windows.
+pub fn trim_idle_working_sets() {
+    #[cfg(windows)]
+    {
+        use std::time::Instant;
+        const MIN_TRIM_INTERVAL: Duration = Duration::from_secs(15);
+        static LAST_TRIM: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+        let gate = LAST_TRIM.get_or_init(|| Mutex::new(None));
+        if let Ok(mut last) = gate.lock() {
+            if last.is_some_and(|at| at.elapsed() < MIN_TRIM_INTERVAL) {
+                return;
+            }
+            *last = Some(Instant::now());
+        }
+        tauri::async_runtime::spawn_blocking(super::windows::trim_working_sets);
+    }
+}
+
+/// Schedules a short-debounced working-set trim when a browser window is minimized on Windows.
+/// Only trims if every browser window is still minimized after the debounce.
+pub fn on_window_minimized(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            let all_minimized = app
+                .windows()
+                .into_iter()
+                .filter(|(label, _)| crate::state::tab_model::is_window_label(label))
+                .all(|(_, window)| window.is_minimized().unwrap_or(false));
+            if all_minimized {
+                trim_idle_working_sets();
+            }
+        });
     }
     #[cfg(not(windows))]
     let _ = app;
@@ -311,6 +357,7 @@ pub fn schedule_suspend_tab(app: &AppHandle, tab_id: &str) {
                                 if let Ok(mut set) = suspended_tabs().lock() {
                                     set.insert(label_done.clone());
                                 }
+                                trim_idle_working_sets();
                             }
                         }
                         Ok(())

@@ -32,6 +32,10 @@ pub fn setup(
 
     let state = app.state::<BrowserState>();
     let data_directory = app.path().app_data_dir()?;
+    crate::resources::webkit_memory::apply_to_app(
+        app.handle(),
+        crate::resources::engine_flags::load(&data_directory),
+    );
     crate::tools::ffmpeg::init(&data_directory);
     crate::tools::ffmpeg::install::update_later();
     prepare_profile_session(app)?;

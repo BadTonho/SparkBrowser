@@ -381,6 +381,8 @@ pub fn run() {
         graphics::apply_environment(graphics::load(&data_directory));
         // The same goes for the DNS over HTTPS proxy: the engine takes its address when it starts.
         network::apply_environment(network::load(&data_directory));
+        // Baseline WebView2 memory flags (and Ultra Performance caps if saved) also apply at launch.
+        resources::engine_flags::apply_environment(resources::engine_flags::load(&data_directory));
         error_log::install(&data_directory);
     }
     if let Some(details) = invalid_argument {
@@ -486,15 +488,19 @@ pub fn run() {
                 ) {
                     window::browser_windows::capture_geometry(window);
                 }
-                if state::tab_model::is_window_label(window.label())
-                    && matches!(event, WindowEvent::Resized(_))
-                    && window::fullscreen::any_active(window.app_handle())
-                {
-                    let app = window.app_handle();
-                    if let Some(state) = app.try_state::<BrowserState>() {
-                        crate::error_log::ignored(window::viewport::sync_content_geometry(
-                            app, &state,
-                        ));
+                if state::tab_model::is_window_label(window.label()) {
+                    if let WindowEvent::Resized(size) = event {
+                        if size.width == 0 && size.height == 0 {
+                            resources::memory_level::on_window_minimized(window.app_handle());
+                        }
+                        if window::fullscreen::any_active(window.app_handle()) {
+                            let app = window.app_handle();
+                            if let Some(state) = app.try_state::<BrowserState>() {
+                                crate::error_log::ignored(window::viewport::sync_content_geometry(
+                                    app, &state,
+                                ));
+                            }
+                        }
                     }
                 }
                 if window.label() != "main"
