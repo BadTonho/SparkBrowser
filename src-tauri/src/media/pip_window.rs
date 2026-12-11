@@ -11,6 +11,254 @@ use tauri::{
     AppHandle, Manager, Url, WebviewWindowBuilder,
 };
 
+const DEFAULT_ASPECT_RATIO: f64 = 16.0 / 9.0;
+const MIN_ASPECT_RATIO: f64 = 0.35;
+const MAX_ASPECT_RATIO: f64 = 3.5;
+
+/// Computes a safe aspect ratio (`width / height`) from the source video dimensions,
+/// falling back to 16:9 when metadata is unavailable.
+pub fn normalize_aspect_ratio(width: u32, height: u32) -> f64 {
+    if width == 0 || height == 0 {
+        return DEFAULT_ASPECT_RATIO;
+    }
+    let ratio = f64::from(width) / f64::from(height);
+    if !ratio.is_finite() {
+        return DEFAULT_ASPECT_RATIO;
+    }
+    ratio.clamp(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO)
+}
+
+/// Computes initial and minimum logical window sizes that preserve `aspect_ratio`.
+fn layout_for_ratio(aspect_ratio: f64) -> ((f64, f64), (f64, f64)) {
+    let ratio = aspect_ratio.clamp(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO);
+    let initial = if ratio >= 1.0 {
+        (400.0, (400.0 / ratio).round().max(158.0))
+    } else {
+        ((400.0 * ratio).round().max(220.0), 400.0)
+    };
+    let min = if ratio >= 1.0 {
+        let min_w = 280.0_f64.max((158.0 * ratio).round());
+        (min_w, (min_w / ratio).round().max(158.0))
+    } else {
+        let min_w = 220.0;
+        (min_w, (min_w / ratio).round().max(220.0))
+    };
+    (initial, min)
+}
+
+/// Snaps a physical window size to `aspect_ratio` while respecting minimum dimensions.
+fn snap_size_to_ratio(
+    size: tauri::PhysicalSize<u32>,
+    aspect_ratio: f64,
+    min_w: u32,
+    min_h: u32,
+) -> tauri::PhysicalSize<u32> {
+    let ratio = aspect_ratio.clamp(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO);
+    let mut width = size.width.max(min_w);
+    let mut height = (f64::from(width) / ratio).round().max(1.0) as u32;
+    if height < min_h {
+        height = min_h;
+        width = (f64::from(height) * ratio).round().max(f64::from(min_w)) as u32;
+    }
+    tauri::PhysicalSize::new(width, height)
+}
+
+/// Adjusts a Win32 `WM_SIZING` rectangle `(left, top, right, bottom)` to keep client `aspect_ratio`.
+#[cfg(any(windows, test))]
+fn constrain_sizing_rect(
+    rect: (i32, i32, i32, i32),
+    edge: u32,
+    aspect_ratio: f64,
+    extra_w: i32,
+    extra_h: i32,
+    min_w: i32,
+    min_h: i32,
+) -> (i32, i32, i32, i32) {
+    const LEFT: u32 = 1;
+    const RIGHT: u32 = 2;
+    const TOP: u32 = 3;
+    const TOPLEFT: u32 = 4;
+    const TOPRIGHT: u32 = 5;
+    const BOTTOM: u32 = 6;
+    const BOTTOMLEFT: u32 = 7;
+    const BOTTOMRIGHT: u32 = 8;
+
+    let ratio = aspect_ratio.clamp(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO);
+    let (mut left, mut top, mut right, mut bottom) = rect;
+    let raw_w = (right - left - extra_w).max(min_w);
+    let raw_h = (bottom - top - extra_h).max(min_h);
+
+    let (client_w, client_h) = if edge == TOP || edge == BOTTOM {
+        let mut h = raw_h;
+        let mut w = (f64::from(h) * ratio).round() as i32;
+        if w < min_w {
+            w = min_w;
+            h = (f64::from(w) / ratio).round().max(f64::from(min_h)) as i32;
+        }
+        (w, h)
+    } else {
+        let mut w = raw_w;
+        let mut h = (f64::from(w) / ratio).round() as i32;
+        if h < min_h {
+            h = min_h;
+            w = (f64::from(h) * ratio).round().max(f64::from(min_w)) as i32;
+        }
+        (w, h)
+    };
+
+    let target_w = client_w + extra_w;
+    let target_h = client_h + extra_h;
+
+    match edge {
+        LEFT => {
+            left = right - target_w;
+            bottom = top + target_h;
+        }
+        RIGHT => {
+            right = left + target_w;
+            bottom = top + target_h;
+        }
+        TOP => {
+            top = bottom - target_h;
+            right = left + target_w;
+        }
+        BOTTOM => {
+            bottom = top + target_h;
+            right = left + target_w;
+        }
+        TOPLEFT => {
+            left = right - target_w;
+            top = bottom - target_h;
+        }
+        TOPRIGHT => {
+            right = left + target_w;
+            top = bottom - target_h;
+        }
+        BOTTOMLEFT => {
+            left = right - target_w;
+            bottom = top + target_h;
+        }
+        BOTTOMRIGHT => {
+            right = left + target_w;
+            bottom = top + target_h;
+        }
+        _ => {
+            right = left + target_w;
+            bottom = top + target_h;
+        }
+    }
+    (left, top, right, bottom)
+}
+
+#[cfg(windows)]
+mod win_aspect {
+    use super::constrain_sizing_rect;
+    use crate::sync::Mutex;
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CallWindowProcW, GetClientRect, GetWindowRect, SetWindowLongPtrW, GWLP_WNDPROC,
+        WM_NCDESTROY, WM_SIZING, WNDPROC,
+    };
+
+    struct Hook {
+        prev_proc: isize,
+        ratio: f64,
+        min_w: i32,
+        min_h: i32,
+    }
+
+    fn hooks() -> &'static Mutex<HashMap<isize, Hook>> {
+        static HOOKS: OnceLock<Mutex<HashMap<isize, Hook>>> = OnceLock::new();
+        HOOKS.get_or_init(|| Mutex::new(HashMap::new()))
+    }
+
+    pub(super) fn install(window: &tauri::WebviewWindow, ratio: f64, min_w: f64, min_h: f64) {
+        let Ok(raw_hwnd) = window.hwnd() else {
+            return;
+        };
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let hwnd = HWND(raw_hwnd.0);
+        let key = hwnd.0 as isize;
+        let min_phys_w = (min_w * scale).round().max(1.0) as i32;
+        let min_phys_h = (min_h * scale).round().max(1.0) as i32;
+        let prev = unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, wnd_proc as *const () as isize) };
+        if prev == 0 {
+            return;
+        }
+        if let Ok(mut map) = hooks().lock() {
+            map.insert(
+                key,
+                Hook {
+                    prev_proc: prev,
+                    ratio,
+                    min_w: min_phys_w,
+                    min_h: min_phys_h,
+                },
+            );
+        }
+    }
+
+    unsafe extern "system" fn wnd_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        let key = hwnd.0 as isize;
+        let entry = hooks().lock().ok().and_then(|map| {
+            map.get(&key)
+                .map(|h| (h.prev_proc, h.ratio, h.min_w, h.min_h))
+        });
+        let Some((prev_proc, ratio, min_w, min_h)) = entry else {
+            return LRESULT(0);
+        };
+
+        if msg == WM_SIZING && lparam.0 != 0 {
+            let rect = &mut *(lparam.0 as *mut RECT);
+            let mut win_rect = RECT::default();
+            let mut client_rect = RECT::default();
+            let (extra_w, extra_h) = if GetWindowRect(hwnd, &mut win_rect).is_ok()
+                && GetClientRect(hwnd, &mut client_rect).is_ok()
+            {
+                (
+                    ((win_rect.right - win_rect.left) - (client_rect.right - client_rect.left))
+                        .max(0),
+                    ((win_rect.bottom - win_rect.top) - (client_rect.bottom - client_rect.top))
+                        .max(0),
+                )
+            } else {
+                (0, 0)
+            };
+            let (l, t, r, b) = constrain_sizing_rect(
+                (rect.left, rect.top, rect.right, rect.bottom),
+                wparam.0 as u32,
+                ratio,
+                extra_w,
+                extra_h,
+                min_w,
+                min_h,
+            );
+            rect.left = l;
+            rect.top = t;
+            rect.right = r;
+            rect.bottom = b;
+            return LRESULT(1);
+        }
+
+        if msg == WM_NCDESTROY {
+            if let Ok(mut map) = hooks().lock() {
+                map.remove(&key);
+            }
+            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, prev_proc);
+        }
+
+        let prev: WNDPROC = std::mem::transmute(prev_proc);
+        CallWindowProcW(prev, hwnd, msg, wparam, lparam)
+    }
+}
+
 #[derive(Clone)]
 struct Session {
     id: String,
@@ -19,6 +267,8 @@ struct Session {
     context: String,
     document: String,
     document_key: String,
+    aspect_ratio: f64,
+    min_logical_size: (f64, f64),
     created: Instant,
     opened: bool,
     sequence: u64,
@@ -37,8 +287,11 @@ pub fn prepare(
     context: &str,
     document: &str,
     document_key: &str,
+    aspect_ratio: f64,
 ) -> String {
     let id = create_internal_bridge_token();
+    let ratio = aspect_ratio.clamp(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO);
+    let (_, min_logical_size) = layout_for_ratio(ratio);
     *SESSION.guard() = Some(Session {
         id: id.clone(),
         tab: tab.into(),
@@ -46,6 +299,8 @@ pub fn prepare(
         context: context.into(),
         document: document.into(),
         document_key: document_key.into(),
+        aspect_ratio: ratio,
+        min_logical_size,
         created: Instant::now(),
         opened: false,
         sequence: 0,
@@ -94,6 +349,7 @@ pub fn new_window(
     {
         window_builder = window_builder.browser_extensions_enabled(true);
     }
+    let ((initial_w, initial_h), (min_w, min_h)) = layout_for_ratio(session.aspect_ratio);
     let window = window_builder
         .window_features(features)
         .title("Floating video")
@@ -104,8 +360,8 @@ pub fn new_window(
                 .load(std::sync::atomic::Ordering::Relaxed),
         )
         .maximizable(false)
-        .inner_size(400.0, 225.0)
-        .min_inner_size(280.0, 158.0)
+        .inner_size(initial_w, initial_h)
+        .min_inner_size(min_w, min_h)
         .always_on_top(true)
         .skip_taskbar(true)
         .visible(false)
@@ -127,6 +383,8 @@ pub fn new_window(
                     return NewWindowResponse::Deny;
                 }
             }
+            #[cfg(windows)]
+            win_aspect::install(&window, session.aspect_ratio, min_w, min_h);
             let normal_size = window.inner_size().ok();
             if let Ok(mut state) = SESSION.lock() {
                 if let Some(s) = state.as_mut().filter(|s| s.id == session.id) {
@@ -212,11 +470,12 @@ fn apply_shadow(app: &AppHandle, enabled: bool) -> Result<bool, String> {
 
 // Windows changes the hidden frame insets with the shadow. Restore the saved
 // client area after unminimizing, without activating or recreating the player.
+// Also enforces the original video's aspect ratio on platforms without WM_SIZING (Linux).
 fn remember_size(window: &tauri::WebviewWindow, id: &str, size: tauri::PhysicalSize<u32>) {
     if size.width == 0 || size.height == 0 || window.is_minimized().unwrap_or(true) {
         return;
     }
-    let restore = {
+    let (restore, ratio, min_logical) = {
         let Ok(mut state) = SESSION.lock() else {
             return;
         };
@@ -225,10 +484,26 @@ fn remember_size(window: &tauri::WebviewWindow, id: &str, size: tauri::PhysicalS
         };
         let restore = s.restore_size.take();
         s.normal_size = Some(restore.unwrap_or(size));
-        restore
+        (restore, s.aspect_ratio, s.min_logical_size)
     };
     if let Some(size) = restore {
         crate::error_log::ignored(window.set_size(size));
+        return;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let snapped = snap_size_to_ratio(
+        size,
+        ratio,
+        (min_logical.0 * scale).round().max(1.0) as u32,
+        (min_logical.1 * scale).round().max(1.0) as u32,
+    );
+    if snapped.width.abs_diff(size.width) > 2 || snapped.height.abs_diff(size.height) > 2 {
+        if let Ok(mut state) = SESSION.lock() {
+            if let Some(s) = state.as_mut().filter(|s| s.id == id) {
+                s.normal_size = Some(snapped);
+            }
+        }
+        crate::error_log::ignored(window.set_size(snapped));
     }
 }
 
@@ -428,6 +703,7 @@ mod tests {
             "source",
             "document",
             "aggregate-before",
+            16.0 / 9.0,
         );
         let source = super::super::volume::FrameMedia {
             context: "source".into(),
@@ -478,5 +754,40 @@ mod tests {
             }]
         ));
         *SESSION.lock().unwrap() = None;
+    }
+
+    #[test]
+    fn aspect_ratio_normalization_layout_and_resize_locking_preserve_video_proportions() {
+        assert!((normalize_aspect_ratio(1920, 1080) - 16.0 / 9.0).abs() < 1e-6);
+        assert!((normalize_aspect_ratio(1080, 1920) - 9.0 / 16.0).abs() < 1e-6);
+        assert!((normalize_aspect_ratio(0, 1080) - DEFAULT_ASPECT_RATIO).abs() < 1e-6);
+        assert!((normalize_aspect_ratio(10000, 10) - MAX_ASPECT_RATIO).abs() < 1e-6);
+        assert!((normalize_aspect_ratio(10, 10000) - MIN_ASPECT_RATIO).abs() < 1e-6);
+
+        let ((w16, h16), (mw16, mh16)) = layout_for_ratio(16.0 / 9.0);
+        assert_eq!((w16, h16), (400.0, 225.0));
+        assert!(mw16 >= 280.0 && mh16 >= 158.0);
+
+        let ((wp, hp), (mwp, mhp)) = layout_for_ratio(9.0 / 16.0);
+        assert_eq!((wp, hp), (225.0, 400.0));
+        assert!(mwp >= 220.0 && mhp >= 220.0);
+
+        let snapped = snap_size_to_ratio(tauri::PhysicalSize::new(640, 200), 16.0 / 9.0, 280, 158);
+        assert_eq!(snapped, tauri::PhysicalSize::new(640, 360));
+
+        // Dragging right edge adjusts height to match 16:9 while keeping top/left anchored.
+        let (l, t, r, b) =
+            constrain_sizing_rect((100, 100, 740, 250), 2, 16.0 / 9.0, 0, 0, 280, 158);
+        assert_eq!((l, t, r, b), (100, 100, 740, 460));
+
+        // Dragging bottom edge adjusts width to match 16:9 while keeping left/top anchored.
+        let (l, t, r, b) =
+            constrain_sizing_rect((100, 100, 300, 460), 6, 16.0 / 9.0, 0, 0, 280, 158);
+        assert_eq!((l, t, r, b), (100, 100, 740, 460));
+
+        // Dragging top-left corner keeps bottom-right anchored.
+        let (l, t, r, b) =
+            constrain_sizing_rect((100, 100, 740, 500), 4, 16.0 / 9.0, 0, 0, 280, 158);
+        assert_eq!((l, t, r, b), (100, 140, 740, 500));
     }
 }

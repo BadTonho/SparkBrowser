@@ -98,15 +98,26 @@ pub async fn enter(
             .iter()
             .find(|f| f.context == context && f.document == document)
             .ok_or("media.stale")?;
-        if !frame.videos.iter().any(|v| v.id == video && v.eligible) {
-            return Err("media.pip_unavailable".into());
-        }
+        let candidate = frame
+            .videos
+            .iter()
+            .find(|v| v.id == video && v.eligible)
+            .ok_or("media.pip_unavailable")?;
+        let aspect_ratio =
+            super::pip_window::normalize_aspect_ratio(candidate.width, candidate.height);
         exit_known(app).await?;
         let (token, contexts) = super::protocol::contexts(app, id).await?;
         if !contexts.iter().any(|c| c == context) {
             return Err("media.stale".into());
         }
-        let session = super::pip_window::prepare(id, &token, context, document, &tab.document_key);
+        let session = super::pip_window::prepare(
+            id,
+            &token,
+            context,
+            document,
+            &tab.document_key,
+            aspect_ratio,
+        );
         let result = super::protocol::evaluate(
             app,
             id,
