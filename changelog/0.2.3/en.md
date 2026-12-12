@@ -21,6 +21,12 @@
 
 ## Fixes
 
+- Closing Lumen during a load frees other tabs. Reopening the viewport restores resizing, ignores clicks in the margins and shows errors with expandable details.
+- Lumen and reader mode discard late responses from previous pages. If clearing history fails, you can retry without reopening the panel.
+- On Windows, the panel keeps available readings and tries another CPU measurement when performance counters fail.
+- On Linux, cleaning by age supports history and downloads. Clearing cache and site data requires selecting all time.
+- Spark limits memory used to identify duplicate errors and reports failures when resuming queued operations.
+
 - Fixed a Linux build failure in favicon setup. WebKitGTK uses the app cache for the default profile and keeps favicon databases in the corresponding directories for isolated profiles.
 - Fixed a potential lock-order deadlock when moving tabs between workspaces and moved Google Drive account persistence off the WebView UI thread onto the database worker.
 - Fixed several errors in the interface and native backend that could be discarded or logged only to the browser console instead of reaching the error log.

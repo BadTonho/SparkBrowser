@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Performance::{
-    PdhAddEnglishCounterW, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
+    PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
     PdhGetFormattedCounterValue, PdhOpenQueryW, PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA,
     PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
     PDH_MORE_DATA,
@@ -34,6 +34,41 @@ struct Counters {
 
 // SAFETY: PDH handles may be used from any thread; every use goes through the mutex below, one at a time.
 unsafe impl Send for Counters {}
+
+impl Drop for Counters {
+    fn drop(&mut self) {
+        // SAFETY: each successful open owns its query and the associated counters.
+        let status = unsafe { PdhCloseQuery(self.query) };
+        if status != 0 {
+            warn_once("closing counters", &format!("PDH status 0x{status:08X}"));
+        }
+    }
+}
+
+fn fallback_cpu() -> f64 {
+    use windows::Win32::{Foundation::FILETIME, System::Threading::GetSystemTimes};
+    static PREVIOUS: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    let (mut idle, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: each output points at its own initialized FILETIME.
+    if let Err(error) =
+        unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }
+    {
+        warn_once("GetSystemTimes", &error.to_string());
+        return 0.0;
+    }
+    let total = ticks(kernel) + ticks(user);
+    let idle = ticks(idle);
+    let Some((last, last_idle)) = PREVIOUS.guard().replace((total, idle)) else {
+        return 0.0;
+    };
+    let elapsed = total.saturating_sub(last);
+    100.0 * elapsed.saturating_sub(idle.saturating_sub(last_idle)) as f64 / elapsed.max(1) as f64
+}
 
 fn add(query: PDH_HQUERY, paths: &[&str]) -> Option<PDH_HCOUNTER> {
     let mut last = 0;
@@ -228,18 +263,27 @@ pub fn read() -> Result<Usage, String> {
 
     let mut slot = crate::error_log::lock(counters());
     if slot.is_none() {
-        *slot = Some(open()?);
+        match open() {
+            Ok(query) => *slot = Some(query),
+            Err(error) => {
+                warn_once("opening counters", &error);
+                usage.cpu_percent = fallback_cpu();
+                return Ok(usage);
+            }
+        }
     }
     let counters = slot.as_ref().expect("opened above");
     let status = unsafe { PdhCollectQueryData(counters.query) };
     if status != 0 {
         // Counters can go stale (a video card driver restarting, for one): they are opened again next time.
         *slot = None;
-        return Err(format!(
-            "could not read the performance counters (PDH status 0x{status:08X})"
-        ));
+        warn_once("collecting counters", &format!("PDH status 0x{status:08X}"));
+        usage.cpu_percent = fallback_cpu();
+        return Ok(usage);
     }
-    usage.cpu_percent = single(counters.cpu).unwrap_or(0.0).clamp(0.0, 100.0);
+    usage.cpu_percent = single(counters.cpu)
+        .unwrap_or_else(fallback_cpu)
+        .clamp(0.0, 100.0);
     if counters.gpu.is_some() {
         usage.gpu_percent = instances(counters.gpu).map(|values| {
             gpu_engines_percent(values.iter().map(|(name, value)| (name.as_str(), *value)))

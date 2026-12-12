@@ -45,10 +45,53 @@ pub enum LumenAction {
     Reload,
 }
 
+#[derive(Default)]
+struct LoadState {
+    closed: bool,
+    cancel: Option<Box<dyn FnOnce() + Send>>,
+}
+
+struct Session {
+    engine: std::sync::Mutex<NavigatorSession>,
+    load: crate::sync::Mutex<LoadState>,
+}
+
+impl Session {
+    fn retire(&self) {
+        let mut state = self.load.guard();
+        state.closed = true;
+        if let Some(cancel) = state.cancel.take() {
+            cancel();
+        }
+    }
+
+    fn load_page(&self, engine: &mut NavigatorSession, url: &str) -> Result<(), String> {
+        // Lumen exposes the token through NavigatorSession, without re-exporting its type.
+        fn fresh<T: Default>(_: T) -> T {
+            T::default()
+        }
+        let token = fresh(engine.active_cancellation_token());
+        let stop = Clone::clone(&token);
+        {
+            let mut state = self.load.guard();
+            if state.closed {
+                return Err("lumen.session_missing".into());
+            }
+            state.cancel = Some(Box::new(move || stop.cancel()));
+        }
+        let result = engine
+            .load_url_with_cancel(url, &token)
+            .map(|_| ())
+            .map_err(|e| format!("lumen.load_failed: {e}"));
+        self.load.guard().cancel = None;
+        result
+    }
+}
+
 /// Manages active `NavigatorSession` instances keyed by tab id.
 #[derive(Default)]
 pub struct LumenService {
-    sessions: crate::sync::Mutex<HashMap<String, Arc<std::sync::Mutex<NavigatorSession>>>>,
+    sessions: crate::sync::Mutex<HashMap<String, Arc<Session>>>,
 }
 
 /// Validates that a URL is safe to fetch in Lumen (HTTP/HTTPS only, no internal or file schemes).
@@ -92,19 +135,16 @@ fn build_response(session: &NavigatorSession, output: &RenderOutput) -> LumenFra
 }
 
 impl LumenService {
-    fn get_or_create(
-        &self,
-        tab_id: &str,
-        width: u32,
-        height: u32,
-    ) -> Result<Arc<std::sync::Mutex<NavigatorSession>>, String> {
+    fn get_or_create(&self, tab_id: &str, width: u32, height: u32) -> Result<Arc<Session>, String> {
         let mut guard = self.sessions.lock().map_err(|e| e.to_string())?;
         if let Some(existing) = guard.get(tab_id) {
             return Ok(Arc::clone(existing));
         }
         if guard.len() >= MAX_CONCURRENT_SESSIONS {
             if let Some(evict_key) = guard.keys().next().cloned() {
-                guard.remove(&evict_key);
+                if let Some(old) = guard.remove(&evict_key) {
+                    old.retire();
+                }
             }
         }
         let (w, h) = clamp_dimensions(width, height);
@@ -129,12 +169,15 @@ impl LumenService {
         options.limits.max_keyframes_rules = options.limits.max_keyframes_rules.max(1024);
         options.limits.max_subresources_per_document =
             options.limits.max_subresources_per_document.max(128);
-        let session = Arc::new(std::sync::Mutex::new(NavigatorSession::new(options)));
+        let session = Arc::new(Session {
+            engine: std::sync::Mutex::new(NavigatorSession::new(options)),
+            load: Default::default(),
+        });
         guard.insert(tab_id.to_string(), Arc::clone(&session));
         Ok(session)
     }
 
-    fn get(&self, tab_id: &str) -> Result<Arc<std::sync::Mutex<NavigatorSession>>, String> {
+    fn get(&self, tab_id: &str) -> Result<Arc<Session>, String> {
         self.sessions
             .lock()
             .map_err(|e| e.to_string())?
@@ -156,14 +199,15 @@ impl LumenService {
         let session = self.get_or_create(&tab_id, w, h)?;
         tauri::async_runtime::spawn_blocking(move || {
             let mut guard = session
+                .engine
                 .lock()
                 .map_err(|_| "lumen.session_poisoned".to_string())?;
             crate::error_log::ignored(guard.resize(w, h));
+            session.load_page(&mut guard, &valid_url)?;
             let output = guard
-                .load_url(&valid_url)
-                .map_err(|e| format!("lumen.load_failed: {e}"))?
-                .clone();
-            Ok(build_response(&guard, &output))
+                .last_output()
+                .ok_or_else(|| "lumen.no_frame".to_string())?;
+            Ok(build_response(&guard, output))
         })
         .await
         .map_err(|e| format!("lumen.worker_failed: {e}"))?
@@ -178,8 +222,12 @@ impl LumenService {
         let session = self.get(&tab_id)?;
         tauri::async_runtime::spawn_blocking(move || {
             let mut guard = session
+                .engine
                 .lock()
                 .map_err(|_| "lumen.session_poisoned".to_string())?;
+            if session.load.guard().closed {
+                return Err("lumen.session_missing".into());
+            }
             match action {
                 LumenAction::Click { x, y } => {
                     guard
@@ -212,11 +260,7 @@ impl LumenService {
                 }
                 LumenAction::Reload => {
                     let current = guard.current_label().to_string();
-                    if let Ok(valid) = validate_url(&current) {
-                        guard
-                            .load_url(&valid)
-                            .map_err(|e| format!("lumen.load_failed: {e}"))?;
-                    }
+                    session.load_page(&mut guard, &validate_url(&current)?)?;
                 }
             }
             let output = guard
@@ -231,12 +275,9 @@ impl LumenService {
 
     /// Releases the Lumen session for `tab_id` and frees its memory.
     pub fn close(&self, tab_id: &str) {
-        if let Ok(mut guard) = self.sessions.lock() {
-            if let Some(session) = guard.remove(tab_id) {
-                if let Ok(mut inner) = session.lock() {
-                    inner.cancel_active_loads();
-                }
-            }
+        let removed = self.sessions.guard().remove(tab_id);
+        if let Some(session) = removed {
+            session.retire();
         }
     }
 }
@@ -267,6 +308,20 @@ mod tests {
     }
 
     #[test]
+    fn close_cancels_without_waiting_for_the_engine() {
+        let service = LumenService::default();
+        let session = service.get_or_create("busy", 640, 480).unwrap();
+        let guard = session.engine.lock().unwrap();
+        let token = guard.active_cancellation_token();
+        let stop = token.clone();
+        session.load.guard().cancel = Some(Box::new(move || stop.cancel()));
+        service.close("busy");
+        assert!(token.is_cancelled());
+        assert!(service.get("busy").is_err());
+        assert!(service.get_or_create("next", 640, 480).is_ok());
+    }
+
+    #[test]
     fn dimensions_are_clamped_and_sessions_render_and_close_cleanly() {
         assert_eq!(
             clamp_dimensions(50, 99999),
@@ -275,7 +330,7 @@ mod tests {
         let service = LumenService::default();
         let session = service.get_or_create("tab-1", 640, 480).unwrap();
         {
-            let mut guard = session.lock().unwrap();
+            let mut guard = session.engine.lock().unwrap();
             let output = guard
                 .load_html_with_images(
                     "<!doctype html><html><body><h1>Hello Lumen</h1></body></html>",

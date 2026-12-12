@@ -12,6 +12,7 @@ function domain(bridge = {}) {
   const modules = new Map();
   const mocks = {
     'svelte/store': stores,
+    [resolve('src/lib/services/ignored-error')]: { logIgnored: () => {} },
     'svelte/motion': { spring: stores.writable },
     [resolve('src/lib/services/new-tab')]: { NEW_TAB_URL: 'about:newtab', isNewTab: url => url === 'about:newtab' },
     [resolve('src/lib/i18n')]: { tr: key => key },

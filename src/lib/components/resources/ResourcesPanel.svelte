@@ -10,7 +10,7 @@
   import { describeError } from "../../services/user-errors.js";
   import { estimateCleanup } from "../../services/browser-data";
   import { runCleaning, PartialCleaning, type CleanItem } from "../../services/cleaning";
-  import { autoClean, setAutoClean } from "../../stores/autoCleanStore";
+  import { autoClean, setAutoClean, supportsEngineAge } from "../../stores/autoCleanStore";
   import { chosenBytes, formatBytes, itemBytes, type CleanupEstimate } from "../../services/cleanup-size";
   import { invoke, isTauriRuntime as inApp } from "../../services/bridge/runtime";
   import { logIgnored } from "../../services/ignored-error";
@@ -160,6 +160,7 @@
 
   function pickAge(days: number) {
     age = days;
+    if (age > 0 && !supportsEngineAge) chosen = { ...chosen, cache: false, site: false };
     followAuto();
     measure();
     confirming = false;
@@ -392,7 +393,7 @@
                 class="resources-choice"
                 data-testid="resources-choice-{choice.id}"
                 aria-pressed={chosen[choice.id]}
-                disabled={busy}
+                disabled={busy || (age > 0 && !supportsEngineAge && (choice.id === "cache" || choice.id === "site"))}
                 onclick={() => toggle(choice.id)}
               >
                 <span class="resources-box" aria-hidden="true">✓</span>
@@ -416,6 +417,7 @@
             </button>
           </div>
 
+          {#if age > 0 && !supportsEngineAge}<p class="resources-note">{$t("resources.age_unsupported")}</p>{/if}
           {#if chosen.site}<p class="resources-note">{$t("resources.site_warning")}</p>{/if}
           {#if result}<p class="resources-result" class:failed={result.failed} role="status">{result.text}</p>{/if}
 

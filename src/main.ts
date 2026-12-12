@@ -12,7 +12,7 @@ import { watchLongFrames } from "./lib/services/long-frames.js";
 let reported = 0;
 function reportScriptError(summary: string, details = "", level?: "warning"): void {
   if (!isTauriRuntime() || ++reported > 50) return;
-  void invoke("report_frontend_error", { summary, details, level }).catch(() => {});
+  void invoke("report_frontend_error", { summary, details, level }).catch(error => console.warn("Spark could not write to the error log", error));
 }
 // Errors the interface prints to the console (including framework warnings) are logged too.
 const consoleError = console.error.bind(console);

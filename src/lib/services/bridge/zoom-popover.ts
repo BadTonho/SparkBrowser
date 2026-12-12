@@ -1,3 +1,4 @@
+import { logIgnored } from "../ignored-error";
 import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 
@@ -15,7 +16,7 @@ export interface ZoomPopoverAction {
 let queue: Promise<void> = Promise.resolve();
 export function setZoomPopover(visible: boolean, sessionId: number, presentation?: ZoomPopoverPresentation, restoreFocus = false) {
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_zoom_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
+  queue = queue.catch(logIgnored).then(() => invoke<void>("set_zoom_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
   return queue;
 }
 export const onZoomPopoverAction = (callback: (action: ZoomPopoverAction) => void) =>

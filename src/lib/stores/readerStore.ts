@@ -25,13 +25,18 @@ function readerErrorMessage(error: unknown): string {
   return key ? get(t)(key) : detail;
 }
 
+let revision = 0;
+
 export async function openReaderMode(tabId?: string): Promise<void> {
+  const request = ++revision;
+  readerArticle.set(null);
   try {
     readerLoading.set(true);
     readerError.set(null);
     isReaderOpen.set(true);
     await setOverlayVisibility(true, "reader-mode");
 
+    if (request !== revision) return;
     if (!isTauriRuntime()) {
       readerArticle.set({
         title: "Exemplo de Artigo para Modo Leitura",
@@ -47,6 +52,7 @@ export async function openReaderMode(tabId?: string): Promise<void> {
     }
 
     const article = await invoke<ReaderArticle>("get_reader_article", { tabId: tabId ?? null });
+    if (request !== revision) return;
     const content = article?.content_html
       ? sanitizeArticleHtml(article.content_html, article.images ?? {})
       : "";
@@ -56,18 +62,21 @@ export async function openReaderMode(tabId?: string): Promise<void> {
         summary: "Reader view found no article content on the page",
         details: "",
         level: "info",
-      }).catch(() => {});
+      }).catch(error => console.warn("Spark could not write to the error log", error));
       throw new Error(NO_CONTENT);
     }
     readerArticle.set({ ...article, content_html: content, images: {} });
   } catch (err: unknown) {
-    readerError.set(readerErrorMessage(err));
+    if (request === revision) readerError.set(readerErrorMessage(err));
   } finally {
-    readerLoading.set(false);
+    if (request === revision) readerLoading.set(false);
   }
 }
 
 export async function closeReaderMode(): Promise<void> {
+  if (!get(isReaderOpen)) return;
+  ++revision;
+  readerLoading.set(false);
   isReaderOpen.set(false);
   readerArticle.set(null);
   readerError.set(null);

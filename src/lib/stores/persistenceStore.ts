@@ -371,8 +371,16 @@ export async function loadHistory(query = historyQuery, more = false): Promise<v
 }
 
 export async function wipeBrowsingHistory(olderThanDays: number | null = null): Promise<void> {
-  ++historyRevision;
-  await clearAllHistory(olderThanDays);
+  const revision = ++historyRevision;
+  try {
+    await clearAllHistory(olderThanDays);
+  } catch (error) {
+    if (revision === historyRevision) {
+      historyBusy.set(false);
+      historyError.set(describeError(error));
+    }
+    throw error;
+  }
   if (olderThanDays) { await loadHistory(historyQuery); return; }
   ++historyRevision;
   historyEntries.set([]);

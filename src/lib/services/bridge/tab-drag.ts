@@ -1,3 +1,4 @@
+import { logIgnored } from "../ignored-error";
 import { invoke, isTauriRuntime } from "./runtime";
 import type { TabSnapshot } from "../../types/browser";
 export type DockSide = "left" | "right";
@@ -10,7 +11,7 @@ let revision = Date.now(), queue: Promise<void> = Promise.resolve();
 export function setDragPreview(presentation: DragPresentation | null): Promise<void> {
   const current = ++revision;
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => current === revision
+  queue = queue.catch(logIgnored).then(() => current === revision
     ? invoke<void>("set_tab_drag_preview", { revision: current, presentation }) : undefined);
   return queue;
 }

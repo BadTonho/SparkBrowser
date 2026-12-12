@@ -24,6 +24,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRST_CHECK_MS = 60_000;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
+export const supportsEngineAge = typeof navigator === "undefined" || !/linux/i.test([navigator.platform, navigator.userAgent].join(" "));
+
 const OFF: AutoClean = { enabled: false, items: { cache: true, site: false, history: false, downloads: false }, days: 30, lastRun: 0 };
 
 /** A damaged or half-written value never turns the cleaning on: it needs a known period and something to clear. */
@@ -31,6 +33,10 @@ export function normalizeAutoClean(value: unknown): AutoClean {
   const saved = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   const savedItems = (typeof saved.items === "object" && saved.items !== null ? saved.items : {}) as Record<string, unknown>;
   const items = Object.fromEntries(CLEAN_ITEMS.map(item => [item, savedItems[item] === true])) as CleanChoice;
+  if (!supportsEngineAge) {
+    items.cache = false;
+    items.site = false;
+  }
   const days = typeof saved.days === "number" && (AUTO_CLEAN_DAYS as readonly number[]).includes(saved.days) ? saved.days : 0;
   const lastRun = typeof saved.lastRun === "number" && Number.isFinite(saved.lastRun) && saved.lastRun > 0 ? saved.lastRun : 0;
   const usable = days > 0 && Object.values(items).some(Boolean);
@@ -71,7 +77,7 @@ export async function runAutoCleanIfDue(now = Date.now()): Promise<boolean> {
       void invoke("report_frontend_error", {
         summary: `Automatic cleaning could not clear ${failure.items.join(", ")}: ${reason?.message ?? String(failure.error)}`,
         details: "", level: "warning",
-      }).catch(() => {});
+      }).catch(error => console.warn("Spark could not write to the error log", error));
     }
     return outcome.done.length > 0;
   } finally {

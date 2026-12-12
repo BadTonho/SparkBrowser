@@ -1,3 +1,4 @@
+import { logIgnored } from "../ignored-error";
 import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 
@@ -24,7 +25,7 @@ export interface PermissionPopoverAction {
 let queue: Promise<void> = Promise.resolve();
 export function setPermissionPopover(visible: boolean, sessionId: number, presentation?: PermissionPopoverPresentation) {
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_permission_popover", { visible, sessionId, presentation: presentation ?? null }));
+  queue = queue.catch(logIgnored).then(() => invoke<void>("set_permission_popover", { visible, sessionId, presentation: presentation ?? null }));
   return queue;
 }
 export interface PermissionPopoverClosed { sessionId: number; mode: "settings" | "request" }

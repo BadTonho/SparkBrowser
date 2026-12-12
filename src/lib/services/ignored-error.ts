@@ -11,5 +11,5 @@ export function logIgnored(error: unknown): void {
     summary: `Ignored failure: ${failure?.message ?? String(error)}`,
     details: failure?.stack ?? "",
     level: "warning",
-  }).catch(() => {});
+  }).catch(error => console.warn("Spark could not write to the error log", error));
 }

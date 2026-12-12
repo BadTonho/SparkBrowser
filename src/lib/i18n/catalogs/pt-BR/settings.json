@@ -529,7 +529,7 @@
   "resources.age_title": "Limpar o que tem mais de",
   "resources.age_all": "Tudo",
   "resources.age_days": "{days} dias",
-  "resources.age_unsupported": "limpar por idade não está disponível neste sistema",
+  "resources.age_unsupported": "Neste sistema, só é possível limpar o cache e os dados de sites de todo o período.",
   "resources.free_note": "Quanto será limpo, aproximadamente",
   "resources.free_partial": "Pelo menos isso (uma pasta grande foi medida só em parte)",
   "resources.free_unknown": "Alguns itens marcados não podem ser medidos neste período neste sistema",

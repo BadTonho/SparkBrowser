@@ -41,64 +41,75 @@ export function syncLumenFlag(enabled: boolean): void {
   }
 }
 
-export async function openLumenMode(
+// One ordered command stream per open viewport. Closing detaches it immediately.
+let revision = 0;
+let commands = Promise.resolve();
+let closing = Promise.resolve();
+
+export function openLumenMode(
   tabId: string,
   url: string,
   width = 1024,
   height = 720,
 ): Promise<void> {
-  if (!tabId || !url) return;
+  if (!tabId || !url) return Promise.resolve();
+  const request = ++revision;
   lumenTabId.set(tabId);
   lumenLoading.set(true);
   lumenError.set(null);
   isLumenOpen.set(true);
-  await setOverlayVisibility(true, "lumen-engine");
-
-  if (!isTauriRuntime()) {
-    lumenLoading.set(false);
-    return;
-  }
-
-  try {
-    const frame = await openLumenPage(tabId, url, Math.round(width), Math.round(height));
-    if (get(lumenTabId) === tabId && get(isLumenOpen)) {
-      lumenFrame.set(frame);
+  commands = commands.then(async () => {
+    if (request !== revision) return;
+    try {
+      await closing;
+      if (request !== revision) return;
+      await setOverlayVisibility(true, "lumen-engine");
+      if (request !== revision || !isTauriRuntime()) return;
+      const frame = await openLumenPage(tabId, url, Math.round(width), Math.round(height));
+      if (request === revision) lumenFrame.set(frame);
+    } catch (error) {
+      if (request === revision) lumenError.set(describeError(error));
+      else logIgnored(error);
+    } finally {
+      if (request === revision) lumenLoading.set(false);
     }
-  } catch (error) {
-    lumenError.set(describeError(error));
-  } finally {
-    lumenLoading.set(false);
-  }
+  });
+  return commands;
 }
 
-export async function sendLumenAction(action: LumenAction): Promise<void> {
+export function sendLumenAction(action: LumenAction): Promise<void> {
   const tabId = get(lumenTabId);
-  if (!tabId || !get(isLumenOpen) || !isTauriRuntime()) return;
+  if (!tabId || !get(isLumenOpen) || !isTauriRuntime()) return Promise.resolve();
+  const request = revision;
   const silent = action.kind === "hover" || action.kind === "scroll";
-  if (!silent) lumenLoading.set(true);
-  try {
-    const frame = await interactLumenPage(tabId, action);
-    if (get(lumenTabId) === tabId && get(isLumenOpen)) {
-      lumenFrame.set(frame);
-      lumenError.set(null);
+  commands = commands.then(async () => {
+    if (request !== revision || !get(lumenFrame) || get(lumenError)) return;
+    if (!silent) lumenLoading.set(true);
+    try {
+      const frame = await interactLumenPage(tabId, action);
+      if (request === revision) lumenFrame.set(frame);
+    } catch (error) {
+      if (!silent && request === revision) lumenError.set(describeError(error));
+      else logIgnored(error);
+    } finally {
+      if (!silent && request === revision) lumenLoading.set(false);
     }
-  } catch (error) {
-    if (!silent) lumenError.set(describeError(error));
-    else logIgnored(error);
-  } finally {
-    if (!silent) lumenLoading.set(false);
-  }
+  });
+  return commands;
 }
 
 export async function closeLumenMode(): Promise<void> {
   const tabId = get(lumenTabId);
+  if (!tabId) return;
+  ++revision;
+  commands = Promise.resolve();
   isLumenOpen.set(false);
   lumenTabId.set(null);
   lumenFrame.set(null);
   lumenError.set(null);
   lumenLoading.set(false);
-  await setOverlayVisibility(false, "lumen-engine");
-  if (tabId && isTauriRuntime()) {
-    await closeLumenPage(tabId).catch(logIgnored);
+  if (isTauriRuntime()) {
+    closing = closing.then(() => closeLumenPage(tabId)).catch(logIgnored);
   }
+  await Promise.all([closing, setOverlayVisibility(false, "lumen-engine").catch(logIgnored)]);
 }

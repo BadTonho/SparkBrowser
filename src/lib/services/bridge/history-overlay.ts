@@ -1,3 +1,4 @@
+import { logIgnored } from "../ignored-error";
 import { listen, type UnlistenFn } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 
@@ -40,7 +41,7 @@ export interface HistoryOverlayAction {
 let queue: Promise<void> = Promise.resolve();
 export function setHistoryOverlay(visible: boolean, sessionId: number, presentation?: HistoryOverlayPresentation): Promise<void> {
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_history_overlay", { visible, sessionId, presentation: presentation ?? null }));
+  queue = queue.catch(logIgnored).then(() => invoke<void>("set_history_overlay", { visible, sessionId, presentation: presentation ?? null }));
   return queue;
 }
 

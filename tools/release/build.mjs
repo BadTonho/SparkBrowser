@@ -1,3 +1,4 @@
+import { checkLumenLock } from "./lumen-lock.mjs";
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute, sep } from 'node:path';
@@ -10,6 +11,7 @@ const { version, prerelease } = parseTag(tag);
 const notesIndex = process.argv.indexOf('--notes');
 if (process.argv.length !== (notesIndex === -1 ? 3 : 5) || (notesIndex !== -1 && notesIndex !== 3)) throw new Error('Usage: npm run release:build -- vX.Y.Z[-beta.N] [--notes path/to/notes.md]');
 const notes = notesIndex === -1 ? `Spark Browser ${version}` : readFileSync(process.argv[4], 'utf8');
+checkLumenLock(readFileSync('src-tauri/Cargo.lock', 'utf8'));
 synchronizeVersion('.', tag, false);
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 if (git('rev-parse', `${tag}^{commit}`) !== git('rev-parse', 'HEAD')) throw new Error('The release tag must point to the current commit.');

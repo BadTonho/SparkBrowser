@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorMessage from "../status/ErrorMessage.svelte";
+  import { lumenPoint } from "../../services/lumen-point.js";
   import { t } from "../../i18n";
   import { onOverlayOpening } from "../../services/bridge/overlays";
   import { tabs } from "../../stores/browserStore";
@@ -36,8 +38,14 @@
 
   onMount(() => {
     const stopOverlay = onOverlayOpening((id) => {
-      if (id !== "lumen-engine") void closeLumenMode();
+      if ($isLumenOpen && id !== "lumen-engine") void closeLumenMode();
     });
+    return stopOverlay;
+  });
+
+  $effect(() => {
+    const target = surface;
+    if (!target || !$isLumenOpen) return;
     const observer = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
       if (!box || !$isLumenOpen || box.width < 240 || box.height < 240) return;
@@ -50,12 +58,13 @@
         });
       }, 140);
     });
-    if (surface) observer.observe(surface);
+    observer.observe(target);
     return () => {
-      stopOverlay();
       observer.disconnect();
       clearTimeout(resizeTimer);
       clearTimeout(scrollTimer);
+      scrollTimer = undefined;
+      pendingDeltaX = pendingDeltaY = 0;
     };
   });
 
@@ -80,12 +89,10 @@
   }
 
   function handleClick(event: MouseEvent) {
-    const img = event.currentTarget as HTMLImageElement;
-    const rect = img.getBoundingClientRect();
-    if (!rect.width || !rect.height || !$lumenFrame) return;
-    const x = ((event.clientX - rect.left) / rect.width) * $lumenFrame.width;
-    const y = ((event.clientY - rect.top) / rect.height) * $lumenFrame.height;
-    void sendLumenAction({ kind: "click", x, y });
+    if (!$lumenFrame) return;
+    const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect();
+    const point = lumenPoint(rect, $lumenFrame, event.clientX, event.clientY);
+    if (point) void sendLumenAction({ kind: "click", ...point });
   }
 
   function handleWheel(event: WheelEvent) {
@@ -168,7 +175,7 @@
     <div class="lumen-surface" bind:this={surface} onwheel={handleWheel}>
       {#if $lumenError}
         <div class="lumen-status error" role="alert">
-          <p>{$lumenError}</p>
+          <ErrorMessage error={$lumenError} />
           <button type="button" class="lumen-exit" onclick={() => closeLumenMode()}>
             {$t("lumen.back_to_default")}
           </button>

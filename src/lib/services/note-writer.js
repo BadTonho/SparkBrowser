@@ -2,11 +2,12 @@ import { describeError, UserError } from "./user-errors.js";
 /** @typedef {{text:string,title:string,revision:number,status:string,error:string}} Draft */
 /**
  * Each draft belongs to its original URL. A shared queue orders saves and deletions.
- * @param {{save:(url:string,title:string,text:string)=>Promise<void>,remove:(url:string)=>Promise<void>,changed:()=>void,delay?:number,maxSaved?:number,maxSavedCharacters?:number}} options
+ * @param {{logIgnored?:(error:unknown)=>void,save:(url:string,title:string,text:string)=>Promise<void>,remove:(url:string)=>Promise<void>,changed:()=>void,delay?:number,maxSaved?:number,maxSavedCharacters?:number}} options
  */
 export function createNoteWriter(options) {
   /** @type {Map<string,Draft>} */ const drafts = new Map();
   /** @type {Map<string,ReturnType<typeof setTimeout>>} */ const timers = new Map();
+  const logIgnored = options.logIgnored ?? console.warn;
   let queue = Promise.resolve();
   /** @type {Map<string,number>} */ const retained = new Map();
   /** Only clean, unreferenced drafts may be evicted. @param {string} [keep] */
@@ -30,7 +31,7 @@ export function createNoteWriter(options) {
   /** @param {string} url */
   function flush(url) {
     clearTimeout(timers.get(url)); timers.delete(url);
-    queue = queue.catch(() => {}).then(async () => {
+    queue = queue.catch(logIgnored).then(async () => {
       const draft = drafts.get(url); if (!draft || draft.status === 'Saved') return;
       const { revision, title, text } = draft;
       draft.status = 'Saving'; draft.error = ''; options.changed();
@@ -75,7 +76,7 @@ export function createNoteWriter(options) {
     remove(url) {
       clearTimeout(timers.get(url)); timers.delete(url);
       const revision = drafts.get(url)?.revision;
-      queue = queue.catch(() => {}).then(async () => {
+      queue = queue.catch(logIgnored).then(async () => {
         await options.remove(url);
         const draft = drafts.get(url);
         if (draft && draft.revision === revision) {

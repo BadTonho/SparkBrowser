@@ -25,7 +25,7 @@
   });
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
+    if ($isReaderOpen && event.key === "Escape") {
       event.preventDefault();
       void closeReaderMode();
     }

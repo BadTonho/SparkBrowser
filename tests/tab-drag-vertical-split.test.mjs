@@ -12,6 +12,7 @@ function load(path, imports, globals = {}) {
   }).outputText;
   const exports = {};
   runInNewContext(source, { exports, require: name => { if (name === "../services/lifecycle.js") return { createSharedLifecycle };
+    if (name === "../ignored-error") return { logIgnored: error => { throw error; } };
     if (!(name in imports)) throw Error('Missing test import: ' + name);
     return imports[name];
   }, ...globals });

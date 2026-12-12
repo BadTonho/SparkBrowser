@@ -1,3 +1,4 @@
+import { logIgnored } from "../ignored-error";
 import { listen, type UnlistenFn } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
 
@@ -27,7 +28,7 @@ export function createPanelBridge<TPresentation, TEvent>(
       const args = extra
         ? { visible, sessionId, presentation: presentation ?? null, restoreFocus, ...extra }
         : { visible, sessionId, presentation: presentation ?? null, restoreFocus };
-      queue = queue.catch(() => {}).then(() => invoke<void>(command, args));
+      queue = queue.catch(logIgnored).then(() => invoke<void>(command, args));
       return queue;
     },
     listen(callback) {

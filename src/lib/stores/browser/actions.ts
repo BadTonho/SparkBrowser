@@ -1,3 +1,4 @@
+import { logIgnored } from "../../services/ignored-error";
 import { mergeSessionObservations, mergeNavigationObservation } from "../../services/session-reconciliation.js";
 import { NEW_TAB_URL, isNewTab } from "../../services/new-tab";
 import { tr } from "../../i18n";
@@ -267,7 +268,7 @@ export async function reorderTabsList(ids: string[]): Promise<void> {
       throw error;
     }
   });
-  reorderQueue = operation.catch(() => {});
+  reorderQueue = operation.catch(logIgnored);
   await operation;
 }
 

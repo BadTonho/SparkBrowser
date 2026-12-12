@@ -11,6 +11,20 @@ import { UserError } from "../user-errors.js";
 // command that is retried in a loop does not turn into a flood of log calls.
 const lastFailureLogged = new Map<string, number>();
 
+function shouldReport(failure: string, now: number): boolean {
+  for (const [key, at] of lastFailureLogged) {
+    if (now - at < 10_000) break;
+    lastFailureLogged.delete(key);
+  }
+  if (lastFailureLogged.has(failure)) return false;
+  if (lastFailureLogged.size >= 256) {
+    const oldest = lastFailureLogged.keys().next();
+    if (!oldest.done) lastFailureLogged.delete(oldest.value);
+  }
+  lastFailureLogged.set(failure, now);
+  return true;
+}
+
 /** Commands that answer before start-up is ready (the first screen needs them), so they never wait for it. */
 const ANSWERS_BEFORE_READY = new Set([
   "get_diagnostics", "get_launch_state", "get_picker_state", "choose_profile",
@@ -59,14 +73,13 @@ export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> 
     // A failed command is always written to the error log (as a warning), even when the caller
     // handles it, so a bug never leaves without a trace. The log command itself is skipped to avoid a loop.
     const failure = `${command}:${typeof error === "string" ? error : (error as Error)?.message ?? String(error)}`;
-    const recent = (lastFailureLogged.get(failure) ?? -Infinity) > performance.now() - 10_000;
-    if (!recent && command !== "report_frontend_error" && command !== "get_diagnostics" && !isExpectedFailure(command, error)) {
-      lastFailureLogged.set(failure, performance.now());
+    if (command !== "report_frontend_error" && command !== "get_diagnostics" &&
+        !isExpectedFailure(command, error) && shouldReport(failure, performance.now())) {
       void nativeInvoke("report_frontend_error", {
         summary: `Command "${command}" failed: ${typeof error === "string" ? error : (error as Error)?.message ?? String(error)}`,
         details: (error as Error)?.stack ?? "",
         level: "warning",
-      }).catch(() => {});
+      }).catch(error => console.warn("Spark could not write to the error log", error));
     }
     // New native domains return stable dotted codes, optionally followed by diagnostic details.
     if (typeof error === "string" && /^(backup|closed_tabs|recovery|downloads|shutdown|zoom|command_search|media|runtime|security|settings_tab|vault)\.[a-z_]+(?::|$)/.test(error)) {

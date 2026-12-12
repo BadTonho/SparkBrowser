@@ -239,17 +239,48 @@ mod tests {
 
     /// Links `link` to folder `to`: a symbolic link, or on Windows without the right to make one
     /// (developer mode or administrator) a junction, which needs no right.
-    fn link_dir(to: &Path, link: &Path) -> bool {
+    fn link_dir(to: &Path, link: &Path) -> std::io::Result<()> {
         #[cfg(unix)]
-        return std::os::unix::fs::symlink(to, link).is_ok();
+        return std::os::unix::fs::symlink(to, link);
         #[cfg(windows)]
-        return std::os::windows::fs::symlink_dir(to, link).is_ok()
-            || std::process::Command::new("cmd")
-                .args(["/C", "mklink", "/J"])
+        {
+            let Err(reason) = std::os::windows::fs::symlink_dir(to, link) else {
+                return Ok(());
+            };
+            let result = std::process::Command::new("cmd")
+                .args(["/D", "/C", "mklink", "/J"])
                 .arg(link)
                 .arg(to)
-                .output()
-                .is_ok_and(|out| out.status.success());
+                .output()?;
+            if !result.status.success() {
+                return Err(std::io::Error::other(format!(
+                    "symlink: {reason}, junction: {} {}",
+                    result.status,
+                    String::from_utf8_lossy(&result.stderr)
+                )));
+            }
+            Ok(())
+        }
+    }
+
+    // Exercise both invariants even on hosts where creating a real junction is denied.
+    #[test]
+    fn copies_nested_files_and_limits_deep_trees() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source");
+        let mut nested = source.join("shared");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("lib.js"), b"lib").unwrap();
+        let copy = root.path().join("copy");
+        copy_dir_all(&source, &copy).unwrap();
+        assert_eq!(fs::read(copy.join("shared/lib.js")).unwrap(), b"lib");
+        for _ in 0..MAX_DEPTH {
+            nested.push("d");
+        }
+        fs::create_dir_all(nested).unwrap();
+        assert!(copy_dir_all(&source, &root.path().join("deep"))
+            .unwrap_err()
+            .contains("nested too deeply"));
     }
 
     #[test]
@@ -261,7 +292,7 @@ mod tests {
         let source = root.path().join("source");
         fs::create_dir_all(&source).unwrap();
         fs::write(source.join("manifest.json"), b"{}").unwrap();
-        assert!(link_dir(&shared, &source.join("shared")), "link made");
+        link_dir(&shared, &source.join("shared")).expect("create shared directory link");
         let copy = root.path().join("copy");
         copy_dir_all(&source, &copy).unwrap();
         assert_eq!(
@@ -274,7 +305,7 @@ mod tests {
             .is_symlink());
 
         // A link to a folder above it is refused instead of copying forever.
-        assert!(link_dir(&source, &source.join("loop")), "loop made");
+        link_dir(&source, &source.join("loop")).expect("create loop link");
         assert!(copy_dir_all(&source, &root.path().join("again"))
             .unwrap_err()
             .contains("nested too deeply"));

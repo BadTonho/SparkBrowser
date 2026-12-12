@@ -8,7 +8,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"
 const plain = value => JSON.parse(JSON.stringify(value));
 const DAY = 24 * 60 * 60 * 1000;
 
-function loadStore({ saved = null, cleaning = async () => ({ done: [], failed: [] }), reports = [] } = {}) {
+function loadStore({ platform = "Win32", saved = null, cleaning = async () => ({ done: [], failed: [] }), reports = [] } = {}) {
   const source = ts.transpileModule(read("src/lib/stores/autoCleanStore.ts"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
@@ -16,7 +16,7 @@ function loadStore({ saved = null, cleaning = async () => ({ done: [], failed: [
   const exports = {};
   const writable = initial => { const box = { value: initial }; return { set: next => { box.value = next; }, subscribe: () => () => {}, get box() { return box; } }; };
   runInNewContext(source, {
-    exports, setTimeout, clearTimeout, setInterval, clearInterval, JSON, Date, Object, Number, String, Array, Boolean,
+    exports, navigator: { platform }, setTimeout, clearTimeout, setInterval, clearInterval, JSON, Date, Object, Number, String, Array, Boolean,
     require: id => ({
       "svelte/store": { writable, get: store => store.box.value },
       "../services/storage.js": { safeStorage: { getItem: () => saved, setItem: (key, value) => written.push([key, value]) } },
@@ -73,4 +73,15 @@ test("turning it on with no period saves it off", () => {
   setAutoClean({ enabled: true, days: 30 });
   assert.equal(autoClean.box.value.enabled, true);
   assert.equal(JSON.parse(written.at(-1)[1]).days, 30);
+});
+
+test("Linux filters unsupported automatic cleaning without clearing all ages", () => {
+  const { normalizeAutoClean } = loadStore({ platform: "Linux x86_64" });
+  const settings = { enabled: true, days: 30, items: { cache: true, site: true } };
+  assert.equal(normalizeAutoClean(settings).enabled, false);
+  settings.items.history = true;
+  const mixed = normalizeAutoClean(settings);
+  assert.equal(mixed.enabled, true);
+  assert.deepEqual(plain(mixed.items), { cache: false, site: false, history: true, downloads: false });
+  assert.equal(mixed.days, 30);
 });

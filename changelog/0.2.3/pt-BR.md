@@ -21,6 +21,12 @@
 
 ## Correções
 
+- Fechar o Lumen durante um carregamento libera as outras abas. Ao reabrir, o painel volta a acompanhar o tamanho da janela, ignora cliques nas margens e apresenta erros com detalhes expansíveis.
+- O Lumen e o modo leitura descartam respostas atrasadas de páginas anteriores. Uma falha ao limpar o histórico permite tentar novamente sem reabrir o painel.
+- No Windows, o painel mantém as informações disponíveis e tenta medir a CPU por outra API quando os contadores de desempenho falham.
+- No Linux, a limpeza por período permite histórico e downloads. A limpeza de cache e dados de sites exige selecionar todo o período.
+- O navegador limita a memória usada para identificar erros repetidos e registra falhas ao retomar operações em fila.
+
 - Corrigida uma falha de compilação no Linux na configuração dos favicons. O WebKitGTK usa o cache do aplicativo para o perfil padrão e mantém os bancos de favicons nos diretórios correspondentes dos perfis isolados.
 - Corrigido um possível deadlock por inversão de ordem de travas ao mover abas entre workspaces e movida a gravação da conta do Google Drive para fora da thread de interface do WebView, para o worker do banco de dados.
 - Corrigidos erros na interface e no backend nativo que podiam ser descartados ou gravados apenas no console em vez de chegar ao registro de erros.

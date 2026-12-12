@@ -1,3 +1,4 @@
+import { logIgnored } from "../ignored-error";
 import { listen, type UnlistenFn } from "./window-events";
 import type { DownloadTask } from "../../types/browser";
 import type { PanelPresentation, PanelViewAction } from "../panel-presentation";
@@ -33,7 +34,7 @@ export interface VideoDownloadPopoverEvent { sessionId: number; sequence: number
 let queue: Promise<void> = Promise.resolve();
 export function setVideoDownloadPopover(visible: boolean, sessionId: number, presentation?: PanelPresentation, restoreFocus = false): Promise<void> {
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => {}).then(() => invoke<void>("set_video_download_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
+  queue = queue.catch(logIgnored).then(() => invoke<void>("set_video_download_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus }));
   return queue;
 }
 export const onVideoDownloadPopoverAction = (callback: (event: VideoDownloadPopoverEvent) => void): Promise<UnlistenFn> =>
