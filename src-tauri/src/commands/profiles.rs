@@ -286,3 +286,18 @@ pub async fn set_ask_profile_at_startup(
     })
     .await
 }
+
+/// Sets the profile Spark opens at start-up and disables the start-up picker prompt.
+#[tauri::command]
+pub async fn set_startup_profile(
+    app: AppHandle,
+    role: State<'_, ProfileRole>,
+    id: String,
+) -> Result<(), String> {
+    allowed(&app)?;
+    let role = role.inner().clone();
+    blocking("saving the startup profile", move || {
+        launcher::set_startup_profile(role.local_root(), &id)
+    })
+    .await
+}

@@ -45,6 +45,7 @@ use commands::private_session::{get_private_window_state, open_private_window};
 use commands::profiles::{
     choose_profile, create_profile, delete_profile, get_launch_state, get_launcher_prefs,
     get_picker_state, list_profiles, open_profile, rename_profile, set_ask_profile_at_startup,
+    set_startup_profile,
 };
 use commands::resources::{
     get_resource_usage, set_game_mode, set_performance_level, set_resource_limits,
@@ -794,6 +795,7 @@ pub fn run() {
             choose_profile,
             get_launcher_prefs,
             set_ask_profile_at_startup,
+            set_startup_profile,
             get_lock_state,
             app_unlock_password,
             app_unlock_vault_password,

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { formatDate, t, type MessageKey } from "../../i18n";
   import {
-    askProfileAtStartup, changeAskAtStartup, changeProfileName, loadProfiles, loadStartupPrefs, openProfileWindow, profiles, profilesBusy, profilesFailure, profilesNotice, removeProfile, submitProfile,
+    askProfileAtStartup, changeAskAtStartup, changeProfileName, changeStartupProfile, loadProfiles, loadStartupPrefs, openProfileWindow, profiles, profilesBusy, profilesFailure, profilesNotice, removeProfile, submitProfile,
   } from "../../stores/profilesStore";
   import { lockState } from "../../stores/appLockStore";
   import type { ProfileInfo } from "../../types/profiles";
@@ -141,6 +141,9 @@
               <div class="profile-actions">
                 {#if !isCurrent}
                   <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => void openProfileWindow(profile.id)} data-testid="profile-open">{$t("profiles.open")}</button>
+                {/if}
+                {#if list.items.length > 1 && list.startup !== profile.id}
+                  <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => void changeStartupProfile(profile.id)} data-testid="profile-set-startup">{$t("profiles.set_startup")}</button>
                 {/if}
                 {#if !profile.is_default && !isCurrent}
                   <button class="pill-action" type="button" disabled={$profilesBusy} onclick={() => { renaming = null; deleting = { id: profile.id, typed: "" }; }} data-testid="profile-delete">{$t("profiles.delete")}</button>

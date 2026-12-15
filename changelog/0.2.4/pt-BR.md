@@ -1,5 +1,9 @@
 # Spark 0.2.4
 
+## Melhorias
+
+- **Escolher o perfil inicial nas Configurações:** adicionado o botão **Abrir ao iniciar** nos cartões de perfil em *Configurações → Perfis* para definir qualquer perfil (incluindo o **Padrão** ou o perfil em uso) como o perfil que abre automaticamente ao iniciar o Spark, sem precisar passar pela janela de escolha.
+
 ## Correções
 
 - Corrigidas as falhas repetidas em backups locais e sincronização de backup (`backup.invalid_selection`) quando havia mais de uma janela aberta: os snapshots de backup agora normalizam a seleção para uma única aba ativa (priorizando a aba ativa da janela principal).

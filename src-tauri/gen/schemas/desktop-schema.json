@@ -1767,6 +1767,12 @@
           "markdownDescription": "Enables the set_split_view command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_startup_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-startup-profile",
+          "markdownDescription": "Enables the set_startup_profile command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_suggestions_popover command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-suggestions-popover",
@@ -3727,6 +3733,12 @@
           "type": "string",
           "const": "deny-set-split-view",
           "markdownDescription": "Denies the set_split_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_startup_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-startup-profile",
+          "markdownDescription": "Denies the set_startup_profile command without any pre-configured scope."
         },
         {
           "description": "Denies the set_suggestions_popover command without any pre-configured scope.",

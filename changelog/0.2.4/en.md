@@ -1,5 +1,9 @@
 # Spark 0.2.4
 
+## Improvements
+
+- **Choose the startup profile in Settings:** added an **Open at start-up** button on profile cards in *Settings → Profiles* so you can pick any profile (including **Default** or the profile currently in use) to open automatically when Spark starts, without needing to go through the profile picker.
+
 ## Fixes
 
 - Fixed local backups and backup sync failing repeatedly (`backup.invalid_selection`) when more than one browser window was open: backup snapshots now normalize active tab selection to a single tab (preferring the main window's active tab).

@@ -176,6 +176,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "choose_profile",
     "get_launcher_prefs",
     "set_ask_profile_at_startup",
+    "set_startup_profile",
     "get_lock_state",
     "app_unlock_password",
     "app_unlock_vault_password",

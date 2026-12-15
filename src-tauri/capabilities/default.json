@@ -116,6 +116,7 @@
     "allow-choose-profile",
     "allow-get-launcher-prefs",
     "allow-set-ask-profile-at-startup",
+    "allow-set-startup-profile",
     "allow-get-lock-state",
     "allow-app-unlock-password",
     "allow-app-unlock-vault-password",

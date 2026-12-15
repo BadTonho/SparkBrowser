@@ -107,6 +107,15 @@ pub fn remember(root: &Path, id: &str, ask_every_time: bool) -> Result<(), Strin
     )
 }
 
+/// Sets the profile Spark opens automatically at start-up, disabling the picker prompt.
+pub fn set_startup_profile(root: &Path, id: &str) -> Result<(), String> {
+    let valid = id == DEFAULT_ID || (store::valid_id(id) && store::get(root, id).is_some());
+    if !valid {
+        return Err("profile.not_found".into());
+    }
+    remember(root, id, false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,6 +213,40 @@ mod tests {
             Startup::Profile(Some(work.id.clone()))
         );
         store::delete(root.path(), DEFAULT_ID, &work.id).unwrap();
+        assert_eq!(startup(root.path()), Startup::Profile(None));
+    }
+
+    #[test]
+    fn set_startup_profile_validates_id_and_disables_picker_prompt() {
+        let root = tempfile::tempdir().unwrap();
+        let work = store::create(root.path(), "Work", 1).unwrap();
+
+        remember(root.path(), DEFAULT_ID, true).unwrap();
+        assert_eq!(startup(root.path()), Startup::Picker);
+
+        set_startup_profile(root.path(), &work.id).unwrap();
+        assert_eq!(
+            load(root.path()),
+            Prefs {
+                ask_every_time: false,
+                last_profile: Some(work.id.clone()),
+            }
+        );
+        assert_eq!(
+            startup(root.path()),
+            Startup::Profile(Some(work.id.clone()))
+        );
+
+        set_startup_profile(root.path(), DEFAULT_ID).unwrap();
+        assert_eq!(startup(root.path()), Startup::Profile(None));
+
+        for bad in ["", "ffffffffffff", "../default"] {
+            assert_eq!(
+                set_startup_profile(root.path(), bad).unwrap_err(),
+                "profile.not_found",
+                "{bad}"
+            );
+        }
         assert_eq!(startup(root.path()), Startup::Profile(None));
     }
 }

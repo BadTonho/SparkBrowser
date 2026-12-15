@@ -15,3 +15,4 @@ export const getPickerState = () => invoke<PickerState>("get_picker_state");
 export const chooseProfile = (id: string, askEveryTime: boolean) => invoke<void>("choose_profile", { id, askEveryTime });
 export const getLauncherPrefs = () => invoke<{ ask_every_time: boolean }>("get_launcher_prefs");
 export const setAskProfileAtStartup = (enabled: boolean) => invoke<void>("set_ask_profile_at_startup", { enabled });
+export const setStartupProfile = (id: string) => invoke<void>("set_startup_profile", { id });

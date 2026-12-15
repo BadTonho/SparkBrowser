@@ -5,7 +5,7 @@ import { profileError } from '../src/lib/services/profile/errors.js';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 // Managed from Settings: they refuse private windows.
-const COMMANDS = ['list_profiles', 'create_profile', 'rename_profile', 'delete_profile', 'open_profile', 'get_launcher_prefs', 'set_ask_profile_at_startup'];
+const COMMANDS = ['list_profiles', 'create_profile', 'rename_profile', 'delete_profile', 'open_profile', 'get_launcher_prefs', 'set_ask_profile_at_startup', 'set_startup_profile'];
 // Answer in the profile picker, before start-up is ready.
 const PICKER_COMMANDS = ['get_launch_state', 'get_picker_state', 'choose_profile'];
 
@@ -102,7 +102,7 @@ test('a profile other than the Default one explains on the Updates page why it d
 
 test('each profile says what it is: in use, main, opens at start-up, app lock and creation date', () => {
   const page = read('src/lib/components/settings/ProfilesSettings.svelte');
-  for (const badge of ['profile-current', 'profile-default', 'profile-startup', 'profile-locked', 'profile-meta']) {
+  for (const badge of ['profile-current', 'profile-default', 'profile-startup', 'profile-locked', 'profile-meta', 'profile-set-startup']) {
     assert.ok(page.includes(`data-testid="${badge}"`), badge);
   }
   assert.match(page, /\{#if !isCurrent\}\s*<button [^\n]*data-testid="profile-open"/, 'the profile in use has no Open button');

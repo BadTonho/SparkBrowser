@@ -1,5 +1,5 @@
 import { get, writable } from "svelte/store";
-import { createProfile, deleteProfile, getLauncherPrefs, listProfiles, openProfile, renameProfile, setAskProfileAtStartup } from "../services/bridge/profiles";
+import { createProfile, deleteProfile, getLauncherPrefs, listProfiles, openProfile, renameProfile, setAskProfileAtStartup, setStartupProfile } from "../services/bridge/profiles";
 import { isTauriRuntime } from "../services/bridge/runtime";
 import { profileError } from "../services/profile/errors.js";
 import type { MessageKey } from "../i18n";
@@ -99,4 +99,13 @@ export async function changeAskAtStartup(enabled: boolean): Promise<void> {
   askProfileAtStartup.set(done ? enabled : get(askProfileAtStartup));
   // Which profile opens at start-up is shown on the list, and it depends on this choice.
   if (done) await reload();
+}
+
+export async function changeStartupProfile(id: string): Promise<boolean> {
+  const done = await run(async () => { await setStartupProfile(id); return true; });
+  if (done) {
+    askProfileAtStartup.set(false);
+    await reload();
+  }
+  return done === true;
 }
