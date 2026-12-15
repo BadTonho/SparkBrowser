@@ -218,7 +218,7 @@ fn refuse_launch(config: &tauri::utils::config::Config, summary: &str, details: 
     if let Some(data_directory) = graphics::data_directory(config) {
         error_log::rejected_launch(&data_directory, error_log::Level::Error, summary, details);
     }
-    eprintln!("{summary}: {details}");
+    error_log::stderr_line(&format!("{summary}: {details}"));
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -282,14 +282,14 @@ pub fn run() {
         profile::local_root(context.config()),
         graphics::data_directory(context.config()),
     ) else {
-        eprintln!("Spark startup failed: application data directory is unavailable");
+        error_log::stderr_line("Spark startup failed: application data directory is unavailable");
         return;
     };
     // The helper that erases a profile after the process that asked has exited: no window, no profile.
     match app_lock::erase::requested() {
         Ok(Some(id)) => {
             if let Err(details) = app_lock::erase::run_helper(&local_root, &default_data, &id) {
-                eprintln!("Spark could not erase the profile: {details}");
+                error_log::stderr_line(&format!("Spark could not erase the profile: {details}"));
             }
             return;
         }
@@ -337,7 +337,7 @@ pub fn run() {
         },
     };
     let Some(data_directory) = graphics::data_directory(context.config()) else {
-        eprintln!("Spark startup failed: application data directory is unavailable");
+        error_log::stderr_line("Spark startup failed: application data directory is unavailable");
         return;
     };
     let profile_lock = match recovery::profile_lock::ProfileLock::acquire(&data_directory) {
@@ -373,7 +373,7 @@ pub fn run() {
             if !role.is_private() {
                 error_log::rejected_launch(&data_directory, level, message, &error.to_string());
             }
-            eprintln!("{message}: {error}");
+            error_log::stderr_line(&format!("{message}: {error}"));
             return;
         }
     };

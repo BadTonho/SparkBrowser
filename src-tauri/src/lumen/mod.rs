@@ -202,8 +202,16 @@ impl LumenService {
                 .engine
                 .lock()
                 .map_err(|_| "lumen.session_poisoned".to_string())?;
-            crate::error_log::ignored(guard.resize(w, h));
+            if guard.last_output().is_some() {
+                crate::error_log::ignored(guard.resize(w, h));
+            }
             session.load_page(&mut guard, &valid_url)?;
+            if guard
+                .last_output()
+                .is_some_and(|out| out.framebuffer.width != w || out.framebuffer.height != h)
+            {
+                crate::error_log::ignored(guard.resize(w, h));
+            }
             let output = guard
                 .last_output()
                 .ok_or_else(|| "lumen.no_frame".to_string())?;

@@ -31,6 +31,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Tab diagnostics | 🟡 0.1.9 | ⬜ | `tab-diagnostics` | `6ff76d5` |
 | Workspaces: switcher and persistence | 🟡 0.1.9 | ⬜ | `workspace-switcher`, `persistence-workspaces` | `6ff76d5` |
 | Identities in backup | 🟡 0.1.9 | ⬜ | `backup-identities` | `6ff76d5` |
+| Multi-window backups normalize active tab selection (`backup.invalid_selection`), safe `stderr` logging (`os error 232`), Lumen open resize (`NO_DOCUMENT_LOADED`), and stale hover-card/media timeouts | 🟡 0.2.4 | ⬜ | Rust `backup_repo::tests`, `error_log::tests`, `lumen::`, `tab_hover_card::`, `media::`; `npm test` (874) | Working tree on `3613ee0` |
 | Backup v8: appearance, wallpaper presets, site privacy rules and recent history | ⬜ | ⬜ | — | — |
 | Backup v8: extensions metadata and Chrome Web Store reinstall on restore | ⬜ | ⬜ | — | — |
 | Backup v8: encrypted password vault (opt-in export, merge and replace) | ⬜ | ⬜ | — | — |
@@ -81,3 +82,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **WebView engine memory tuning & Windows Multi-Profile (Windows & Linux):** 2026-12-11, 0.2.3 in development, Windows 11, W-auto. `npm run validate` and `npm run security:check` run against the Windows Multi-Profile patch (`tauri-runtime-wry`), `workspace_data::tests`, `content_profiles::tests`, `engine_flags::tests`, and `webkit_memory::tests`. **Not tested:** live RAM measurement across multiple isolated workspaces/containers and after minimizing/suspending on Windows, extension popups inside named profiles by hand, and compiling/running the Linux WebKitGTK `MemoryPressureSettings` and `CacheModel::DocumentViewer` path on Linux.
 
 - **Floating video (Picture-in-Picture) aspect-ratio lock (Windows & Linux):** 2026-12-11, 0.2.3 in development, Windows 11, W-auto. `npm run validate` and `npm run security:check` run with unit tests covering aspect ratio normalization, portrait/landscape initial & minimum layout, Win32 `WM_SIZING` rect clamping (`constrain_sizing_rect`), and `snap_size_to_ratio`. **Not tested:** dragging edges/corners of a live PiP window by hand on Windows and Linux.
+
+- **Log-driven stability fixes (Windows & Linux):** 2026-12-15, 0.2.4 in development, working tree on `3613ee0`, Windows 11, W-auto. Passed: `cargo fmt --check`, Rust unit tests (`backup_repo::tests` 2/2, `error_log::tests` 11/11, `lumen::` 3/3, `tab_hover_card::` 4/4, `media::` 10/10), and `npm test` (874/874, including `isolation.test.mjs`, `freeze-prevention.test.mjs`, and `documentation.test.mjs`). **Not tested:** live multi-window local backup/sync push, closing a parent console pipe while `error_log::warn` writes, live Lumen tab opening, and Linux.

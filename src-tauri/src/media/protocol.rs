@@ -69,16 +69,21 @@ pub async fn evaluate(
 ) -> Result<Value, String> {
     let label = crate::state::tab_model::webview_label_for_tab(id);
     let view = app.get_webview(&label).ok_or("media.unavailable")?;
-    let (a, t, c) = (app.clone(), token.to_string(), context.to_string());
+    let (a, l, t, c) = (
+        app.clone(),
+        label.clone(),
+        token.to_string(),
+        context.to_string(),
+    );
     let (tx, rx) = tokio::sync::oneshot::channel();
     let tx = Arc::new(Mutex::new(Some(tx)));
     view.with_webview_isolated(move |p| unsafe {
         let send=|result| {if let Ok(mut slot)=tx.lock(){if let Some(tx)=slot.take(){let _=tx.send(result);}}};
-        if !current(&a,&label,&t) || !valid_context(&label,&t,&c) {send(Err("media.stale".into()));return;}
+        if !current(&a,&l,&t) || !valid_context(&l,&t,&c) {send(Err("media.stale".into()));return;}
         let expression=format!("window.__sparkMedia?.({}, {}) ?? null",serde_json::to_string(&t).unwrap_or_default(),operation);
         let params=json!({"expression":expression,"uniqueContextId":c,"returnByValue":true,"awaitPromise":true,"userGesture":user_gesture,"allowUnsafeEvalBlockedByCSP":false});
-        let session=super::contexts::session(&label,&t,&c).unwrap_or_default();
-        let (cb,a,l,t,c)=(tx.clone(),a.clone(),label.clone(),t.clone(),c.clone());
+        let session=super::contexts::session(&l,&t,&c).unwrap_or_default();
+        let (cb,a,l,t,c)=(tx.clone(),a.clone(),l.clone(),t.clone(),c.clone());
         let handler=CallDevToolsProtocolMethodCompletedHandler::create(crate::isolate::com::completed(Box::new(move |result,raw| {
             let value=if !current(&a,&l,&t) || !valid_context(&l,&t,&c) || result.is_err() {Err("media.stale".into())} else {
                 let v:Value=serde_json::from_str(&raw.to_string()).unwrap_or(Value::Null);
@@ -90,8 +95,25 @@ pub async fn evaluate(
         let result=p.controller().CoreWebView2().and_then(|core|call(&core,&session,"Runtime.evaluate",&params,&handler));
         if result.is_err(){send(Err("media.unavailable".into()));}
     }).map_err(|_|"media.unavailable")?;
-    tokio::time::timeout(Duration::from_secs(5), rx)
-        .await
-        .map_err(|_| "media.error: timed out waiting for the WebView2 media controller")?
-        .map_err(|_| "media.error: WebView2 media controller response was lost")?
+    match tokio::time::timeout(Duration::from_secs(5), rx).await {
+        Ok(Ok(value)) => value,
+        Ok(Err(_)) => {
+            if app.get_webview(&label).is_none() {
+                Err("media.unavailable".into())
+            } else if !current(app, &label, token) {
+                Err("media.stale".into())
+            } else {
+                Err("media.error: WebView2 media controller response was lost".into())
+            }
+        }
+        Err(_) => {
+            if app.get_webview(&label).is_none() {
+                Err("media.unavailable".into())
+            } else if !current(app, &label, token) {
+                Err("media.stale".into())
+            } else {
+                Err("media.error: timed out waiting for the WebView2 media controller".into())
+            }
+        }
+    }
 }

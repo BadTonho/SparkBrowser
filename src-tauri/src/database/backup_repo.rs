@@ -145,7 +145,7 @@ pub fn collect(conn: &Connection) -> Result<BackupData, String> {
         sessions: super::saved_sessions_repo::list(conn)?,
         notes,
         site_search: super::site_search_repo::list(conn)?,
-        tabs: tabs.iter().map(BackupTab::from).collect(),
+        tabs: backup_tabs(&tabs),
         split_layouts,
         site_protections,
         history,
@@ -417,4 +417,83 @@ pub fn commit_with(
         .map_err(|e| e.to_string())?;
     }
     tx.commit().map_err(|e| e.to_string())
+}
+
+/// Converts persisted tabs into backup tabs with at most one active tab.
+/// Multi-window sessions persist one active tab per window, while backup snapshots represent a
+/// single selection (preferring the active tab of the main window).
+fn backup_tabs(tabs: &[crate::state::tab_model::TabInfo]) -> Vec<BackupTab> {
+    let active_index = tabs
+        .iter()
+        .position(|tab| tab.is_active && tab.window_id == crate::state::tab_model::MAIN_WINDOW_ID)
+        .or_else(|| tabs.iter().position(|tab| tab.is_active));
+    tabs.iter()
+        .enumerate()
+        .map(|(index, tab)| {
+            let mut backup_tab = BackupTab::from(tab);
+            backup_tab.is_active = active_index == Some(index);
+            backup_tab
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::backup_tabs;
+    use crate::state::tab_model::{TabInfo, MAIN_WINDOW_ID};
+
+    #[test]
+    fn backup_tabs_keeps_only_main_window_active_tab_across_windows() {
+        let mut second_window_tab = TabInfo::new(
+            "tab-2".into(),
+            "https://two.test".into(),
+            "ws-default".into(),
+            true,
+        );
+        second_window_tab.window_id = "window-2".into();
+
+        let main_window_tab = TabInfo::new(
+            "tab-1".into(),
+            "https://one.test".into(),
+            "ws-default".into(),
+            true,
+        );
+        assert_eq!(main_window_tab.window_id, MAIN_WINDOW_ID);
+
+        let inactive_tab = TabInfo::new(
+            "tab-3".into(),
+            "https://three.test".into(),
+            "ws-default".into(),
+            false,
+        );
+
+        let result = backup_tabs(&[second_window_tab, main_window_tab, inactive_tab]);
+        assert_eq!(result.iter().filter(|tab| tab.is_active).count(), 1);
+        assert!(!result[0].is_active);
+        assert!(result[1].is_active);
+        assert!(!result[2].is_active);
+    }
+
+    #[test]
+    fn backup_tabs_falls_back_to_first_active_tab_when_main_has_none() {
+        let mut w2_tab = TabInfo::new(
+            "tab-2".into(),
+            "https://two.test".into(),
+            "ws-default".into(),
+            true,
+        );
+        w2_tab.window_id = "window-2".into();
+        let mut w3_tab = TabInfo::new(
+            "tab-3".into(),
+            "https://three.test".into(),
+            "ws-default".into(),
+            true,
+        );
+        w3_tab.window_id = "window-3".into();
+
+        let result = backup_tabs(&[w2_tab, w3_tab]);
+        assert_eq!(result.iter().filter(|tab| tab.is_active).count(), 1);
+        assert!(result[0].is_active);
+        assert!(!result[1].is_active);
+    }
 }

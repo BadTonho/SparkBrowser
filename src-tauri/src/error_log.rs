@@ -360,10 +360,17 @@ pub fn take_unseen() -> Vec<ErrorReport> {
         .unwrap_or_default()
 }
 
+/// Writes one diagnostic line to `stderr` without panicking when the console pipe is closed
+/// (e.g. `os error 232` on Windows after a parent terminal exits or the app restarts).
+pub(crate) fn stderr_line(line: &str) {
+    // Diagnostic console output only: never panic or recurse into `error_log` if stderr is closed.
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
+
 /// A failure that was only printed to the console before: it is still printed (development), and now
 /// also written to the log as a `Warning` (kind `native`).
 pub fn warn(summary: &str) {
-    eprintln!("{summary}");
+    stderr_line(summary);
     report(Level::Warning, "native", summary, "");
 }
 

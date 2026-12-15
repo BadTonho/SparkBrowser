@@ -1,0 +1,8 @@
+# Spark 0.2.4
+
+## Correções
+
+- Corrigidas as falhas repetidas em backups locais e sincronização de backup (`backup.invalid_selection`) quando havia mais de uma janela aberta: os snapshots de backup agora normalizam a seleção para uma única aba ativa (priorizando a aba ativa da janela principal).
+- Corrigido um panic em segundo plano no registro de erros no Windows (`os error 232`) ao escrever avisos diagnósticos quando o pipe de `stderr` já estava fechado após um reinício ou fechamento do terminal.
+- Corrigido o aviso `NO_DOCUMENT_LOADED` registrado toda vez que uma nova aba era aberta no motor web secundário **Lumen**, evitando redimensionar sessões vazias antes do primeiro carregamento.
+- Corrigidos falsos positivos de timeout na captura de prévia ao passar o mouse na aba e nos relatórios de mídia do WebView2 quando a aba deixa de ficar visível, é fechada ou navega durante a operação.
