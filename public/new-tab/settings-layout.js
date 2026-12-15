@@ -1,10 +1,10 @@
 // Layout choices for the new tab, shown as segmented radio buttons and kept per device in localStorage
 // like the clock preferences:
-//  - where the customization panel opens (corner, the default, or centered and larger);
+//  - where the customization panel opens (centered and larger, the default, or compact in the corner);
 //  - where the widgets sit (at the sides, the default, or centered along the bottom).
 (() => {
   const choices = [
-    { key: 'spark_settings_panel_layout', values: ['corner', 'center'], target: 'settings-panel', group: 'settings-layout' },
+    { key: 'spark_settings_panel_layout', values: ['center', 'corner'], target: 'settings-panel', group: 'settings-layout' },
     { key: 'spark_widgets_layout', values: ['sides', 'bottom'], target: 'widgets', group: 'widgets-layout' },
   ];
   const read = ({ key, values }) => { try { const value = localStorage.getItem(key); return values.includes(value) ? value : values[0]; } catch { return values[0]; } };
