@@ -19,6 +19,7 @@ pub(super) const SUGGESTIONS_LABEL: &str = <Suggestions as Panel>::LABEL;
 pub(super) const COMMANDS_LABEL: &str = <Commands as Panel>::LABEL;
 pub(super) const RESOURCES_LABEL: &str = <Resources as Panel>::LABEL;
 pub(super) const VIDEO_DOWNLOAD_LABEL: &str = <VideoDownload as Panel>::LABEL;
+pub(super) const TAB_SEARCH_LABEL: &str = <TabSearch as Panel>::LABEL;
 
 pub trait Panel: Send + Sync + 'static {
     const LABEL: &'static str;
@@ -74,6 +75,17 @@ impl Panel for VideoDownload {
     const HOST: &'static str = "video-download-popover";
     const SETTER: &'static str = "__sparkSetVideoDownloadPopover";
     const EVENT: &'static str = "video-download-popover-action";
+}
+/// The tab search popover (open and recently closed tabs), opened from the tab bar or Ctrl+Shift+A.
+#[derive(Default)]
+pub struct TabSearch;
+impl Panel for TabSearch {
+    const LABEL: &'static str = "tab-search-popover-webview";
+    const SURFACE: &'static str = "/index.html?surface=tab-search";
+    const HOST: &'static str = "tab-search-popover";
+    const SETTER: &'static str = "__sparkSetTabSearchPopover";
+    const EVENT: &'static str = "tab-search-popover-action";
+    const RETAIN_SECS: u64 = 60;
 }
 /// The command bar: a window-wide layer over the page, so the page stays visible (dimmed) behind it.
 #[derive(Default)]
@@ -296,6 +308,7 @@ pub fn prepare(app: &AppHandle, window_id: &str, panel: &str) -> Result<(), Stri
         "commands" => warm::<Commands>(app, window_id),
         "resources" => warm::<Resources>(app, window_id),
         "video-download" => warm::<VideoDownload>(app, window_id),
+        "tab-search" => warm::<TabSearch>(app, window_id),
         "history" => warm_overlay(super::history_overlay::prepare(app, window_id)),
         "zoom" => warm_overlay(super::zoom_popover::prepare(app, window_id)),
         "privacy" => warm_overlay(super::privacy_popover::prepare(app, window_id)),
@@ -647,6 +660,7 @@ pub fn set<P: Panel>(
         || P::LABEL == Extensions::LABEL
         || P::HOST == "resources-popover"
         || P::HOST == "video-download-popover"
+        || P::HOST == "tab-search-popover"
     {
         super::tools_popover::dismiss(app);
         super::downloads_popover::dismiss(app);
@@ -664,6 +678,11 @@ pub fn set<P: Panel>(
     }
     if P::HOST != "video-download-popover" {
         super::video_download_popover::dismiss(app);
+    } else {
+        super::resources_popover::dismiss(app);
+    }
+    if P::HOST != "tab-search-popover" {
+        super::tab_search_popover::dismiss(app);
     } else {
         super::resources_popover::dismiss(app);
     }
@@ -693,7 +712,7 @@ pub fn set<P: Panel>(
 mod tests {
     use super::{
         can_finish_animated_close, Commands, Downloads, Inner, Panel, Presentation, QuickSettings,
-        Resources, Session, Suggestions, Tools, VideoDownload,
+        Resources, Session, Suggestions, TabSearch, Tools, VideoDownload,
     };
 
     #[test]
@@ -705,6 +724,7 @@ mod tests {
         assert_eq!(Commands::HOST, "commands-popover");
         assert_eq!(Resources::HOST, "resources-popover");
         assert_eq!(VideoDownload::HOST, "video-download-popover");
+        assert_eq!(TabSearch::HOST, "tab-search-popover");
     }
 
     #[test]

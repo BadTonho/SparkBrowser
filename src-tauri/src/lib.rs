@@ -154,7 +154,7 @@ use commands::overlays::{
     set_extensions_popover, set_history_overlay, set_history_tab, set_media_popover,
     set_overlay_visibility, set_permission_popover, set_privacy_popover,
     set_quick_settings_popover, set_resources_popover, set_settings_overlay,
-    set_suggestions_popover, set_tools_popover, set_video_download_popover,
+    set_suggestions_popover, set_tab_search_popover, set_tools_popover, set_video_download_popover,
     set_workspace_switcher_overlay, set_zoom_popover,
 };
 use commands::persistence::{
@@ -456,6 +456,7 @@ pub fn run() {
         .manage(window::resources_popover::ResourcesPopover::default())
         .manage(window::extensions_popover::ExtensionsPopover::default())
         .manage(window::video_download_popover::VideoDownloadPopover::default())
+        .manage(window::tab_search_popover::TabSearchPopover::default())
         .manage(resources::Resources::default())
         .manage(vault::service::VaultService::default())
         .manage(vault::clipboard::VaultClipboard::default())
@@ -578,6 +579,7 @@ pub fn run() {
                     window::commands_popover::focus_lost(window.app_handle());
                     window::resources_popover::focus_lost(window.app_handle());
                     window::video_download_popover::focus_lost(window.app_handle());
+                    window::tab_search_popover::focus_lost(window.app_handle());
                     window::quick_settings_popover::focus_lost(window.app_handle());
                     if let Some(state) = window.try_state::<BrowserState>() {
                         state
@@ -869,6 +871,7 @@ pub fn run() {
             set_resources_popover,
             set_extensions_popover,
             set_video_download_popover,
+            set_tab_search_popover,
             clear_browser_data,
             estimate_cleanup,
             set_resource_limits,

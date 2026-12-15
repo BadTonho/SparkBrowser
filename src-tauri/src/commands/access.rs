@@ -84,6 +84,7 @@ pub fn shell_only(
                         | "set_resources_popover"
                         | "set_extensions_popover"
                         | "set_video_download_popover"
+                        | "set_tab_search_popover"
                         | "set_quick_settings_popover"
                         | "set_permission_popover"
                         | "set_error_card"

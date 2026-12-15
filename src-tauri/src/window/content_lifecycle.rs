@@ -278,6 +278,7 @@ pub(crate) fn sync_webviews_after_selection(
     super::resources_popover::sync(app, state)?;
     super::extensions_popover::sync(app, state)?;
     super::video_download_popover::sync(app, state)?;
+    super::tab_search_popover::sync(app, state)?;
     super::quick_settings_popover::sync(app, state)?;
     super::settings_overlay::sync(app, state)?;
     super::privacy_popover::sync(app, state)?;

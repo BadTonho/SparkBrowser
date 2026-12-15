@@ -48,6 +48,7 @@ pub const SHORTCUT_IDS: &[&str] = &[
     "navigate-back",
     "navigate-forward",
     "command-bar",
+    "tab-search",
     "edit-url",
     "focus-address",
     "sidebar",

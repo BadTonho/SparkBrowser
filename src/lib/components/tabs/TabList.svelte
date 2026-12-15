@@ -33,6 +33,8 @@
   import { splitDragPreview } from "../../stores/tabDragStore";
   import { enterSplitView, exitSplitView } from "../../stores/splitViewActions";
   import { performanceOn } from "../../stores/performanceModeStore";
+  import { isTabSearchOpen, openTabSearch } from "../../stores/tabSearchStore";
+  import { preparePanel } from "../../services/bridge/panels";
 
   type SplitPane = "left" | "right" | "other";
   const PANES: SplitPane[] = ["left", "right", "other"];
@@ -236,6 +238,12 @@
     });
   });
 
+  let tabSearchButton = $state<HTMLButtonElement>();
+  const tabSearchTitle = $derived.by(() => {
+    const label = $t("tabs.search_tabs");
+    const shortcut = $keyboardShortcuts && shortcutLabel("tab-search");
+    return shortcut && shortcut !== "Unassigned" ? `${label} (${shortcut})` : label;
+  });
 </script>
 
 <div class="tabs-section" role="presentation" oncontextmenu={handleListContextMenu}>
@@ -244,6 +252,20 @@
       {$t("tabs.tabs_d820")}{workspaceTabs.length})
     </span>
     <div class="tabs-header-actions">
+      <button
+        type="button"
+        class="header-icon-btn"
+        class:active={$isTabSearchOpen}
+        bind:this={tabSearchButton}
+        data-testid="tab-search-button-vertical"
+        onclick={() => void openTabSearch(tabSearchButton)}
+        onfocus={() => preparePanel("tab-search")}
+        title={tabSearchTitle}
+        aria-label={$t("tabs.search_tabs")}
+        aria-expanded={$isTabSearchOpen}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      </button>
       {#if !activeSplit}
         <button class="header-icon-btn" data-testid="split-enter" onclick={() => void enterSplitView()} title={$t("tabs.split_enter")} aria-label={$t("tabs.split_enter")}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /></svg>

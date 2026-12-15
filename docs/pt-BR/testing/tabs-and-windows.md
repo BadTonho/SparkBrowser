@@ -14,6 +14,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Encerramento protegido | 🟡 0.2.3 | ⬜ | `shutdown`, `shutdown-skip.test.mjs`, testes Rust `shutdown::model` e `content_bridge` | Alterações locais sobre `db20a72` |
 | Ajustes de memória do motor WebView (flags de inicialização, aparo de *working set* e Multi-Profile para novos workspaces isolados/containers/Google Drive no Windows; `MemoryPressureSettings` e `CacheModel` do WebKitGTK no Linux) | 🟡 0.2.3 | ⬜ | Testes Rust `engine_flags`, `webkit_memory`, `workspace_data` e `content_profiles` | Alterações locais sobre `HEAD` |
 | Vídeo flutuante (Picture-in-Picture) com redimensionamento travado na proporção original | 🟡 0.2.3 | ⬜ | Testes Rust de proporção em `pip_window` | Alterações locais sobre `HEAD` |
+| Botão e popover nativo de Pesquisa de Guias (`Ctrl+Shift+A`, guias abertas no workspace em uso, animação de entrada/saída) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, testes Rust `panel_popover` | Alterações locais sobre `HEAD` |
 | Linux: configurações mudadas pouco antes de fechar são mantidas | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + alterações locais |
 | Revisão ao fechar: downloads de páginas perdidos pelo nome, downloads antigos ignorados, "Não perguntar de novo" só quando vale | ⬜ | ⬜ | — | — |
 | Recuperação de sessão | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |

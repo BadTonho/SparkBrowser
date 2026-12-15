@@ -14,6 +14,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Protected shutdown | 🟡 0.2.3 | ⬜ | `shutdown`, `shutdown-skip.test.mjs`, Rust `shutdown::model` and `content_bridge` tests | Working tree on `db20a72` |
 | WebView engine memory tuning (Windows startup flags, working-set trim & Multi-Profile for new isolated workspaces/containers/Google Drive; Linux WebKitGTK memory pressure & cache model) | 🟡 0.2.3 | ⬜ | Rust `engine_flags`, `webkit_memory`, `workspace_data` and `content_profiles` tests | Working tree on `HEAD` |
 | Floating video (Picture-in-Picture) aspect-ratio locked resizing | 🟡 0.2.3 | ⬜ | Rust `pip_window` aspect-ratio tests | Working tree on `HEAD` |
+| Tab Search button & native popover (`Ctrl+Shift+A`, open tabs in active workspace, enter/exit animation) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, Rust `panel_popover` tests | Working tree on `HEAD` |
 | Linux: settings changed just before closing are kept | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + working tree |
 | Close review: lost page downloads by name, stale page downloads ignored, "Don't ask again" only when it applies | ⬜ | ⬜ | — | — |
 | Session recovery | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |

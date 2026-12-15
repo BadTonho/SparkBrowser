@@ -9,7 +9,7 @@ import { logIgnored } from "../../services/ignored-error";
 import { locale } from "../../i18n";
 
 export interface PanelSession { id: number; anchor: HTMLElement }
-interface HostOptions { id: "tools" | "downloads" | "extensions" | "settings-quick" | "settings" | "suggestions" | "commands" | "resources" | "video-download"; sessionStore: Readable<PanelSession | null>; independent?: boolean; onTrigger?: () => void; close: (restore?: boolean, immediate?: boolean) => Promise<unknown>; set: (visible: boolean, session: number, presentation?: PanelPresentation, focus?: boolean) => Promise<unknown>; listen: (callback: (event: {sessionId: number; sequence: number; action: PanelViewAction}) => void) => Promise<() => void> }
+interface HostOptions { id: "tools" | "downloads" | "extensions" | "settings-quick" | "settings" | "suggestions" | "commands" | "resources" | "video-download" | "tab-search"; sessionStore: Readable<PanelSession | null>; independent?: boolean; onTrigger?: () => void; close: (restore?: boolean, immediate?: boolean) => Promise<unknown>; set: (visible: boolean, session: number, presentation?: PanelPresentation, focus?: boolean) => Promise<unknown>; listen: (callback: (event: {sessionId: number; sequence: number; action: PanelViewAction}) => void) => Promise<() => void> }
 
 function sameAnchor(a: PanelAnchor | null, b: PanelAnchor): boolean {
   return !!a && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;

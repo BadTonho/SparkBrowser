@@ -27,10 +27,11 @@ export type OverlayId =
   | "reader-mode"
   | "lumen-engine"
   | "video-download"
+  | "tab-search"
   | "qr-code";
 
 const activeOverlayIds = new Set<OverlayId>();
-const nonBlockingOverlayIds = new Set<OverlayId>(["site-permissions", "permission-prompt", "history", "settings-quick", "settings", "command-bar", "address-launcher", "resources", "video-download"]);
+const nonBlockingOverlayIds = new Set<OverlayId>(["site-permissions", "permission-prompt", "history", "settings-quick", "settings", "command-bar", "address-launcher", "resources", "video-download", "tab-search"]);
 let overlaySyncQueue: Promise<void> = Promise.resolve();
 
 const openingListeners = new Set<(id?: OverlayId) => void>();

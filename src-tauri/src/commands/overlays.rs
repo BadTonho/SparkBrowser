@@ -94,6 +94,30 @@ pub async fn set_video_download_popover(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn set_tab_search_popover(
+    app: AppHandle,
+    webview: tauri::Webview,
+    state: State<'_, BrowserState>,
+    visible: bool,
+    session_id: u64,
+    presentation: Option<crate::window::tab_search_popover::Presentation>,
+    restore_focus: bool,
+    animate_close: Option<bool>,
+) -> Result<(), String> {
+    let _operation = state.session().operation().await;
+    crate::window::tab_search_popover::set(
+        &app,
+        &crate::commands::access::caller_window(&webview),
+        visible,
+        session_id,
+        presentation,
+        restore_focus,
+        animate_close.unwrap_or(false),
+    )
+}
+
+#[tauri::command]
 pub async fn set_commands_popover(
     app: AppHandle,
     webview: tauri::Webview,

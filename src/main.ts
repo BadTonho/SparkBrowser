@@ -44,6 +44,7 @@ const surfaceComponents: Record<string, () => Promise<{ default: import("svelte"
   "downloads": () => import("./lib/components/downloads/DownloadsSurface.svelte"),
   "settings-quick": () => import("./lib/components/settings/SettingsQuickSurface.svelte"),
   "video-download": () => import("./lib/components/video-download/VideoDownloadSurface.svelte"),
+  "tab-search": () => import("./lib/components/tabs/TabSearchSurface.svelte"),
   "extensions": () => import("./lib/components/extensions/ExtensionsSurface.svelte"),
   "resources": () => import("./lib/components/resources/ResourcesSurface.svelte"),
   "commands": () => import("./lib/components/commandbar/CommandsSurface.svelte"),

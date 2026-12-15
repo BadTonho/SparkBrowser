@@ -63,5 +63,11 @@
   "tabs.color_green": "Green",
   "tabs.color_pink": "Pink",
   "tabs.color_purple": "Purple",
-  "tabs.color_cyan": "Cyan"
+  "tabs.color_cyan": "Cyan",
+  "tabs.search_tabs": "Search tabs",
+  "tabs.search_open_tabs": "Open tabs",
+  "tabs.search_recently_closed": "Recently closed",
+  "tabs.search_no_results": "No tabs found",
+  "tabs.close_tab": "Close tab",
+  "tabs.search_drag_hint": "Drag left or right to move"
 }

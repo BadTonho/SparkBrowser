@@ -4,7 +4,7 @@
   import PanelViewNode from "./PanelViewNode.svelte";
   import { focusDialog } from "../../actions/focusDialog";
   import { syncDownloadFocus } from "../../services/download-panel-focus";
-  let { surface }: { surface: "tools" | "downloads" | "extensions" | "settings-quick" | "suggestions" | "commands" | "resources" | "video-download" } = $props();
+  let { surface }: { surface: "tools" | "downloads" | "extensions" | "settings-quick" | "suggestions" | "commands" | "resources" | "video-download" | "tab-search" } = $props();
   const extensions = $derived(surface === "extensions");
   const downloads = $derived(surface === "downloads");
   const quickSettings = $derived(surface === "settings-quick");
@@ -15,8 +15,9 @@
   // The resources panel: a popover under its button, like the quick settings.
   const resources = $derived(surface === "resources");
   const video = $derived(surface === "video-download");
+  const tabSearch = $derived(surface === "tab-search");
   const tools = $derived(surface === "tools");
-  const setter = $derived(extensions ? "__sparkSetExtensionsPopover" : video ? "__sparkSetVideoDownloadPopover" : downloads ? "__sparkSetDownloadsPopover" : quickSettings ? "__sparkSetQuickSettingsPopover" : suggestions ? "__sparkSetSuggestionsPopover" : commands ? "__sparkSetCommandsPopover" : resources ? "__sparkSetResourcesPopover" : "__sparkSetToolsPopover");
+  const setter = $derived(extensions ? "__sparkSetExtensionsPopover" : video ? "__sparkSetVideoDownloadPopover" : tabSearch ? "__sparkSetTabSearchPopover" : downloads ? "__sparkSetDownloadsPopover" : quickSettings ? "__sparkSetQuickSettingsPopover" : suggestions ? "__sparkSetSuggestionsPopover" : commands ? "__sparkSetCommandsPopover" : resources ? "__sparkSetResourcesPopover" : "__sparkSetToolsPopover");
   import { panelPosition, isPanelTrigger, type PanelPresentation, type PanelViewAction } from "../../services/panel-presentation";
   import "../tools/tools.css";
   import "../downloads/downloads.css";
@@ -28,12 +29,14 @@
   import "../titlebar/address-launcher.css";
   import "../resources/resources.css";
   import "../video-download/video-download.css";
+  import "../tabs/tab-search.css";
   import "./popover-motion.css";
 
   type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; animate?: boolean; quickBackdropRevision?: number; backdropRevision?: number };
   type BackdropTile = { image: string; bounds: { x: number; y: number; width: number; height: number } };
   let presentation = $state<Payload | null>(null);
   let suggestionsExiting = $state(false);
+  let tabSearchExiting = $state(false);
   let backdropTiles = $state<BackdropTile[]>([]);
   const backdropSetter = $derived(extensions ? "__sparkSetExtensionsBackdrop" : quickSettings
     ? "__sparkSetQuickSettingsBackdrop" : downloads ? "__sparkSetDownloadsBackdrop" : tools ? "__sparkSetToolsBackdrop" : null);
@@ -54,8 +57,8 @@
     : suggestions
     ? { left: presentation.anchor.left, top: 4, width: presentation.anchor.width, maxHeight: Math.max(0, viewport.height - 8) }
     : extensions ? extensionsPosition(presentation.anchor, viewport.width, viewport.height)
-    : panelPosition(presentation.anchor, viewport.width, viewport.height, downloads ? { width: 480, maxHeight: 560 } : quickSettings ? { width: 300, maxHeight: 640 } : resources ? { width: 340, maxHeight: 560 } : video ? { width: 360, maxHeight: 560 } : undefined)) : null);
-  function downloadFocus(node: HTMLElement) { return extensions || downloads || quickSettings || resources || video ? focusDialog(node, { onEscape: () => send({ kind: "dismiss", reason: "escape" }) }) : undefined; }
+    : panelPosition(presentation.anchor, viewport.width, viewport.height, downloads ? { width: 480, maxHeight: 560 } : quickSettings ? { width: 300, maxHeight: 640 } : resources ? { width: 340, maxHeight: 560 } : video ? { width: 360, maxHeight: 560 } : tabSearch ? { width: 344, maxHeight: 500 } : undefined)) : null);
+  function downloadFocus(node: HTMLElement) { return extensions || downloads || quickSettings || resources || video || tabSearch ? focusDialog(node, { onEscape: () => send({ kind: "dismiss", reason: "escape" }) }) : undefined; }
   function pump() {
     if (!presentation || inFlight !== null) return;
     const action = outbox.shift();
@@ -93,9 +96,14 @@
             motionAllowed()) {
           closing = true;
           suggestionsExiting = true;
+        } else if (tabSearch && value.animate && presentation?.sessionId === value.sessionId &&
+            motionAllowed()) {
+          closing = true;
+          tabSearchExiting = true;
         } else {
           presentation = null;
           suggestionsExiting = false;
+          tabSearchExiting = false;
         }
         return;
       }
@@ -104,7 +112,7 @@
       if (!opening && presentation && value.revision < presentation.revision) return;
       if (opening || backdropRev(presentation) !== backdropRev(value)) backdropTiles = [];
       const generation = ++presentationGeneration;
-      if (opening) { sequence = 0; pending.clear(); closing = false; suggestionsExiting = false; outbox.length = 0; inFlight = null; pendingOpeningFocus = true; }
+      if (opening) { sequence = 0; pending.clear(); closing = false; suggestionsExiting = false; tabSearchExiting = false; outbox.length = 0; inFlight = null; pendingOpeningFocus = true; }
       const hadForm = !!root?.querySelector('[data-testid="download-url"]');
       presentation = value;
       if (inFlight !== null && value.ack >= inFlight) inFlight = null;
@@ -119,11 +127,13 @@
       else if (extensions && focusOpening) root?.querySelector<HTMLElement>('[data-testid="extensions-search"]')?.focus();
       else if (quickSettings && focusOpening) root?.querySelector<HTMLElement>('[data-testid="settings-quick-theme-dark"], [data-testid="settings-quick-theme-light"]')?.focus();
       else if (video && focusOpening) root?.querySelector<HTMLElement>(".video-download-panel button")?.focus();
+      else if (tabSearch && focusOpening) root?.querySelector<HTMLInputElement>(".tab-search-input")?.focus();
       else if (resources && focusOpening) root?.querySelector<HTMLElement>(".resources-panel button")?.focus();
       else if (focusOpening && commands) { const field = root?.querySelector<HTMLInputElement>(".command-input"); field?.focus(); field?.select(); }
       else if (focusOpening && !suggestions) root?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
       // The highlight moves in the shell; this copy only has to keep the highlighted row in view.
       if (commands) root?.querySelector<HTMLElement>(".command-item.selected")?.scrollIntoView({ block: "nearest" });
+      if (tabSearch) root?.querySelector<HTMLElement>(".tab-search-row.selected")?.scrollIntoView({ block: "nearest" });
     };
     (window as unknown as Record<string, typeof set>)[setter] = set;
     const setBackdrop = (sessionId: number, revision: number, tiles: BackdropTile[]) => {
@@ -158,6 +168,14 @@
         event.preventDefault();
         send({ kind: "keyboard", target: Number(target.dataset.panelControl), key: event.key, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey });
       }
+      if (tabSearch && (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        send({ kind: "dismiss", reason: "escape" });
+      }
+      if (tabSearch && target.matches?.(".tab-search-input") && ["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) {
+        event.preventDefault();
+        send({ kind: "keyboard", target: Number(target.dataset.panelControl), key: event.key, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey });
+      }
       if (target.getAttribute?.("role") === "tab" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
         event.preventDefault();
         const items = [...root.querySelectorAll<HTMLElement>("[role=tab]")];
@@ -184,10 +202,10 @@
   viewport = { width: innerWidth, height: innerHeight };
 }} />
 {#if presentation && position}
-  <div class={extensions ? "extensions-dismiss" : downloads ? "downloads-dismiss" : quickSettings ? "settings-quick-dismiss" : resources ? "resources-dismiss" : video ? "video-download-dismiss" : suggestions ? "suggestions-dismiss" : commands ? "commands-dismiss" : "tools-dismiss"} class:suggestions-exiting={suggestionsExiting} inert={suggestionsExiting} role="presentation" onclick={event => {
-    if (event.target === event.currentTarget) send({ kind: "dismiss", reason: (extensions || downloads || quickSettings || resources || video) && presentation && isPanelTrigger(presentation.anchor, event.clientX, event.clientY) ? "trigger" : "outside" });
+  <div class={extensions ? "extensions-dismiss" : downloads ? "downloads-dismiss" : quickSettings ? "settings-quick-dismiss" : resources ? "resources-dismiss" : video ? "video-download-dismiss" : tabSearch ? "tab-search-dismiss" : suggestions ? "suggestions-dismiss" : commands ? "commands-dismiss" : "tools-dismiss"} class:suggestions-exiting={suggestionsExiting} class:tab-search-exiting={tabSearchExiting} inert={suggestionsExiting || tabSearchExiting} role="presentation" onclick={event => {
+    if (event.target === event.currentTarget) send({ kind: "dismiss", reason: (extensions || downloads || quickSettings || resources || video || tabSearch) && presentation && isPanelTrigger(presentation.anchor, event.clientX, event.clientY) ? "trigger" : "outside" });
   }}>
-    <div class="{commands || suggestions ? "" : "popover-enter "}{extensions ? "extensions-surface" : downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} class:downloads-with-backdrop={downloads && presentation.backdropRevision !== undefined} class:tools-with-backdrop={tools && presentation.backdropRevision !== undefined} class:extensions-with-backdrop={extensions && backdropTiles.length > 0} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands || position.top === undefined ? undefined : `${position.top}px`} style:bottom={"bottom" in position && position.bottom !== undefined ? `${position.bottom}px` : undefined} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:--extensions-max-height={extensions ? `${position.maxHeight}px` : undefined} style:height={resources ? `${position.maxHeight}px` : undefined}>
+    <div class="{commands || suggestions || tabSearch ? "" : "popover-enter "}{extensions ? "extensions-surface" : downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : tabSearch ? "tab-search-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} class:downloads-with-backdrop={downloads && presentation.backdropRevision !== undefined} class:tools-with-backdrop={tools && presentation.backdropRevision !== undefined} class:extensions-with-backdrop={extensions && backdropTiles.length > 0} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands || position.top === undefined ? undefined : `${position.top}px`} style:bottom={"bottom" in position && position.bottom !== undefined ? `${position.bottom}px` : undefined} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:--extensions-max-height={extensions ? `${position.maxHeight}px` : undefined} style:height={resources ? `${position.maxHeight}px` : undefined}>
       {#if backdropSetter && backdropRev(presentation) !== undefined && (!extensions || backdropTiles.length > 0)}
         <div class={extensions ? "extensions-backdrop" : downloads ? "downloads-backdrop" : tools ? "tools-backdrop" : "settings-quick-backdrop"} aria-hidden="true">
           {#each backdropTiles as tile}

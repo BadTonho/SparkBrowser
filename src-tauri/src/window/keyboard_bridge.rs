@@ -613,6 +613,7 @@ fn valid_action(action: &str) -> bool {
             | "navigate-back"
             | "navigate-forward"
             | "command-bar"
+            | "tab-search"
             | "edit-url"
             | "focus-address"
             | "sidebar"

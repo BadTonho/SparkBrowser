@@ -49,9 +49,10 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
     use super::{
         commands_popover, downloads_popover, extensions_popover, history_overlay, media_popover,
         permission_popover, privacy_popover, quick_settings_popover, resources_popover,
-        settings_overlay, suggestions_popover, tools_popover, video_download_popover, zoom_popover,
+        settings_overlay, suggestions_popover, tab_search_popover, tools_popover,
+        video_download_popover, zoom_popover,
     };
-    let panels: [(&str, Dismiss); 14] = [
+    let panels: [(&str, Dismiss); 15] = [
         (media_popover::LABEL, |app| media_popover::dismiss(app)),
         (history_overlay::LABEL, |app| history_overlay::dismiss(app)),
         (zoom_popover::LABEL, |app| zoom_popover::dismiss(app)),
@@ -75,6 +76,9 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
         }),
         (panel::VIDEO_DOWNLOAD_LABEL, |app| {
             video_download_popover::dismiss(app)
+        }),
+        (panel::TAB_SEARCH_LABEL, |app| {
+            tab_search_popover::dismiss(app)
         }),
         (panel::QUICK_SETTINGS_LABEL, |app| {
             quick_settings_popover::dismiss(app)
@@ -100,7 +104,8 @@ pub fn release_window(app: &AppHandle, window_id: &str) {
     use super::{
         commands_popover, downloads_popover, extensions_popover, history_overlay, media_popover,
         permission_popover, privacy_popover, quick_settings_popover, resources_popover,
-        settings_overlay, suggestions_popover, tools_popover, video_download_popover, zoom_popover,
+        settings_overlay, suggestions_popover, tab_search_popover, tools_popover,
+        video_download_popover, zoom_popover,
     };
     let hosted = |label: &str| host_id(app, label) == window_id && app.get_webview(label).is_some();
     if hosted(media_popover::LABEL) {
@@ -138,6 +143,9 @@ pub fn release_window(app: &AppHandle, window_id: &str) {
     }
     if hosted(super::panel_popover::VIDEO_DOWNLOAD_LABEL) {
         video_download_popover::dismiss(app);
+    }
+    if hosted(super::panel_popover::TAB_SEARCH_LABEL) {
+        tab_search_popover::dismiss(app);
     }
     if hosted(super::panel_popover::QUICK_SETTINGS_LABEL) {
         quick_settings_popover::dismiss(app);

@@ -63,5 +63,11 @@
   "tabs.color_green": "Verde",
   "tabs.color_pink": "Rosa",
   "tabs.color_purple": "Roxo",
-  "tabs.color_cyan": "Ciano"
+  "tabs.color_cyan": "Ciano",
+  "tabs.search_tabs": "Pesquisar guias",
+  "tabs.search_open_tabs": "Guias abertas",
+  "tabs.search_recently_closed": "Fechadas recentemente",
+  "tabs.search_no_results": "Nenhuma guia encontrada",
+  "tabs.close_tab": "Fechar guia",
+  "tabs.search_drag_hint": "Arraste para a esquerda ou direita para mover"
 }

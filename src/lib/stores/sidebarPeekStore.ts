@@ -7,6 +7,7 @@ import { isDownloadsDrawerOpen } from "./downloadsStore";
 import { isSettingsQuickOpen } from "./settingsQuickPopoverStore";
 import { isResourcesOpen } from "./resourcesPopoverStore";
 import { isVideoDownloadOpen } from "./videoDownloadStore";
+import { isTabSearchOpen } from "./tabSearchStore";
 import { privacyPopover } from "./privacyPopoverStore";
 import { zoomPopover } from "./zoomPopoverStore";
 import { isSitePermissionsOpen, permissionRequests } from "./sitePermissionsStore";
@@ -17,7 +18,7 @@ import { isAddressLauncherOpen } from "./addressLauncherStore";
 export function toolbarPanelOpen(): boolean {
   return Boolean(
     get(isToolsOpen) || get(isDownloadsDrawerOpen) || get(isSettingsQuickOpen) || get(isResourcesOpen) ||
-    get(isVideoDownloadOpen) || get(privacyPopover) || get(zoomPopover) || get(isSitePermissionsOpen) ||
+    get(isVideoDownloadOpen) || get(isTabSearchOpen) || get(privacyPopover) || get(zoomPopover) || get(isSitePermissionsOpen) ||
     get(permissionRequests).length > 0 || (get(openWebApp) && get(activeWebAppDisplayMode) === "popover"),
   );
 }

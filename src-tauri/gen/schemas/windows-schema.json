@@ -1821,6 +1821,12 @@
           "markdownDescription": "Enables the set_tab_pinned command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_tab_search_popover command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-tab-search-popover",
+          "markdownDescription": "Enables the set_tab_search_popover command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_tab_volume command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-tab-volume",
@@ -3775,6 +3781,12 @@
           "type": "string",
           "const": "deny-set-tab-pinned",
           "markdownDescription": "Denies the set_tab_pinned command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_tab_search_popover command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-tab-search-popover",
+          "markdownDescription": "Denies the set_tab_search_popover command without any pre-configured scope."
         },
         {
           "description": "Denies the set_tab_volume command without any pre-configured scope.",

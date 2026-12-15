@@ -180,6 +180,7 @@
     "allow-set-resources-popover",
     "allow-set-extensions-popover",
     "allow-set-video-download-popover",
+    "allow-set-tab-search-popover",
     "allow-clear-browser-data",
     "allow-estimate-cleanup",
     "allow-set-resource-limits",

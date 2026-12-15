@@ -50,6 +50,7 @@
   import AddressSuggestions from "./lib/components/titlebar/AddressSuggestions.svelte";
   import TitlebarMenu from "./lib/components/titlebar/TitlebarMenu.svelte";
   import { isVideoDownloadOpen } from "./lib/stores/videoDownloadStore";
+  import { isTabSearchOpen, openTabSearch } from "./lib/stores/tabSearchStore";
   import Sidebar from "./lib/components/sidebar/Sidebar.svelte";
   import SidebarDock from "./lib/components/sidebar/SidebarDock.svelte";
   import { toolbarInSidebar } from "./lib/stores/toolbarLocationStore";
@@ -163,6 +164,7 @@
         SettingsQuickMenu: () => import("./lib/components/settings/SettingsQuickMenu.svelte"),
         ResourcesPanel: () => import("./lib/components/resources/ResourcesPanel.svelte"),
         VideoDownloadPanel: () => import("./lib/components/video-download/VideoDownloadPanel.svelte"),
+        TabSearchPanel: () => import("./lib/components/tabs/TabSearchPanel.svelte"),
         ToolsPanel: () => import("./lib/components/tools/ToolsPanel.svelte"),
         SitePermissionsPanel: () => import("./lib/components/permissions/SitePermissionsPanel.svelte"),
         BookmarkEditor: () => import("./lib/components/bookmarks/BookmarkEditor.svelte"),
@@ -196,6 +198,7 @@
     if ($isSettingsQuickOpen) void loadSurface("SettingsQuickMenu");
     if ($isResourcesOpen) void loadSurface("ResourcesPanel");
     if ($isVideoDownloadOpen) void loadSurface("VideoDownloadPanel");
+    if ($isTabSearchOpen) void loadSurface("TabSearchPanel");
     if ($isToolsOpen) void loadSurface("ToolsPanel");
     if ($isSitePermissionsOpen) void loadSurface("SitePermissionsPanel");
     if ($bookmarkEditorState) void loadSurface("BookmarkEditor");
@@ -469,6 +472,7 @@
       case "navigate-back": void triggerBack(); break;
       case "navigate-forward": void triggerForward(); break;
       case "command-bar": toggleCommandBar(); break;
+      case "tab-search": void openTabSearch(); break;
       case "edit-url":
       case "focus-address":
         void focusAddressBar().then(() => {
@@ -549,6 +553,7 @@
   {#if Lazy.SettingsQuickMenu}<Lazy.SettingsQuickMenu />{/if}
   {#if Lazy.ResourcesPanel}<Lazy.ResourcesPanel />{/if}
   {#if Lazy.VideoDownloadPanel}<Lazy.VideoDownloadPanel />{/if}
+  {#if Lazy.TabSearchPanel}<Lazy.TabSearchPanel />{/if}
   {#if Lazy.ToolsPanel}<Lazy.ToolsPanel />{/if}
   {#if Lazy.SitePermissionsPanel}<Lazy.SitePermissionsPanel />{/if}
   <PermissionPrompt />

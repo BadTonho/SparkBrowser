@@ -4,6 +4,7 @@
 
 - **Motor web secundário Lumen (experimental):** adicionada uma flag experimental opcional (*Configurações → Diagnóstico → Experimentos*) que permite abrir e interagir com abas HTTP/HTTPS usando o motor de renderização **Lumen** (`TonhoStudios/lumen`), com cliques, rolagem, redimensionamento, voltar/avançar, métricas de renderização ao vivo e retorno em 1 clique para o motor padrão.
 - **Seção "Novidades" nas Configurações:** adicionado um botão **Novidades** no topo da barra lateral das Configurações que reúne os novos controles interativos lançados em cada versão (sincronizados ao vivo com as seções normais, além de um atalho direto para a seção original de cada opção).
+- **Botão e popover de Pesquisa de Guias (`Ctrl+Shift+A`):** adicionado um botão animado na barra horizontal de guias (por padrão à direita, encostado nos controles da janela, podendo ser arrastado entre esquerda e direita, e também disponível no cabeçalho das guias verticais) que abre um popover nativo com animação de cima para baixo para ver, pesquisar, alternar ou fechar guias abertas no workspace em uso, com navegação completa pelo teclado.
 
 ## Melhorias
 

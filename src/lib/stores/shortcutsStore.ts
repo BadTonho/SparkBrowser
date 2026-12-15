@@ -50,6 +50,7 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
   { id: "navigate-back", label: "Go Back", description: "Go to the previous page", defaults: [combo("Mouse4")] },
   { id: "navigate-forward", label: "Go Forward", description: "Go to the next page", defaults: [combo("Mouse5")] },
   { id: "command-bar", label: "Open Floating Command Bar", description: "Open the command bar", defaults: [combo("K", { ctrl: true })] },
+  { id: "tab-search", label: "Search tabs", description: "Search open tabs in the active workspace", defaults: [combo("A", { ctrl: true, shift: true })] },
     { id: "edit-url", label: "Edit Current URL in Address Bar", description: "Focus the current URL in the address bar", defaults: [combo("L", { ctrl: true })] },
   { id: "focus-address", label: "Focus Address and Search Bar", description: "Focus and select the current address or search text", defaults: [combo("E", { ctrl: true })] },
   { id: "sidebar", label: "Toggle Sidebar (Vertical Layout)", description: "Show or hide the sidebar", defaults: [combo("B", { ctrl: true })] },
@@ -106,6 +107,10 @@ function loadInitialShortcuts(): ShortcutMap {
         !newZenTaken) {
       fallback.zen = [newZen];
       try { safeStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch { /* Keep the migrated shortcut for this session. */ }
+    }
+    const newTabSearch = combo("A", { ctrl: true, shift: true });
+    if (!Array.isArray(source["tab-search"]) && Object.entries(fallback).some(([id, bindings]) => id !== "tab-search" && bindings.some(binding => sameCombo(binding, newTabSearch)))) {
+      fallback["tab-search"] = [];
     }
     const assigned: ShortcutCombo[] = [];
     for (const definition of SHORTCUT_DEFINITIONS) {
