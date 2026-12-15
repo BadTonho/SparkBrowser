@@ -43,9 +43,9 @@
   volume.setAttribute('data-testid','pip-volume');volume.setAttribute('aria-label',labels.volume);
 
   let disposed=false,dragging=false,seeking=false,windowDragging=false,editing=false,hover=false,suppressFocus=false;
-  let volumeTimer,idleTimer,focusTimer,renderTimer,capture,latest=Number(volume.value),sent=0,acknowledged=0,lastPaused=source.paused;
-  const removers=[];
-  function listen(target,type,callback) {target.addEventListener(type,callback);removers.push(()=>target.removeEventListener(type,callback));}
+  let volumeTimer,idleTimer,focusTimer,renderTimer,disconnectTimer,capture,latest=Number(volume.value),sent=0,acknowledged=0,lastPaused=source.paused;
+  const removers=[],sourceRemovers=[];
+  function listen(target,type,callback,list=removers) {target.addEventListener(type,callback);list.push(()=>target.removeEventListener(type,callback));}
   const pinned=()=>source.paused||dragging||seeking||windowDragging||!panel.hidden||chrome.contains(doc.activeElement);
   function wake() {
     if(disposed)return;
@@ -82,9 +82,48 @@
     setIcon(speaker,state.muted||Number(volume.value)===0?'muted':'speaker');
   };
   const format=t=>Number.isFinite(t)?`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`:'0:00';
+  function bindSourceListeners() {
+    sourceRemovers.splice(0).forEach(stop=>stop());
+    for(const event of ['play','pause','ended'])listen(source,event,update,sourceRemovers);
+    for(const event of ['timeupdate','durationchange','progress','loadedmetadata'])listen(source,event,scheduleUpdate,sourceRemovers);
+  }
+  function findReplacementVideo() {
+    const owner=source.ownerDocument;
+    if(!owner?.querySelectorAll)return null;
+    const videos=[...owner.querySelectorAll('video')].filter(el=>el!==source&&el.isConnected&&!el.disablePictureInPicture&&!el.mediaKeys);
+    return videos.find(el=>!el.paused&&el.readyState>=2)||videos.find(el=>el.readyState>=2)||videos[0]||null;
+  }
+  function tryRebindSource() {
+    const next=findReplacementVideo();
+    if(!next)return false;
+    try {
+      const nextStream=config.canvas?null:next.captureStream?.();
+      if(!config.canvas&&!nextStream)return false;
+      capture?.();
+      source=next;
+      lastPaused=source.paused;
+      bindSourceListeners();
+      capture=createCapture(popup,source,video,nextStream,()=>send('capture-failed',latest));
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function update() {
     if(disposed)return;
-    if(!source.isConnected){send('close',latest);return;}
+    if(!source.isConnected){
+      if(tryRebindSource()){clearTimeout(disconnectTimer);disconnectTimer=undefined;}
+      else{
+        if(disconnectTimer===undefined)disconnectTimer=setTimeout(()=>{
+          disconnectTimer=undefined;
+          if(disposed||source.isConnected)return;
+          if(!tryRebindSource())send('close',latest);
+        },1500);
+        return;
+      }
+    } else if(disconnectTimer!==undefined){
+      clearTimeout(disconnectTimer);disconnectTimer=undefined;
+    }
     if(lastPaused!==source.paused){lastPaused=source.paused;wake();}
     if(chrome.getAttribute('data-visible')==='false')return;
     setIcon(play,source.paused?'play':'pause');play.title=source.paused?labels.play:labels.pause;play.setAttribute('aria-label',play.title);
@@ -102,9 +141,8 @@
   listen(progress,'input',()=>seek(progress.value));
   action(minimize,()=>send('minimize'));action(returnButton,()=>send('return',latest));action(closeButton,()=>send('close',latest));
   popup.__sparkPipRequestClose=()=>send('close',latest);
-  for(const event of ['play','pause','ended'])listen(source,event,update);
-  for(const event of ['timeupdate','durationchange','progress','loadedmetadata'])listen(source,event,scheduleUpdate);
-  function cleanup() {if(disposed)return;disposed=true;clearTimeout(volumeTimer);clearTimeout(idleTimer);clearTimeout(focusTimer);clearTimeout(renderTimer);clearInterval(watch);removers.forEach(stop=>stop());capture?.();closed();}
+  bindSourceListeners();
+  function cleanup() {if(disposed)return;disposed=true;clearTimeout(volumeTimer);clearTimeout(idleTimer);clearTimeout(focusTimer);clearTimeout(renderTimer);clearTimeout(disconnectTimer);clearInterval(watch);sourceRemovers.splice(0).forEach(stop=>stop());removers.forEach(stop=>stop());capture?.();closed();}
   listen(popup,'pagehide',cleanup);
   const watch=setInterval(scheduleUpdate,500);
   renderVolume();update();wake();capture=createCapture(popup,source,video,stream,()=>send('capture-failed',latest));send('ready');

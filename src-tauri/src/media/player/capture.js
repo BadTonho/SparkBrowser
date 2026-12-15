@@ -8,7 +8,7 @@
   const sheet = new document.defaultView.CSSStyleSheet();
   sheet.replaceSync(`.${className} { visibility: hidden !important; }`);
   let disposed = false, hidden = false, capture, frameCallback, recoveryTimer, watch;
-  let lastFrame = now(), lastAttempt = -Infinity, healthySince = 0, attempts = 0;
+  let lastFrame = now(), lastAttempt = -Infinity, healthySince = 0, attempts = 0, sourceChanged = false, transitions = 0;
   let previousTime = source.currentTime, previousDecoded = source.getVideoPlaybackQuality?.().totalVideoFrames ?? 0, advancingUntil = 0;
   const listeners = [], captureListeners = [], trackListeners = new Map();
   function listen(target, type, callback, removers = listeners) {
@@ -59,6 +59,7 @@
       if (selected) mirror.addTrack(selected);
       healthySince = 0;
       if (selected) void image.play().catch(error => window.__sparkLogIgnored?.(error));
+      else if (sourceChanged) scheduleRecovery();
     }
   }
   function bind(stream) {
@@ -82,9 +83,12 @@
     recoveryTimer = undefined;
     if (disposed || !current()) return;
     if (popup.document.hidden || source.paused || source.ended || source.seeking || source.readyState < 3) return;
-    if (now() - lastFrame < 1500 || now() - lastAttempt < 2000) return;
+    const transitionSwap = sourceChanged && mirror.getVideoTracks().length === 0;
+    if (!transitionSwap && (now() - lastFrame < 1500 || now() - lastAttempt < 2000)) return;
     if (source.mediaKeys || source.disablePictureInPicture || attempts >= 2) { fail(); return; }
-    attempts++; lastAttempt = now(); healthySince = 0;
+    if (!transitionSwap) attempts++;
+    sourceChanged = false;
+    lastAttempt = now(); healthySince = 0;
     try {
       const stream = source.captureStream();
       if (!stream.getVideoTracks().some(track => track.readyState === 'live')) {
@@ -102,7 +106,7 @@
     const time = now();
     if (time - lastFrame > 500) healthySince = 0;
     healthySince ||= time;
-    if (time - healthySince >= 2000) attempts = 0;
+    if (time - healthySince >= 2000) { attempts = 0; transitions = 0; }
     lastFrame = time; hideSource();
     frameCallback = image.requestVideoFrameCallback(frame);
   }
@@ -110,7 +114,16 @@
   bind(initial);
   frameCallback = image.requestVideoFrameCallback(frame);
   // Source events can arrive in bursts when MediaSource/advertisements change.
-  for (const event of ['loadedmetadata', 'loadeddata', 'playing', 'emptied']) listen(source, event, scheduleRecovery);
+  listen(source, 'emptied', () => {
+    sourceChanged = true;
+    lastFrame = now();
+    healthySince = 0;
+    previousTime = source.currentTime;
+    previousDecoded = source.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
+    if (transitions < 6) { attempts = 0; transitions++; }
+    scheduleRecovery();
+  });
+  for (const event of ['loadedmetadata', 'loadeddata', 'playing']) listen(source, event, scheduleRecovery);
   listen(source, 'seeking', () => { lastFrame = now(); healthySince = 0; });
   listen(popup.document, 'visibilitychange', () => { lastFrame = now(); healthySince = 0; });
   watch = popup.setInterval(() => {

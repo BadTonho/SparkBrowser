@@ -109,3 +109,29 @@ test('a recovered stream keeps running and resets its retry budget only after su
   assert.deepEqual(f.stats(),{captures:1,failed:0});
   f.advance(2000);assert.equal(f.stats().captures,2);assert.equal(f.stats().failed,0);f.stop();
 });
+
+test('MediaSource ad-to-video transitions recapture promptly when the old track ends without closing PiP',()=>{
+  const f=fixture();f.frame();
+  // Simulate an ad ending and YouTube swapping the MediaSource back to the main video.
+  f.source.readyState=1;
+  f.source.fire('emptied');
+  f.originalVideo.end();
+  f.source.currentTime=0;
+  f.advance(200,{moving:false});
+  assert.deepEqual(f.stats(),{captures:0,failed:0});
+  f.source.readyState=4;
+  f.source.fire('loadeddata');
+  f.source.fire('playing');
+  f.advance(150);
+  assert.equal(f.stats().captures,1);
+  assert.equal(f.stats().failed,0);
+  assert.equal(f.image.srcObject.getVideoTracks().length,1);
+  // A second consecutive ad swap still recovers without exhausting the retry budget.
+  f.source.fire('emptied');
+  f.image.srcObject.getVideoTracks()[0].end();
+  f.source.fire('playing');
+  f.advance(150);
+  assert.equal(f.stats().captures,2);
+  assert.equal(f.stats().failed,0);
+  f.stop();
+});

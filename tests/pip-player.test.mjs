@@ -102,3 +102,21 @@ test('header displays the source domain and uses accessible SVG buttons for wind
   assert.equal(f.find('pip-minimize').getAttribute('aria-label'),'Minimizar');
   f.find('pip-minimize').fire('click');assert.equal(f.sent.at(-1).action,'minimize');
 });
+
+test('a temporarily disconnected or replaced video element keeps PiP open instead of closing immediately',()=>{
+  const f=fixture();
+  const replacement={...f.source,listeners:new Map(),addEventListener(n,c){this.listeners.set(n,c);},removeEventListener(n){this.listeners.delete(n);},fire(n,e={}){this.listeners.get(n)?.(e);},isConnected:true,paused:false,readyState:4,currentTime:5,duration:200,captureStream(){return {getTracks:()=>[{stop(){}}]};}};
+  f.source.ownerDocument={querySelectorAll:()=>[replacement]};
+  f.source.isConnected=false;
+  f.source.fire('ended');
+  assert.equal(f.sent.some(item=>item.action==='close'),false);
+  // Permanent removal with no replacement still closes after the 1.5s grace window.
+  replacement.ownerDocument={querySelectorAll:()=>[]};
+  replacement.isConnected=false;
+  replacement.fire('ended');
+  f.advance(1000);
+  assert.equal(f.sent.some(item=>item.action==='close'),false);
+  f.advance(600);
+  assert.equal(f.sent.at(-1).action,'close');
+  f.cleanup();
+});
