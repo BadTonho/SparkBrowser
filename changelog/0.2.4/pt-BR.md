@@ -2,6 +2,8 @@
 
 ## Melhorias
 
+- O motor opcional Lumen agora oferece suporte a layouts com CSS Grid e à exibição de imagens SVG nas páginas.
+
 - **Escolher o perfil inicial nas Configurações:** adicionado o botão **Abrir ao iniciar** nos cartões de perfil em *Configurações → Perfis* para definir qualquer perfil (incluindo o **Padrão** ou o perfil em uso) como o perfil que abre automaticamente ao iniciar o Spark, sem precisar passar pela janela de escolha.
 
 ## Correções

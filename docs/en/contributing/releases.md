@@ -4,6 +4,8 @@ Releases are published automatically via **GitHub Actions** upon pushing version
 
 ## 1. Automated Releases (GitHub Actions)
 
+Push engine changes to `TonhoStudios/lumen` on `main` first. Run `npm run release:version -- v0.2.4-beta.1` with the intended tag after local builds. It runs Cargo from the system temporary directory to bypass project patches, updates Lumen and checks that every Lumen package uses the same GitHub revision. If Cargo or verification fails, it restores the previous lockfile. Commit `src-tauri/Cargo.lock` with the version files. Repeat this step if a local build reapplies the patches before tagging.
+
 When you push a tag matching `v*`, the `.github/workflows/release.yml` workflow triggers automatically:
 1. **Windows x64 Build:** Compiles the app, signs the installer using `TAURI_SIGNING_PRIVATE_KEY` stored in repository secrets, and generates `SparkBrowser_<version>_x64-setup.exe`, its `.sig` signature, and the `updater.json` manifest. It also packs `SparkBrowser_<version>_x64-portable.zip` with `spark-browser.exe`, the license and a `portable.txt` marker. The portable copy needs no installation, shares the installed profile and does not update itself: the installer would turn it into an installed copy, so the marker turns automatic updates off. Download a newer zip to update it. It needs the WebView2 Runtime, which Windows 10 and 11 include.
 2. **Linux x64 Build:** Compiles the app with WebKitGTK and generates multi-distro packages:

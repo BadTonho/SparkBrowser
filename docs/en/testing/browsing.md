@@ -7,13 +7,13 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
 | Back, forward and switching the shield without a reload | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
-| Secondary Lumen engine | 🟡 0.2.3-beta.2 | ⬜ | Rust cancellation, stale responses and margins. Visual resizing and errors pending | Working tree on `efc62a1` |
+| Secondary Lumen engine | 🟡 0.2.4-beta.1 | ⬜ | Rust session tests. Visual Grid and SVG checks pending | Working tree on `48b5d75` |
 | Reader mode | 🟡 0.2.3-beta.2 | ⬜ | Late response after reopening | Working tree on `efc62a1` |
 | History clearing | 🟡 0.2.3-beta.2 | ⬜ | Write failure during a query and retry | Working tree on `efc62a1` |
 | Automatic cleaning by age | 🟡 0.2.3-beta.2 | ⬜ | Linux preferences simulated on Windows. WebKitGTK pending | Working tree on `efc62a1` |
 | Computer monitoring | 🟡 0.2.3-beta.2 | ⬜ | Two Rust readings. Visual comparison of metrics pending | Working tree on `efc62a1` |
 | Interface error reporting | 🟡 0.2.3-beta.2 | ⬜ | Expiry and 256-entry limit. Manual queue review pending | Working tree on `efc62a1` |
-| Release dependencies for Lumen | 🟡 0.2.3-beta.2 | ⬜ | Simulated lockfiles. Packaging pending | Working tree on `efc62a1` |
+| Release dependencies for Lumen | 🟡 0.2.4-beta.1 | ⬜ | Local lock converted to GitHub. Linux and packaging pending | Working tree on `48b5d75` |
 | Settings "What's New" section surfacing live release controls | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Working tree on `95c7e58` |
 | New tab page | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + working tree |
 | WebKitGTK favicon database for default and isolated profiles | ➖ | ⬜ | Pending native check of favicon capture and database locations | — |
@@ -170,3 +170,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **FFmpeg from spark-tools with a signed manifest:** 2026-12-08, 0.2.2 in development, Windows 11 build 26300, W-auto only. On `cc75650` + working tree: `cargo clippy --all-targets` (0 warnings), the Rust suite (725) and the JavaScript tests (819) passed. The spark-tools workflow ([run 48089321129](https://github.com/TonhoStudios/spark-tools/actions/runs/48089321129)) built both systems, published `ffmpeg-9.1-1` and committed manifest serial 1; `verify-manifest.sh` checked its signature here. The ignored Rust test `downloads_checks_installs_and_removes_the_published_build` fetched the manifest from GitHub, checked its signature, downloaded the Windows build, checked both hashes, installed it, ran `ffmpeg -version` and removed it. The Windows program of `ffmpeg-9.1-1` joined MPEG-TS H.264 with a raw AAC track into an MP4 with both tracks using Spark's command line, and drew a PNG preview. Later the same day spark-tools was moved to the TonhoStudios organization (the `TOOLS_SIGNING_KEY` secret moved with it). Build 2 ([run 48091754956](https://github.com/TonhoStudios/spark-tools/actions/runs/48091754956)) published manifest serial 2 with the new addresses, and the same Rust test passed against it. **Not tested:** the background update from one installed build to a newer one, a manifest with an older serial arriving from GitHub, anything inside the app, and anything on Linux.
 
 - **Tab and panel stability** — 2026-12-12, 0.2.3-beta.2, working tree on `efc62a1`, Windows, Node 24.18 and Rust with local Lumen. The seven rows starting with Lumen cover the Lumen and system usage Rust tests and simulations in `async-state.test.mjs`, `auto-clean.test.mjs` and `release-lumen.test.mjs`. Graphical checks and Linux are pending.
+
+- **Lumen** — 2026-12-16, 0.2.4-beta.1, working tree on `48b5d75`. On Windows, Node 24.18 ran `release:version` with both local patches present. All 17 Lumen packages resolved to GitHub commit `a218773`. Both release lock tests and three Rust session tests passed with the pinned engine. Visual CSS Grid and SVG checks and Linux remain pending.

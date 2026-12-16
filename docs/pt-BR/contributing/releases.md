@@ -4,6 +4,8 @@ As releases são publicadas automaticamente pelo **GitHub Actions** ao enviar ta
 
 ## 1. Releases Automatizadas (GitHub Actions)
 
+Primeiro envie as alterações do motor para a branch `main` de `TonhoStudios/lumen`. Após as compilações locais, execute `npm run release:version -- v0.2.4-beta.1` com a tag desejada. O comando roda o Cargo na pasta temporária do sistema para ignorar os ajustes locais do projeto, atualiza o Lumen e confere se todos os pacotes do motor usam o mesmo commit do GitHub. Se o Cargo ou a verificação falhar, o comando restaura o arquivo de dependências anterior. Inclua `src-tauri/Cargo.lock` no commit da versão. Repita essa etapa se uma compilação local reaplicar os ajustes antes de criar a tag.
+
 Quando você envia uma tag iniciada em `v*`, o workflow `.github/workflows/release.yml` é acionado automaticamente:
 1. **Build Windows x64:** Compila o aplicativo, assina o instalador utilizando a chave privada `TAURI_SIGNING_PRIVATE_KEY` salva nos segredos do repositório e gera `SparkBrowser_<version>_x64-setup.exe`, sua assinatura `.sig` e o manifesto `updater.json`. Também empacota `SparkBrowser_<version>_x64-portable.zip` com `spark-browser.exe`, a licença e um marcador `portable.txt`. A cópia portátil não precisa de instalação, compartilha o perfil instalado e não se atualiza sozinha: o instalador a transformaria em uma cópia instalada, então o marcador desliga a atualização automática. Baixe um zip mais novo para atualizá-la. Ela precisa do WebView2 Runtime, que o Windows 10 e 11 já incluem.
 2. **Build Linux x64:** Compila o aplicativo com WebKitGTK e gera pacotes para múltiplas distribuições:

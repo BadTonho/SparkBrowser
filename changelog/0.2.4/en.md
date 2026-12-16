@@ -2,6 +2,8 @@
 
 ## Improvements
 
+- The optional Lumen engine now supports CSS Grid layout and SVG rendering on web pages.
+
 - **Choose the startup profile in Settings:** added an **Open at start-up** button on profile cards in *Settings → Profiles* so you can pick any profile (including **Default** or the profile currently in use) to open automatically when Spark starts, without needing to go through the profile picker.
 
 ## Fixes

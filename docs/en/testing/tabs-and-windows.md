@@ -17,7 +17,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Tab Search button & native popover (`Ctrl+Shift+A`, open tabs in active workspace, enter/exit animation) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, Rust `panel_popover` tests | Working tree on `HEAD` |
 | Linux: settings changed just before closing are kept | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + working tree |
 | Close review: lost page downloads by name, stale page downloads ignored, "Don't ask again" only when it applies | ⬜ | ⬜ | — | — |
-| Session recovery | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
+| Session recovery | ❌ 0.2.4-beta.1 | ⬜ | 2026-12-16, Windows, fast build, WebView2 159.0.4402.55. The critical suite and isolated `recovery` rerun failed. After a crash the left split tab was active instead of the right one. The other six critical scenarios passed. | Working tree on `48b5d75` |
 | Windows: ending the web engine from outside (Task Manager, `taskkill`) closes Spark instead of restarting it; an engine crash still restarts it | 🟡 0.2.3 | ➖ | Rust `process_failure` tests, manual test | Working tree on `8f0e506` |
 | Multiple windows | 🟡 0.2.2 | ⬜ | `browser-windows`, `window-restore` | Working tree on `a4aee95` |
 | Multiple windows: shortcuts and events reach only their own window | 🟡 0.2.2 | ⬜ | `window-events.test.mjs`, `browser-windows`, `keyboard` | Working tree on `651081c` |

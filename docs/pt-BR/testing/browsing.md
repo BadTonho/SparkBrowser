@@ -7,13 +7,13 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
 | Voltar, avançar e troca do escudo sem recarregar | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
-| Motor secundário Lumen | 🟡 0.2.3-beta.2 | ⬜ | Cancelamento Rust, respostas antigas e margens. Redimensionamento e erros visuais pendentes | Alterações sobre `efc62a1` |
+| Motor secundário Lumen | 🟡 0.2.4-beta.1 | ⬜ | Testes de sessão em Rust. Conferência visual de Grid e SVG pendente | Alterações sobre `48b5d75` |
 | Modo leitura | 🟡 0.2.3-beta.2 | ⬜ | Resposta atrasada após reabrir | Alterações sobre `efc62a1` |
 | Limpeza do histórico | 🟡 0.2.3-beta.2 | ⬜ | Falha de gravação durante consulta e nova tentativa | Alterações sobre `efc62a1` |
 | Limpeza automática por período | 🟡 0.2.3-beta.2 | ⬜ | Preferências Linux simuladas no Windows. WebKitGTK pendente | Alterações sobre `efc62a1` |
 | Monitoramento do computador | 🟡 0.2.3-beta.2 | ⬜ | Duas leituras Rust. Comparação visual das métricas pendente | Alterações sobre `efc62a1` |
 | Registro de falhas da interface | 🟡 0.2.3-beta.2 | ⬜ | Expiração e limite de 256 entradas. Revisão manual das filas pendente | Alterações sobre `efc62a1` |
-| Dependências do Lumen no lançamento | 🟡 0.2.3-beta.2 | ⬜ | Arquivos de dependências simulados. Empacotamento pendente | Alterações sobre `efc62a1` |
+| Dependências do Lumen no lançamento | 🟡 0.2.4-beta.1 | ⬜ | Conversão do arquivo local para o GitHub. Linux e empacotamento pendentes | Alterações sobre `48b5d75` |
 | Seção "Novidades" nas Configurações com controles reais de cada versão | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Alterações locais sobre `95c7e58` |
 | Nova guia | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
 | Banco de favicons do WebKitGTK para perfis padrão e isolados | ➖ | ⬜ | Pendente a verificação nativa da captura e dos diretórios dos bancos de favicons | — |
@@ -170,3 +170,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **FFmpeg do spark-tools com manifesto assinado:** 2026-12-08, 0.2.2 em desenvolvimento, Windows 11 build 26300, só W-auto. Sobre `cc75650` + alterações locais: `cargo clippy --all-targets` (0 avisos), a suíte Rust (725) e os testes JavaScript (819) passaram. O workflow do spark-tools ([execução 48089321129](https://github.com/TonhoStudios/spark-tools/actions/runs/48089321129)) compilou os dois sistemas, publicou a `ffmpeg-9.1-1` e fez o commit do manifesto com serial 1; o `verify-manifest.sh` conferiu a assinatura aqui. O teste Rust ignorado `downloads_checks_installs_and_removes_the_published_build` buscou o manifesto no GitHub, conferiu a assinatura, baixou a build de Windows, conferiu os dois hashes, instalou, rodou `ffmpeg -version` e removeu. O programa de Windows da `ffmpeg-9.1-1` uniu um MPEG-TS H.264 com uma faixa AAC pura em um MP4 com as duas faixas usando a linha de comando do Spark, e desenhou uma prévia PNG. Mais tarde no mesmo dia o spark-tools foi movido para a organização TonhoStudios (o secret `TOOLS_SIGNING_KEY` foi junto). A build 2 ([execução 48091754956](https://github.com/TonhoStudios/spark-tools/actions/runs/48091754956)) publicou o manifesto com serial 2 e os endereços novos, e o mesmo teste Rust passou com ele. **Não testado:** a atualização em segundo plano de uma build instalada para uma mais nova, um manifesto com serial mais antigo vindo do GitHub, nada dentro do app e nada no Linux.
 
 - **Estabilidade de abas e painéis** — 2026-12-12, 0.2.3-beta.2, alterações sobre `efc62a1`, Windows, Node 24.18 e Rust com Lumen local. As sete linhas iniciadas no Lumen cobrem os testes Rust de Lumen e uso do sistema e as simulações em `async-state.test.mjs`, `auto-clean.test.mjs` e `release-lumen.test.mjs`. A interface gráfica e o Linux continuam pendentes.
+
+- **Lumen** — 2026-12-16, 0.2.4-beta.1, alterações sobre `48b5d75`. No Windows, o Node 24.18 executou `release:version` com os dois ajustes locais presentes. Os 17 pacotes do Lumen passaram a usar o commit `a218773` do GitHub. Passaram os dois testes do arquivo de dependências e os três testes de sessão em Rust com o motor publicado. Faltam a conferência visual de CSS Grid e SVG e os testes no Linux.

@@ -17,7 +17,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Botão e popover nativo de Pesquisa de Guias (`Ctrl+Shift+A`, guias abertas no workspace em uso, animação de entrada/saída) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, testes Rust `panel_popover` | Alterações locais sobre `HEAD` |
 | Linux: configurações mudadas pouco antes de fechar são mantidas | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + alterações locais |
 | Revisão ao fechar: downloads de páginas perdidos pelo nome, downloads antigos ignorados, "Não perguntar de novo" só quando vale | ⬜ | ⬜ | — | — |
-| Recuperação de sessão | 🟡 0.1.9 | ⬜ | `recovery` | `4e2394b` |
+| Recuperação de sessão | ❌ 0.2.4-beta.1 | ⬜ | 2026-12-16, Windows, compilação rápida, WebView2 159.0.4402.55. O cenário `recovery` falhou na suíte crítica e na repetição isolada. Após uma falha, a aba esquerda da tela dividida ficou ativa em vez da direita. Os outros seis cenários críticos passaram. | Alterações sobre `48b5d75` |
 | Windows: encerrar o motor web de fora (Gerenciador de Tarefas, `taskkill`) fecha o Spark em vez de reiniciá-lo; uma queda do motor continua reiniciando | 🟡 0.2.3 | ➖ | Testes Rust de `process_failure`, teste manual | Alterações locais sobre `8f0e506` |
 | Várias janelas | 🟡 0.2.2 | ⬜ | `browser-windows`, `window-restore` | Alterações locais sobre `a4aee95` |
 | Várias janelas: atalhos e eventos chegam só à própria janela | 🟡 0.2.2 | ⬜ | `window-events.test.mjs`, `browser-windows`, `keyboard` | Alterações locais sobre `651081c` |
