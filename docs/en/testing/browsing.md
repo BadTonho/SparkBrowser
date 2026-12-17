@@ -7,7 +7,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
 | Back, forward and switching the shield without a reload | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
-| Secondary Lumen engine | 🟡 0.2.4-beta.1 | ⬜ | Rust session tests. Visual Grid and SVG checks pending | Working tree on `48b5d75` |
+| Secondary Lumen engine | 🟡 0.2.4-beta.1 | ⬜ | `lumen-engine`, `lumen_content.rs`. Use by hand on real sites and an installed copy pending | Working tree on `51df704` |
 | Reader mode | 🟡 0.2.3-beta.2 | ⬜ | Late response after reopening | Working tree on `efc62a1` |
 | History clearing | 🟡 0.2.3-beta.2 | ⬜ | Write failure during a query and retry | Working tree on `efc62a1` |
 | Automatic cleaning by age | 🟡 0.2.3-beta.2 | ⬜ | Linux preferences simulated on Windows. WebKitGTK pending | Working tree on `efc62a1` |
@@ -172,3 +172,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Tab and panel stability** — 2026-12-12, 0.2.3-beta.2, working tree on `efc62a1`, Windows, Node 24.18 and Rust with local Lumen. The seven rows starting with Lumen cover the Lumen and system usage Rust tests and simulations in `async-state.test.mjs`, `auto-clean.test.mjs` and `release-lumen.test.mjs`. Graphical checks and Linux are pending.
 
 - **Lumen** — 2026-12-16, 0.2.4-beta.1, working tree on `48b5d75`. On Windows, Node 24.18 ran `release:version` with both local patches present. All 17 Lumen packages resolved to GitHub commit `a218773`. Both release lock tests and three Rust session tests passed with the pinned engine. Visual CSS Grid and SVG checks and Linux remain pending.
+
+- **Lumen in a separate process** — 2026-12-17, 0.2.4-beta.1, working tree on `51df704` with Lumen 0.16.1 (`4fcb014`), Windows 11, W-auto and W-native (`fast` build). The `lumen-engine` scenario checked that Lumen is off by default, timers, accented typing, links, back, losing the content process, starting again and that the normal tab does not reload. The `navigation`, `keyboard` and `security-boundaries` scenarios passed on the same build, and `shutdown` on an earlier build of the same change. `recovery` still fails as recorded in [Tabs and windows](tabs-and-windows.md). **Not tested:** real sites by hand in Spark, dead keys on a physical keyboard, an installed copy and Linux.

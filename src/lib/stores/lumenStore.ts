@@ -45,6 +45,15 @@ export function syncLumenFlag(enabled: boolean): void {
 let revision = 0;
 let commands = Promise.resolve();
 let closing = Promise.resolve();
+// Commands sent and not answered yet, so page time never piles up behind a slow page.
+let pending = 0;
+
+const SILENT = new Set<LumenAction["kind"]>(["hover", "scroll", "key", "text", "tick", "resize"]);
+
+/** Replies without pixels mean "unchanged": keep the ones already shown. */
+function showFrame(frame: LumenFrame): void {
+  lumenFrame.update((previous) => ({ ...frame, pixels: frame.pixels ?? previous?.pixels ?? null }));
+}
 
 export function openLumenMode(
   tabId: string,
@@ -66,7 +75,7 @@ export function openLumenMode(
       await setOverlayVisibility(true, "lumen-engine");
       if (request !== revision || !isTauriRuntime()) return;
       const frame = await openLumenPage(tabId, url, Math.round(width), Math.round(height));
-      if (request === revision) lumenFrame.set(frame);
+      if (request === revision) showFrame(frame);
     } catch (error) {
       if (request === revision) lumenError.set(describeError(error));
       else logIgnored(error);
@@ -81,21 +90,31 @@ export function sendLumenAction(action: LumenAction): Promise<void> {
   const tabId = get(lumenTabId);
   if (!tabId || !get(isLumenOpen) || !isTauriRuntime()) return Promise.resolve();
   const request = revision;
-  const silent = action.kind === "hover" || action.kind === "scroll";
+  const silent = SILENT.has(action.kind);
+  ++pending;
   commands = commands.then(async () => {
-    if (request !== revision || !get(lumenFrame) || get(lumenError)) return;
-    if (!silent) lumenLoading.set(true);
     try {
+      if (request !== revision || !get(lumenFrame) || get(lumenError)) return;
+      if (!silent) lumenLoading.set(true);
       const frame = await interactLumenPage(tabId, action);
-      if (request === revision) lumenFrame.set(frame);
+      if (request === revision) showFrame(frame);
     } catch (error) {
-      if (!silent && request === revision) lumenError.set(describeError(error));
+      // Losing the content process ends the view, whatever the action was.
+      const lost = String(error).includes("lumen.worker_lost");
+      if ((lost || !silent) && request === revision) lumenError.set(describeError(error));
       else logIgnored(error);
     } finally {
+      --pending;
       if (!silent && request === revision) lumenLoading.set(false);
     }
   });
   return commands;
+}
+
+/** Advances page timers and animations, unless the engine is still busy with earlier commands. */
+export function tickLumen(elapsedMs: number): Promise<void> {
+  if (pending > 0) return Promise.resolve();
+  return sendLumenAction({ kind: "tick", elapsed_ms: Math.max(0, Math.round(elapsedMs)) });
 }
 
 export async function closeLumenMode(): Promise<void> {

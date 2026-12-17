@@ -1,5 +1,5 @@
-use crate::lumen::{LumenAction, LumenFrameResponse, LumenService};
-use tauri::State;
+use crate::lumen::{LumenAction, LumenService};
+use tauri::{ipc::Response, State};
 
 #[tauri::command]
 pub async fn lumen_open(
@@ -8,8 +8,11 @@ pub async fn lumen_open(
     url: String,
     width: u32,
     height: u32,
-) -> Result<LumenFrameResponse, String> {
-    service.open(tab_id, url, width, height).await
+) -> Result<Response, String> {
+    service
+        .open(tab_id, url, width, height)
+        .await
+        .map(Response::new)
 }
 
 #[tauri::command]
@@ -17,8 +20,8 @@ pub async fn lumen_interact(
     service: State<'_, LumenService>,
     tab_id: String,
     action: LumenAction,
-) -> Result<LumenFrameResponse, String> {
-    service.interact(tab_id, action).await
+) -> Result<Response, String> {
+    service.interact(tab_id, action).await.map(Response::new)
 }
 
 #[tauri::command]

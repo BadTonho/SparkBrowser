@@ -7,7 +7,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
 | Voltar, avançar e troca do escudo sem recarregar | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
-| Motor secundário Lumen | 🟡 0.2.4-beta.1 | ⬜ | Testes de sessão em Rust. Conferência visual de Grid e SVG pendente | Alterações sobre `48b5d75` |
+| Motor secundário Lumen | 🟡 0.2.4-beta.1 | ⬜ | `lumen-engine`, `lumen_content.rs`. Uso manual em sites reais e cópia instalada pendentes | Alterações sobre `51df704` |
 | Modo leitura | 🟡 0.2.3-beta.2 | ⬜ | Resposta atrasada após reabrir | Alterações sobre `efc62a1` |
 | Limpeza do histórico | 🟡 0.2.3-beta.2 | ⬜ | Falha de gravação durante consulta e nova tentativa | Alterações sobre `efc62a1` |
 | Limpeza automática por período | 🟡 0.2.3-beta.2 | ⬜ | Preferências Linux simuladas no Windows. WebKitGTK pendente | Alterações sobre `efc62a1` |
@@ -172,3 +172,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Estabilidade de abas e painéis** — 2026-12-12, 0.2.3-beta.2, alterações sobre `efc62a1`, Windows, Node 24.18 e Rust com Lumen local. As sete linhas iniciadas no Lumen cobrem os testes Rust de Lumen e uso do sistema e as simulações em `async-state.test.mjs`, `auto-clean.test.mjs` e `release-lumen.test.mjs`. A interface gráfica e o Linux continuam pendentes.
 
 - **Lumen** — 2026-12-16, 0.2.4-beta.1, alterações sobre `48b5d75`. No Windows, o Node 24.18 executou `release:version` com os dois ajustes locais presentes. Os 17 pacotes do Lumen passaram a usar o commit `a218773` do GitHub. Passaram os dois testes do arquivo de dependências e os três testes de sessão em Rust com o motor publicado. Faltam a conferência visual de CSS Grid e SVG e os testes no Linux.
+
+- **Lumen em um processo separado** — 2026-12-17, 0.2.4-beta.1, alterações sobre `51df704` com o Lumen 0.16.1 (`4fcb014`), Windows 11, W-auto e W-native (build `fast`). O cenário `lumen-engine` verificou que o Lumen vem desligado, timers, digitação com acentos, links, voltar, a perda do processo de conteúdo, a reabertura e que a aba normal não recarrega. Os cenários `navigation`, `keyboard` e `security-boundaries` passaram no mesmo build, e `shutdown` em um build anterior da mesma mudança. O `recovery` continua falhando, como registrado em [Abas e janelas](tabs-and-windows.md). **Não testado:** sites reais manualmente no Spark, acentos mortos em um teclado físico, uma cópia instalada e o Linux.

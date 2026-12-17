@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import ErrorMessage from "../status/ErrorMessage.svelte";
+  import { lumenKeyAction, lumenTextActions } from "../../services/lumen-input.js";
   import { lumenPoint } from "../../services/lumen-point.js";
   import { t } from "../../i18n";
   import { onOverlayOpening } from "../../services/bridge/overlays";
@@ -14,17 +15,57 @@
     lumenTabId,
     openLumenMode,
     sendLumenAction,
+    tickLumen,
   } from "../../stores/lumenStore";
 
+  const TICK_MS = 100;
+
   let surface: HTMLDivElement | undefined = $state();
+  let keyboard: HTMLTextAreaElement | undefined = $state();
+  let canvas: HTMLCanvasElement | undefined = $state();
   let urlInput = $state("");
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
   let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  let hoverPoint: { x: number; y: number } | null = null;
   let pendingDeltaX = 0;
   let pendingDeltaY = 0;
 
+  // Deriveds, so a reply that changes nothing (most ticks) neither repaints nor undoes typing in the address.
+  const pageUrl = $derived($lumenFrame?.url ?? "");
+  const pixels = $derived($lumenFrame?.pixels ?? null);
+  const size = $derived({ width: $lumenFrame?.width ?? 0, height: $lumenFrame?.height ?? 0 });
+
   $effect(() => {
-    if ($lumenFrame?.url) urlInput = $lumenFrame.url;
+    if (pageUrl) urlInput = pageUrl;
+  });
+
+  $effect(() => {
+    if (!canvas || !pixels) return;
+    const { width, height } = size;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    canvas.getContext("2d")?.putImageData(new ImageData(pixels, width, height), 0, 0);
+  });
+
+  // Timers and animations only advance while Lumen is on screen.
+  $effect(() => {
+    if (!$isLumenOpen) return;
+    let stopped = false;
+    let last = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const step = async () => {
+      const now = performance.now();
+      const elapsed = now - last;
+      last = now;
+      if (!document.hidden) await tickLumen(elapsed);
+      if (!stopped) timer = setTimeout(step, TICK_MS);
+    };
+    timer = setTimeout(step, TICK_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   });
 
   const activeTabId = $derived($tabs.find((tab) => tab.is_active)?.id ?? null);
@@ -63,7 +104,8 @@
       observer.disconnect();
       clearTimeout(resizeTimer);
       clearTimeout(scrollTimer);
-      scrollTimer = undefined;
+      clearTimeout(hoverTimer);
+      scrollTimer = hoverTimer = undefined;
       pendingDeltaX = pendingDeltaY = 0;
     };
   });
@@ -89,10 +131,44 @@
   }
 
   function handleClick(event: MouseEvent) {
-    if (!$lumenFrame) return;
-    const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect();
-    const point = lumenPoint(rect, $lumenFrame, event.clientX, event.clientY);
+    const point = pointAt(event);
     if (point) void sendLumenAction({ kind: "click", ...point });
+  }
+
+  function pointAt(event: MouseEvent) {
+    if (!$lumenFrame) return null;
+    const rect = (event.currentTarget as HTMLCanvasElement).getBoundingClientRect();
+    return lumenPoint(rect, $lumenFrame, event.clientX, event.clientY);
+  }
+
+  function handleMove(event: PointerEvent) {
+    hoverPoint = pointAt(event);
+    if (hoverTimer !== undefined) return;
+    hoverTimer = setTimeout(() => {
+      hoverTimer = undefined;
+      if (hoverPoint) void sendLumenAction({ kind: "hover", ...hoverPoint });
+    }, 60);
+  }
+
+  function handlePageKey(event: KeyboardEvent) {
+    const action = lumenKeyAction(event);
+    if (!action) return;
+    event.preventDefault();
+    void sendLumenAction(action);
+  }
+
+  // Text comes from a real (invisible) field, so accents, input methods and paste work as anywhere else.
+  function handleText(event: Event) {
+    const field = event.currentTarget as HTMLTextAreaElement;
+    if ((event as InputEvent).isComposing) return;
+    const text = field.value;
+    field.value = "";
+    for (const action of lumenTextActions(text)) void sendLumenAction(action);
+  }
+
+  function focusPage(event: PointerEvent) {
+    event.preventDefault();
+    keyboard?.focus({ preventScroll: true });
   }
 
   function handleWheel(event: WheelEvent) {
@@ -154,17 +230,6 @@
       <div class="lumen-meta">
         {#if $lumenFrame}
           <span class="lumen-stat">{$lumenFrame.elapsedMs.toFixed(1)} ms</span>
-          <span class="lumen-stat">{$lumenFrame.domNodes} DOM</span>
-          {#if $lumenFrame.warningCount > 0}
-            <details class="lumen-warnings">
-              <summary>{$t("lumen.warnings", { count: $lumenFrame.warningCount })}</summary>
-              <ul>
-                {#each $lumenFrame.warnings as warning, i (i)}
-                  <li>{warning}</li>
-                {/each}
-              </ul>
-            </details>
-          {/if}
         {/if}
         <button type="button" class="lumen-exit" onclick={() => closeLumenMode()}>
           {$t("lumen.back_to_default")}
@@ -181,19 +246,27 @@
           </button>
         </div>
       {:else if $lumenFrame}
-        <button
-          type="button"
-          class="lumen-frame-btn"
+        <textarea
+          bind:this={keyboard}
+          class="lumen-keyboard"
+          aria-label={$lumenFrame.title || $t("lumen.page_surface")}
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          onkeydown={handlePageKey}
+          oninput={handleText}
+          oncompositionend={handleText}
+        ></textarea>
+        <canvas
+          bind:this={canvas}
+          class="lumen-frame"
+          class:pointer={$lumenFrame.pointer}
+          aria-hidden="true"
+          onpointerdown={focusPage}
+          onmousedown={(event) => event.preventDefault()}
           onclick={handleClick}
-          aria-label={$t("lumen.page_surface")}
-        >
-          <img
-            class="lumen-frame"
-            src={`data:image/png;base64,${$lumenFrame.pngBase64}`}
-            alt={$lumenFrame.url}
-            draggable="false"
-          />
-        </button>
+          onpointermove={handleMove}
+        ></canvas>
       {:else}
         <div class="lumen-status">{$t("lumen.loading")}</div>
       {/if}
@@ -282,31 +355,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .lumen-warnings {
-    position: relative;
-  }
-
-  .lumen-warnings summary {
-    cursor: pointer;
-    color: #f5b971;
-  }
-
-  .lumen-warnings ul {
-    position: absolute;
-    right: 0;
-    top: 24px;
-    z-index: 10;
-    width: 320px;
-    max-height: 220px;
-    overflow: auto;
-    margin: 0;
-    padding: 8px 10px 8px 22px;
-    border-radius: 10px;
-    border: 1px solid var(--border-subtle, rgb(255 255 255 / 14%));
-    background: var(--bg-secondary, #161922);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 40%);
-  }
-
   .lumen-surface {
     position: relative;
     flex: 1;
@@ -316,22 +364,34 @@
     background: #111318;
   }
 
-  .lumen-frame-btn {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    width: 100%;
-    height: 100%;
-    display: block;
-    cursor: default;
-  }
-
   .lumen-frame {
     width: 100%;
     height: 100%;
     object-fit: contain;
     display: block;
     user-select: none;
+  }
+
+  .lumen-frame.pointer {
+    cursor: pointer;
+  }
+
+  .lumen-keyboard {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    resize: none;
+    pointer-events: none;
+  }
+
+  .lumen-keyboard:focus-visible + .lumen-frame {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
   }
 
   .lumen-status {

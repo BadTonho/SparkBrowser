@@ -3,6 +3,8 @@
 ## Improvements
 
 - The optional Lumen engine now supports CSS Grid layout and SVG rendering on web pages.
+- You can now type in pages opened with the optional Lumen engine, including accents and pasted text. Page timers and animations also run.
+- Pages opened with the optional Lumen engine now run in a separate process. If a page crashes, the error stays in the Lumen view and your normal tabs keep working.
 
 - **Choose the startup profile in Settings:** added an **Open at start-up** button on profile cards in *Settings → Profiles* so you can pick any profile (including **Default** or the profile currently in use) to open automatically when Spark starts, without needing to go through the profile picker.
 

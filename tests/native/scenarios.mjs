@@ -76,9 +76,11 @@ import { checkSiteProtectionOpenTab } from './site-protection-open-tab.mjs';
 import { checkSiteProtectionOtherTabs } from './site-protection-other-tabs.mjs';
 
 import { checkErrorCard } from './error-card.mjs';
+import { checkLumenEngine } from './lumen-engine.mjs';
 
 export const scenarios = {
   'error-card': checkErrorCard,
+  'lumen-engine': checkLumenEngine,
   'site-popup': checkSitePopup,
   extensions: checkExtensions,
   'extensions-blur': checkExtensionsBlur,

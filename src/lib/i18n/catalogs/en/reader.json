@@ -7,7 +7,6 @@
   "lumen.forward": "Forward in Lumen",
   "lumen.reload": "Reload in Lumen",
   "lumen.url_label": "Lumen page address",
-  "lumen.warnings": "{count} warnings",
   "lumen.back_to_default": "Back to default engine",
   "lumen.page_surface": "Page rendered by Lumen",
   "lumen.loading": "Rendering with Lumen…",
