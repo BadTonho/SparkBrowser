@@ -12,8 +12,6 @@ pub struct LumenFrameInfo {
     pub height: u32,
     pub can_go_back: bool,
     pub can_go_forward: bool,
-    /// The page shows a hand cursor at the last pointer position.
-    pub pointer: bool,
     /// Host time spent on the command, including the network.
     pub elapsed_ms: f64,
 }

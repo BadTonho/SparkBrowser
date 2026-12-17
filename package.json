@@ -8,7 +8,6 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lumen:build": "cargo build --manifest-path src-tauri/Cargo.toml --bin spark-lumen-content",
     "build:nebula": "node tools/build-nebula-background.mjs",
     "build:suggestions": "node tools/build-new-tab-suggestions.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",

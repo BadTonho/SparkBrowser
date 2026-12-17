@@ -3,7 +3,7 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 const KEY: &str = "experiment_compact_feed_cards_v1";
-const LUMEN_KEY: &str = "experiment_lumen_engine_v1";
+pub(super) const LUMEN_KEY: &str = "experiment_lumen_engine_v1";
 
 #[derive(Serialize)]
 pub struct Flags {

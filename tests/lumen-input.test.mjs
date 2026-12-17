@@ -6,8 +6,8 @@ import { decodeLumenFrame, lumenKeyAction, lumenTextActions } from "../src/lib/s
 const press = (key, extra = {}) => lumenKeyAction({ key, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...extra });
 
 test("editing keys go to Lumen; characters arrive as text and shortcuts stay with Spark", () => {
-  assert.deepEqual(press(" "), { kind: "key", key: " ", shift: false, control: false });
-  assert.deepEqual(press("ArrowLeft", { ctrlKey: true, shiftKey: true }), { kind: "key", key: "ArrowLeft", shift: true, control: true });
+  assert.deepEqual(press(" "), { kind: "key", key: " " });
+  assert.deepEqual(press("ArrowLeft", { ctrlKey: true, shiftKey: true }), { kind: "key", key: "ArrowLeft" });
   for (const [key, extra] of [["a"], ["t", { ctrlKey: true }], ["Tab", { ctrlKey: true }], ["ArrowLeft", { altKey: true }], ["Escape"], ["F5"], ["Dead"], ["Enter", { isComposing: true }]]) {
     assert.equal(press(key, extra), null, key);
   }
@@ -39,11 +39,10 @@ test("Lumen replies carry pixels only when the page changed", () => {
   assert.throws(() => decodeLumenFrame(reply(info, [1])), /pixel count/);
 });
 
-test("Lumen stays out of Spark's start-up and ships with every package", () => {
-  for (const file of ["src-tauri/src/main.rs", "src-tauri/src/lib.rs"]) {
-    assert.ok(!readFileSync(file, "utf8").includes("lumen_webview"), file);
-  }
-  const release = readFileSync(".github/workflows/release.yml", "utf8");
-  assert.equal(release.match(/spark-lumen-content/g).length, 2);
-  assert.match(readFileSync("src-tauri/Cargo.toml", "utf8"), /^default-run = "spark-browser"/m);
+test("Spark does not compile Lumen and its updates are signed", () => {
+  assert.doesNotMatch(readFileSync("src-tauri/Cargo.lock", "utf8"), /name = "lumen-/);
+  const bundle = readFileSync("src-tauri/src/tools/lumen/bundle.rs", "utf8");
+  assert.match(bundle, /PUBLIC_KEYS: &\[&str\] = &\["[0-9a-f]{64}"/);
+  // The signature is checked before anything in the file is read.
+  assert.ok(bundle.indexOf("the signature does not match") < bundle.indexOf("strip_prefix(PREFIX)"));
 });

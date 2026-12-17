@@ -66,7 +66,6 @@ jobs:
           $stage = "portable/SparkBrowser"
           New-Item -ItemType Directory -Force $stage | Out-Null
           Copy-Item src-tauri/target/release/spark-browser.exe $stage
-          Copy-Item src-tauri/target/release/spark-lumen-content.exe $stage
           Copy-Item LICENSE $stage
           # Its presence tells the app it is not installed, so it never runs the installer to update itself.
           Set-Content -Path "$stage/portable.txt" -Value "Spark portable. Delete this file only if you install Spark."
@@ -136,7 +135,7 @@ jobs:
         run: |
           mkdir -p linux-artifacts
           if [ -f "src-tauri/target/release/spark-browser" ]; then
-            tar -czvf linux-artifacts/spark-browser-linux-x86_64-portable.tar.gz -C src-tauri/target/release spark-browser spark-lumen-content
+            tar -czvf linux-artifacts/spark-browser-linux-x86_64-portable.tar.gz -C src-tauri/target/release spark-browser
           fi
 
       - name: Collect Linux artifacts

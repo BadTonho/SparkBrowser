@@ -4,7 +4,10 @@
   import { lumenKeyAction, lumenTextActions } from "../../services/lumen-input.js";
   import { lumenPoint } from "../../services/lumen-point.js";
   import { t } from "../../i18n";
+  import { progressPercent } from "../../services/bridge/ffmpeg";
+  import { onLumenProgress } from "../../services/bridge/lumen-engine";
   import { onOverlayOpening } from "../../services/bridge/overlays";
+  import { logIgnored } from "../../services/ignored-error";
   import { tabs } from "../../stores/browserStore";
   import {
     closeLumenMode,
@@ -30,6 +33,7 @@
   let hoverPoint: { x: number; y: number } | null = null;
   let pendingDeltaX = 0;
   let pendingDeltaY = 0;
+  let downloadPercent = $state<number | null>(null);
 
   // Deriveds, so a reply that changes nothing (most ticks) neither repaints nor undoes typing in the address.
   const pageUrl = $derived($lumenFrame?.url ?? "");
@@ -81,7 +85,16 @@
     const stopOverlay = onOverlayOpening((id) => {
       if ($isLumenOpen && id !== "lumen-engine") void closeLumenMode();
     });
-    return stopOverlay;
+    // The first use downloads the engine.
+    const progress = onLumenProgress((value) => {
+      const percent = progressPercent(value);
+      downloadPercent = percent < 100 ? percent : null;
+    });
+    progress.catch(logIgnored);
+    return () => {
+      stopOverlay();
+      void progress.then((stop) => stop(), () => undefined);
+    };
   });
 
   $effect(() => {
@@ -260,7 +273,6 @@
         <canvas
           bind:this={canvas}
           class="lumen-frame"
-          class:pointer={$lumenFrame.pointer}
           aria-hidden="true"
           onpointerdown={focusPage}
           onmousedown={(event) => event.preventDefault()}
@@ -268,7 +280,7 @@
           onpointermove={handleMove}
         ></canvas>
       {:else}
-        <div class="lumen-status">{$t("lumen.loading")}</div>
+        <div class="lumen-status" role="status">{downloadPercent === null ? $t("lumen.loading") : $t("lumen.downloading", { percent: downloadPercent })}</div>
       {/if}
       {#if $lumenLoading && $lumenFrame}
         <div class="lumen-loading-pill">{$t("lumen.loading")}</div>
@@ -370,10 +382,6 @@
     object-fit: contain;
     display: block;
     user-select: none;
-  }
-
-  .lumen-frame.pointer {
-    cursor: pointer;
   }
 
   .lumen-keyboard {

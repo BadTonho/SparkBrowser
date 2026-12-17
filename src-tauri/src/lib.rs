@@ -37,7 +37,10 @@ use commands::error_report::{
     set_auto_error_report,
 };
 use commands::graphics::{get_graphics_status, restart_for_graphics, set_hardware_acceleration};
-use commands::lumen::{lumen_close, lumen_interact, lumen_open};
+use commands::lumen::{
+    get_lumen_status, install_lumen, lumen_close, lumen_interact, lumen_open, remove_lumen,
+    set_lumen_channel,
+};
 use commands::network::{get_network_status, restart_for_network, set_doh_provider};
 use commands::new_tab::set_new_tab_preferences;
 use commands::panels::prepare_panel;
@@ -939,7 +942,11 @@ pub fn run() {
             set_default_browser,
             lumen_open,
             lumen_interact,
-            lumen_close
+            lumen_close,
+            get_lumen_status,
+            install_lumen,
+            set_lumen_channel,
+            remove_lumen
         ]))
         .build(context)
         .expect("error while building Spark")

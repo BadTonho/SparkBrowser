@@ -789,6 +789,12 @@
           "markdownDescription": "Enables the get_lock_state command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_lumen_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-lumen-status",
+          "markdownDescription": "Enables the get_lumen_status command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_network_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-network-status",
@@ -1015,6 +1021,12 @@
           "type": "string",
           "const": "allow-install-ffmpeg",
           "markdownDescription": "Enables the install_ffmpeg command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the install_lumen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-lumen",
+          "markdownDescription": "Enables the install_lumen command without any pre-configured scope."
         },
         {
           "description": "Enables the install_update command without any pre-configured scope.",
@@ -1249,6 +1261,12 @@
           "type": "string",
           "const": "allow-remove-ffmpeg",
           "markdownDescription": "Enables the remove_ffmpeg command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_lumen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-lumen",
+          "markdownDescription": "Enables the remove_lumen command without any pre-configured scope."
         },
         {
           "description": "Enables the rename_account_container command without any pre-configured scope.",
@@ -1627,6 +1645,12 @@
           "type": "string",
           "const": "allow-set-local-backup-schedule",
           "markdownDescription": "Enables the set_local_backup_schedule command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_lumen_channel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-lumen-channel",
+          "markdownDescription": "Enables the set_lumen_channel command without any pre-configured scope."
         },
         {
           "description": "Enables the set_maximize_button_rect command without any pre-configured scope.",
@@ -2757,6 +2781,12 @@
           "markdownDescription": "Denies the get_lock_state command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_lumen_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-lumen-status",
+          "markdownDescription": "Denies the get_lumen_status command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_network_status command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-network-status",
@@ -2983,6 +3013,12 @@
           "type": "string",
           "const": "deny-install-ffmpeg",
           "markdownDescription": "Denies the install_ffmpeg command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install_lumen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-lumen",
+          "markdownDescription": "Denies the install_lumen command without any pre-configured scope."
         },
         {
           "description": "Denies the install_update command without any pre-configured scope.",
@@ -3217,6 +3253,12 @@
           "type": "string",
           "const": "deny-remove-ffmpeg",
           "markdownDescription": "Denies the remove_ffmpeg command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_lumen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-lumen",
+          "markdownDescription": "Denies the remove_lumen command without any pre-configured scope."
         },
         {
           "description": "Denies the rename_account_container command without any pre-configured scope.",
@@ -3595,6 +3637,12 @@
           "type": "string",
           "const": "deny-set-local-backup-schedule",
           "markdownDescription": "Denies the set_local_backup_schedule command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_lumen_channel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-lumen-channel",
+          "markdownDescription": "Denies the set_lumen_channel command without any pre-configured scope."
         },
         {
           "description": "Denies the set_maximize_button_rect command without any pre-configured scope.",

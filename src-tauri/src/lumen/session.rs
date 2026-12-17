@@ -1,140 +1,161 @@
-//! One open Lumen view: the `lumen-webview` host side, with its page in a separate process.
-use super::action::{self, LumenAction};
+//! One open Lumen view: a runtime process of its own and the last frame it showed.
+use super::action::LumenAction;
 use super::frame::{encode, LumenFrameInfo};
-use lumen_webview::{CancellationToken, CursorIcon, LumenError, LumenWebView};
-use std::path::PathBuf;
+use super::runtime::{Control, Failure, Runtime};
+use std::sync::Arc;
 use std::time::Instant;
 
 #[derive(Default)]
-struct LoadState {
+struct Life {
     closed: bool,
-    cancel: Option<CancellationToken>,
+    control: Option<Arc<Control>>,
 }
 
+#[derive(Default)]
+struct View {
+    runtime: Option<Runtime>,
+    /// The last `frame` reply: two little-endian `u32` dimensions, then RGBA8 pixels.
+    frame: Vec<u8>,
+}
+
+#[derive(Default)]
 pub struct Session {
-    helper: PathBuf,
-    /// Created by the first load. Only worker threads wait for this lock.
-    view: std::sync::Mutex<Option<LumenWebView>>,
-    load: crate::sync::Mutex<LoadState>,
+    /// Only worker threads wait for this lock.
+    view: std::sync::Mutex<View>,
+    life: crate::sync::Mutex<Life>,
 }
 
 impl Session {
-    pub fn new(helper: PathBuf) -> Self {
-        Self {
-            helper,
-            view: Default::default(),
-            load: Default::default(),
-        }
-    }
-
-    /// Cancels a page load in progress and refuses further work, without waiting for the view.
+    /// Ends the runtime, even in the middle of a load. Waits for it: not for the interface thread.
     pub fn retire(&self) {
-        let mut state = self.load.guard();
-        state.closed = true;
-        if let Some(cancel) = state.cancel.take() {
-            cancel.cancel();
+        let control = {
+            let mut life = self.life.guard();
+            life.closed = true;
+            life.control.take()
+        };
+        if let Some(control) = control {
+            control.close();
         }
     }
 
-    fn begin_load(&self) -> Result<CancellationToken, String> {
-        let token = CancellationToken::new();
-        let mut state = self.load.guard();
-        if state.closed {
+    fn start(&self, view: &mut View) -> Result<(), String> {
+        if self.life.guard().closed {
             return Err("lumen.session_missing".into());
         }
-        state.cancel = Some(token.clone());
-        Ok(token)
+        if view.runtime.is_some() {
+            return Ok(());
+        }
+        let runtime = Runtime::start()?;
+        let control = runtime.control();
+        let closed = {
+            let mut life = self.life.guard();
+            if !life.closed {
+                life.control = Some(Arc::clone(&control));
+            }
+            life.closed
+        };
+        if closed {
+            control.close();
+            return Err("lumen.session_missing".into());
+        }
+        view.runtime = Some(runtime);
+        Ok(())
+    }
+
+    /// Forgets a runtime that is gone, so the next page starts a new one.
+    fn lose(&self, view: &mut View) {
+        view.runtime = None;
+        view.frame.clear();
+        let control = self.life.guard().control.take();
+        if let Some(control) = control {
+            control.close();
+        }
     }
 
     pub fn open(&self, url: &str, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let started = Instant::now();
         let mut guard = self.view.lock().map_err(|_| "lumen.session_poisoned")?;
-        let token = self.begin_load()?;
-        // A view whose content process was lost stays closed: start a new one.
-        if guard.as_ref().is_some_and(LumenWebView::is_closed) {
-            *guard = None;
-        }
-        let view = match &mut *guard {
-            Some(view) => view,
-            empty => empty.insert(
-                LumenWebView::builder()
-                    .with_content_executable(&self.helper)
-                    .with_size(width, height)
-                    .build_offscreen()
-                    .map_err(|e| format!("lumen.start_failed: {e}"))?,
-            ),
-        };
-        let result = view
-            .resize(width, height)
-            .and_then(|()| view.load_url_with_cancel(url, &token));
-        self.load.guard().cancel = None;
-        result.map_err(|e| format!("lumen.load_failed: {e}"))?;
-        reply(view, started)
+        let view = &mut *guard;
+        self.start(view)?;
+        view.frame.clear();
+        let runtime = view.runtime.as_mut().ok_or("lumen.session_missing")?;
+        let loaded = [
+            "permissions web".to_string(),
+            format!("resize {width} {height}"),
+            format!("url {url}"),
+        ]
+        .iter()
+        .try_for_each(|command| runtime.call(command).map(|_| ()));
+        let result = loaded.and_then(|()| reply(view, started));
+        self.finish(view, result, "lumen.load_failed")
     }
 
-    pub fn interact(&self, action: LumenAction) -> Result<Vec<u8>, String> {
+    pub fn interact(&self, action: &LumenAction) -> Result<Vec<u8>, String> {
         let started = Instant::now();
+        let command = action.command()?;
         let mut guard = self.view.lock().map_err(|_| "lumen.session_poisoned")?;
-        if self.load.guard().closed {
-            return Err("lumen.session_missing".into());
-        }
-        let view = guard.as_mut().ok_or("lumen.no_frame")?;
-        if let Err(error) = apply(view, action)? {
-            if view.is_closed() {
-                return Err(format!("lumen.worker_lost: {error}"));
+        let view = &mut *guard;
+        let runtime = view.runtime.as_mut().ok_or("lumen.session_missing")?;
+        let result = match runtime.call(&command) {
+            Ok(_) => reply(view, started),
+            Err(Failure::Refused(code)) => match reply(view, started) {
+                // A link Lumen cannot follow (mailto:, for example) leaves the page as it was.
+                Ok(frame) if code == "WEBVIEW_NAVIGATION_BLOCKED" => Ok(frame),
+                Ok(_) => Err(Failure::Refused(code)),
+                // The runtime replaced its page process after a crash, so the page is gone.
+                Err(_) => Err(Failure::Lost(code)),
+            },
+            Err(lost) => Err(lost),
+        };
+        self.finish(view, result, "lumen.interact_failed")
+    }
+
+    fn finish(
+        &self,
+        view: &mut View,
+        result: Result<Vec<u8>, Failure>,
+        refused: &str,
+    ) -> Result<Vec<u8>, String> {
+        result.map_err(|failure| match failure {
+            Failure::Refused(code) => format!("{refused}: {code}"),
+            Failure::Lost(error) => {
+                self.lose(view);
+                if self.life.guard().closed {
+                    // Closed by the user in the middle of a command: nothing crashed.
+                    return "lumen.session_missing".into();
+                }
+                format!("lumen.worker_lost: {error}")
             }
-            // A link Lumen cannot follow (mailto:, for example) leaves the page usable.
-            if error.code != "WEBVIEW_NAVIGATION_BLOCKED" {
-                return Err(format!("lumen.interact_failed: {error}"));
-            }
-            crate::error_log::ignored::<(), _>(Err(error));
-        }
-        reply(view, started)
+        })
     }
 }
 
-/// The outer error is input Spark refuses, the inner one comes from the engine.
-fn apply(view: &mut LumenWebView, action: LumenAction) -> Result<Result<(), LumenError>, String> {
-    use lumen_webview::WindowEvent;
-    let events = match action {
-        LumenAction::Click { x, y } => action::click_events(x, y).to_vec(),
-        LumenAction::Hover { x, y } => vec![WindowEvent::MouseMove { x, y }],
-        LumenAction::Scroll { delta_x, delta_y } => vec![WindowEvent::Scroll { delta_x, delta_y }],
-        LumenAction::Key {
-            key,
-            shift,
-            control,
-        } => vec![action::key_event(&key, shift, control)?],
-        LumenAction::Text { text } => action::text_events(&text)?,
-        LumenAction::Resize { width, height } => {
-            let (width, height) = super::clamp_dimensions(width, height);
-            return Ok(view.resize(width, height));
-        }
-        LumenAction::Tick { elapsed_ms } => return Ok(view.tick(action::tick_ms(elapsed_ms))),
-        LumenAction::Back => return Ok(view.back()),
-        LumenAction::Forward => return Ok(view.forward()),
-        LumenAction::Reload => return Ok(view.reload()),
+/// What the interface shows now. The pixels are left out when they are the ones it already has.
+fn reply(view: &mut View, started: Instant) -> Result<Vec<u8>, Failure> {
+    let invalid = || Failure::Lost("invalid reply".into());
+    let runtime = view.runtime.as_mut().ok_or_else(invalid)?;
+    let frame = runtime.call("frame")?;
+    let history = runtime.text("history")?;
+    let (back, forward) = history.split_once(' ').ok_or_else(invalid)?;
+    let (width, rest) = frame.split_first_chunk::<4>().ok_or_else(invalid)?;
+    let (height, pixels) = rest.split_first_chunk::<4>().ok_or_else(invalid)?;
+    let (width, height) = (u32::from_le_bytes(*width), u32::from_le_bytes(*height));
+    if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
+        return Err(invalid());
+    }
+    let info = LumenFrameInfo {
+        url: runtime.text("address")?,
+        title: runtime.text("title")?,
+        width,
+        height,
+        can_go_back: back == "true",
+        can_go_forward: forward == "true",
+        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
     };
-    Ok(events
-        .into_iter()
-        .try_for_each(|event| view.handle_event(event)))
-}
-
-fn reply(view: &mut LumenWebView, started: Instant) -> Result<Vec<u8>, String> {
-    let redraw = view.needs_redraw();
-    let mut info = LumenFrameInfo {
-        url: view.url().to_owned(),
-        title: view.title().to_owned(),
-        width: 0,
-        height: 0,
-        can_go_back: view.can_go_back(),
-        can_go_forward: view.can_go_forward(),
-        pointer: view.cursor() == CursorIcon::Pointer,
-        elapsed_ms: 0.0,
-    };
-    let frame = view.frame().map_err(|e| format!("lumen.no_frame: {e}"))?;
-    info.width = frame.width;
-    info.height = frame.height;
-    info.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
-    encode(&info, if redraw { frame.pixels } else { &[] })
+    let changed = frame != view.frame;
+    let encoded = encode(&info, if changed { pixels } else { &[] }).map_err(Failure::Lost)?;
+    if changed {
+        view.frame = frame;
+    }
+    Ok(encoded)
 }

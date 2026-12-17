@@ -8,7 +8,6 @@ export interface LumenFrame {
   height: number;
   canGoBack: boolean;
   canGoForward: boolean;
-  pointer: boolean;
   elapsedMs: number;
   /** RGBA8, or null when the page did not change since the previous reply. */
   pixels: Uint8ClampedArray<ArrayBuffer> | null;
@@ -19,7 +18,7 @@ export type LumenAction =
   | { kind: "hover"; x: number; y: number }
   | { kind: "scroll"; delta_x: number; delta_y: number }
   | { kind: "resize"; width: number; height: number }
-  | { kind: "key"; key: string; shift: boolean; control: boolean }
+  | { kind: "key"; key: string }
   | { kind: "text"; text: string }
   | { kind: "tick"; elapsed_ms: number }
   | { kind: "back" }

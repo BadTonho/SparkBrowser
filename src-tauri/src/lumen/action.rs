@@ -1,5 +1,4 @@
-//! Input sent by the interface to an open Lumen view.
-use lumen_webview::{KeyCode, MouseButton, WindowEvent};
+//! Input sent by the interface to an open Lumen view, as commands of the runtime protocol.
 use serde::Deserialize;
 
 const MAX_TEXT_CHARS: usize = 64;
@@ -9,93 +8,56 @@ const MAX_TICK_MS: u64 = 1_000;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum LumenAction {
-    Click {
-        x: f32,
-        y: f32,
-    },
-    Hover {
-        x: f32,
-        y: f32,
-    },
-    Scroll {
-        delta_x: f32,
-        delta_y: f32,
-    },
-    Resize {
-        width: u32,
-        height: u32,
-    },
-    Key {
-        key: String,
-        shift: bool,
-        control: bool,
-    },
-    Text {
-        text: String,
-    },
-    Tick {
-        elapsed_ms: u64,
-    },
+    Click { x: f32, y: f32 },
+    Hover { x: f32, y: f32 },
+    Scroll { delta_x: f32, delta_y: f32 },
+    Resize { width: u32, height: u32 },
+    Key { key: String },
+    Text { text: String },
+    Tick { elapsed_ms: u64 },
     Back,
     Forward,
     Reload,
 }
 
-/// Maps the DOM `KeyboardEvent.key` names that Lumen understands.
-fn key_code(name: &str) -> Option<KeyCode> {
+impl LumenAction {
+    /// The runtime command, or an error for input it would not understand.
+    pub fn command(&self) -> Result<String, String> {
+        Ok(match self {
+            Self::Click { x, y } => format!("click {x} {y}"),
+            Self::Hover { x, y } => format!("hover {x} {y}"),
+            Self::Scroll { delta_x, delta_y } => format!("scroll {delta_x} {delta_y}"),
+            Self::Resize { width, height } => {
+                let (width, height) = super::clamp_dimensions(*width, *height);
+                format!("resize {width} {height}")
+            }
+            Self::Key { key } => format!("key {}", key_name(key).ok_or("lumen.invalid_input")?),
+            Self::Text { text } => {
+                if text.chars().count() > MAX_TEXT_CHARS {
+                    return Err("lumen.invalid_input".into());
+                }
+                let typed: String = text.chars().filter(|ch| !ch.is_control()).collect();
+                format!("text {typed}")
+            }
+            Self::Tick { elapsed_ms } => format!("tick {}", elapsed_ms.min(&MAX_TICK_MS)),
+            Self::Back => "back".into(),
+            Self::Forward => "forward".into(),
+            Self::Reload => "reload".into(),
+        })
+    }
+}
+
+/// Maps the DOM `KeyboardEvent.key` names to those of the runtime.
+fn key_name(name: &str) -> Option<&str> {
     Some(match name {
-        "ArrowUp" => KeyCode::Up,
-        "ArrowDown" => KeyCode::Down,
-        "ArrowLeft" => KeyCode::Left,
-        "ArrowRight" => KeyCode::Right,
-        "PageUp" => KeyCode::PageUp,
-        "PageDown" => KeyCode::PageDown,
-        "Home" => KeyCode::Home,
-        "End" => KeyCode::End,
-        "Backspace" => KeyCode::Backspace,
-        "Delete" => KeyCode::Delete,
-        "Tab" => KeyCode::Tab,
-        "Enter" => KeyCode::Enter,
-        " " => KeyCode::Space,
+        "ArrowUp" => "Up",
+        "ArrowDown" => "Down",
+        "ArrowLeft" => "Left",
+        "ArrowRight" => "Right",
+        " " => "Space",
+        "PageUp" | "PageDown" | "Home" | "End" | "Backspace" | "Delete" | "Tab" | "Enter" => name,
         _ => return None,
     })
-}
-
-pub fn key_event(name: &str, shift: bool, control: bool) -> Result<WindowEvent, String> {
-    let key = key_code(name).ok_or("lumen.invalid_input")?;
-    Ok(if shift || control {
-        WindowEvent::ModifiedKeyDown {
-            key,
-            shift,
-            control,
-        }
-    } else {
-        WindowEvent::KeyDown { key, alt: false }
-    })
-}
-
-pub fn text_events(text: &str) -> Result<Vec<WindowEvent>, String> {
-    if text.chars().count() > MAX_TEXT_CHARS {
-        return Err("lumen.invalid_input".into());
-    }
-    Ok(text
-        .chars()
-        .filter(|ch| !ch.is_control())
-        .map(|ch| WindowEvent::TextInput { ch })
-        .collect())
-}
-
-pub fn click_events(x: f32, y: f32) -> [WindowEvent; 3] {
-    let button = MouseButton::Left;
-    [
-        WindowEvent::MouseMove { x, y },
-        WindowEvent::MouseDown { x, y, button },
-        WindowEvent::MouseUp { x, y, button },
-    ]
-}
-
-pub fn tick_ms(elapsed_ms: u64) -> u64 {
-    elapsed_ms.min(MAX_TICK_MS)
 }
 
 #[cfg(test)]
@@ -103,32 +65,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keys_map_to_engine_events_and_unknown_keys_are_refused() {
+    fn input_becomes_one_command_and_cannot_smuggle_another() {
+        let key = |key: &str| LumenAction::Key { key: key.into() }.command();
+        assert_eq!(key("ArrowLeft").unwrap(), "key Left");
+        assert_eq!(key(" ").unwrap(), "key Space");
+        assert!(key("Enter 1").is_err());
+        let text = |text: String| LumenAction::Text { text }.command();
+        assert_eq!(text("olá \n".into()).unwrap(), "text olá ");
+        assert!(text("a".repeat(MAX_TEXT_CHARS + 1)).is_err());
         assert_eq!(
-            key_event("Enter", false, false),
-            Ok(WindowEvent::KeyDown {
-                key: KeyCode::Enter,
-                alt: false
-            })
+            LumenAction::Tick { elapsed_ms: 60_000 }.command().unwrap(),
+            "tick 1000"
         );
         assert_eq!(
-            key_event("ArrowLeft", true, false),
-            Ok(WindowEvent::ModifiedKeyDown {
-                key: KeyCode::Left,
-                shift: true,
-                control: false
-            })
+            LumenAction::Click { x: 1.5, y: 2.0 }.command().unwrap(),
+            "click 1.5 2"
         );
-        assert!(key_event("F5", false, false).is_err());
-    }
-
-    #[test]
-    fn text_keeps_accents_drops_controls_and_is_bounded() {
-        assert_eq!(
-            text_events("ã\n").unwrap(),
-            [WindowEvent::TextInput { ch: 'ã' }]
-        );
-        assert!(text_events(&"a".repeat(MAX_TEXT_CHARS + 1)).is_err());
-        assert_eq!(tick_ms(60_000), MAX_TICK_MS);
     }
 }

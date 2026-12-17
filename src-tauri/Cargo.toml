@@ -5,7 +5,6 @@ description = "Open-source modern web browser built with Rust (Tauri v2) and Sve
 license = "Apache-2.0"
 authors = ["Open-Source Contributors"]
 edition = "2021"
-default-run = "spark-browser"
 
 [lib]
 name = "spark_browser_lib"
@@ -47,7 +46,6 @@ hmac = "0.12"
 sha1 = "0.10"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "ico"] }
 rqrr = "0.11.0"
-lumen-webview = { git = "https://github.com/TonhoStudios/lumen.git", branch = "main" }
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 pelite = { version = "0.10", default-features = false, features = ["std"] }

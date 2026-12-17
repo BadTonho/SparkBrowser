@@ -7,13 +7,14 @@ const KEYS = new Set([
 /**
  * Turns a key press into Lumen input, or null when something else handles it: characters arrive as
  * text (see `lumenTextActions`), and shortcuts such as Ctrl+Tab and Alt+arrows stay with the browser.
- * @param {{key:string,ctrlKey:boolean,altKey:boolean,metaKey:boolean,shiftKey:boolean,isComposing?:boolean}} event
- * @returns {{kind:"key",key:string,shift:boolean,control:boolean}|null}
+ * The runtime takes no modifiers yet, so Shift and Ctrl do not change these keys.
+ * @param {{key:string,ctrlKey:boolean,altKey:boolean,metaKey:boolean,isComposing?:boolean}} event
+ * @returns {{kind:"key",key:string}|null}
  */
 export function lumenKeyAction(event) {
   if (event.isComposing || event.metaKey || event.altKey || !KEYS.has(event.key)) return null;
   if (event.ctrlKey && event.key === "Tab") return null;
-  return { kind: "key", key: event.key, shift: event.shiftKey, control: event.ctrlKey };
+  return { kind: "key", key: event.key };
 }
 
 /**

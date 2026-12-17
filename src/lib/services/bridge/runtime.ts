@@ -82,7 +82,7 @@ export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> 
       }).catch(error => console.warn("Spark could not write to the error log", error));
     }
     // New native domains return stable dotted codes, optionally followed by diagnostic details.
-    if (typeof error === "string" && /^(backup|closed_tabs|recovery|downloads|shutdown|zoom|command_search|media|runtime|security|settings_tab|vault)\.[a-z_]+(?::|$)/.test(error)) {
+    if (typeof error === "string" && /^(backup|closed_tabs|recovery|downloads|shutdown|zoom|command_search|media|runtime|security|settings_tab|vault|lumen)\.[a-z_]+(?::|$)/.test(error)) {
       throw new UserError(error.split(":", 1)[0], error);
     }
     throw new UserError(`${command}.failed`, error);

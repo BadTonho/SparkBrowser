@@ -75,6 +75,7 @@ Diretrizes obrigatórias do repositório cobrindo segurança (política de vazam
 - [Painel flutuante de downloads e progresso na barra](./features/downloads-popover.md)
 - [Baixar vídeo de uma página](./features/video-download.md)
 - [FFmpeg sob demanda](./features/ffmpeg.md)
+- [Motor Lumen (experimental)](./features/lumen-engine.md)
 - [Regras do escudo](./features/shield-rules.md)
 - [Encerramento protegido](features/shutdown.md)
 - [Várias janelas do navegador](features/windows.md)

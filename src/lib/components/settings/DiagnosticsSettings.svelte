@@ -8,6 +8,7 @@
   import { copyText } from "../../services/clipboard";
   import { invoke, isTauriRuntime } from "../../services/bridge/runtime";
   import { syncLumenFlag } from "../../stores/lumenStore";
+  import LumenEngineSettings from "./LumenEngineSettings.svelte";
 
   let ipc = $state(ipcDiagnostics.snapshot());
   let native = $state<NativeDiagnostics | null>(null);
@@ -15,6 +16,7 @@
   let disposed = false;
   let compactFeeds = $state(false);
   let lumenEngine = $state(false);
+  let lumenJustEnabled = $state(false);
   let experimentError = $state("");
   type LevelFilter = "ALL" | RecentErrorEntry["level"];
   const LEVELS: RecentErrorEntry["level"][] = ["CRITICAL", "ERROR", "WARN", "INFO"];
@@ -54,7 +56,7 @@
     catch { experimentError = $t("settings.experiments_error"); }
   }
   async function setLumenEngine(enabled: boolean) {
-    try { await invoke("set_experimental_flag", { name: "lumen_engine", enabled }); lumenEngine = enabled; syncLumenFlag(enabled); experimentError = ""; }
+    try { await invoke("set_experimental_flag", { name: "lumen_engine", enabled }); lumenJustEnabled = enabled; lumenEngine = enabled; syncLumenFlag(enabled); experimentError = ""; }
     catch { experimentError = $t("settings.experiments_error"); }
   }
   async function resetExperiments() {
@@ -106,7 +108,8 @@
   <h2 class="group-title">{$t("settings.experiments_heading")}</h2>
   <p>{$t("settings.experiments_description")}</p>
   <label><input type="checkbox" checked={compactFeeds} disabled={!isTauriRuntime()} onchange={(event) => { const input = event.currentTarget as HTMLInputElement; const value = input.checked; input.checked = compactFeeds; void setCompact(value); }} /> {$t("settings.experiments_compact_feeds")}</label>
-  <label><input type="checkbox" checked={lumenEngine} disabled={!isTauriRuntime()} onchange={(event) => { const input = event.currentTarget as HTMLInputElement; const value = input.checked; input.checked = lumenEngine; void setLumenEngine(value); }} /> {$t("settings.experiments_lumen_engine")}</label>
+  <label><input type="checkbox" data-testid="lumen-engine-flag" checked={lumenEngine} disabled={!isTauriRuntime()} onchange={(event) => { const input = event.currentTarget as HTMLInputElement; const value = input.checked; input.checked = lumenEngine; void setLumenEngine(value); }} /> {$t("settings.experiments_lumen_engine")}</label>
+  {#if lumenEngine}<LumenEngineSettings download={lumenJustEnabled} />{/if}
   <button class="pill-action" disabled={!isTauriRuntime()} onclick={resetExperiments}>{$t("settings.experiments_reset")}</button>
   {#if experimentError}<p role="alert">{experimentError}</p>{/if}
   <details class="performance">

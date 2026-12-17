@@ -7,13 +7,13 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
 | Voltar, avançar e troca do escudo sem recarregar | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
-| Motor secundário Lumen | 🟡 0.2.4-beta.1 | ⬜ | `lumen-engine`, `lumen_content.rs`. Uso manual em sites reais e cópia instalada pendentes | Alterações sobre `51df704` |
+| Motor secundário Lumen, baixado sob demanda | 🟡 0.2.4-beta.1 | ⬜ | `lumen-engine`, `published_lumen` (teste Rust ignorado). Atualização de uma versão instalada para outra mais nova, uso manual em sites reais e cópia instalada pendentes | Alterações sobre `f44481e` |
 | Modo leitura | 🟡 0.2.3-beta.2 | ⬜ | Resposta atrasada após reabrir | Alterações sobre `efc62a1` |
 | Limpeza do histórico | 🟡 0.2.3-beta.2 | ⬜ | Falha de gravação durante consulta e nova tentativa | Alterações sobre `efc62a1` |
 | Limpeza automática por período | 🟡 0.2.3-beta.2 | ⬜ | Preferências Linux simuladas no Windows. WebKitGTK pendente | Alterações sobre `efc62a1` |
 | Monitoramento do computador | 🟡 0.2.3-beta.2 | ⬜ | Duas leituras Rust. Comparação visual das métricas pendente | Alterações sobre `efc62a1` |
 | Registro de falhas da interface | 🟡 0.2.3-beta.2 | ⬜ | Expiração e limite de 256 entradas. Revisão manual das filas pendente | Alterações sobre `efc62a1` |
-| Dependências do Lumen no lançamento | 🟡 0.2.4-beta.1 | ⬜ | Conversão do arquivo local para o GitHub. Linux e empacotamento pendentes | Alterações sobre `48b5d75` |
+| Dependências do Lumen no lançamento (removido: o Spark não contém mais o Lumen) | ➖ | ➖ | | Alterações sobre `f44481e` |
 | Seção "Novidades" nas Configurações com controles reais de cada versão | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Alterações locais sobre `95c7e58` |
 | Nova guia | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
 | Banco de favicons do WebKitGTK para perfis padrão e isolados | ➖ | ⬜ | Pendente a verificação nativa da captura e dos diretórios dos bancos de favicons | — |
@@ -174,3 +174,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Lumen** — 2026-12-16, 0.2.4-beta.1, alterações sobre `48b5d75`. No Windows, o Node 24.18 executou `release:version` com os dois ajustes locais presentes. Os 17 pacotes do Lumen passaram a usar o commit `a218773` do GitHub. Passaram os dois testes do arquivo de dependências e os três testes de sessão em Rust com o motor publicado. Faltam a conferência visual de CSS Grid e SVG e os testes no Linux.
 
 - **Lumen em um processo separado** — 2026-12-17, 0.2.4-beta.1, alterações sobre `51df704` com o Lumen 0.16.1 (`4fcb014`), Windows 11, W-auto e W-native (build `fast`). O cenário `lumen-engine` verificou que o Lumen vem desligado, timers, digitação com acentos, links, voltar, a perda do processo de conteúdo, a reabertura e que a aba normal não recarrega. Os cenários `navigation`, `keyboard` e `security-boundaries` passaram no mesmo build, e `shutdown` em um build anterior da mesma mudança. O `recovery` continua falhando, como registrado em [Abas e janelas](tabs-and-windows.md). **Não testado:** sites reais manualmente no Spark, acentos mortos em um teclado físico, uma cópia instalada e o Linux.
+
+- **Lumen baixado dos próprios lançamentos** — 2026-12-17, 0.2.4-beta.1, alterações sobre `f44481e`, Windows 11, W-auto e W-native (build `fast`), com o Lumen 0.16.1 publicado. O teste Rust ignorado `published_lumen_installs_and_drives_a_page` baixou o motor do GitHub, conferiu a assinatura, usou uma página, recusou um programa alterado no disco e o removeu. O cenário `lumen-engine` verificou que nada é instalado até o uso do Lumen, o canal Beta, o download ao abrir uma aba, timers, digitação com acentos, links, voltar, a perda do processo da página, a abertura de outra página depois disso, a aba normal intacta e o bloco das configurações com a remoção. `navigation`, `keyboard`, `security-boundaries` e `shutdown` também passaram. O retorno à versão anterior e a escolha por canal têm apenas testes unitários. **Não testado:** a atualização em segundo plano entre duas versões publicadas, um lançamento estável (ainda não existe), sites reais manualmente, uma cópia instalada e o Linux.

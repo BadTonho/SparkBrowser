@@ -1,10 +1,14 @@
 # Spark 0.2.4
 
+## Novas funcionalidades
+
+- **Lumen atualizado sem um Spark novo:** o motor opcional Lumen agora é baixado quando você o ativa, e as novas versões chegam sozinhas. Escolha o canal Estável ou Beta em *Configurações → Diagnósticos locais*. O Lumen ainda não tem uma versão estável, então escolha o Beta para experimentar.
+
 ## Melhorias
 
 - O motor opcional Lumen agora oferece suporte a layouts com CSS Grid e à exibição de imagens SVG nas páginas.
 - Agora é possível digitar nas páginas abertas com o motor opcional Lumen, inclusive com acentos e texto colado. Os timers e as animações das páginas também funcionam.
-- As páginas abertas com o motor opcional Lumen agora rodam em um processo separado. Se uma página travar, o erro fica na visualização do Lumen e suas abas normais continuam funcionando.
+- As páginas abertas com o motor opcional Lumen agora rodam em processos separados. Se uma página travar, o erro fica na visualização do Lumen e suas abas normais continuam funcionando.
 
 - **Escolher o perfil inicial nas Configurações:** adicionado o botão **Abrir ao iniciar** nos cartões de perfil em *Configurações → Perfis* para definir qualquer perfil (incluindo o **Padrão** ou o perfil em uso) como o perfil que abre automaticamente ao iniciar o Spark, sem precisar passar pela janela de escolha.
 

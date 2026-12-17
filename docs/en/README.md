@@ -75,6 +75,7 @@ Mandatory repository guidelines covering security (zero-leak policy), folder org
 - [Floating downloads panel and toolbar progress](./features/downloads-popover.md)
 - [Download video from a page](./features/video-download.md)
 - [FFmpeg on demand](./features/ffmpeg.md)
+- [Lumen engine (experimental)](./features/lumen-engine.md)
 - [Shield rules](./features/shield-rules.md)
 - [Protected shutdown](features/shutdown.md)
 - [Several browser windows](features/windows.md)

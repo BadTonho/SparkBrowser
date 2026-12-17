@@ -38,6 +38,8 @@ pub fn setup(
     );
     crate::tools::ffmpeg::init(&data_directory);
     crate::tools::ffmpeg::install::update_later();
+    crate::tools::lumen::init(&data_directory);
+    crate::tools::lumen::install::update_in_background(app.handle().clone());
     prepare_profile_session(app)?;
     crate::privacy::shield_rules::init(&data_directory.join("filter-lists"));
     crate::privacy::shield_rules::start_updates();
