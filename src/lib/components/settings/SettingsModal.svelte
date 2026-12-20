@@ -11,7 +11,7 @@ import { logIgnored } from "../../services/ignored-error";
 import type { Component } from "svelte";
 import { isTauriRuntime } from "../../services/bridge/runtime";
 import { mountPanelHost } from "../panels/panel-host";
-import { settingsOverlaySession, settingsTabSession, closeSettingsTab } from "../../stores/settingsStore";
+import { requestedSetting, settingsOverlaySession, settingsTabSession, closeSettingsTab } from "../../stores/settingsStore";
 import { setSettingsOverlay, onSettingsOverlayAction, setSettingsTab, onSettingsTabAction } from "../../services/bridge/settings-overlay";
 import { tabs } from "../../stores/browserStore";
 const native = isTauriRuntime();
@@ -143,6 +143,14 @@ function handleSearchKeydown(event: KeyboardEvent): void {
     void selectSearchResult(searchResults[0]);
   }
 }
+
+$effect(() => {
+  const id = $requestedSetting;
+  if (!id || (!$isSettingsModalOpen && !$settingsTabSession)) return;
+  requestedSetting.set(null);
+  const entry = searchableSettings.find(item => item.id === id);
+  if (entry) void selectSearchResult(entry).catch(logIgnored);
+});
 
 async function selectSearchResult(entry: SearchEntry): Promise<void> {
   searchQuery = "";

@@ -22,3 +22,20 @@ export function rankCommands(items, query) {
   const navigation = q ? ranked.filter(item => category(item.id) === 'navigation').slice(0, 2) : [];
   return [...ranked.filter(item => category(item.id) !== 'navigation').slice(0, 12 - navigation.length), ...navigation];
 }
+
+/** Combine the command catalog and existing search without losing URL actions.
+ * @param {import("../types/browser").CommandItem[]} ranked
+ * @param {(import("../types/browser").CommandItem & {score?:number})[]} rows
+ * @param {string} q
+ */
+export function combineCommands(ranked, rows, q) {
+  const leading = rows.filter(row => !q || (row.score ?? 0) >= 70);
+  const others = rows.filter(row => !leading.includes(row));
+  const navigation = ranked.filter(row => ["open-new-tab","navigate-current"].includes(row.id));
+  const content = ranked.filter(row => !navigation.includes(row));
+  const capacity = 12 - navigation.length;
+  const combined = [...leading,...content,...others].slice(0,capacity);
+  const more = rows.find(row => row.id === "browse-matches");
+  if (more && !combined.includes(more)) combined[capacity-1] = more;
+  return [...combined,...navigation];
+}

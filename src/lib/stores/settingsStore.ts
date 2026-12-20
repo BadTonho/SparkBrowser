@@ -719,6 +719,9 @@ async function openSettingsPopup(): Promise<void> {
   await setOverlayVisibility(true, "settings");
 }
 
+// A one-shot target survives loading the settings controller and its section.
+export const requestedSetting = writable<string | null>(null);
+
 export async function openSettingsModal(): Promise<void> {
   if (get(settingsDisplayMode) === "tab" && isTauriRuntime()) {
     await closeSettingsQuickMenu(false);

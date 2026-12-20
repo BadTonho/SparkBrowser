@@ -98,6 +98,7 @@
   gap: 12px;
   width: 100%;
   min-height: 46px;
+  flex-shrink: 0;
   padding: 7px 10px;
   border: 0;
   border-radius: 10px;
@@ -167,3 +168,17 @@
   .commands-dismiss, .commands-surface .command-modal { animation: none; }
   .command-item { transition: none; }
 }
+
+.command-path, .command-success {
+  display: block;
+  padding: 9px 18px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.command-path { cursor: pointer; }
+.command-path:hover { color: var(--text-primary); background: var(--bg-glass-hover); }
+.command-success { color: var(--text-primary); margin: 0; }

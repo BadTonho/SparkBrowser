@@ -2,6 +2,8 @@
 
 ## Novas funcionalidades
 
+- A **Barra de Comandos** (Ctrl + K) agora permite explorar ações e configurações, mudar preferências simples na própria barra e abrir opções avançadas. Experimente `tema claro` ou `desativar sombras`.
+
 - **Lumen atualizado sem um Spark novo:** o motor opcional Lumen agora é baixado quando você o ativa, e as novas versões chegam sozinhas. Escolha o canal Estável ou Beta em *Configurações → Diagnósticos locais*. O Lumen ainda não tem uma versão estável, então escolha o Beta para experimentar.
 
 ## Melhorias

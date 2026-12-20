@@ -6,12 +6,15 @@
   import { openSavedNote, openSavedSession } from "../../stores/toolsContentStore";
   import { describeError } from "../../services/user-errors.js";
   import ErrorMessage from "../status/ErrorMessage.svelte";
-  import { t } from "../../i18n";
-  import { openSitePermissions } from "../../stores/sitePermissionsStore";
-  import { setActiveSettingsCategory } from "../../stores/settingsStore";
-  import { restoreClosedTab } from "../../stores/closedTabsStore";
-  import { openTools } from "../../stores/toolsStore";
-  import { rankCommands, normalizeSearch } from "../../services/command-ranking.js";
+  import { t, labelText } from "../../i18n";
+  import { getContext, tick } from "svelte";
+  import { loadDeviceSettings } from "./device-settings";
+  import { browserActions } from "./browser-actions";
+  import { catalog, type Page } from "./catalog";
+  import { isPrivateWindow } from "../../stores/privateWindowStore";
+  import { zoomOrigin } from "../../stores/zoomStore";
+  import { logIgnored } from "../../services/ignored-error";
+  import { combineCommands, rankCommands, normalizeSearch } from "../../services/command-ranking.js";
   import { focusDialog } from "../../actions/focusDialog";
   import { isTauriRuntime } from "../../services/bridge/runtime";
   import { mountPanelHost } from "../panels/panel-host";
@@ -33,17 +36,10 @@
     addTab,
     selectTab,
     submitNavigation,
-    suspendInactiveTabs,
-    toggleSidebar,
-    triggerReload,
   } from "../../stores/browserStore";
-  import { bookmarks, openHistoryDrawer } from "../../stores/persistenceStore";
-  import { flipAdblockShield } from "../../stores/privacyStore";
+  import { bookmarks } from "../../stores/persistenceStore";
   import { workspaces, activateWorkspace } from "../../stores/workspaceStore";
-  import { openDownloadsDrawer } from "../../stores/downloadsStore";
   import {
-    openSettingsModal,
-    toggleZenMode,
     tabLayout,
   } from "../../stores/settingsStore";
   import { keyboardShortcuts, shortcutLabel } from "../../stores/shortcutsStore";
@@ -65,6 +61,7 @@
     const stop = mountPanelHost(node, true, {
       id: "commands",
       sessionStore: commandBarSession,
+      onEscape: back,
       close: async () => { await closeCommandBar(); },
       set: setCommandsPopover,
       listen: onCommandsPopoverAction,
@@ -75,7 +72,7 @@
   const fadeOutside = (node: Element, params: { duration: number }) => native ? { duration: 0 } : fade(node, params);
   const flyOutside = (node: Element, params: { y: number; duration: number; easing: (t: number) => number }) => native ? { duration: 0 } : fly(node, params);
   function dialog(node: HTMLElement) {
-    return native ? {} : focusDialog(node, { onEscape: closeCommandBar });
+    return native ? {} : focusDialog(node, { onEscape: escapePage });
   }
   const present = $derived(native ? Boolean($commandBarSession) : $isCommandBarOpen);
 
@@ -85,20 +82,73 @@
   let searchError = $state("");
   let actionError = $state("");
   let executing = $state(false);
+  const shortcut = getContext<(id: string, key?: string) => void>("spark:dispatchShortcut");
+  let trail = $state<Page[]>([]);
+  let notice = $state("");
+  const page = $derived(trail.at(-1)?.id ?? "");
+  let session = 0;
+
+  function refocus() {
+    if (!native) void tick().then(() => inputEl?.focus()).catch(logIgnored);
+  }
+  function enter(id: string, title: string) {
+    trail.push({ id, title, query:$commandQuery });
+    $commandQuery = id === "matches" ? $commandQuery : "";
+    selectedId = null;
+    notice = "";
+    refocus();
+  }
+  function back() {
+    const previous = trail.pop();
+    if (!previous) return false;
+    $commandQuery = previous.query;
+    selectedId = null;
+    notice = "";
+    refocus();
+    return true;
+  }
+  function escapePage() {
+    if (!back()) void closeCommandBar().catch(logIgnored);
+  }
+  async function apply(title: string, value: string, save: () => Promise<void>) {
+    const current = session;
+    await save();
+    if (session !== current || !$isCommandBarOpen) return;
+    trail = [];
+    $commandQuery = "";
+    selectedId = null;
+    notice = title + " · " + value;
+    refocus();
+  }
+  $effect(() => {
+    if (!$isCommandBarOpen) {
+      trail = [];
+      notice = "";
+      return;
+    }
+    const stop = loadDeviceSettings();
+    return () => { session++; stop?.(); };
+  });
   const queryRunner = createCommandQuery({ search: searchCommandItems,
     result: (result: CommandSearchResult) => searchResults = result,
     error: (error: unknown) => searchError = describeError(error) });
   $effect(() => {
     const query = $commandQuery; const open = $isCommandBarOpen;
     selectedId = null; searchResults = emptyCommandSearch; searchError = ""; actionError = "";
-    queryRunner.set(open ? query : "");
+    queryRunner.set(open && !page ? query : "");
     return () => queryRunner.stop();
   });
   async function execute(item: CommandItem) {
     if (executing) return;
     executing = true;
     searchError = "";
-    try { await item.action(); } catch (e) { searchError = describeError(e); }
+    actionError = "";
+    const current = session;
+    try { await item.action(); }
+    catch (e) {
+      logIgnored(e);
+      if (current === session) actionError = describeError(e) || $t("commandbar.failed");
+    }
     finally { executing = false; }
   }
 
@@ -117,11 +167,12 @@
   });
 
   function buildSuggestions(query: string): CommandItem[] {
-    const shortcuts = $keyboardShortcuts;
+    // Rebuild action labels when the configured shortcuts change.
+    void $keyboardShortcuts;
     const q = normalizeSearch(query.trim());
     const items: CommandItem[] = [];
 
-    const calculation = calculateQuery(query, $locale);
+    const calculation = !page && calculateQuery(query, $locale);
     if (calculation) {
       const item: CommandItem = calculation.error
         ? {
@@ -247,123 +298,32 @@
       }
     }
 
-    const browserCommands: CommandItem[] = [
-      { id: "cmd-tab-diagnostics", title: $t("diagnostics.heading"), subtitle: $t("diagnostics.description"), icon: "◉", badge: $t("commandbar.tools_ea93"), action: async () => { await closeCommandBar(); await openTools("diagnostics"); } },
-      { id: "cmd-reopen-tab", title: $t("closed.reopen"), subtitle: $t("closed.reopen_description"), icon: "↶", badge: shortcutLabel("reopen-tab"), action: async () => { await closeCommandBar(); await restoreClosedTab(); } },
-      { id: "cmd-closed-tabs", title: $t("closed.heading"), subtitle: $t("closed.description"), icon: "↶", badge: $t("commandbar.tools_ea93"), action: async () => { await closeCommandBar(); await openTools("closed"); } },
-      { id: "cmd-site-permissions", title: $t("commandbar.open_site_permissions_a835"), subtitle: $t("commandbar.manage_permissions_for_the_focused_page_adbc"), icon: "\u26BF", badge: $t("commandbar.privacy_54a5"), action: async () => { await closeCommandBar(); await openSitePermissions(); } },
-      { id: "cmd-site-search", title: $t("commandbar.configure_site_search_shortcuts_a867"), subtitle: $t("commandbar.add_keyword_searches_5c01"), icon: "\u2315", badge: $t("commandbar.search_49c2"), action: async () => { await closeCommandBar(); setActiveSettingsCategory("search_navigation"); await openSettingsModal(); } },
-      { id: "cmd-split-view", title: $t("commandbar.configure_split_view_348c"), subtitle: $t("commandbar.choose_two_workspace_tabs_962a"), icon: "\u25EB", badge: $t("commandbar.tabs_8e5e"), action: async () => { await closeCommandBar(); await openTools("tabs"); } },
-      ...(["sessions", "tabs", "notes"] as const).map(section => ({ id: `cmd-tools-${section}`, title: $t(({ sessions: "common.open_sessions", tabs: "common.open_tabs", notes: "common.open_notes" } as const)[section]), subtitle: $t("commandbar.browser_tools_321e"), icon: "\u2637", badge: $t("commandbar.tools_ea93"), action: async () => { await closeCommandBar(); await openTools(section); } })),
-      {
-        id: "cmd-zen",
-        title: $t("commandbar.toggle_zen_focus_mode_eaad"),
-        subtitle: $t("commandbar.hide_all_browser_toolbars_for_100_fullscreen_web_p0_ae51", { p0: shortcuts && shortcutLabel("zen") }),
-        icon: "leaf",
-        badge: $t("commandbar.zen_mode_826b"),
-        action: async () => {
-          await closeCommandBar();
-          toggleZenMode();
-        },
-      },
-      {
-        id: "cmd-downloads",
-        title: $t("commandbar.open_download_manager_d563"),
-        subtitle: $t("commandbar.view_downloaded_files_or_save_a_url_p0_4a0b", { p0: shortcutLabel("downloads") }),
-        icon: "download",
-        badge: $t("commandbar.downloads_d5fd"),
-        action: async () => {
-          await closeCommandBar();
-          await openDownloadsDrawer();
-        },
-      },
-      {
-        id: "cmd-settings",
-        title: $t("commandbar.open_browser_settings_shortcuts_55cd"),
-        subtitle: $t("commandbar.customize_themes_hibernation_timer_view_shortcuts_p0_4bdc", { p0: shortcutLabel("settings") }),
-        icon: "settings",
-        badge: $t("commandbar.settings_74a8"),
-        action: async () => {
-          await closeCommandBar();
-          await openSettingsModal();
-        },
-      },
-      {
-        id: "cmd-hibernate",
-        title: $t("commandbar.hibernate_inactive_tabs_free_ram_5e90"),
-        subtitle: $t("commandbar.suspends_background_webviews_while_keeping_tabs_in_sidebar_16ea"),
-        icon: "sleep",
-        badge: $t("commandbar.ram_saver_c859"),
-        action: async () => {
-          await closeCommandBar();
-          await suspendInactiveTabs(0);
-        },
-      },
-      {
-        id: "cmd-history",
-        title: $t("commandbar.open_browsing_history_a45d"),
-        subtitle: $t("commandbar.search_or_clear_local_sqlite_history_p0_148b", { p0: shortcutLabel("history") }),
-        icon: "clock",
-        badge: "SQLite",
-        action: async () => {
-          await closeCommandBar();
-          await openHistoryDrawer();
-        },
-      },
-      {
-        id: "cmd-adblock",
-        title: $t("commandbar.toggle_native_rust_adblock_shield_a0eb"),
-        subtitle: $t("commandbar.enable_or_pause_network_cosmetic_tracker_blocking_1652"),
-        icon: "shield",
-        badge: $t("commandbar.privacy_54a5"),
-        action: async () => {
-          await closeCommandBar();
-          await flipAdblockShield();
-        },
-      },
-      {
-        id: "cmd-toggle-sidebar",
-        title: $t("commandbar.toggle_sidebar_1d4c"),
-        subtitle: $t("commandbar.collapse_or_expand_the_vertical_tab_bar_p0_b3fc", { p0: shortcutLabel("sidebar") }),
-        icon: "ruler",
-        badge: $t("commandbar.command_7131"),
-        action: async () => {
-          await closeCommandBar();
-          toggleSidebar();
-        },
-      },
-      {
-        id: "cmd-reload",
-        title: $t("commandbar.reload_active_tab_89d3"),
-        subtitle: $t("commandbar.refresh_the_current_web_page_p0_9ea5", { p0: shortcutLabel("reload-tab") }),
-        icon: "refresh",
-        badge: $t("commandbar.command_7131"),
-        action: async () => {
-          await closeCommandBar();
-          await triggerReload();
-        },
-      },
-    ];
-
-    for (const cmd of browserCommands) {
-      if (cmd.id === "cmd-toggle-sidebar" && $tabLayout !== "vertical") {
-        continue;
-      }
-      if (!q || normalizeSearch(cmd.title).includes(q) || normalizeSearch(cmd.subtitle).includes(q)) {
-        items.push(cmd);
-      }
-    }
-
-    return rankCommands(items, query);
+    const browserCommands = browserActions(apply);
+    const rows = catalog({
+      pt: $locale === "pt-BR", label:$labelText, enter, back, apply, shortcut,
+      active:$tabs.find(tab => tab.is_active), privateWindow:$isPrivateWindow, vertical:$tabLayout === "vertical", canZoom:native && !!$zoomOrigin,
+    }, page, query, browserCommands, items);
+    if (page) return rows;
+    if (!q) items.push(...browserCommands.filter(cmd => cmd.id !== "cmd-toggle-sidebar" || $tabLayout === "vertical"));
+    const ranked = rankCommands(items,query);
+    return combineCommands(ranked, rows, q);
   }
 
   let suggestions = $derived($isCommandBarOpen ? buildSuggestions($commandQuery) : []);
   const selectedIndex = $derived(Math.max(0, suggestions.findIndex(item => item.id === selectedId)));
 
+  $effect(() => {
+    const index = selectedIndex;
+    if (!native && inputEl) {
+      const list = inputEl.closest(".command-modal");
+      void tick().then(() => list?.querySelectorAll(".command-item")[index]?.scrollIntoView({block:"nearest"})).catch(logIgnored);
+    }
+  });
+
   async function handleKeydown(event: KeyboardEvent) {
     if (event.key === "Escape") {
       event.preventDefault();
-      await closeCommandBar();
+      escapePage();
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
       if (suggestions.length > 0) {
@@ -402,26 +362,36 @@
     <div class="command-input-bar">
       <span class="spark-icon"><AppIcon name="zap" /></span>
       <input
+        aria-label={$t("commandbar.command_bar_1356")}
         bind:this={inputEl}
         bind:value={$commandQuery}
         onkeydown={handleKeydown}
         class="command-input"
         type="text"
-        placeholder={$t("commandbar.type_url_search_web_switch_workspace_tab_or_run_command_0026")}
+        oninput={() => notice = ""}
+        placeholder={page.startsWith("edit-") ? $t("commandbar.choose") : page ? $t("commandbar.filter") : $t("commandbar.type_url_search_web_switch_workspace_tab_or_run_command_0026")}
         spellcheck="false"
       />
-      <kbd class="esc-hint">ESC</kbd>
+      <kbd class="esc-hint">{page ? $t("commandbar.back")+" · " : ""}ESC</kbd>
     </div>
 
+    {#if page}
+      <button class="command-path" onclick={back} aria-label={$t("commandbar.back")}>
+        ← {trail.map(step => step.title).join(" › ")}
+      </button>
+    {/if}
+    {#if notice}<p class="command-success" role="status">✓ {notice}</p>{/if}
     <ErrorMessage error={searchError} />
     {#if actionError}<p class="action-error" role="alert">{actionError}</p>{/if}
     {#if searchResults.notes_count || searchResults.sessions_count}<p class="search-counts" role="status">{$t("search.counts", { notes: `${searchResults.notes_count}${searchResults.notes_has_more ? "+" : ""}`, sessions: `${searchResults.sessions_count}${searchResults.sessions_has_more ? "+" : ""}` })}</p>{/if}
     <div class="command-results">
+      {#if !suggestions.length}<p class="search-counts">{$t("commandbar.empty")}</p>{/if}
       {#each suggestions as item, idx (item.id)}
         <button
           class="command-item"
           data-command-id={item.id}
           disabled={executing}
+          aria-current={idx === selectedIndex ? "true" : undefined}
           class:selected={idx === selectedIndex}
           onmouseenter={() => (selectedId = item.id)}
           onclick={() => execute(item)}

@@ -6,6 +6,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
+| Command Bar actions and settings | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + working tree |
 | Transparent pop-up backdrops | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + working tree |
 | Window shadows | 🟡 0.2.4-beta.2 | ⬜ | `window-shadows.test.mjs`, `pip-shadow-preference.test.mjs`, Edge | `7ac6e77` + working tree |
 | Repeated creation, switching and disposal of tabs | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
@@ -93,3 +94,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Window shadows** (2026-12-20, 0.2.4-beta.2, working tree on `7ac6e77`, Windows, Node 24.18 and headless Edge). Preference tests passed. In a local build, changing and clearing storage toggled shadows on a sample tab search panel in the compiled surface and the zoom pop-up. The search border stayed at 1 px and the radius at 14 px. Native Spark, PiP, other menus and Linux remain untested.
 
 - **Transparent pop-up backdrops** (2026-12-20, 0.2.4-beta.2, working tree on `f2d1371`, Windows, Node 24.18 and headless Edge). CSS tests passed for Commands and Settings. With a sample presentation on the compiled Commands surface, the backdrop was transparent in both themes, retained 0 px and 16 px blur and received pointer hits outside the bar. Native dismissal, other dialogs and Linux remain untested.
+
+- **Command Bar actions and settings** (2026-12-20, 0.2.4-beta.2, working tree on `67ea791`, Windows, Node 24.18 and headless Edge). The JavaScript suite passed. In the built preview, exercised all 14 settings categories and four action groups, arrow keys, Enter, Esc, Portuguese and English commands, direct changes, invalid blur, the tab closure confirmation and opening the history deletion setting. Language, theme, blur and shadow preferences survived reloading. The isolated Windows WebView2 build (fast profile) passed `command-search` after fixing Escape in submenus. It changed and restored blur and site zoom (125%), returned from Settings to a working search, and exercised the calculator, tabs, notes and sessions. Other desktop actions, individual coverage of every entry and Linux remain pending.

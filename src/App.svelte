@@ -26,7 +26,7 @@
   import { initializeGithubBackup } from "./lib/stores/githubBackupStore";
   import { initializePrivateWindow } from "./lib/stores/privateWindowStore";
   import { initializeBrowserSession } from "./lib/stores/browser/lifecycle";
-  import { onMount, type Component } from "svelte";
+  import { onMount, setContext, type Component } from "svelte";
   import { startGameMode, performanceOn } from "./lib/stores/performanceModeStore";
   import { initializeUpdates } from "./lib/stores/updatesStore";
   import UpdateNotice from "./lib/components/status/UpdateNotice.svelte";
@@ -429,6 +429,7 @@
     };
   });
 
+  setContext("spark:dispatchShortcut", dispatchShortcut);
   function dispatchShortcut(action: string, key?: string): void {
     if (get(shutdownState).phase !== "idle") return;
     switch (action) {

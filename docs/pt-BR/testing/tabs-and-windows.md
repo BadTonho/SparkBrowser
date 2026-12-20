@@ -6,6 +6,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
+| Ações e configurações na Barra de Comandos | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + árvore de trabalho |
 | Fundo transparente atrás dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + árvore de trabalho |
 | Sombras das janelas | 🟡 0.2.4-beta.2 | ⬜ | `window-shadows.test.mjs`, `pip-shadow-preference.test.mjs`, Edge | `7ac6e77` + árvore de trabalho |
 | Criação, troca e descarte repetido de abas | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
@@ -93,3 +94,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Sombras das janelas** (20/12/2026, 0.2.4-beta.2, árvore de trabalho sobre `7ac6e77`, Windows, Node 24.18 e Edge sem interface). Os testes da preferência passaram. Na compilação local, alterar e limpar o armazenamento mudou a sombra de um painel de teste na superfície compilada da pesquisa de guias e do pop-up de zoom. A pesquisa manteve a borda de 1 px e o raio de 14 px. Faltam o Spark nativo, o PiP, os outros menus e o Linux.
 
 - **Fundo transparente atrás dos pop-ups** (20/12/2026, 0.2.4-beta.2, árvore de trabalho sobre `f2d1371`, Windows, Node 24.18 e Edge sem interface). Passaram os testes de CSS da Barra de Comandos e das configurações. Com dados de exemplo na superfície compilada da barra, a camada ficou transparente nos dois temas, manteve o desfoque de 0 px e 16 px e foi identificada como alvo do ponteiro fora da barra. Faltam o fechamento no aplicativo nativo, os demais diálogos e o Linux.
+
+- **Ações e configurações na Barra de Comandos** (20/12/2026, 0.2.4-beta.2, árvore de trabalho sobre `67ea791`, Windows, Node 24.18 e Edge sem interface). A suíte JavaScript passou. Na prévia compilada, foram exercitadas as 14 categorias de configurações e os quatro grupos de ações, setas, Enter, Esc, comandos em português e inglês, alterações diretas, desfoque inválido, confirmação de fechamento de guia e abertura da opção de limpar o histórico. Idioma, tema, desfoque e sombras persistiram ao recarregar. A compilação isolada do Windows com WebView2 (perfil fast) passou no cenário `command-search` após a correção do Esc nos submenus. O teste alterou e restaurou o desfoque e o zoom do site (125%), voltou das configurações para a busca funcional e exercitou a calculadora, guias, notas e sessões. Faltam as demais ações nativas, a cobertura individual de cada item e o Linux.

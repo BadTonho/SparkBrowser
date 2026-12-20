@@ -4,6 +4,15 @@
 
 The Command Bar (**Ctrl + K** by default) opens above the page. Its transparent backdrop keeps the configured blur without darkening or lightening the page. The same applies to the centered address bar and the Settings pop-up. What it searches and runs is described in [Notes and sessions in the Command Bar](./command-search.md).
 
+## Actions and settings
+
+Open **All actions** to browse tabs and windows, navigation and media, workspaces or tools. **Settings** lists the same categories and searchable entries as the browser settings, including custom keyboard shortcuts. Use the arrow keys to select a row and Enter to run it. Esc goes back one level and restores the previous search. At the top level it closes the bar.
+
+- Type `shadows` to see the current setting and choose a value, or type `disable shadows` and press Enter. Try `light theme`, `blur 15` or `vertical tabs`. The bar shows the confirmed value and stays open for the next change.
+- Numeric editors accept whole numbers in the range shown. Page zoom, for example `zoom 125%`, requires an active HTTP or HTTPS page in the desktop app. Availability depends on the platform and window.
+- A setting with an arrow opens its section in the configured pop-up or tab. Manage passwords, backups and history deletion there. Closing a tab or quitting from the command list requires confirmation.
+- Matching runs locally. The bar recognizes names and aliases in English and Portuguese. It only applies a value after a click or Enter.
+
 ## How it looks
 
 - It uses the same surface, border and shadow as the other browser panels, so it follows the theme (dark or light), the window background style (Matte, Glass, Ice) and the color palette.

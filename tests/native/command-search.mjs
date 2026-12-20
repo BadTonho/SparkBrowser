@@ -26,6 +26,34 @@ export async function checkCommandSearch(context) {
     await until(()=>script('return Boolean(document.querySelector(".command-input"))'),'command bar');
     await script(`const input=document.querySelector('.command-input'); input.value=arguments[0];input.dispatchEvent(new Event('input',{bubbles:true}));`,value);
   };
+  // A real projected edit, then Escape inside a submenu must leave the native surface usable.
+  const initialBlur = await script('return Number(localStorage.getItem("spark_overlay_blur_px") ?? 16)');
+  const nextBlur = initialBlur === 15 ? 16 : 15;
+  await query('desfoque ' + nextBlur);
+  await clickCommand('[data-command-id="pref-background-blur"]');
+  await until(() => script('return !!document.querySelector(".command-success") && localStorage.getItem("spark_overlay_blur_px") === arguments[0]', String(nextBlur)), 'inline blur stays open');
+  await clickCommand('[data-command-id="browse-settings"]');
+  await withWebview('/index.html?surface=commands', async () => {
+    await until(() => script('return !!document.querySelector(".command-path")'), 'native catalog path');
+    await script('document.querySelector(".command-input").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
+    await until(() => script('return !!document.querySelector("[data-command-id=browse-actions]")'), 'Escape returns to command search');
+    await script('const field=document.querySelector(".command-input");field.value=arguments[0];field.dispatchEvent(new Event("input",{bubbles:true}))', 'blur ' + initialBlur);
+    await until(() => script('return !!document.querySelector("[data-command-id=pref-background-blur]")'), 'command search still accepts input');
+    await click('[data-command-id="pref-background-blur"]');
+  });
+  await until(() => script('return localStorage.getItem("spark_overlay_blur_px") === arguments[0]', String(initialBlur)), 'restore original blur');
+  await script('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
+  // The active fixture is HTTP, so direct zoom must reach the confirmed per-site value.
+  const zoom = async () => (await invoke('get_site_zoom')).sites.find(site => site.origin === fixture.origin)?.factor ?? 1;
+  const originalZoom = await zoom();
+  await query('zoom 125%');
+  await clickCommand('[data-command-id="pref-site-zoom"]');
+  await until(async () => await zoom() === 1.25, 'direct site zoom confirmed');
+  await until(() => script('return !!document.querySelector(".command-success") && !document.querySelector(".command-input").value'), 'numeric editor ready for another command');
+  await script('const input=document.querySelector(".command-input");input.value=arguments[0];input.dispatchEvent(new Event("input",{bubbles:true}))', 'zoom ' + Math.round(originalZoom * 100) + '%');
+  await clickCommand('[data-command-id="pref-site-zoom"]');
+  await until(async () => await zoom() === originalZoom, 'restore initial site zoom');
+  await script('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
   const calculatorUrl = (await invoke('get_tabs')).tabs.find(tab => tab.is_active).url;
   await script(`window.__calculatorClipboard=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.__calculatorClipboard.push(text)}});`);
   await query('2 + 3 * 4');

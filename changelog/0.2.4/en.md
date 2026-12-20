@@ -2,6 +2,8 @@
 
 ## New features
 
+- **Command Bar** (Ctrl + K) now lets you browse actions and settings, change simple preferences in place and jump to advanced settings. Try `light theme` or `disable shadows`.
+
 - **Lumen updates without a new Spark:** the optional Lumen engine is now downloaded when you turn it on, and new versions arrive by themselves. Choose the Stable or Beta channel in *Settings → Local Diagnostics*. Lumen has no stable version yet, so choose Beta to try it.
 
 ## Improvements

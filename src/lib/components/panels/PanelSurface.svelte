@@ -132,7 +132,10 @@
       else if (focusOpening && commands) { const field = root?.querySelector<HTMLInputElement>(".command-input"); field?.focus(); field?.select(); }
       else if (focusOpening && !suggestions) root?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
       // The highlight moves in the shell; this copy only has to keep the highlighted row in view.
-      if (commands) root?.querySelector<HTMLElement>(".command-item.selected")?.scrollIntoView({ block: "nearest" });
+      if (commands) {
+        if (document.activeElement === document.body) root?.querySelector<HTMLInputElement>(".command-input")?.focus();
+        root?.querySelector<HTMLElement>(".command-item.selected")?.scrollIntoView({ block: "nearest" });
+      }
       if (tabSearch) root?.querySelector<HTMLElement>(".tab-search-row.selected")?.scrollIntoView({ block: "nearest" });
     };
     (window as unknown as Record<string, typeof set>)[setter] = set;
@@ -157,7 +160,15 @@
     };
     const submit = (event: SubmitEvent) => { event.preventDefault(); const target = event.target as HTMLFormElement; send({ kind: "submit", target: Number(target.dataset.panelControl) }); };
     const keys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); send({ kind: "dismiss", reason: "escape" }); }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        // A native dismiss permanently closes this session. Inside the catalog
+        // use the same projected Back control as a pointer click.
+        const back = commands && root?.querySelector<HTMLButtonElement>(".command-path[data-panel-control]");
+        if (back) send({ kind: "click", target: Number(back.dataset.panelControl) });
+        else send({ kind: "dismiss", reason: "escape" });
+        return;
+      }
       const target = event.target as HTMLElement;
       // The shortcut that opens the bar also closes it.
       if (commands && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); send({ kind: "dismiss", reason: "escape" }); }
