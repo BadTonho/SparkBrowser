@@ -6,6 +6,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
+| Sombras das janelas | 🟡 0.2.4-beta.2 | ⬜ | `window-shadows.test.mjs`, `pip-shadow-preference.test.mjs`, Edge | `7ac6e77` + árvore de trabalho |
 | Criação, troca e descarte repetido de abas | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
 | Listas de abas na tela dividida | 🟡 0.1.9 | ⬜ | `split-tab-groups`, `downloads-popover` | Alterações locais sobre `a8a2305` |
 | Encaixe de aba em segundo plano no próprio painel | ✅ 0.1.9 | ⬜ | `tab-docking`, `tab-drag-lifecycle.test.mjs` | Alterações locais sobre `51d15cc` |
@@ -87,3 +88,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Correções de estabilidade a partir dos logs (Windows e Linux):** 2026-12-15, 0.2.4 em desenvolvimento, alterações locais sobre `3613ee0`, Windows 11, W-auto. Passaram: `cargo fmt --check`, testes unitários Rust (`backup_repo::tests` 2/2, `error_log::tests` 11/11, `lumen::` 3/3, `tab_hover_card::` 4/4, `media::` 10/10) e `npm test` (874/874, incluindo `isolation.test.mjs`, `freeze-prevention.test.mjs` e `documentation.test.mjs`). **Não testado:** backup local/sincronização ao vivo com várias janelas abertas, fechamento do pipe do console pai durante `error_log::warn`, abertura de guia Lumen ao vivo e Linux.
 
 - **Escolher o perfil inicial nas Configurações (Windows e Linux):** 2026-12-15, 0.2.4 em desenvolvimento, alterações locais sobre `3613ee0`, Windows 11, W-auto. Passaram: `cargo fmt --check`, testes Rust `profile::` (21/21, incluindo `set_startup_profile_validates_id_and_disables_picker_prompt`), testes JS (`profiles.test.mjs`, `i18n.test.mjs`, `app-security.test.mjs`, `changelog-settings.test.mjs`, `documentation.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs` — 35/35) e `svelte-check` (0 erros, 0 avisos). **Não testado:** clicar em *Abrir ao iniciar* e reabrir o Spark à mão no Windows, e Linux.
+
+- **Sombras das janelas** (20/12/2026, 0.2.4-beta.2, árvore de trabalho sobre `7ac6e77`, Windows, Node 24.18 e Edge sem interface). Os testes da preferência passaram. Na compilação local, alterar e limpar o armazenamento mudou a sombra de um painel de teste na superfície compilada da pesquisa de guias e do pop-up de zoom. A pesquisa manteve a borda de 1 px e o raio de 14 px. Faltam o Spark nativo, o PiP, os outros menus e o Linux.

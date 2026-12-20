@@ -296,7 +296,7 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
     background: var(--bg-glass-primary);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+    box-shadow: var(--popup-shadow-override, 0 24px 80px rgba(0, 0, 0, 0.42));
     color: var(--text-primary);
   }
 

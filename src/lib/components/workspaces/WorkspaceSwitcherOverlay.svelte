@@ -129,8 +129,8 @@
     border-radius: 12px;
     background: color-mix(in srgb, var(--bg-glass-elevated) 96%, transparent);
     box-shadow:
-      0 12px 32px rgba(0, 0, 0, 0.4),
-      0 0 24px color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      var(--popup-shadow-override, 0 12px 32px rgba(0, 0, 0, 0.4),
+      0 0 24px color-mix(in srgb, var(--accent-primary) 14%, transparent));
     backdrop-filter: blur(var(--overlay-backdrop-blur, 16px));
   }
 

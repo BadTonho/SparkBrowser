@@ -55,7 +55,7 @@ export function observeAnchor(anchor: HTMLElement | null, onChange: () => void):
 
 export function observePanelTheme(onChange: () => void): () => void {
   const themeObserver = new MutationObserver(onChange);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-palette", "data-window-style", "data-glass-variant", "data-performance", "data-season"] });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-palette", "data-window-style", "data-glass-variant", "data-window-shadows", "data-performance", "data-season"] });
   const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
   colorScheme.addEventListener("change", onChange);
   return () => { themeObserver.disconnect(); colorScheme.removeEventListener("change", onChange); };

@@ -79,7 +79,7 @@
     border-radius: 8px;
     background: rgba(24, 24, 28, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--popup-shadow-override, 0 8px 24px rgba(0, 0, 0, 0.45));
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     color: #f0f0f4;

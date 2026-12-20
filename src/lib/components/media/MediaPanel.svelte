@@ -89,7 +89,7 @@
 
 <style>
   .preview-dismiss { position: fixed; inset: 0; z-index: 2000; }
-  .volume-popover { position: absolute; width: 308px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 3px 6px #0004); }
+  .volume-popover { position: absolute; width: 308px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; align-items: center; filter: var(--popup-shadow-override, drop-shadow(0 3px 6px #0004)); }
   .volume-track, span { box-sizing: border-box; background: var(--bg-downloads-panel, #1c1c1c); border: 1px solid var(--border-subtle); }
   .volume-track { display: flex; width: 100%; padding: 2px 6px; border-radius: 8px; }
   input { width: 100%; height: 24px; margin: 0; }

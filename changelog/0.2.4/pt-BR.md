@@ -6,6 +6,8 @@
 
 ## Melhorias
 
+- **Sombras das janelas** agora vale para a pesquisa de guias, configurações, histórico, downloads e outros pop-ups e menus do Spark. A opção mantém a escolha anterior do vídeo flutuante.
+
 - O motor opcional Lumen agora oferece suporte a layouts com CSS Grid e à exibição de imagens SVG nas páginas.
 - Agora é possível digitar nas páginas abertas com o motor opcional Lumen, inclusive com acentos e texto colado. Os timers e as animações das páginas também funcionam.
 - As páginas abertas com o motor opcional Lumen agora rodam em processos separados. Se uma página travar, o erro fica na visualização do Lumen e suas abas normais continuam funcionando.

@@ -6,6 +6,8 @@
 
 ## Improvements
 
+- **Window shadows** now applies to tab search, settings, history, downloads and other Spark pop-ups and menus. It keeps your previous floating video shadow preference.
+
 - The optional Lumen engine now supports CSS Grid layout and SVG rendering on web pages.
 - You can now type in pages opened with the optional Lumen engine, including accents and pasted text. Page timers and animations also run.
 - Pages opened with the optional Lumen engine now run in separate processes. If a page crashes, the error stays in the Lumen view and your normal tabs keep working.

@@ -69,7 +69,7 @@
 {/if}
 
 <style>
-  .selection-actions,.selection-result { position:fixed; right:18px; bottom:18px; z-index:850; width:min(420px,calc(100vw - 36px)); padding:12px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--bg-glass-primary); color:var(--text-primary); box-shadow:0 12px 36px rgba(0,0,0,.38); backdrop-filter:blur(18px); }
+  .selection-actions,.selection-result { position:fixed; right:18px; bottom:18px; z-index:850; width:min(420px,calc(100vw - 36px)); padding:12px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--bg-glass-primary); color:var(--text-primary); box-shadow:var(--popup-shadow-override, 0 12px 36px rgba(0,0,0,.38)); backdrop-filter:blur(18px); }
   .selection-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
   .selection-actions strong { flex-basis:100%; }
   .selection-actions ul { flex-basis:100%; max-height:180px; overflow:auto; margin:0; padding-left:20px; }

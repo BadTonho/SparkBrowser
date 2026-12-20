@@ -82,7 +82,7 @@
     border-radius: var(--radius-lg, 14px);
     background: var(--modal-surface-bg, #1b1b1f);
     color: var(--text-primary);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--popup-shadow-override, 0 24px 60px rgba(0, 0, 0, 0.5));
   }
   .vault-dialog-body { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
   .vault-dialog-body h3 { margin: 0; font-size: 16px; line-height: 1.35; color: var(--text-primary); }

@@ -154,7 +154,7 @@
     color: var(--text-primary, #f5f5f5);
     border: var(--modal-surface-border, 1px solid rgba(255, 255, 255, 0.12));
     border-radius: var(--radius-md, 12px);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: var(--popup-shadow-override, 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05));
     pointer-events: auto;
     font-size: 12px;
     line-height: 1.5;

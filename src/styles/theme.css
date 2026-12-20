@@ -1,3 +1,9 @@
+:root[data-window-shadows="off"] {
+  /* Panel windows can also receive inline theme values from the controller. */
+  --modal-surface-shadow: none !important;
+  --popup-shadow-override: none;
+}
+
 :root {
   --overlay-backdrop-blur: 16px;
   --settings-quick-backdrop-base: #18181b;

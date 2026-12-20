@@ -6,6 +6,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
+| Window shadows | 🟡 0.2.4-beta.2 | ⬜ | `window-shadows.test.mjs`, `pip-shadow-preference.test.mjs`, Edge | `7ac6e77` + working tree |
 | Repeated creation, switching and disposal of tabs | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
 | Tab lists in split view | 🟡 0.1.9 | ⬜ | `split-tab-groups`, `downloads-popover` | Working tree on `a8a2305` |
 | Docking a background tab onto its own split pane | ✅ 0.1.9 | ⬜ | `tab-docking`, `tab-drag-lifecycle.test.mjs` | Working tree on `51d15cc` |
@@ -87,3 +88,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Log-driven stability fixes (Windows & Linux):** 2026-12-15, 0.2.4 in development, working tree on `3613ee0`, Windows 11, W-auto. Passed: `cargo fmt --check`, Rust unit tests (`backup_repo::tests` 2/2, `error_log::tests` 11/11, `lumen::` 3/3, `tab_hover_card::` 4/4, `media::` 10/10), and `npm test` (874/874, including `isolation.test.mjs`, `freeze-prevention.test.mjs`, and `documentation.test.mjs`). **Not tested:** live multi-window local backup/sync push, closing a parent console pipe while `error_log::warn` writes, live Lumen tab opening, and Linux.
 
 - **Choose startup profile in Settings (Windows & Linux):** 2026-12-15, 0.2.4 in development, working tree on `3613ee0`, Windows 11, W-auto. Passed: `cargo fmt --check`, Rust `profile::` tests (21/21, including `set_startup_profile_validates_id_and_disables_picker_prompt`), JS tests (`profiles.test.mjs`, `i18n.test.mjs`, `app-security.test.mjs`, `changelog-settings.test.mjs`, `documentation.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs` — 35/35), and `svelte-check` (0 errors, 0 warnings). **Not tested:** clicking *Open at start-up* and restarting Spark by hand on Windows, and Linux.
+
+- **Window shadows** (2026-12-20, 0.2.4-beta.2, working tree on `7ac6e77`, Windows, Node 24.18 and headless Edge). Preference tests passed. In a local build, changing and clearing storage toggled shadows on a sample tab search panel in the compiled surface and the zoom pop-up. The search border stayed at 1 px and the radius at 14 px. Native Spark, PiP, other menus and Linux remain untested.

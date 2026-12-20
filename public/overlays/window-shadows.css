@@ -1,0 +1,13 @@
+/* Leave borders, focus rings and the contents of the pop-up intact. */
+html[data-window-shadows="off"] :is(
+  #menu, #history-panel, #permission-popover, #privacy-popover, #tab-hover-card,
+  #workspace-list, #zoom-popover, #settings-panel, #suggestions, #calendar-day-dialog,
+  #clock-preview-side, #wallpaper-engine-side, #config-preset-dialog, #arrange-toolbar,
+  .festive-prompt
+) {
+  box-shadow: none !important;
+}
+
+html[data-window-shadows="off"] #media-popover {
+  filter: none;
+}

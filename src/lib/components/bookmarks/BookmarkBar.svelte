@@ -171,7 +171,7 @@
     backdrop-filter: var(--browser-bar-filter, none);
     -webkit-backdrop-filter: var(--browser-bar-filter, none);
     color: var(--text-primary);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, .38);
+    box-shadow: var(--popup-shadow-override, 0 12px 36px rgba(0, 0, 0, .38));
     border-color: var(--window-surface-edge, var(--border-subtle));
   }
   .folder-menu-heading { padding: 7px 8px; color: var(--text-muted); font-size: 10px; font-weight: 700; }
