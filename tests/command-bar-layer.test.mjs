@@ -67,3 +67,16 @@ test("closing the bar gives the keyboard back to the browser window", () => {
   assert.match(bar, /openSavedNote\(note\.url, \(\) => closeCommandBar\(false\)\)/);
   assert.match(bar, /openSavedSession\(session\.id, \(\) => closeCommandBar\(false\)\)/);
 });
+
+test("glass and ice use the selected opacity in both themes and on New Tab", () => {
+  for (const [file, prefix] of [["src/styles/theme.css", "modal"], ["public/new-tab/window-surface.css", "nt"]]) {
+    const rules = read(file).split("}").filter(rule => rule.includes("data-window-style=") &&
+      rule.includes("--" + prefix + "-surface-bg:") && /"(glass|frosted)"/.test(rule));
+    assert.ok(rules.length >= 6, file);
+    for (const rule of rules) {
+      const background = rule.split("--" + prefix + "-surface-bg:")[1].split(";")[0];
+      assert.ok(background.includes("var(--" + prefix + "-surface-opacity)"), background);
+      assert.ok(!background.includes("calc("), background);
+    }
+  }
+});

@@ -15,6 +15,8 @@ Abra **Todas as ações** para explorar guias e janelas, navegação e mídia, w
 
 ## Como ela é
 
+Os [controles de aparência das janelas](./window-appearance.md) definem o fundo da barra. Escolha 100% de opacidade para ocultar totalmente o texto da página. Para ter um painel translúcido e manter a página nítida ao redor, diminua a opacidade, aumente o **Desfoque das janelas** e deixe o **Desfoque atrás de diálogos** em zero.
+
 - Usa a mesma superfície, borda e sombra dos outros painéis do navegador, então acompanha o tema (escuro ou claro), o estilo do fundo da janela (Fosco, Vidro, Gelo) e a paleta de cores.
 - É limpa: uma linha de entrada, uma lista com um leve tom na linha selecionada (sem contorno, brilho nem deslocamento), selos pequenos e neutros e um rodapé de uma linha com as teclas.
 - O campo de texto comporta o texto de ajuda ("Buscar, ir a um endereço ou executar um comando").

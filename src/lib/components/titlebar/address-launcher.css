@@ -1,11 +1,10 @@
 /* The centered address bar (AddressLauncher.svelte). Plain CSS because the same markup is drawn in the page
    layout and in the native layer above the page, which only receives class names and theme variables. */
 .commands-surface:has(> * .address-launcher),
-.commands-surface:has(> .address-launcher) { width: min(640px, calc(100vw - 32px)); margin-top: 7vh; }
+.commands-surface:has(> .address-launcher) { width: min(640px, calc(100vw - 32px)); --commands-top: 7vh; }
 .address-launcher-backdrop { padding-top: 7vh; }
 .command-modal.address-launcher { width: min(640px, calc(100vw - 32px)); max-height: calc(86vh - 8px); border-radius: 18px; }
-/* The blur of the glass styles only sees its own layer, never the page below, whose text would show through sharp.
-   So, like the address suggestions, it takes their nearly opaque surface there. */
+/* The centered address field shares the command panel backdrop. */
 .command-modal.address-launcher { background: var(--suggestions-surface-bg, var(--modal-surface-bg, var(--bg-glass-elevated))); }
 .address-launcher .suggestion-kind { color: var(--text-primary); }
 .address-launcher .suggestion-secondary { color: var(--text-secondary); }

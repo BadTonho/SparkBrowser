@@ -100,9 +100,8 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
     "--modal-surface-bg", "--suggestions-surface-bg", "--modal-surface-filter", "--modal-surface-border", "--modal-surface-shadow", "--modal-text-shadow",
     "--settings-tab-bg", "--settings-row-bg", "--settings-row-border",
     "--settings-control-scheme",
-    "--overlay-backdrop-blur",
+    "--overlay-backdrop-blur", "--modal-surface-opacity", "--modal-surface-blur", "--settings-quick-backdrop-base",
   ];
-  if (id === "extensions" || id === "settings-quick" || id === "settings" || id === "downloads" || id === "tools") themeKeys.push("--modal-surface-blur", "--settings-quick-backdrop-base");
   // getComputedStyle forces a style recalculation, so theme values are re-read only
   // after the root element's style, classes or theme attributes change.
   let themeChanged = true, themeVersion = 0, theme: Record<string, string> = {};

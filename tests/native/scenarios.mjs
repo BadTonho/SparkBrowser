@@ -24,6 +24,7 @@ import { checkPipContinuity } from './pip-continuity.mjs';
 import { checkPipPerformance } from './pip-performance.mjs';
 import {checkPipShadow} from './pip-shadow.mjs';
 import { checkKeyboard } from "./keyboard.mjs";
+import { checkCommandAppearance } from "./command-appearance.mjs";
 import { checkCommandSearch } from "./command-search.mjs";
 import { checkZoom } from "./zoom.mjs";
 import { checkTabDiagnostics } from "./tab-diagnostics.mjs";
@@ -145,6 +146,7 @@ export const scenarios = {
   "media-pip-shadow":checkPipShadow,
   keyboard: checkKeyboard,
   "command-search": checkCommandSearch,
+  "command-appearance": checkCommandAppearance,
   zoom: checkZoom,
   "tab-diagnostics": checkTabDiagnostics,
   shutdown: checkShutdown,

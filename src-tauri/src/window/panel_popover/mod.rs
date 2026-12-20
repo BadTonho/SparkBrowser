@@ -60,6 +60,7 @@ impl Panel for Extensions {
 #[derive(Default)]
 pub struct Resources;
 impl Panel for Resources {
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetPanelBackdrop");
     const LABEL: &'static str = "resources-popover-webview";
     const SURFACE: &'static str = "/index.html?surface=resources";
     const HOST: &'static str = "resources-popover";
@@ -70,6 +71,7 @@ impl Panel for Resources {
 #[derive(Default)]
 pub struct VideoDownload;
 impl Panel for VideoDownload {
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetPanelBackdrop");
     const LABEL: &'static str = "video-download-popover-webview";
     const SURFACE: &'static str = "/index.html?surface=video-download";
     const HOST: &'static str = "video-download-popover";
@@ -80,6 +82,7 @@ impl Panel for VideoDownload {
 #[derive(Default)]
 pub struct TabSearch;
 impl Panel for TabSearch {
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetPanelBackdrop");
     const LABEL: &'static str = "tab-search-popover-webview";
     const SURFACE: &'static str = "/index.html?surface=tab-search";
     const HOST: &'static str = "tab-search-popover";
@@ -91,6 +94,7 @@ impl Panel for TabSearch {
 #[derive(Default)]
 pub struct Commands;
 impl Panel for Commands {
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetPanelBackdrop");
     const LABEL: &'static str = "commands-popover-webview";
     const SURFACE: &'static str = "/index.html?surface=commands";
     const HOST: &'static str = "commands-popover";
@@ -102,6 +106,7 @@ impl Panel for Commands {
 #[derive(Default)]
 pub struct Suggestions;
 impl Panel for Suggestions {
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetPanelBackdrop");
     const LABEL: &'static str = "suggestions-popover-webview";
     const SURFACE: &'static str = "/index.html?surface=suggestions";
     const HOST: &'static str = "suggestions-popover";
@@ -584,7 +589,10 @@ pub fn set<P: Panel>(
     }
     let mut capture = None;
     let backdrop_active = P::BACKDROP_SETTER.is_some()
-        && backdrop::enabled(&session.presentation.theme, P::LABEL == Settings::LABEL);
+        && backdrop::enabled(
+            &session.presentation.theme,
+            P::LABEL == Settings::LABEL || P::LABEL == Commands::LABEL,
+        );
     if backdrop_active {
         match backdrop::Request::new(&state, window_id, session.presentation.revision) {
             Ok(request) => {

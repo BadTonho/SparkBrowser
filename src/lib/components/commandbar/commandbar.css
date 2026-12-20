@@ -29,7 +29,7 @@
   -webkit-backdrop-filter: blur(var(--overlay-backdrop-blur, 10px));
   animation: command-fade-in 0.16s ease-out;
 }
-.commands-surface { width: min(620px, 92vw); margin: 12vh auto 0; }
+.commands-surface { --commands-top: 12vh; position: relative; width: min(620px, 92vw); margin: var(--commands-top) auto 0; }
 
 .command-modal {
   box-sizing: border-box;

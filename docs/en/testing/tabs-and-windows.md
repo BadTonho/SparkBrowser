@@ -6,6 +6,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
+| Command Bar and pop-up opacity and blur | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + working tree |
 | Command Bar actions and settings | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + working tree |
 | Transparent pop-up backdrops | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + working tree |
 | Window shadows | 🟡 0.2.4-beta.2 | ⬜ | `window-shadows.test.mjs`, `pip-shadow-preference.test.mjs`, Edge | `7ac6e77` + working tree |
@@ -96,3 +97,5 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Transparent pop-up backdrops** (2026-12-20, 0.2.4-beta.2, working tree on `f2d1371`, Windows, Node 24.18 and headless Edge). CSS tests passed for Commands and Settings. With a sample presentation on the compiled Commands surface, the backdrop was transparent in both themes, retained 0 px and 16 px blur and received pointer hits outside the bar. Native dismissal, other dialogs and Linux remain untested.
 
 - **Command Bar actions and settings** (2026-12-20, 0.2.4-beta.2, working tree on `67ea791`, Windows, Node 24.18 and headless Edge). The JavaScript suite passed. In the built preview, exercised all 14 settings categories and four action groups, arrow keys, Enter, Esc, Portuguese and English commands, direct changes, invalid blur, the tab closure confirmation and opening the history deletion setting. Language, theme, blur and shadow preferences survived reloading. The isolated Windows WebView2 build (fast profile) passed `command-search` after fixing Escape in submenus. It changed and restored blur and site zoom (125%), returned from Settings to a working search, and exercised the calculator, tabs, notes and sessions. Other desktop actions, individual coverage of every entry and Linux remain pending.
+
+- **Command Bar and pop-up opacity and blur** (2026-12-20, 0.2.4-beta.2, working tree on `7325807`, Windows, Node 24.18, WebView2). All 885 JavaScript tests passed. In the isolated native build, Liquid glass at 100% was opaque. Changing to 60% in the open Command Bar applied the same opacity and 28.8 px blur (32 px setting) as tab search. With dialog blur at zero the blur stayed inside the panel. Command search, Quick Settings, extensions and themed browser bars (both themes and layouts, including restart) passed. Other panels, nonzero dialog blur and Linux remain pending.

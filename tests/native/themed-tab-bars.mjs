@@ -100,7 +100,10 @@ export async function checkThemedTabBars(context) {
 
       await select('glass-variant', 2);
       const liquid = await waitFor(state => state.variant === 'liquid' && state.glow.includes('inset'), 'Liquid glass');
-      assert.notEqual(liquid.background, classic.background);
+      // Light surfaces share the white tint and selected opacity. Filters and highlights distinguish the styles.
+      assert.equal(classic.background, mode === 'light' ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.7)');
+      assert.equal(liquid.background, mode === 'light' ? 'rgba(255, 255, 255, 0.7)' : 'rgba(16, 18, 26, 0.7)');
+      assert.notEqual(liquid.filter, classic.filter);
       assert.match(liquid.filter, /saturate/);
       assert.equal(liquid.address.background, liquid.background);
       assert.equal(liquid.address.filter, liquid.filter);
@@ -115,7 +118,8 @@ export async function checkThemedTabBars(context) {
 
       await select('window-surface-style', 3);
       const ice = await waitFor(state => state.style === 'frosted' && state.glow === 'none', 'Ice');
-      assert.notEqual(ice.background, liquid.background);
+      assert.equal(ice.background, mode === 'light' ? 'rgba(255, 255, 255, 0.7)' : 'rgba(22, 22, 28, 0.7)');
+      assert.notEqual(ice.filter, liquid.filter);
       assert.match(ice.filter, /saturate/);
     }
     await select('theme-mode', 1);
@@ -183,9 +187,9 @@ export async function checkThemedTabBars(context) {
 
   await popup(() => click(toggle));
   const disabled = await waitFor(state => !state.enabled, 'tab bar styling disabled');
-  assert.equal(disabled.filter, 'blur(24px)');
+  assert.equal(disabled.filter, 'none');
   assert.equal(disabled.glow, 'none');
-  assert.equal(disabled.address.filter, 'blur(20px)');
+  assert.equal(disabled.address.filter, 'none');
   assert.equal(disabled.address.glow, 'none');
   assert.equal(disabled.rightActions.filter, 'none');
   assert.equal(disabled.rightActions.glow, 'none');

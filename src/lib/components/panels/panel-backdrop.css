@@ -1,0 +1,29 @@
+/* A native panel can only blur pixels inside its own webview. Clip the page
+   tiles to the panel, leaving the surrounding page live when dialog blur is off. */
+.panel-backdrop, .command-page-blur {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.panel-backdrop {
+  background: var(--settings-quick-backdrop-base);
+  border-radius: 12px;
+}
+.commands-surface .panel-backdrop { border-radius: var(--radius-lg, 16px); }
+.commands-surface:has(.address-launcher) .panel-backdrop { border-radius: 18px; }
+.tab-search-surface .panel-backdrop { border-radius: 14px; }
+.suggestions-surface .panel-backdrop { border-radius: 16px; }
+.command-page-blur img {
+  position: absolute;
+  filter: blur(var(--overlay-backdrop-blur));
+}
+.panel-backdrop img {
+  position: absolute;
+  filter: var(--modal-surface-filter);
+}
+.captured-panel :is(.command-modal, .tab-search-panel, .resources-panel, .video-download-panel, .suggestion-panel) {
+  position: relative;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

@@ -31,6 +31,7 @@
   import "../video-download/video-download.css";
   import "../tabs/tab-search.css";
   import "./popover-motion.css";
+  import "./panel-backdrop.css";
 
   type Payload = PanelPresentation & { visible: boolean; token: string; sessionId: number; animate?: boolean; quickBackdropRevision?: number; backdropRevision?: number };
   type BackdropTile = { image: string; bounds: { x: number; y: number; width: number; height: number } };
@@ -38,9 +39,16 @@
   let suggestionsExiting = $state(false);
   let tabSearchExiting = $state(false);
   let backdropTiles = $state<BackdropTile[]>([]);
+  const sharedBackdrop = $derived(commands || suggestions || tabSearch || resources || video);
   const backdropSetter = $derived(extensions ? "__sparkSetExtensionsBackdrop" : quickSettings
-    ? "__sparkSetQuickSettingsBackdrop" : downloads ? "__sparkSetDownloadsBackdrop" : tools ? "__sparkSetToolsBackdrop" : null);
+    ? "__sparkSetQuickSettingsBackdrop" : downloads ? "__sparkSetDownloadsBackdrop" : tools ? "__sparkSetToolsBackdrop" : "__sparkSetPanelBackdrop");
   const backdropRev = (value: Payload | null | undefined) => quickSettings ? value?.quickBackdropRevision : value?.backdropRevision;
+  const panelBlur = $derived(presentation?.backdropRevision !== undefined &&
+    presentation.theme["--modal-surface-filter"]?.startsWith("blur(") &&
+    parseFloat(presentation.theme["--modal-surface-blur"]) > 0 &&
+    Number(presentation.theme["--modal-surface-opacity"]) < 1);
+  const dialogBlur = $derived(commands && presentation?.backdropRevision !== undefined &&
+    parseFloat(presentation.theme["--overlay-backdrop-blur"]) > 0);
   let root = $state<HTMLDivElement>(null!);
   const pending = new Map<number, number>();
   let sequence = 0;
@@ -216,12 +224,24 @@
   <div class={extensions ? "extensions-dismiss" : downloads ? "downloads-dismiss" : quickSettings ? "settings-quick-dismiss" : resources ? "resources-dismiss" : video ? "video-download-dismiss" : tabSearch ? "tab-search-dismiss" : suggestions ? "suggestions-dismiss" : commands ? "commands-dismiss" : "tools-dismiss"} class:suggestions-exiting={suggestionsExiting} class:tab-search-exiting={tabSearchExiting} inert={suggestionsExiting || tabSearchExiting} role="presentation" onclick={event => {
     if (event.target === event.currentTarget) send({ kind: "dismiss", reason: (extensions || downloads || quickSettings || resources || video || tabSearch) && presentation && isPanelTrigger(presentation.anchor, event.clientX, event.clientY) ? "trigger" : "outside" });
   }}>
-    <div class="{commands || suggestions || tabSearch ? "" : "popover-enter "}{extensions ? "extensions-surface" : downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : tabSearch ? "tab-search-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} class:downloads-with-backdrop={downloads && presentation.backdropRevision !== undefined} class:tools-with-backdrop={tools && presentation.backdropRevision !== undefined} class:extensions-with-backdrop={extensions && backdropTiles.length > 0} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands || position.top === undefined ? undefined : `${position.top}px`} style:bottom={"bottom" in position && position.bottom !== undefined ? `${position.bottom}px` : undefined} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:--extensions-max-height={extensions ? `${position.maxHeight}px` : undefined} style:height={resources ? `${position.maxHeight}px` : undefined}>
-      {#if backdropSetter && backdropRev(presentation) !== undefined && (!extensions || backdropTiles.length > 0)}
-        <div class={extensions ? "extensions-backdrop" : downloads ? "downloads-backdrop" : tools ? "tools-backdrop" : "settings-quick-backdrop"} aria-hidden="true">
+    {#if dialogBlur}
+      <div class="command-page-blur" aria-hidden="true">
+        {#each backdropTiles as tile}
+          <img src={tile.image} alt="" draggable={false}
+            style:left={`${tile.bounds.x}px`} style:top={`${tile.bounds.y}px`}
+            style:width={`${tile.bounds.width}px`} style:height={`${tile.bounds.height}px`} />
+        {/each}
+      </div>
+    {/if}
+    <div class:captured-panel={sharedBackdrop && panelBlur} class="{commands || suggestions || tabSearch ? "" : "popover-enter "}{extensions ? "extensions-surface" : downloads ? "downloads-surface" : quickSettings ? "settings-quick-surface" : resources ? "resources-surface" : video ? "video-download-surface" : tabSearch ? "tab-search-surface" : suggestions ? "suggestions-surface" : commands ? "commands-surface" : "tools-surface"}" class:settings-quick-with-backdrop={quickSettings && presentation.quickBackdropRevision !== undefined} class:downloads-with-backdrop={downloads && presentation.backdropRevision !== undefined} class:tools-with-backdrop={tools && presentation.backdropRevision !== undefined} class:extensions-with-backdrop={extensions && backdropTiles.length > 0} bind:this={root} use:downloadFocus style:left={commands ? undefined : `${position.left}px`} style:top={commands || position.top === undefined ? undefined : `${position.top}px`} style:bottom={"bottom" in position && position.bottom !== undefined ? `${position.bottom}px` : undefined} style:width={commands ? undefined : `${position.width}px`} style:max-height={commands ? undefined : `${position.maxHeight}px`} style:--extensions-max-height={extensions ? `${position.maxHeight}px` : undefined} style:height={resources ? `${position.maxHeight}px` : undefined}>
+      {#if sharedBackdrop ? panelBlur : backdropRev(presentation) !== undefined && (!extensions || backdropTiles.length > 0)}
+        <div class={sharedBackdrop ? "panel-backdrop" : extensions ? "extensions-backdrop" : downloads ? "downloads-backdrop" : tools ? "tools-backdrop" : "settings-quick-backdrop"} aria-hidden="true">
           {#each backdropTiles as tile}
             <img src={tile.image} alt="" draggable={false}
-              style:left={`${tile.bounds.x - position.left}px`} style:top={position.top === undefined && "bottom" in position
+              style:left={commands ? `calc(${tile.bounds.x}px - (100vw - 100%) / 2)` : `${tile.bounds.x - position.left}px`}
+              style:top={commands ? `calc(${tile.bounds.y}px - var(--commands-top))`
+                : suggestions ? `${tile.bounds.y - presentation.anchor.top - presentation.anchor.height - 4}px`
+                : position.top === undefined && "bottom" in position
                 ? `calc(100% + ${tile.bounds.y + (position.bottom ?? 0) - viewport.height}px)`
                 : `${tile.bounds.y - (position.top ?? 0)}px`}
               style:width={`${tile.bounds.width}px`} style:height={`${tile.bounds.height}px`} />

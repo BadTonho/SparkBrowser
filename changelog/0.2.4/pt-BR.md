@@ -20,6 +20,8 @@
 
 ## Correções
 
+- A Barra de Comandos e outros pop-ups agora ocultam a página em 100% de opacidade, inclusive com Vidro líquido. O desfoque das janelas também funciona dentro da barra quando o desfoque atrás de diálogos está desligado.
+
 - Corrigidas as falhas repetidas em backups locais e sincronização de backup (`backup.invalid_selection`) quando havia mais de uma janela aberta: os snapshots de backup agora normalizam a seleção para uma única aba ativa (priorizando a aba ativa da janela principal).
 - Corrigido um panic em segundo plano no registro de erros no Windows (`os error 232`) ao escrever avisos diagnósticos quando o pipe de `stderr` já estava fechado após um reinício ou fechamento do terminal.
 - Corrigido o aviso `NO_DOCUMENT_LOADED` registrado toda vez que uma nova aba era aberta no motor web secundário **Lumen**, evitando redimensionar sessões vazias antes do primeiro carregamento.

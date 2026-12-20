@@ -43,7 +43,7 @@ Os controles da superfície das janelas estão disponíveis em **Aparência e di
    - Alternância rápida entre **Fosco**, **Vidro** e **Gelo** (Fosco vem ativado por padrão).
    - **Tipo de vidro (`settings.glass_variant`)**: aparece só com Vidro selecionado; escolha **Normal** (padrão) ou **Vidro líquido**.
 2. **Opacidade do fundo das janelas (`settings.window_surface_opacity`)**:
-   - Controle de **30%** a **100%** que ajusta a intensidade da camada de cor. O Gelo fica opaco em 100%, enquanto o Vidro mantém o acabamento translúcido.
+   - O controle define a opacidade do fundo de **30%** a **100%**. Em 100%, Vidro, Vidro líquido e Gelo ocultam totalmente o conteúdo atrás do painel.
    - Valor padrão: **70%**.
 3. **Desfoque das janelas (`settings.window_surface_blur`)**:
    - Ajusta o raio de difusão do desfoque de **0 px** a **32 px** (apenas Vidro e Gelo).
@@ -59,7 +59,7 @@ Os controles da superfície das janelas estão disponíveis em **Aparência e di
 
 ## 3. Persistência e Compatibilidade Multiplataforma
 
-- **Configurações rápidas e pop-up das Configurações:** Com Vidro ou Gelo e desfoque acima de zero (ou **Desfoque atrás de diálogos** acima de zero no pop-up das Configurações), o Spark desfoca uma imagem temporária da página visível atrás do painel. A imagem fica em memória apenas durante aquela sessão. Se a imagem estiver indisponível, as Configurações rápidas usam um fundo sólido para manter a leitura.
+- **Painéis nativos.** Quando um painel translúcido precisa desfocar uma página exibida em outra webview, o Spark usa uma imagem temporária da página visível. Isso vale para a Barra de Comandos, barra de endereços centralizada, sugestões, pesquisa de guias, recursos, downloads de vídeo, configurações rápidas, configurações, extensões, ferramentas e downloads. A imagem fica na memória durante a sessão do painel. A Barra de Comandos limita o desfoque da janela ao painel e aplica o Desfoque atrás de diálogos separadamente. Em 100% de opacidade e com o desfoque de diálogos desligado, esses painéis dispensam a captura.
 
 - **Persistência:** O Spark mantém os controles de fundo das janelas e a opção das barras do navegador entre sessões. As janelas abertas do mesmo perfil compartilham essas escolhas.
 - **Multiplataforma:** O Vidro usa CSS para a superfície translúcida e o desfoque. A parte do fundo que uma WebView consegue desfocar depende do motor de renderização e das superfícies que ele compõe juntas.

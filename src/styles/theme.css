@@ -8,6 +8,7 @@
   --overlay-backdrop-blur: 16px;
   --settings-quick-backdrop-base: #18181b;
   --modal-surface-opacity: 0.70;
+  --suggestions-surface-bg: var(--modal-surface-bg);
   --modal-surface-blur: 20px;
   --modal-surface-bg: #18181b;
   --modal-surface-filter: none;
@@ -215,7 +216,7 @@ html[data-theme="light"][data-window-style="frosted"],
 
 /* Glass uses a neutral translucent surface and a uniform outline. */
 :root[data-window-style="glass"] {
-  --modal-surface-bg: rgb(0 0 0 / calc(0.16 + var(--modal-surface-opacity) * 0.25));
+  --modal-surface-bg: rgb(0 0 0 / var(--modal-surface-opacity));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.45)) brightness(0.64);
   --window-surface-edge: rgb(255 255 255 / 0.40);
   --modal-surface-shadow: 0 14px 40px rgb(0 0 0 / 0.27);
@@ -227,7 +228,7 @@ html[data-theme="light"][data-window-style="frosted"],
 }
 
 :root[data-theme="light"][data-window-style="glass"] {
-  --modal-surface-bg: rgb(255 255 255 / calc(0.27 + var(--modal-surface-opacity) * 0.31));
+  --modal-surface-bg: rgb(255 255 255 / var(--modal-surface-opacity));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.45)) contrast(0.65) brightness(1.22);
   --window-surface-edge: rgb(0 0 0 / 0.24);
   --modal-surface-shadow: 0 14px 38px rgb(0 0 0 / 0.16);
@@ -239,7 +240,7 @@ html[data-theme="light"][data-window-style="frosted"],
 /* Liquid glass: a clearer surface, a strong blur with boosted color, and bright edges and inner highlights
    that catch the light. It only changes the Glass style; the opacity and blur sliders still apply. */
 :root[data-window-style="glass"][data-glass-variant="liquid"] {
-  --modal-surface-bg: rgb(14 16 24 / calc(0.28 + var(--modal-surface-opacity) * 0.34));
+  --modal-surface-bg: rgb(14 16 24 / var(--modal-surface-opacity));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(185%) brightness(0.56);
   --window-surface-edge: rgb(255 255 255 / 0.30);
   --liquid-glass-top-glow: rgb(255 255 255 / 0.55);
@@ -258,7 +259,7 @@ html[data-theme="light"][data-window-style="frosted"],
 }
 
 :root[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] {
-  --modal-surface-bg: rgb(255 255 255 / calc(0.42 + var(--modal-surface-opacity) * 0.34));
+  --modal-surface-bg: rgb(255 255 255 / var(--modal-surface-opacity));
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.9)) saturate(175%) contrast(0.75) brightness(1.18);
   --window-surface-edge: rgb(255 255 255 / 0.70);
   --liquid-glass-top-glow: rgb(255 255 255 / 0.95);
@@ -272,19 +273,6 @@ html[data-theme="light"][data-window-style="frosted"],
   --text-secondary: #18181b;
   --text-muted: #2e323b;
   --modal-text-shadow: 0 1px 2px rgb(255 255 255 / 0.72);
-}
-
-/* The address bar's suggestion list is drawn in its own native window, where the blur cannot reach the page
-   behind it. A translucent surface would show that page's text through the rows, so Glass and Ice keep it
-   nearly opaque there. */
-:root[data-window-style="glass"],
-:root[data-window-style="frosted"] {
-  --suggestions-surface-bg: rgb(14 14 20 / calc(0.86 + var(--modal-surface-opacity) * 0.12));
-}
-
-:root[data-theme="light"][data-window-style="glass"],
-:root[data-theme="light"][data-window-style="frosted"] {
-  --suggestions-surface-bg: rgb(255 255 255 / calc(0.88 + var(--modal-surface-opacity) * 0.10));
 }
 
 html[data-window-style="solid"],
@@ -322,7 +310,7 @@ html[data-theme="light"][data-window-style="solid"],
   }
 
   & .browser-bar-surface {
-    --browser-bar-bg: rgb(16 18 26 / calc(0.24 + var(--modal-surface-opacity) * 0.34));
+    --browser-bar-bg: rgb(16 18 26 / var(--modal-surface-opacity));
     --text-primary: #ffffff;
     --text-secondary: #f2f4f8;
     --text-muted: #dce1ea;
@@ -440,7 +428,7 @@ html[data-theme="light"][data-window-style="solid"],
 
 :root[data-theme="light"][data-themed-browser-bars][data-glass-variant="liquid"][data-window-style="glass"] {
   & .browser-bar-surface {
-    --browser-bar-bg: rgb(255 255 255 / calc(0.34 + var(--modal-surface-opacity) * 0.34));
+    --browser-bar-bg: rgb(255 255 255 / var(--modal-surface-opacity));
     --text-primary: #09090b;
     --text-secondary: #18181b;
     --text-muted: #2e323b;

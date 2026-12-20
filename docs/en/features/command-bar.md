@@ -15,6 +15,8 @@ Open **All actions** to browse tabs and windows, navigation and media, workspace
 
 ## How it looks
 
+The [window appearance controls](./window-appearance.md) set the background of the bar. Choose 100% opacity to hide page text completely. For a translucent panel with a sharp page around it, lower the opacity, raise **Window Blur** and set **Dialog Backdrop Blur** to zero.
+
 - It uses the same surface, border and shadow as the other browser panels, so it follows the theme (dark or light), the window background style (Matte, Glass, Ice) and the color palette.
 - It is clean: a single input row, a list with one quiet tint on the selected row (no outline, glow or sliding), small neutral badges and a one-line footer with the keys.
 - The text field fits its placeholder ("Search, go to an address or run a command").

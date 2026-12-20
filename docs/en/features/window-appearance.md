@@ -43,7 +43,7 @@ The window surface controls are available under **Appearance & Layout** in Brows
    - Switch between **Matte**, **Glass** and **Ice** (Matte is enabled by default).
    - **Glass type (`settings.glass_variant`)**: shown only with Glass selected; choose **Classic** (default) or **Liquid glass**.
 2. **Window Background Opacity (`settings.window_surface_opacity`)**:
-   - A slider from **30%** to **100%** that controls the intensity of the tint. Ice is opaque at 100%, and Glass retains its translucent finish.
+   - The slider sets the background opacity from **30%** to **100%**. At 100%, Glass, Liquid glass and Ice completely hide the content behind the panel.
    - Default value: **70%**.
 3. **Window Blur (`settings.window_surface_blur`)**:
    - Adjusts the diffusion radius from **0 px** to **32 px** (Glass and Ice only).
@@ -53,7 +53,7 @@ The window surface controls are available under **Appearance & Layout** in Brows
    - Liquid glass keeps the outline on exposed edges. The highlights stop where two browser bars touch.
    - In a restored window, Liquid glass also outlines the full browser perimeter.
 5. **Dialog Backdrop Blur (`settings.background_blur_c21c`)**:
-   - Controls the separate full-viewport background dimming blur applied behind open dialog overlays (0 to 24 px).
+   - Controls the separate full-window blur applied behind open dialog overlays (0 to 24 px).
 
 ---
 
@@ -61,5 +61,5 @@ The window surface controls are available under **Appearance & Layout** in Brows
 
 - **Persistence:** Spark keeps the window background controls and browser bar setting across sessions. Open browser windows in the same profile share these choices.
 - **Cross-Platform:** Glass uses CSS for the translucent surface and blur. How much of the background a WebView can blur depends on the rendering engine and which surfaces it composites together.
-- **Quick Settings & Settings pop-up:** With Glass or Ice and a blur above zero (or Dialog Backdrop Blur above zero for the Settings pop-up), Spark blurs a temporary image of the visible page behind the overlay. The image stays in memory only for that overlay session. If the image is unavailable, Quick Settings uses a solid background for readability.
+- **Native panels.** When a translucent panel needs to blur a page in another webview, Spark uses a temporary image of the visible page. This applies to the Command Bar, centered address bar, suggestions, tab search, resources, video downloads, Quick Settings, Settings, extensions, tools and downloads. The image stays in memory for the panel session. The Command Bar clips window blur to the panel and applies Dialog Backdrop Blur separately. At 100% opacity with dialog blur off, these panels skip the capture.
 

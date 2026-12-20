@@ -15,7 +15,6 @@ html[data-window-style="frosted"] {
   --nt-card-shadow: 0 8px 28px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --nt-row-bg: rgba(255, 255, 255, 0.045);
   --nt-row-border: rgba(255, 255, 255, 0.14);
-  --nt-suggestions-bg: rgb(14 14 20 / calc(0.86 + var(--nt-surface-opacity) * 0.12));
 }
 
 html[data-theme="light"][data-window-style="frosted"] {
@@ -26,35 +25,32 @@ html[data-theme="light"][data-window-style="frosted"] {
   --nt-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --nt-row-bg: rgba(0, 0, 0, 0.035);
   --nt-row-border: rgba(0, 0, 0, 0.12);
-  --nt-suggestions-bg: rgb(255 255 255 / calc(0.88 + var(--nt-surface-opacity) * 0.10));
 }
 
 /* Classic Glass */
 html[data-window-style="glass"] {
-  --nt-surface-bg: rgb(0 0 0 / calc(0.16 + var(--nt-surface-opacity) * 0.25));
+  --nt-surface-bg: rgb(0 0 0 / var(--nt-surface-opacity));
   --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.45)) brightness(0.64);
   --nt-surface-edge: rgb(255 255 255 / 0.36);
   --nt-surface-shadow: 0 14px 40px rgb(0 0 0 / 0.27);
   --nt-card-shadow: 0 8px 28px rgb(0 0 0 / 0.24);
   --nt-row-bg: rgb(255 255 255 / 0.05);
   --nt-row-border: rgb(255 255 255 / 0.22);
-  --nt-suggestions-bg: rgb(14 14 20 / calc(0.86 + var(--nt-surface-opacity) * 0.12));
 }
 
 html[data-theme="light"][data-window-style="glass"] {
-  --nt-surface-bg: rgb(255 255 255 / calc(0.27 + var(--nt-surface-opacity) * 0.31));
+  --nt-surface-bg: rgb(255 255 255 / var(--nt-surface-opacity));
   --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.45)) contrast(0.65) brightness(1.22);
   --nt-surface-edge: rgb(0 0 0 / 0.22);
   --nt-surface-shadow: 0 14px 38px rgb(0 0 0 / 0.16);
   --nt-card-shadow: 0 8px 24px rgb(0 0 0 / 0.10);
   --nt-row-bg: rgb(0 0 0 / 0.035);
   --nt-row-border: rgb(0 0 0 / 0.16);
-  --nt-suggestions-bg: rgb(255 255 255 / calc(0.88 + var(--nt-surface-opacity) * 0.10));
 }
 
 /* Liquid Glass */
 html[data-window-style="glass"][data-glass-variant="liquid"] {
-  --nt-surface-bg: rgb(20 20 30 / calc(0.08 + var(--nt-surface-opacity) * 0.30));
+  --nt-surface-bg: rgb(20 20 30 / var(--nt-surface-opacity));
   --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.9)) saturate(190%) brightness(1.08);
   --nt-surface-edge: rgb(255 255 255 / 0.30);
   --nt-liquid-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.55),
@@ -69,7 +65,7 @@ html[data-window-style="glass"][data-glass-variant="liquid"] {
 }
 
 html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"] {
-  --nt-surface-bg: rgb(255 255 255 / calc(0.14 + var(--nt-surface-opacity) * 0.30));
+  --nt-surface-bg: rgb(255 255 255 / var(--nt-surface-opacity));
   --nt-surface-filter: blur(calc(var(--nt-surface-blur) * 0.9)) saturate(180%) brightness(1.06);
   --nt-surface-edge: rgb(255 255 255 / 0.70);
   --nt-liquid-inner-glow: inset 0 1.5px 0 rgb(255 255 255 / 0.95),
@@ -112,7 +108,7 @@ html[data-theme="light"][data-window-style="glass"][data-glass-variant="liquid"]
 
 /* Search suggestions dropdown keeps a higher-contrast frosted surface */
 html:is([data-window-style="glass"], [data-window-style="frosted"]) #suggestions {
-  background: var(--nt-suggestions-bg);
+  background: var(--nt-surface-bg);
   backdrop-filter: var(--nt-surface-filter);
   -webkit-backdrop-filter: var(--nt-surface-filter);
   border-color: var(--nt-surface-edge);

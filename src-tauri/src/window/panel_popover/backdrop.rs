@@ -17,9 +17,16 @@ fn blur_at_least_one_px(theme: &HashMap<String, String>, key: &str) -> bool {
 }
 
 pub(super) fn enabled(theme: &HashMap<String, String>, include_overlay_blur: bool) -> bool {
-    let modal_blur = theme
-        .get("--modal-surface-filter")
-        .is_some_and(|value| value.starts_with("blur("))
+    // A fully opaque panel cannot reveal the captured page. Dialog blur
+    // outside the panel is an independent preference.
+    let opaque = theme
+        .get("--modal-surface-opacity")
+        .and_then(|value| value.parse::<f64>().ok())
+        .is_some_and(|value| value >= 1.0);
+    let modal_blur = !opaque
+        && theme
+            .get("--modal-surface-filter")
+            .is_some_and(|value| value.starts_with("blur("))
         && blur_at_least_one_px(theme, "--modal-surface-blur");
     modal_blur || (include_overlay_blur && blur_at_least_one_px(theme, "--overlay-backdrop-blur"))
 }
