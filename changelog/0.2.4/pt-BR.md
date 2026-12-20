@@ -6,6 +6,8 @@
 
 ## Melhorias
 
+- Abrir a Barra de Comandos, as configurações ou outros pop-ups mantém o brilho da página e o desfoque configurado.
+
 - **Sombras das janelas** agora vale para a pesquisa de guias, configurações, histórico, downloads e outros pop-ups e menus do Spark. A opção mantém a escolha anterior do vídeo flutuante.
 
 - O motor opcional Lumen agora oferece suporte a layouts com CSS Grid e à exibição de imagens SVG nas páginas.

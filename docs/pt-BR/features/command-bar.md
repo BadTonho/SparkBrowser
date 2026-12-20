@@ -2,7 +2,7 @@
 
 [English](../../en/features/command-bar.md)
 
-A Barra de Comandos (**Ctrl + K** por padrão) abre como uma camada acima da página. **A página continua visível atrás dela**, escurecida, em vez de ser trocada por uma tela escura, então você mantém o seu lugar enquanto busca ou executa um comando. O que ela busca e executa está descrito em [Notas e sessões na Barra de Comandos](./command-search.md).
+A Barra de Comandos (**Ctrl + K** por padrão) abre sobre a página. A camada transparente mantém o desfoque configurado sem escurecer nem clarear a página. O mesmo vale para a barra de endereços centralizada e o pop-up de configurações. O que ela busca e executa está descrito em [Notas e sessões na Barra de Comandos](./command-search.md).
 
 ## Como ela é
 

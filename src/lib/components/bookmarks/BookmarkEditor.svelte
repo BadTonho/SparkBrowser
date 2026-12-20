@@ -283,7 +283,7 @@
     display: grid;
     place-items: center;
     padding: 20px;
-    background: rgba(0, 0, 0, 0.42);
+    background: transparent;
     backdrop-filter: blur(var(--overlay-backdrop-blur, 16px));
   }
 

@@ -87,7 +87,7 @@ impl Panel for TabSearch {
     const EVENT: &'static str = "tab-search-popover-action";
     const RETAIN_SECS: u64 = 60;
 }
-/// The command bar: a window-wide layer over the page, so the page stays visible (dimmed) behind it.
+/// The command bar: a window-wide layer over the page, so the page stays visible behind it.
 #[derive(Default)]
 pub struct Commands;
 impl Panel for Commands {

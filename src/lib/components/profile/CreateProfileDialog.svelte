@@ -146,7 +146,7 @@
     color: var(--text-primary);
     color-scheme: var(--settings-control-scheme, dark);
   }
-  dialog::backdrop { background: rgb(0 0 0 / 52%); backdrop-filter: blur(5px); }
+  dialog::backdrop { background: transparent; backdrop-filter: blur(5px); }
   form { display: grid; gap: 18px; }
   h2 { margin: 0; font-size: 21px; line-height: 1.2; }
   .photo { --profile-avatar-size: 72px; display: grid; justify-items: center; gap: 4px; }

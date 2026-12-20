@@ -1,5 +1,5 @@
 //! The command bar as a native layer: it covers the whole window above the page, which stays
-//! visible, dimmed, behind it. The bar itself is drawn from the shell's presentation, like the other panels.
+//! visible behind it. The bar itself is drawn from the shell's presentation, like the other panels.
 pub use super::panel_popover::Presentation;
 use super::panel_popover::{self, Commands};
 use tauri::AppHandle;

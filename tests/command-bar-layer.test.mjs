@@ -4,6 +4,22 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("command and settings backdrops keep the configured blur without tinting the page", () => {
+  for (const [file, selectors] of [
+    ["commandbar/commandbar.css", [".command-backdrop", ".commands-dismiss"]],
+    ["settings/settings.css", [".settings-backdrop", ".settings-backdrop-scrim"]],
+  ]) {
+    const css = read("src/lib/components/" + file);
+    for (const selector of selectors) {
+      const rules = css.split(selector + " {").slice(1).map(part => part.split("}")[0]);
+      assert.ok(rules.length, selector);
+      assert.match(rules[0], /backdrop-filter: blur\(var\(--overlay-backdrop-blur/);
+      const backgrounds = rules.flatMap(rule => [...rule.matchAll(/background(?:-color)?:\s*([^;]+)/g)].map(match => match[1]));
+      assert.deepEqual(backgrounds, ["transparent"], selector);
+    }
+  }
+});
+
 test("the command bar is a layer above the page and no longer hides the page", () => {
   assert.match(read("src/lib/services/bridge/overlays.ts"), /nonBlockingOverlayIds = new Set<OverlayId>\(\[[^\]]*"command-bar"/);
   const frame = read("src/lib/components/viewport/ViewportFrame.svelte");

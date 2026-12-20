@@ -15,7 +15,6 @@
   --modal-surface-border: 1px solid var(--window-surface-edge);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   --modal-text-shadow: none;
-  --settings-backdrop-bg: rgba(8, 8, 8, 0.62);
   --settings-tab-bg: var(--modal-surface-bg);
   --settings-row-bg: rgba(255, 255, 255, 0.03);
   --settings-row-border: var(--border-subtle);
@@ -122,7 +121,6 @@ html[data-theme="light"] {
   --modal-surface-bg: rgba(255, 255, 255, var(--modal-surface-opacity));
   --window-surface-edge: rgba(0, 0, 0, 0.12);
   --modal-surface-shadow: 0 24px 64px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
-  --settings-backdrop-bg: rgba(0, 0, 0, 0.32);
   --settings-control-scheme: light;
 
   --bg-glass-primary: rgba(246, 247, 249, 0.88);
@@ -221,7 +219,6 @@ html[data-theme="light"][data-window-style="frosted"],
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.45)) brightness(0.64);
   --window-surface-edge: rgb(255 255 255 / 0.40);
   --modal-surface-shadow: 0 14px 40px rgb(0 0 0 / 0.27);
-  --settings-backdrop-bg: rgb(0 0 0 / 0.29);
   --settings-tab-bg: #000;
   --settings-row-bg: rgb(255 255 255 / 0.045);
   --settings-row-border: rgb(255 255 255 / 0.24);
@@ -234,7 +231,6 @@ html[data-theme="light"][data-window-style="frosted"],
   --modal-surface-filter: blur(calc(var(--modal-surface-blur) * 0.45)) contrast(0.65) brightness(1.22);
   --window-surface-edge: rgb(0 0 0 / 0.24);
   --modal-surface-shadow: 0 14px 38px rgb(0 0 0 / 0.16);
-  --settings-backdrop-bg: rgb(0 0 0 / 0.16);
   --settings-tab-bg: #fff;
   --settings-row-bg: rgb(0 0 0 / 0.035);
   --settings-row-border: rgb(0 0 0 / 0.16);

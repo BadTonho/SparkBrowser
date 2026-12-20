@@ -6,6 +6,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
+| Fundo transparente atrás dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + árvore de trabalho |
 | Sombras das janelas | 🟡 0.2.4-beta.2 | ⬜ | `window-shadows.test.mjs`, `pip-shadow-preference.test.mjs`, Edge | `7ac6e77` + árvore de trabalho |
 | Criação, troca e descarte repetido de abas | 🟡 0.1.9 | ⬜ | `tab-churn` | `4e2394b` |
 | Listas de abas na tela dividida | 🟡 0.1.9 | ⬜ | `split-tab-groups`, `downloads-popover` | Alterações locais sobre `a8a2305` |
@@ -90,3 +91,5 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Escolher o perfil inicial nas Configurações (Windows e Linux):** 2026-12-15, 0.2.4 em desenvolvimento, alterações locais sobre `3613ee0`, Windows 11, W-auto. Passaram: `cargo fmt --check`, testes Rust `profile::` (21/21, incluindo `set_startup_profile_validates_id_and_disables_picker_prompt`), testes JS (`profiles.test.mjs`, `i18n.test.mjs`, `app-security.test.mjs`, `changelog-settings.test.mjs`, `documentation.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs` — 35/35) e `svelte-check` (0 erros, 0 avisos). **Não testado:** clicar em *Abrir ao iniciar* e reabrir o Spark à mão no Windows, e Linux.
 
 - **Sombras das janelas** (20/12/2026, 0.2.4-beta.2, árvore de trabalho sobre `7ac6e77`, Windows, Node 24.18 e Edge sem interface). Os testes da preferência passaram. Na compilação local, alterar e limpar o armazenamento mudou a sombra de um painel de teste na superfície compilada da pesquisa de guias e do pop-up de zoom. A pesquisa manteve a borda de 1 px e o raio de 14 px. Faltam o Spark nativo, o PiP, os outros menus e o Linux.
+
+- **Fundo transparente atrás dos pop-ups** (20/12/2026, 0.2.4-beta.2, árvore de trabalho sobre `f2d1371`, Windows, Node 24.18 e Edge sem interface). Passaram os testes de CSS da Barra de Comandos e das configurações. Com dados de exemplo na superfície compilada da barra, a camada ficou transparente nos dois temas, manteve o desfoque de 0 px e 16 px e foi identificada como alvo do ponteiro fora da barra. Faltam o fechamento no aplicativo nativo, os demais diálogos e o Linux.

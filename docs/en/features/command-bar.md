@@ -2,7 +2,7 @@
 
 [Português](../../pt-BR/features/command-bar.md)
 
-The Command Bar (**Ctrl + K** by default) opens as a layer above the page. **The page stays visible behind it**, dimmed, instead of being replaced by a dark screen, so you keep your place while you search or run a command. What it searches and runs is described in [Notes and sessions in the Command Bar](./command-search.md).
+The Command Bar (**Ctrl + K** by default) opens above the page. Its transparent backdrop keeps the configured blur without darkening or lightening the page. The same applies to the centered address bar and the Settings pop-up. What it searches and runs is described in [Notes and sessions in the Command Bar](./command-search.md).
 
 ## How it looks
 

@@ -10,7 +10,7 @@
   const quickSettings = $derived(surface === "settings-quick");
   // The address bar's suggestions: a list below the address bar that never takes the keyboard.
   const suggestions = $derived(surface === "suggestions");
-  // The command bar: a window-wide layer above the page. The page shows, dimmed, behind it.
+  // The command bar: a window-wide layer above the page. The transparent backdrop handles outside clicks.
   const commands = $derived(surface === "commands");
   // The resources panel: a popover under its button, like the quick settings.
   const resources = $derived(surface === "resources");

@@ -6,6 +6,8 @@
 
 ## Improvements
 
+- Opening the Command Bar, Settings or other pop-ups keeps the page brightness unchanged. Your blur setting still applies.
+
 - **Window shadows** now applies to tab search, settings, history, downloads and other Spark pop-ups and menus. It keeps your previous floating video shadow preference.
 
 - The optional Lumen engine now supports CSS Grid layout and SVG rendering on web pages.

@@ -11,26 +11,24 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.38);
+  background: transparent;
   backdrop-filter: blur(var(--overlay-backdrop-blur, 10px));
   -webkit-backdrop-filter: blur(var(--overlay-backdrop-blur, 10px));
 }
-html[data-theme="light"] .command-backdrop { background: rgba(255, 255, 255, 0.35); }
 
 /* Inside the app: the real markup stays off screen in the shell and only its copy is drawn. */
 .command-controller { position: fixed; left: -10000px; top: 0; width: 620px; visibility: hidden; pointer-events: none; }
 
-/* Inside the app: the native layer. The page stays visible behind it, dimmed and softly blurred. */
+/* Inside the app: the native layer. The page stays visible behind it, with the configured blur. */
 .commands-dismiss {
   position: fixed;
   inset: 0;
   z-index: 700;
-  background: rgba(0, 0, 0, 0.38);
+  background: transparent;
   backdrop-filter: blur(var(--overlay-backdrop-blur, 10px));
   -webkit-backdrop-filter: blur(var(--overlay-backdrop-blur, 10px));
-  animation: command-dim 0.16s ease-out;
+  animation: command-fade-in 0.16s ease-out;
 }
-html[data-theme="light"] .commands-dismiss { background: rgba(255, 255, 255, 0.35); }
 .commands-surface { width: min(620px, 92vw); margin: 12vh auto 0; }
 
 .command-modal {
@@ -163,7 +161,7 @@ html[data-theme="light"] .commands-dismiss { background: rgba(255, 255, 255, 0.3
   font-size: 10px;
 }
 
-@keyframes command-dim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes command-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes command-in { from { opacity: 0; transform: translateY(-10px) scale(0.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .commands-dismiss, .commands-surface .command-modal { animation: none; }

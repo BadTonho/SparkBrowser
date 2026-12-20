@@ -98,7 +98,7 @@ export function mountPanelHost(root: HTMLElement, native: boolean, options: Host
     "--accent-primary", "--accent-secondary", "--accent-gradient", "--accent-foreground", "--border-subtle",
     "--bg-glass-elevated", "--warning-border", "--warning-fill", "--warning-ink", "--bg-glass-hover", "--bg-downloads-panel", "--bg-permission-popover",
     "--modal-surface-bg", "--suggestions-surface-bg", "--modal-surface-filter", "--modal-surface-border", "--modal-surface-shadow", "--modal-text-shadow",
-    "--settings-backdrop-bg", "--settings-tab-bg", "--settings-row-bg", "--settings-row-border",
+    "--settings-tab-bg", "--settings-row-bg", "--settings-row-border",
     "--settings-control-scheme",
     "--overlay-backdrop-blur",
   ];

@@ -120,10 +120,10 @@
     display: grid;
     place-items: center;
     padding: 16px;
-    background: rgb(0 0 0 / 38%);
+    background: transparent;
     backdrop-filter: blur(4px);
   }
-  .shutdown-backdrop.working { background: rgb(0 0 0 / 26%); backdrop-filter: none; }
+  .shutdown-backdrop.working { backdrop-filter: none; }
 
   .shutdown-dialog {
     --warning-ink: #ffb3a4;

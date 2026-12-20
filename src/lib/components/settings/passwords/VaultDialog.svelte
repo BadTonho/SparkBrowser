@@ -72,7 +72,7 @@
 
 <style>
   .vault-dialog-layer { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; }
-  .vault-dialog-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(0, 0, 0, 0.55); cursor: default; }
+  .vault-dialog-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
   .vault-dialog {
     position: relative;
     width: min(420px, 100%);
