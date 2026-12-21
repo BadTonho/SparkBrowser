@@ -152,8 +152,21 @@ pub fn open_window(app: &AppHandle, role: &PrivateRole) -> Result<(), String> {
 /// Starts the private process for the profile whose data folder is `source`. It needs no running
 /// Spark, so a private window can be opened alone from the taskbar menu.
 pub fn spawn_window(local: &Path, source: &Path) -> Result<(), String> {
-    let root = local.join(SESSIONS_DIR).join(session_name());
+    let sessions_dir = local.join(SESSIONS_DIR);
+    let root = sessions_dir.join(session_name());
     std::fs::create_dir_all(&root).map_err(|e| format!("private.create_failed: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        crate::error_log::ignored(std::fs::set_permissions(
+            &sessions_dir,
+            std::fs::Permissions::from_mode(0o700),
+        ));
+        crate::error_log::ignored(std::fs::set_permissions(
+            &root,
+            std::fs::Permissions::from_mode(0o700),
+        ));
+    }
     let exe = std::env::current_exe().map_err(|e| format!("private.spawn_failed: {e}"))?;
     if let Err(error) = Command::new(exe)
         .arg(ROOT_FLAG)
@@ -169,6 +182,15 @@ pub fn spawn_window(local: &Path, source: &Path) -> Result<(), String> {
 }
 
 fn session_name() -> String {
+    let mut rand = [0u8; 16];
+    if getrandom::fill(&mut rand).is_ok() {
+        let mut hex = String::with_capacity(32);
+        for b in rand {
+            use std::fmt::Write;
+            let _ = write!(&mut hex, "{b:02x}");
+        }
+        return format!("{:x}-{hex}", std::process::id());
+    }
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());

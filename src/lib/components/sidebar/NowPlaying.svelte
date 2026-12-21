@@ -31,7 +31,7 @@
   async function run(operation: NowPlayingOperation) {
     if (busy) return;
     busy = true;
-    try { await controlNowPlaying(operation); } catch { /* The card refreshes itself; a closed tab simply disappears. */ }
+    try { await controlNowPlaying(operation); } catch (error) { logIgnored(error); }
     finally { busy = false; }
   }
 

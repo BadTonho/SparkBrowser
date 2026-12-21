@@ -68,7 +68,6 @@ pub fn is_allowed_gdrive_host(url: &Url) -> bool {
         || lower.ends_with(".google.com")
         || lower.ends_with(".googleapis.com")
         || lower.ends_with(".gstatic.com")
-        || lower.ends_with(".googleusercontent.com")
 }
 
 pub fn extract_authuser_from_url(raw_url: &str) -> Option<String> {
@@ -145,6 +144,7 @@ pub fn apply_bridge_navigation(runtime: &GDriveWebRuntime, nav_url: &Url) {
             }
         }
         "chunk" => {
+            const MAX_PENDING_BYTES: usize = (crate::backup::files::MAX_FILE_BYTES as usize) * 2;
             let Some(req_id) = params.get("request") else {
                 return;
             };
@@ -153,7 +153,16 @@ pub fn apply_bridge_navigation(runtime: &GDriveWebRuntime, nav_url: &Url) {
             };
             if let Ok(mut pending) = runtime.pending.lock() {
                 if let Some(entry) = pending.get_mut(req_id) {
-                    entry.chunks.push(payload.clone());
+                    let current_len: usize = entry.chunks.iter().map(String::len).sum();
+                    if current_len.saturating_add(payload.len()) <= MAX_PENDING_BYTES {
+                        entry.chunks.push(payload.clone());
+                    } else if let Some(mut overflow) = pending.remove(req_id) {
+                        if let Some(tx) = overflow.sender.take() {
+                            crate::error_log::ignored(
+                                tx.send(Err("backup.gdrive_payload_too_large".into())),
+                            );
+                        }
+                    }
                 }
             }
         }

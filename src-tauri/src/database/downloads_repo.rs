@@ -65,8 +65,11 @@ pub fn list_downloads(conn: &Connection) -> Result<Vec<DownloadItem>, String> {
 }
 
 pub fn clear_downloads(conn: &Connection) -> Result<(), String> {
-    conn.execute("DELETE FROM downloads", [])
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    super::download_jobs_repo::clear_finished(&tx)?;
+    tx.execute("DELETE FROM downloads", [])
         .map_err(|e| format!("Failed to clear downloads: {}", e))?;
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -83,8 +86,11 @@ pub fn recorded_at(conn: &Connection, task_id: &str) -> Result<Option<i64>, Stri
 
 /// Removes the records from before `cutoff` (a Unix time), including the ones from before downloads had a task id.
 pub fn clear_downloads_before(conn: &Connection, cutoff: i64) -> Result<(), String> {
-    conn.execute("DELETE FROM downloads WHERE created_at < ?1", [cutoff])
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    super::download_jobs_repo::clear_finished_before(&tx, cutoff)?;
+    tx.execute("DELETE FROM downloads WHERE created_at < ?1", [cutoff])
         .map_err(|e| format!("Failed to clear old downloads: {}", e))?;
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(())
 }
 

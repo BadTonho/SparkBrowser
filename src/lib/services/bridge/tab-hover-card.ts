@@ -1,4 +1,5 @@
 import { invoke, isTauriRuntime } from "./runtime";
+import { logIgnored } from "../ignored-error";
 
 export type HoverCardPlacement = "below" | "right";
 export interface HoverCard {
@@ -14,7 +15,7 @@ let revision = Date.now(), queue: Promise<void> = Promise.resolve();
 export function setTabHoverCard(card: HoverCard | null): Promise<void> {
   const current = ++revision;
   if (!isTauriRuntime()) return Promise.resolve();
-  queue = queue.catch(() => undefined).then(() => current === revision
+  queue = queue.catch(logIgnored).then(() => current === revision
     ? invoke<void>("set_tab_hover_card", { revision: current, card }) : undefined);
   return queue;
 }

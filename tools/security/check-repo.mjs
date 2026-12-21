@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const sensitive = /(?:^|\/)(?:\.env(?:\..*)?|secrets|credentials|private|profiles|user-data|\.cache|\.tauri|tauri\.conf\.local\.json)(?:\/|$)|\.(?:pem|key|p12|pfx|cer|crt|jks|keystore|db|sqlite3?)(?:-(?:wal|shm|journal))?$|\.(?:spark|veloce)-backup\.json(?:\..*)?$/i;
-const secret = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|untrusted comment:\s+minisign secret key|AKIA[0-9A-Z]{16}|gh[pos]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,}|xoxb-[0-9A-Za-z-]{24,}/;
+const secret = /-----BEGIN (?:RSA |EC |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----|untrusted comment:\s+minisign secret key|\x64W50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHNlY3JldCBrZXk|AKIA[0-9A-Z]{16}|GOCSPX-[A-Za-z0-9_-]{28}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,}|xoxb-[0-9A-Za-z-]{24,}/;
 const isBinary = (buffer) => buffer.subarray(0, 8192).includes(0);
 const submodules = new Set(
   git('ls-files', '-s', '-z')

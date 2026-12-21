@@ -29,3 +29,21 @@ pub fn complete(conn: &Connection, record: &DownloadRecord) -> Result<(), String
     tx.execute("INSERT OR IGNORE INTO downloads(file_name,url,save_path,status,created_at,task_id) VALUES(?1,?2,?3,'Completed',unixepoch(),?4)",params![record.task.file_name,record.task.url,record.task.save_path,record.task.id]).map_err(|e|e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
+
+pub fn clear_finished(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM download_jobs WHERE json_extract(document,'$.task.status') IN('Completed','Cancelled','Failed','Interrupted','RestartRequired')",
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn clear_finished_before(conn: &Connection, cutoff: i64) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM download_jobs WHERE json_extract(document,'$.task.status') IN('Completed','Cancelled','Failed','Interrupted','RestartRequired') AND (CAST(COALESCE(json_extract(document,'$.task.created_at'), 0) AS INTEGER) < ?1 OR id IN (SELECT task_id FROM downloads WHERE task_id IS NOT NULL AND created_at < ?1))",
+        [cutoff],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}

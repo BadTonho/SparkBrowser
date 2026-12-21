@@ -35,15 +35,15 @@ pub fn any_active(app: &AppHandle) -> bool {
 
 fn enter(app: &AppHandle, label: &str) -> Result<(), String> {
     let browser = app.state::<crate::state::browser_state::BrowserState>();
-    let tab_id = browser
+    let tab_info = browser
         .session()
         .tabs()
         .lock()
         .map_err(|e| e.to_string())?
         .iter()
         .find(|tab| crate::state::tab_model::webview_label_for_tab(&tab.id) == label)
-        .map(|tab| (tab.id.clone(), tab.window_id.clone()));
-    let Some((tab_id, window_id)) = tab_id else {
+        .map(|tab| (tab.id.clone(), tab.window_id.clone(), tab.is_visible));
+    let Some((tab_id, window_id, is_visible)) = tab_info else {
         return Err("Fullscreen requested by an unknown tab".into());
     };
     let selected = browser
@@ -54,7 +54,7 @@ fn enter(app: &AppHandle, label: &str) -> Result<(), String> {
         .lock()
         .map_err(|e| e.to_string())?
         .clone();
-    if selected != tab_id {
+    if selected != tab_id && !is_visible {
         if let Some(view) = app.get_webview(label) {
             crate::error_log::ignored(
                 view.eval("if (document.fullscreenElement) void document.exitFullscreen();"),
@@ -96,8 +96,9 @@ pub fn exit(app: &AppHandle, label: &str, request_document_exit: bool) {
     if let Some((_, window_id, was_fullscreen)) = previous {
         if request_document_exit {
             if let Some(view) = app.get_webview(label) {
-                let _ =
-                    view.eval("if (document.fullscreenElement) void document.exitFullscreen();");
+                crate::error_log::ignored(
+                    view.eval("if (document.fullscreenElement) void document.exitFullscreen();"),
+                );
             }
         }
         if let Some(window) = app.get_window(&window_id) {
@@ -154,10 +155,15 @@ pub fn install(app: &AppHandle, view: &Webview) -> Result<(), String> {
         let native = platform.inner();
         let a = app.clone();
         let l = label.clone();
-        native.connect_enter_fullscreen(move |_| enter(&a, &l).is_ok());
+        native.connect_enter_fullscreen(move |_| {
+            crate::isolate::run(|| enter(&a, &l).is_ok()).unwrap_or(false)
+        });
         native.connect_leave_fullscreen(move |_| {
-            exit(&app, &label, false);
-            true
+            crate::isolate::run(|| {
+                exit(&app, &label, false);
+                true
+            })
+            .unwrap_or(true)
         });
     })
     .map_err(|e| e.to_string())

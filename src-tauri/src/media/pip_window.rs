@@ -206,56 +206,59 @@ mod win_aspect {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        let key = hwnd.0 as isize;
-        let entry = hooks().lock().ok().and_then(|map| {
-            map.get(&key)
-                .map(|h| (h.prev_proc, h.ratio, h.min_w, h.min_h))
-        });
-        let Some((prev_proc, ratio, min_w, min_h)) = entry else {
-            return LRESULT(0);
-        };
-
-        if msg == WM_SIZING && lparam.0 != 0 {
-            let rect = &mut *(lparam.0 as *mut RECT);
-            let mut win_rect = RECT::default();
-            let mut client_rect = RECT::default();
-            let (extra_w, extra_h) = if GetWindowRect(hwnd, &mut win_rect).is_ok()
-                && GetClientRect(hwnd, &mut client_rect).is_ok()
-            {
-                (
-                    ((win_rect.right - win_rect.left) - (client_rect.right - client_rect.left))
-                        .max(0),
-                    ((win_rect.bottom - win_rect.top) - (client_rect.bottom - client_rect.top))
-                        .max(0),
-                )
-            } else {
-                (0, 0)
+        crate::isolate::run(|| {
+            let key = hwnd.0 as isize;
+            let entry = hooks().lock().ok().and_then(|map| {
+                map.get(&key)
+                    .map(|h| (h.prev_proc, h.ratio, h.min_w, h.min_h))
+            });
+            let Some((prev_proc, ratio, min_w, min_h)) = entry else {
+                return LRESULT(0);
             };
-            let (l, t, r, b) = constrain_sizing_rect(
-                (rect.left, rect.top, rect.right, rect.bottom),
-                wparam.0 as u32,
-                ratio,
-                extra_w,
-                extra_h,
-                min_w,
-                min_h,
-            );
-            rect.left = l;
-            rect.top = t;
-            rect.right = r;
-            rect.bottom = b;
-            return LRESULT(1);
-        }
 
-        if msg == WM_NCDESTROY {
-            if let Ok(mut map) = hooks().lock() {
-                map.remove(&key);
+            if msg == WM_SIZING && lparam.0 != 0 {
+                let rect = &mut *(lparam.0 as *mut RECT);
+                let mut win_rect = RECT::default();
+                let mut client_rect = RECT::default();
+                let (extra_w, extra_h) = if GetWindowRect(hwnd, &mut win_rect).is_ok()
+                    && GetClientRect(hwnd, &mut client_rect).is_ok()
+                {
+                    (
+                        ((win_rect.right - win_rect.left) - (client_rect.right - client_rect.left))
+                            .max(0),
+                        ((win_rect.bottom - win_rect.top) - (client_rect.bottom - client_rect.top))
+                            .max(0),
+                    )
+                } else {
+                    (0, 0)
+                };
+                let (l, t, r, b) = constrain_sizing_rect(
+                    (rect.left, rect.top, rect.right, rect.bottom),
+                    wparam.0 as u32,
+                    ratio,
+                    extra_w,
+                    extra_h,
+                    min_w,
+                    min_h,
+                );
+                rect.left = l;
+                rect.top = t;
+                rect.right = r;
+                rect.bottom = b;
+                return LRESULT(1);
             }
-            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, prev_proc);
-        }
 
-        let prev: WNDPROC = std::mem::transmute(prev_proc);
-        CallWindowProcW(prev, hwnd, msg, wparam, lparam)
+            if msg == WM_NCDESTROY {
+                if let Ok(mut map) = hooks().lock() {
+                    map.remove(&key);
+                }
+                SetWindowLongPtrW(hwnd, GWLP_WNDPROC, prev_proc);
+            }
+
+            let prev: WNDPROC = std::mem::transmute(prev_proc);
+            CallWindowProcW(prev, hwnd, msg, wparam, lparam)
+        })
+        .unwrap_or(LRESULT(0))
     }
 }
 
@@ -337,6 +340,13 @@ pub fn new_window(
         s.opened = true;
         s.clone()
     };
+    let profile = match crate::window::workspace_data::content_directory(app, tab) {
+        Ok(profile) => profile,
+        Err(error) => {
+            crate::error_log::warn(&format!("Could not resolve profile for floating video: {error}"));
+            return NewWindowResponse::Deny;
+        }
+    };
     let a = app.clone();
     let id = session.id.clone();
     #[allow(unused_mut)]
@@ -345,6 +355,15 @@ pub fn new_window(
         label(&session.id),
         tauri::WebviewUrl::External(url.clone()),
     );
+    window_builder = match profile {
+        crate::window::workspace_data::ContentProfile::Default => window_builder,
+        crate::window::workspace_data::ContentProfile::Directory(dir) => {
+            window_builder.data_directory(dir)
+        }
+        crate::window::workspace_data::ContentProfile::Named(id) => {
+            window_builder.data_store_identifier(id)
+        }
+    };
     #[cfg(windows)]
     {
         window_builder = window_builder.browser_extensions_enabled(true);

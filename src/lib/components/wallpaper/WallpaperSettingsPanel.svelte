@@ -36,13 +36,18 @@
     if (!file) return;
     try {
       const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 64;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (!context) throw new Error("Background editor: no 2D canvas to read the picture");
-      context.drawImage(bitmap, 0, 0, 64, 64);
-      bitmap.close();
-      const palette = paletteFromImage(context.getImageData(0, 0, 64, 64).data, 8);
+      let data: Uint8ClampedArray;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 64;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("Background editor: no 2D canvas to read the picture");
+        context.drawImage(bitmap, 0, 0, 64, 64);
+        data = context.getImageData(0, 0, 64, 64).data;
+      } finally {
+        bitmap.close();
+      }
+      const palette = paletteFromImage(data, 8);
       if (!palette.length) return;
       editor.params.colors = Array.from({ length: 8 }, (_, i) => rgbToHex(palette[Math.min(i, palette.length - 1)]));
     } catch (error) { logIgnored(error); }

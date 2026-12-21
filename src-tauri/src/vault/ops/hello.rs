@@ -134,9 +134,11 @@ pub fn enable_hello(
 pub fn disable_hello(
     conn: &Connection,
     service: &VaultService,
+    proof: Option<&[u8]>,
     now: Instant,
 ) -> Result<(), String> {
     let key = service.key(now)?;
+    confirm_if_required(conn, proof)?;
     let updated = crypto::remove_hello(&header(conn)?, &key)
         .map_err(|e| fail(e, "turning off Windows Hello"))?;
     repo::update_header(conn, &updated)?;

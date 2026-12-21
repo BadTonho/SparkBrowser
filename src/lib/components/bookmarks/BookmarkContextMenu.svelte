@@ -21,6 +21,7 @@
   import { addTabDivider, editingDividerId, removeTabDivider } from "../../stores/tabDividersStore";
   import { onBookmarkContextMenuAction } from "../../services/tauri-bridge";
   import { moveTabToWindow, openBrowserWindow } from "../../services/bridge/windows";
+  import { logIgnored } from "../../services/ignored-error";
 
   async function handleAction(action: string): Promise<void> {
     const menu = get(bookmarkContextMenuState);
@@ -61,7 +62,10 @@
       } else if (action.startsWith("move-window:") && menu.kind === "tab") {
         const target = action.slice("move-window:".length);
         const windowId = target === "new" ? await openBrowserWindow() : target;
-        if (windowId) await moveTabToWindow(menu.tabId, windowId);
+        if (windowId) {
+          const targets = menu.targets?.length ? menu.targets : [menu.tabId];
+          for (const id of targets) await moveTabToWindow(id, windowId);
+        }
       } else if ((action === "edit-bookmark" || action === "delete-bookmark") && menu.kind === "bookmark") {
         await openBookmarkEditor(menu.bookmark.title, menu.bookmark.url, menu.bookmark.icon);
       } else if (action === "rename-folder" && menu.kind === "folder") {
@@ -90,10 +94,12 @@
   onMount(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    onBookmarkContextMenuAction((action) => void handleAction(action)).then((stop) => {
-      if (disposed) stop();
-      else unlisten = stop;
-    });
+    onBookmarkContextMenuAction((action) => void handleAction(action))
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(logIgnored);
     return () => {
       disposed = true;
       unlisten?.();

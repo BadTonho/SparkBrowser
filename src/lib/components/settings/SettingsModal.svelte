@@ -225,7 +225,7 @@ function handleWindowMousedown(event: MouseEvent): void {
     class="settings-backdrop"
     class:settings-controller={native}
     transition:fade={{ duration: native || reducedMotion() ? 0 : 130 }}
-    onclick={() => closeSettingsModal()}
+    onclick={() => ($isSettingsModalOpen ? closeSettingsModal() : closeSettingsTab())}
     role="presentation"
   >
     <div

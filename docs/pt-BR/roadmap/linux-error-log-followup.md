@@ -38,8 +38,8 @@ Os números de linha são do commit `b1c365f`. A lista traz todo `let _ = chamad
 - [`commands/web_apps.rs`](../../../src-tauri/src/commands/web_apps.rs): 32
 - [`downloads/native.rs`](../../../src-tauri/src/downloads/native.rs): 14
 - [`downloads/native_fallback.rs`](../../../src-tauri/src/downloads/native_fallback.rs): 21, 105, 122, 133, 135
-- [`downloads/native_windows.rs`](../../../src-tauri/src/downloads/native_windows.rs): 565, 569
-- [`extensions/windows.rs`](../../../src-tauri/src/extensions/windows.rs): 15
+- [`downloads/native_windows/mod.rs`](../../../src-tauri/src/downloads/native_windows/mod.rs): 565, 569
+- [`extensions/windows/mod.rs`](../../../src-tauri/src/extensions/windows/mod.rs): 15
 - [`media/linux.rs`](../../../src-tauri/src/media/linux.rs): 27
 - [`media/mod.rs`](../../../src-tauri/src/media/mod.rs): 224
 - [`media/pip.rs`](../../../src-tauri/src/media/pip.rs): 133

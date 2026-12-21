@@ -168,18 +168,24 @@ fn with_db<T>(
 
 /// The client of the saved repository, its branch and the read password.
 fn client(app: &AppHandle) -> Result<(github::Client, String, Option<String>), String> {
-    with_db(app, |conn| {
+    let (target, key_name, password_key) = with_db(app, |conn| {
         let target = load_target(conn)?.ok_or("backup.github_not_connected")?;
-        let token = credentials(app)
-            .read(&token_key(conn))?
-            .ok_or("backup.github_token_missing")?;
-        let password = encryption::read_password(conn, &credentials(app));
-        Ok((
-            github::Client::new(&token, github::parse_repository(&target.repository)?)?,
-            target.branch,
-            password,
-        ))
-    })
+        Ok((target, token_key(conn), encryption::password_key(conn)))
+    })?;
+    let creds = credentials(app);
+    let token = creds
+        .read(&key_name)?
+        .ok_or("backup.github_token_missing")?;
+    let password = creds
+        .read(&password_key)
+        .ok()
+        .flatten()
+        .filter(|password| !password.is_empty());
+    Ok((
+        github::Client::new(&token, github::parse_repository(&target.repository)?)?,
+        target.branch,
+        password,
+    ))
 }
 
 /// Sends a full backup. With `only_if_changed`, nothing is sent when the data did not change since

@@ -34,9 +34,9 @@ fn attach(id: u64, request: Request, window: tauri::WebviewWindow) {
     ATTACH.with_borrow_mut(|pending| pending.insert(id, request));
     let host = window.clone();
     if let Err(error) = window.with_webview_isolated(move |platform| {
-        let request = ATTACH
-            .with_borrow_mut(|pending| pending.remove(&id))
-            .expect("pending popup");
+        let Some(request) = ATTACH.with_borrow_mut(|pending| pending.remove(&id)) else {
+            return;
+        };
         let result = unsafe {
             (|| -> windows_core::Result<()> {
                 let target = platform.controller().CoreWebView2()?;

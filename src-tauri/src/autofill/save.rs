@@ -181,6 +181,9 @@ fn decide(
             }))
         }
         Kind::Card => {
+            if !tauri::Url::parse(site).is_ok_and(|u| super::is_secure_context(&u)) {
+                return Ok(None);
+            }
             let Some(card) = card_from(values) else {
                 return Ok(None);
             };

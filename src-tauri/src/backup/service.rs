@@ -276,21 +276,27 @@ pub async fn import(
     let restore_extensions = pending.options.has(RestoreGroup::Extensions);
     let vault_changed =
         pending.options.has(RestoreGroup::Vault) && pending.plan.data.vault != current.vault;
-    state.refresh_visible_tabs()?;
-    let snapshot = state.snapshot_packet();
-    let result = BackupImportResult {
-        added: pending.preview.added.clone(),
-        removed: pending.preview.removed.clone(),
-        replaced: pending.plan.replaced.clone(),
-        safety_snapshot: None,
-        skipped: pending.preview.skipped.clone(),
-        pending_preferences: task,
-        snapshot,
-        workspaces: pending.plan.data.workspaces.clone(),
-    };
+    let added = pending.preview.added.clone();
+    let removed = pending.preview.removed.clone();
+    let replaced = pending.plan.replaced.clone();
+    let skipped = pending.preview.skipped.clone();
+    let workspaces = pending.plan.data.workspaces.clone();
     *preview_guard = None;
     drop(preview_guard);
     drop(db);
+    // Refresh visible tabs after releasing both `preview` and `db` locks (Rule 9).
+    state.refresh_visible_tabs()?;
+    let snapshot = state.snapshot_packet();
+    let result = BackupImportResult {
+        added,
+        removed,
+        replaced,
+        safety_snapshot: None,
+        skipped,
+        pending_preferences: task,
+        snapshot,
+        workspaces,
+    };
     *service.source.lock().map_err(|e| e.to_string())? = None;
     if vault_changed {
         if let Some(vault_service) = app.try_state::<crate::vault::service::VaultService>() {

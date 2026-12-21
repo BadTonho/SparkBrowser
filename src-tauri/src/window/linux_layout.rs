@@ -64,9 +64,12 @@ pub fn setup(window: &WebviewWindow) -> Result<(), String> {
     overlay.add(&vbox);
 
     overlay.connect_get_child_position(|_overlay, widget| {
-        use gtk::prelude::WidgetExt;
-        let name = widget.widget_name();
-        LAYOUT_BOUNDS.with(|cell| cell.try_borrow().ok()?.get(name.as_str()).copied())
+        crate::isolate::run(|| {
+            use gtk::prelude::WidgetExt;
+            let name = widget.widget_name();
+            LAYOUT_BOUNDS.with(|cell| cell.try_borrow().ok()?.get(name.as_str()).copied())
+        })
+        .flatten()
     });
 
     overlay.show_all();
@@ -227,10 +230,13 @@ pub fn set_veil(window_id: &str, value: super::night_light::Veil) {
             let color = Rc::new(Cell::new((0.0, 0.0, 0.0, 0.0)));
             let painted = color.clone();
             area.connect_draw(move |_, context| {
-                let (red, green, blue, opacity) = painted.get();
-                context.set_source_rgba(red, green, blue, opacity);
-                crate::error_log::ignored(context.paint());
-                gtk::glib::Propagation::Proceed
+                crate::isolate::run(|| {
+                    let (red, green, blue, opacity) = painted.get();
+                    context.set_source_rgba(red, green, blue, opacity);
+                    crate::error_log::ignored(context.paint());
+                    gtk::glib::Propagation::Proceed
+                })
+                .unwrap_or(gtk::glib::Propagation::Proceed)
             });
             overlay.add_overlay(&area);
             overlay.set_overlay_pass_through(&area, true);

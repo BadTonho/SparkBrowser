@@ -55,6 +55,14 @@ fn open(
         };
     }
     if !gesture && !app.state::<BrowserState>().policies().allow_popups() {
+        crate::error_log::ignored(crate::security::emit_shell(
+            app,
+            "popup-blocked",
+            serde_json::json!({
+                "tab_id": tab,
+                "url": url.as_str(),
+            }),
+        ));
         return None;
     }
     if ordinary_link && url.as_str() != "about:blank" {
@@ -64,13 +72,23 @@ fn open(
     if !allowed(app, &url) {
         return None;
     }
+    let profile = match crate::window::workspace_data::content_directory(app, tab) {
+        Ok(profile) => profile,
+        Err(error) => {
+            crate::error_log::warn(&format!("Could not resolve profile for site popup: {error}"));
+            return None;
+        }
+    };
     let label = format!(
         "site-popup-{}",
         super::webview_manager::create_internal_bridge_token()
     );
     let policy = app.clone();
+    let opener_app = app.clone();
+    let opener_tab = tab.to_owned();
+    let opener_token = token.to_owned();
     // The engine navigates the related view itself, preserving POST bodies and the opener.
-    let builder = WebviewWindowBuilder::new(
+    let mut builder = WebviewWindowBuilder::new(
         app,
         label,
         WebviewUrl::External("about:blank".parse().unwrap()),
@@ -86,7 +104,27 @@ fn open(
     .on_navigation(crate::isolate::navigation(move |target| {
         allowed(&policy, target)
     }))
-    .on_new_window(crate::isolate::new_window(|_, _| NewWindowResponse::Deny));
+    .on_new_window(crate::isolate::new_window(move |target, _| {
+        if target.as_str() != "about:blank" && allowed(&opener_app, &target) {
+            crate::commands::tabs::open_popup_url(
+                opener_app.clone(),
+                opener_tab.clone(),
+                opener_token.clone(),
+                target,
+                false,
+            );
+        }
+        NewWindowResponse::Deny
+    }));
+    builder = match profile {
+        crate::window::workspace_data::ContentProfile::Default => builder,
+        crate::window::workspace_data::ContentProfile::Directory(dir) => {
+            builder.data_directory(dir)
+        }
+        crate::window::workspace_data::ContentProfile::Named(id) => {
+            builder.data_store_identifier(id)
+        }
+    };
     #[cfg(windows)]
     let builder = builder.browser_extensions_enabled(true);
     match builder.build() {

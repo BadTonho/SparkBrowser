@@ -152,10 +152,30 @@
     else input.removeAttribute('aria-activedescendant');
   }
 
+  function positionList() {
+    if (!list.classList || !list.style) return;
+    list.classList.remove('above');
+    list.style.maxHeight = '';
+    if (list.hidden) return;
+    const host = list.parentElement;
+    if (!host || typeof host.getBoundingClientRect !== 'function') return;
+    const rect = host.getBoundingClientRect();
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 16);
+    const spaceAbove = Math.max(0, rect.top - 16);
+    const needed = Math.min(list.scrollHeight, 360);
+    if (spaceBelow < needed && spaceAbove > spaceBelow) {
+      list.classList.add('above');
+      list.style.maxHeight = `${Math.max(110, Math.min(360, Math.floor(spaceAbove)))}px`;
+    } else if (spaceBelow < needed) {
+      list.style.maxHeight = `${Math.max(110, Math.floor(spaceBelow))}px`;
+    }
+  }
+
   function render() {
     list.replaceChildren(...items.map(row));
     list.hidden = !open || !items.length;
     input.setAttribute('aria-expanded', String(!list.hidden));
+    positionList();
     highlight();
   }
 

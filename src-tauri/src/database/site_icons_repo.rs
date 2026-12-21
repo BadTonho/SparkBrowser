@@ -8,6 +8,12 @@ pub const MAX_ICONS: usize = 512;
 pub fn migrate(conn: &Connection) -> Result<(), String> {
     super::migrations::apply(conn, "site-icons-v1", |conn| {
         conn.execute_batch("CREATE TABLE site_icons(site_key TEXT PRIMARY KEY, png BLOB NOT NULL, updated_at INTEGER NOT NULL)").map_err(|e| e.to_string())
+    })?;
+    super::migrations::apply(conn, "site-icons-updated-idx-v1", |conn| {
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_site_icons_updated ON site_icons(updated_at DESC, site_key)",
+        )
+        .map_err(|e| e.to_string())
     })
 }
 

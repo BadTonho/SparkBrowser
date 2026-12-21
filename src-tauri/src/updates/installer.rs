@@ -149,7 +149,13 @@ pub async fn download(app: &AppHandle, expected_version: &str) -> Result<UpdateS
                 inner.bytes = Some(bytes);
                 inner.snapshot.status = "ready".into();
             }
-            Err(_) => {
+            Err(error) => {
+                crate::error_log::report(
+                    crate::error_log::Level::Error,
+                    "updates",
+                    "Update download or signature verification failed",
+                    &error.to_string(),
+                );
                 inner.bytes = None;
                 inner.snapshot.status = "error".into();
                 inner.snapshot.error = Some("Download or signature verification failed. No update was installed. Try downloading again.".into());

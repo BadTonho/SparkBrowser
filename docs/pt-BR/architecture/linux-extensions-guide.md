@@ -117,15 +117,15 @@ sudo pacman -S --needed \
 ## 5. Principais Arquivos no Código-Fonte
 
 * **Implementação de plataforma para Linux:**
-  [linux.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/extensions/linux.rs)
+  [linux.rs](../../../src-tauri/src/extensions/linux.rs)
 * **Serviço Compartilhado de Extensões:**
-  [mod.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/extensions/mod.rs)
+  [mod.rs](../../../src-tauri/src/extensions/mod.rs)
 * **Parser de Manifest (multiplataforma):**
-  [manifest.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/extensions/manifest.rs)
+  [manifest.rs](../../../src-tauri/src/extensions/manifest.rs)
 * **Repositório de Banco de Dados:**
-  [extensions_repo.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/database/extensions_repo.rs)
+  [extensions_repo.rs](../../../src-tauri/src/database/extensions_repo.rs)
 * **Gerenciador e Popover no Frontend:**
-  [ExtensionsModal.svelte](file:///d:/code/ProjetosCode/projetos/navegador/src/lib/components/extensions/ExtensionsModal.svelte)
+  [ExtensionsModal.svelte](../../../src/lib/components/extensions/ExtensionsModal.svelte)
 
 ---
 

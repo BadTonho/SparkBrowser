@@ -5243,23 +5243,25 @@ You may have it installed on another user account, but it is not available for t
       &mut token,
     );
 
-    if let Ok(webview) = unsafe { controller.CoreWebView2() } {
-      let proxy_clone = context.proxy.clone();
-      unsafe {
-        let _ = webview.add_ContainsFullScreenElementChanged(
-          &ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _| {
-            let mut contains_fullscreen_element = windows::core::BOOL::default();
-            sender
-              .ok_or_else(windows::core::Error::empty)?
-              .ContainsFullScreenElement(&mut contains_fullscreen_element)?;
-            let _ = proxy_clone.send_event(Message::Window(
-              *window_id.lock().unwrap(),
-              WindowMessage::SetFullscreen(contains_fullscreen_element.as_bool()),
-            ));
-            Ok(())
-          })),
-          &mut token,
-        );
+    if !label.starts_with("content-webview-") {
+      if let Ok(webview) = unsafe { controller.CoreWebView2() } {
+        let proxy_clone = context.proxy.clone();
+        unsafe {
+          let _ = webview.add_ContainsFullScreenElementChanged(
+            &ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _| {
+              let mut contains_fullscreen_element = windows::core::BOOL::default();
+              sender
+                .ok_or_else(windows::core::Error::empty)?
+                .ContainsFullScreenElement(&mut contains_fullscreen_element)?;
+              let _ = proxy_clone.send_event(Message::Window(
+                *window_id.lock().unwrap(),
+                WindowMessage::SetFullscreen(contains_fullscreen_element.as_bool()),
+              ));
+              Ok(())
+            })),
+            &mut token,
+          );
+        }
       }
     }
   }

@@ -101,11 +101,9 @@ mod tests {
 
     #[test]
     fn a_contact_name_is_split_and_empty_fields_are_left_out() {
-        let contact = Contact {
-            name: "Ana Maria Souza".into(),
-            street: "Rua A, 10".into(),
-            ..Contact::default()
-        };
+        let mut contact = Contact::default();
+        contact.name = "Ana Maria Souza".into();
+        contact.street = "Rua A, 10".into();
         let values = contact_values(&contact);
         assert_eq!(values["given-name"], "Ana");
         assert_eq!(values["family-name"], "Maria Souza");

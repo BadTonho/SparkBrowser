@@ -17,9 +17,15 @@ export function marquee(node: HTMLElement, _text?: string) {
   };
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
   observer?.observe(node);
-  requestAnimationFrame(fit);
+  let frame = requestAnimationFrame(fit);
   return {
-    update() { requestAnimationFrame(fit); },
-    destroy() { observer?.disconnect(); },
+    update() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    },
+    destroy() {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    },
   };
 }

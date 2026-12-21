@@ -11,6 +11,7 @@
   import { showToast } from "../../stores/notificationStore";
   import { listen } from "../../services/bridge/window-events";
   import { isTauriRuntime } from "../../services/tauri-bridge";
+  import { logIgnored } from "../../services/ignored-error";
   import type { ExtensionDetails } from "../../types/extensions";
 
   const WEBSTORE_REGEX =
@@ -63,6 +64,7 @@
   }
 
   onMount(() => {
+    let disposed = false;
     let unlistenInstalled: (() => void) | undefined;
     let unlistenFailed: (() => void) | undefined;
 
@@ -81,21 +83,28 @@
             void openExtensionsPanel();
           },
         });
-      }).then((fn) => {
-        unlistenInstalled = fn;
-      });
+      })
+        .then((fn) => {
+          if (disposed) fn();
+          else unlistenInstalled = fn;
+        })
+        .catch(logIgnored);
 
       void listen<{ id: string; error: string }>("extension-install-failed", (event) => {
         showToast({
           type: "error",
           message: event.payload.error || $t("extensions.error_loading"),
         });
-      }).then((fn) => {
-        unlistenFailed = fn;
-      });
+      })
+        .then((fn) => {
+          if (disposed) fn();
+          else unlistenFailed = fn;
+        })
+        .catch(logIgnored);
     }
 
     return () => {
+      disposed = true;
       unlistenInstalled?.();
       unlistenFailed?.();
     };

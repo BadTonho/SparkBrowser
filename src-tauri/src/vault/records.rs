@@ -47,18 +47,43 @@ impl Drop for Card {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields, default)]
+#[serde(deny_unknown_fields)]
 pub struct Contact {
+    #[serde(default)]
     pub name: String,
+    #[serde(default)]
     pub organization: String,
+    #[serde(default)]
     pub email: String,
+    #[serde(default)]
     pub phone: String,
+    #[serde(default)]
     pub street: String,
+    #[serde(default)]
     pub street2: String,
+    #[serde(default)]
     pub city: String,
+    #[serde(default)]
     pub region: String,
+    #[serde(default)]
     pub postal_code: String,
+    #[serde(default)]
     pub country: String,
+}
+
+impl Drop for Contact {
+    fn drop(&mut self) {
+        self.name.zeroize();
+        self.organization.zeroize();
+        self.email.zeroize();
+        self.phone.zeroize();
+        self.street.zeroize();
+        self.street2.zeroize();
+        self.city.zeroize();
+        self.region.zeroize();
+        self.postal_code.zeroize();
+        self.country.zeroize();
+    }
 }
 
 /// What the interface sends to save, and gets back when it opens one.
@@ -456,17 +481,15 @@ mod tests {
         let (conn, service, now) = setup();
         let empty = Record::Contact(Contact::default());
         assert!(save(&conn, &service, None, empty, 1, now).is_err());
-        let bad = Record::Contact(Contact {
-            email: "not an email".into(),
-            ..Contact::default()
-        });
+        let mut bad_contact = Contact::default();
+        bad_contact.email = "not an email".into();
+        let bad = Record::Contact(bad_contact);
         assert!(save(&conn, &service, None, bad, 1, now).is_err());
-        let ok = Record::Contact(Contact {
-            name: "Ana".into(),
-            email: "ana@example.test".into(),
-            city: "Recife".into(),
-            ..Contact::default()
-        });
+        let mut ok_contact = Contact::default();
+        ok_contact.name = "Ana".into();
+        ok_contact.email = "ana@example.test".into();
+        ok_contact.city = "Recife".into();
+        let ok = Record::Contact(ok_contact);
         let summary = save(&conn, &service, None, ok, 1, now).unwrap();
         assert_eq!(summary.title, "Ana");
         assert_eq!(summary.subtitle, "ana@example.test · Recife");
@@ -476,10 +499,9 @@ mod tests {
     fn a_record_keeps_its_kind_and_can_be_edited_and_deleted() {
         let (conn, service, now) = setup();
         let summary = save(&conn, &service, None, card("4242424242424242"), 1, now).unwrap();
-        let other_kind = Record::Contact(Contact {
-            name: "Ana".into(),
-            ..Contact::default()
-        });
+        let mut other_contact = Contact::default();
+        other_contact.name = "Ana".into();
+        let other_kind = Record::Contact(other_contact);
         assert!(save(&conn, &service, Some(&summary.id), other_kind, 2, now).is_err());
         let edited = save(
             &conn,

@@ -10,6 +10,7 @@
   import ErrorMessage from "../status/ErrorMessage.svelte";
   import { describeError } from "../../services/user-errors.js";
   import { isTauriRuntime } from "../../services/bridge/runtime";
+  import { logIgnored } from "../../services/ignored-error";
   import { showToast } from "../../stores/notificationStore";
   import { tr } from "../../i18n";
   import { historyDisplayMode, setHistoryDisplayMode, type HistoryDisplayMode } from "../../stores/historyDisplayStore";
@@ -450,7 +451,13 @@ function changeHistoryDisplay(mode: HistoryDisplayMode) {
         <span class="row-label">{$t("settings.forced_dark_pages")}</span>
         <span class="row-desc">{$t("settings.forced_dark_pages_description")}</span>
       </span>
-      <input type="checkbox" role="switch" data-testid="forced-dark-pages-switch" checked={$forcedDarkPages} onchange={event => void setForcedDarkPages((event.currentTarget as HTMLInputElement).checked).catch(() => { (event.currentTarget as HTMLInputElement).checked = $forcedDarkPages; })} />
+      <input type="checkbox" role="switch" data-testid="forced-dark-pages-switch" checked={$forcedDarkPages} onchange={event => {
+        const input = event.currentTarget as HTMLInputElement;
+        void setForcedDarkPages(input.checked).catch(error => {
+          logIgnored(error);
+          input.checked = $forcedDarkPages;
+        });
+      }} />
     </label>
     <label class="setting-row" id="setting-compact-toolbar" tabindex="-1">
       <span class="row-text">

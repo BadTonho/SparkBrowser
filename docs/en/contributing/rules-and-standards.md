@@ -2,7 +2,7 @@
 
 > 🌍 **Language:** **English** | [Português (pt-BR)](../../pt-BR/contributing/rules-and-standards.md)
 
-To maintain a high-quality, secure, and scalable open-source project, all contributors and automated agents must follow these seven core rules:
+To maintain a high-quality, secure, and scalable open-source project, all contributors and automated agents must follow these eleven core rules:
 
 ---
 
@@ -40,6 +40,11 @@ To maintain a high-quality, secure, and scalable open-source project, all contri
 - **Keep the changelog up to date as you work:** any change a user can notice (new behavior, better behavior or a bug fix) must add an entry to the changelog of the version in progress, in both languages, in the same change. Changelogs of already released versions are never rewritten.
 - The format, writing guidelines and an example are in the [changelog guide](./changelog.md).
 
+## Rule 8: Error Log with Four Levels (Nothing Fails Silently)
+- Every failure, in Rust and in the interface, must be written to the local error log (`logs/spark-errors.log` in the data directory) with one of four levels: **Critical**, **Error**, **Warning**, **Info**.
+- Never discard an error silently: use `crate::error_log::ignored(result)` instead of `let _ = result;` in Rust, and `logIgnored` instead of an empty `.catch(() => {})` in the interface.
+- Details are in [error log](../features/error-log.md).
+
 ## Rule 9: Failure Isolation (One Feature Must Not Take Down the App)
 - A failure in one feature must stay in that feature. Serious failures may still close the application; ordinary ones must not freeze or crash it.
 - Everything the interface thread runs goes through `src-tauri/src/isolate.rs`; never call the unprotected versions.
@@ -52,3 +57,8 @@ To maintain a high-quality, secure, and scalable open-source project, all contri
 - Marks: ✅ tested, 🟡 partial (say what is missing), ❌ failed, ⬜ not tested, ➖ not applicable (never for something only still to be done). Next to a mark goes the version of the last test, and each recorded test states the date, version, commit, environment and how it was done.
 - **Never mark as tested without an observed result.** Building is not testing, and a simulated or partial test is 🟡 at most.
 - When code changes, the mark of an affected system where the change was not tested goes back to ⬜ or 🟡. A test made later updates the mark, even without a code change.
+
+## Rule 11: Lumen Stays Outside Spark
+- The secondary **Lumen** web engine (`TonhoStudios/lumen`) is a separate program that Spark downloads from its signed GitHub releases. Never add a `lumen-*` crate to `src-tauri/Cargo.toml` or `Cargo.lock`, and never put Lumen in the installers.
+- WebView2 (Windows) and WebKitGTK (Linux) remain the main engines and must work normally without Lumen.
+- Details are in [Lumen engine](../features/lumen-engine.md).

@@ -37,21 +37,34 @@ pub fn handle<R: Runtime>(
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
         .map(String::from);
-    let spawned = std::thread::Builder::new()
-        .name("spark-wallpaper-file".into())
-        .spawn(move || {
-            let response = crate::isolate::run(|| serve(&app, &label, &path, range.as_deref()))
-                .unwrap_or_else(|| status(StatusCode::INTERNAL_SERVER_ERROR));
-            responder.respond(response);
-        });
-    if let Err(error) = spawned {
-        crate::error_log::report(
-            crate::error_log::Level::Error,
-            "wallpaper",
-            "New tab background: a wallpaper file could not be served",
-            &error.to_string(),
-        );
-    }
+    static PERMITS: std::sync::OnceLock<std::sync::Arc<tokio::sync::Semaphore>> =
+        std::sync::OnceLock::new();
+    let semaphore = PERMITS
+        .get_or_init(|| std::sync::Arc::new(tokio::sync::Semaphore::new(8)))
+        .clone();
+    tauri::async_runtime::spawn(async move {
+        let Ok(_permit) = semaphore.acquire_owned().await else {
+            responder.respond(status(StatusCode::INTERNAL_SERVER_ERROR));
+            return;
+        };
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            crate::isolate::run(|| serve(&app, &label, &path, range.as_deref()))
+                .unwrap_or_else(|| status(StatusCode::INTERNAL_SERVER_ERROR))
+        })
+        .await;
+        match result {
+            Ok(response) => responder.respond(response),
+            Err(error) => {
+                crate::error_log::report(
+                    crate::error_log::Level::Error,
+                    "wallpaper",
+                    "New tab background: a wallpaper file could not be served",
+                    &error.to_string(),
+                );
+                responder.respond(status(StatusCode::INTERNAL_SERVER_ERROR));
+            }
+        }
+    });
 }
 
 fn status(code: StatusCode) -> Response<Vec<u8>> {

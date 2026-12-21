@@ -305,11 +305,13 @@ pub fn delete(conn: &Connection, id: &str) -> Result<bool, String> {
 /// Removes the header and every entry. Used only when the user has lost the password and the
 /// recovery key and chooses to start over: the old entries cannot be read anyway.
 pub fn wipe(conn: &Connection) -> Result<(), String> {
-    conn.execute_batch(
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute_batch(
         "DELETE FROM vault_entries; DELETE FROM vault_records; DELETE FROM vault_meta;
          DELETE FROM vault_brake;",
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

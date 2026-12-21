@@ -472,6 +472,14 @@ fn show_list(
     Ok(())
 }
 
+pub(super) fn is_secure_context(page: &Url) -> bool {
+    page.scheme() == "https"
+        || matches!(
+            page.host_str(),
+            Some("localhost" | "127.0.0.1" | "::1" | "[::1]")
+        )
+}
+
 fn items_for(
     conn: &rusqlite::Connection,
     service: &VaultService,
@@ -483,6 +491,9 @@ fn items_for(
     match kind {
         Kind::Login => items = login_items(ops::list(conn, service, now)?.entries, page),
         Kind::Card | Kind::Contact => {
+            if kind == Kind::Card && !is_secure_context(page) {
+                return Ok(items);
+            }
             let wanted = if kind == Kind::Card {
                 records::KIND_CARD
             } else {
@@ -607,10 +618,15 @@ fn values_for(
             }
             Ok(payload::login_values(&entry.data))
         }
-        Kind::Card => match records::reveal(conn, service, id, now)?.record {
-            Record::Card(card) => Ok(payload::card_values(&card)),
-            Record::Contact(_) => Err("autofill.wrong_kind".into()),
-        },
+        Kind::Card => {
+            if !is_secure_context(page) {
+                return Err("autofill.insecure_context".into());
+            }
+            match records::reveal(conn, service, id, now)?.record {
+                Record::Card(card) => Ok(payload::card_values(&card)),
+                Record::Contact(_) => Err("autofill.wrong_kind".into()),
+            }
+        }
         Kind::Contact => match records::reveal(conn, service, id, now)?.record {
             Record::Contact(contact) => Ok(payload::contact_values(&contact)),
             Record::Card(_) => Err("autofill.wrong_kind".into()),

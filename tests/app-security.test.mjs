@@ -43,9 +43,12 @@ test('local assets use CSP without inline scripts or remote script sources', () 
     assert.match(policy, /object-src 'none'/);
     assert.match(policy, /base-uri 'self'/);
   }
+  for (const file of readdirSync(new URL('../public/', import.meta.url)).filter(name => name.endsWith('.html'))) {
+    const html = read(`public/${file}`);
+    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i, `inline script in public/${file}`);
+  }
   for (const page of ['workspace-switcher', 'bookmark-context-menu', 'media-popover', 'permission-popover', 'history-overlay', 'error-card']) {
     const html = read(`public/${page}.html`);
-    assert.doesNotMatch(html, /<script\s*>/);
     assert.match(html, new RegExp(`src="\\./overlays/${page}\\.js"`));
   }
 });

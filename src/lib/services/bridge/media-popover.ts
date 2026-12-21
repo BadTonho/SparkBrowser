@@ -1,5 +1,6 @@
 import { listen } from "./window-events";
 import { invoke, isTauriRuntime } from "./runtime";
+import { logIgnored } from "../ignored-error";
 
 export interface MediaPopoverPresentation {
   tabId: string;
@@ -24,7 +25,7 @@ export interface MediaPopoverAction {
 let syncQueue: Promise<void> = Promise.resolve();
 export function setMediaPopover(visible: boolean, sessionId: number, presentation?: MediaPopoverPresentation, restoreFocus = false): Promise<void> {
   if (!isTauriRuntime()) return Promise.resolve();
-  syncQueue = syncQueue.catch(() => undefined).then(() =>
+  syncQueue = syncQueue.catch(logIgnored).then(() =>
     invoke<void>("set_media_popover", { visible, sessionId, presentation: presentation ?? null, restoreFocus })
   );
   return syncQueue;

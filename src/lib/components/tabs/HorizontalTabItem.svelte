@@ -13,6 +13,8 @@
   import { activeWorkspaceId } from "../../stores/workspaceSelectionStore";
   import { clearTabSelection, handleTabSelectionInput, selectedTabIds } from "../../stores/tabSelectionStore";
   import { tabHoverCard, refreshVisiblePreviews } from "../../actions/tabHoverCard";
+  import { logIgnored } from "../../services/ignored-error";
+  import { removeTabsFromGroup } from "../../stores/tabGroupsStore";
   let { tab, selected = false }: { tab: TabItem; selected?: boolean } = $props();
   let element: HTMLDivElement | undefined = $state();
   $effect(() => { if (selected) element?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
@@ -36,7 +38,8 @@
 
   function handleCloseClick(event: MouseEvent, tabId: string) {
     event.stopPropagation();
-    removeTab(tabId);
+    removeTabsFromGroup([tabId]);
+    void removeTab(tabId).catch(logIgnored);
   }
 
   function handlePointerDown(event: PointerEvent) {
@@ -74,8 +77,15 @@
         class:ephemeral={tab.is_ephemeral}
         class:is-dragging={$tabDrag?.id === tab.id && $tabDrag.dragging}
         onpointerdown={handlePointerDown}
-        oncontextmenu={(event) => void showTabContextMenu(event, tab.id)}
-        onmouseup={(e) => e.button === 1 && removeTab(tab.id)}
+        oncontextmenu={(event) => void showTabContextMenu(event, tab.id).catch(logIgnored)}
+        onauxclick={(e) => {
+          if (e.button === 1) {
+            e.preventDefault();
+            e.stopPropagation();
+            removeTabsFromGroup([tab.id]);
+            void removeTab(tab.id).catch(logIgnored);
+          }
+        }}
         onkeydown={handleKeydown}
         role="button"
         tabindex="0"
@@ -100,9 +110,10 @@
             {formatTabSavings(tab.id)}
           </span>
         {/if}
-        <button class="tab-action-btn tab-close-btn" aria-label={tab.is_pinned ? $t("tabs.unpin_tab_2055") : $t("tabs.pin_tab_bf50")} title={tab.is_pinned ? $t("tabs.unpin_tab_2055") : "Pin tab: protect from hibernation"} aria-pressed={!!tab.is_pinned} onclick={(event) => { event.stopPropagation(); void toggleTabPin(tab.id); }}>{tab.is_pinned ? "\u25C6" : "\u25C7"}</button>
+        <button class="tab-action-btn tab-close-btn" aria-label={tab.is_pinned ? $t("tabs.unpin_tab_2055") : $t("tabs.pin_tab_bf50")} title={tab.is_pinned ? $t("tabs.unpin_tab_2055") : "Pin tab: protect from hibernation"} aria-pressed={!!tab.is_pinned} onpointerdown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); void toggleTabPin(tab.id).catch(logIgnored); }}>{tab.is_pinned ? "\u25C6" : "\u25C7"}</button>
         <button
           class="tab-close-btn"
+          onpointerdown={(e) => e.stopPropagation()}
           onclick={(e) => handleCloseClick(e, tab.id)}
           title={$t("tabs.close_tab_p0_d2d6", { p0: $keyboardShortcuts && shortcutLabel("close-tab") })}
           aria-label={$t("tabs.close_tab_50a3")}

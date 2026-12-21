@@ -1,4 +1,5 @@
 import { invoke, isTauriRuntime } from "./runtime";
+import { logIgnored } from "../ignored-error";
 
 export type PanelName = "video-download" | "tab-search" | "quick-settings" | "tools" | "downloads" | "settings" | "history" | "zoom" | "privacy" | "media" | "suggestions" | "commands" | "resources";
 
@@ -11,5 +12,8 @@ const requested = new Set<PanelName>();
 export function preparePanel(panel: PanelName): void {
   if (!isTauriRuntime() || requested.has(panel)) return;
   requested.add(panel);
-  void invoke<void>("prepare_panel", { panel }).catch(() => requested.delete(panel));
+  void invoke<void>("prepare_panel", { panel }).catch(error => {
+    requested.delete(panel);
+    logIgnored(error);
+  });
 }

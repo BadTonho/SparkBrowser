@@ -90,7 +90,7 @@ impl DownloadManager {
                 .lock()
                 .map_err(|e| e.to_string())?;
             let conn = db.as_ref().ok_or("downloads.database_unavailable")?;
-            conn.execute("DELETE FROM download_jobs WHERE json_extract(document,'$.task.status') IN('Completed','Cancelled') AND id NOT IN(SELECT id FROM download_jobs ORDER BY rowid DESC LIMIT 100)",[]).map_err(|e|e.to_string())?;
+            conn.execute("DELETE FROM download_jobs WHERE json_extract(document,'$.task.status') IN('Completed','Cancelled','Failed') AND id NOT IN(SELECT id FROM download_jobs ORDER BY rowid DESC LIMIT 100)",[]).map_err(|e|e.to_string())?;
             repo::load(conn)?
         };
         for (position, mut record) in records.into_iter().enumerate() {

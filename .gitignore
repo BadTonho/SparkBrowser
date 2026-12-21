@@ -102,3 +102,6 @@ notas-locais/
 # Personal release reminders, kept only on this computer
 docs/en/roadmap/release-*.md
 docs/pt-BR/roadmap/release-*.md
+
+# Local AI tool settings
+.claude/

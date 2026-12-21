@@ -298,13 +298,10 @@ fn persist(app: &AppHandle, approved: &ShutdownState) -> Result<Option<ShutdownR
             downloads.list()?.iter().any(|d| d.pending()),
             true,
         )?;
-    } else {
-        app.state::<crate::updates::UpdateService>()
-            .settle_for_exit()?;
-        downloads.shutdown();
-        crate::downloads::native::stop_for_exit(app)?;
     }
-    downloads.flush(app)?;
+    // Capture window geometry before acquiring `tab_operations` (Rule 9: never wait on the UI
+    // thread while holding a lock).
+    crate::window::browser_windows::capture_all(app);
     let browser = app.state::<BrowserState>();
     let _tabs = browser.session().blocking_operation();
     let final_review = review(app)?;
@@ -319,7 +316,13 @@ fn persist(app: &AppHandle, approved: &ShutdownState) -> Result<Option<ShutdownR
         writer.resume();
         return Ok(Some(final_review));
     }
-    crate::window::browser_windows::capture_all(app);
+    if approved.update_version.is_none() {
+        app.state::<crate::updates::UpdateService>()
+            .settle_for_exit()?;
+        downloads.shutdown();
+        crate::downloads::native::stop_for_exit(app)?;
+    }
+    downloads.flush(app)?;
     browser.persist_run_checkpoint(crate::database::recovery_repo::RunCheckpoint::CleanExit)?;
     Ok(None)
 }

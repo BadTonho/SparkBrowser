@@ -92,24 +92,31 @@ fn derive_key(
     memory_kib: u32,
     iterations: u32,
     parallelism: u32,
-) -> Result<[u8; KEY_LEN], String> {
+) -> Result<zeroize::Zeroizing<[u8; KEY_LEN]>, String> {
     let params = Params::new(memory_kib, iterations, parallelism, Some(KEY_LEN))
         .map_err(|_| "backup.invalid_document: invalid KDF parameters".to_string())?;
-    let mut key = [0u8; KEY_LEN];
+    let mut key = zeroize::Zeroizing::new([0u8; KEY_LEN]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
-        .hash_password_into(password.as_bytes(), salt, &mut key)
+        .hash_password_into(password.as_bytes(), salt, &mut *key)
         .map_err(|_| "backup.crypto_failed".to_string())?;
     Ok(key)
 }
 
+fn normalize_nfc(password: &str) -> zeroize::Zeroizing<String> {
+    use unicode_normalization::UnicodeNormalization;
+    zeroize::Zeroizing::new(password.nfc().collect())
+}
+
 pub fn encrypt(plain: &[u8], password: &str) -> Result<Vec<u8>, String> {
     validate_password(password)?;
+    let normalized = normalize_nfc(password);
     let mut salt = [0u8; SALT_LEN];
     let mut nonce = [0u8; NONCE_LEN];
     getrandom::fill(&mut salt).map_err(|_| "backup.crypto_failed".to_string())?;
     getrandom::fill(&mut nonce).map_err(|_| "backup.crypto_failed".to_string())?;
-    let key = derive_key(password, &salt, MEMORY_KIB, ITERATIONS, PARALLELISM)?;
-    let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "backup.crypto_failed".to_string())?;
+    let key = derive_key(&normalized, &salt, MEMORY_KIB, ITERATIONS, PARALLELISM)?;
+    let cipher =
+        Aes256Gcm::new_from_slice(&*key).map_err(|_| "backup.crypto_failed".to_string())?;
     let ciphertext = cipher
         .encrypt(
             Nonce::from_slice(&nonce),
@@ -147,9 +154,13 @@ pub fn decrypt(bytes: &[u8], password: &str) -> Result<Vec<u8>, String> {
         return Err("backup.unsupported_version".into());
     }
     let kdf = &envelope.kdf;
-    if kdf.memory_kib == 0
+    #[cfg(not(test))]
+    let (min_memory, min_iterations) = (19 * 1024, 2);
+    #[cfg(test)]
+    let (min_memory, min_iterations) = (1, 1);
+    if kdf.memory_kib < min_memory
         || kdf.memory_kib > MAX_MEMORY_KIB
-        || kdf.iterations == 0
+        || kdf.iterations < min_iterations
         || kdf.iterations > MAX_ITERATIONS
         || kdf.parallelism == 0
         || kdf.parallelism > MAX_PARALLELISM
@@ -163,24 +174,33 @@ pub fn decrypt(bytes: &[u8], password: &str) -> Result<Vec<u8>, String> {
     if salt.len() < 8 || nonce.len() != NONCE_LEN {
         return Err(invalid());
     }
-    let key = derive_key(
-        password,
-        &salt,
-        kdf.memory_kib,
-        kdf.iterations,
-        kdf.parallelism,
-    )?;
-    let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "backup.crypto_failed".to_string())?;
-    cipher
-        .decrypt(
-            Nonce::from_slice(&nonce),
-            Payload {
-                msg: &ciphertext,
-                aad: AAD,
-            },
-        )
-        // GCM authentication fails for both a wrong password and tampering.
-        .map_err(|_| "backup.password_wrong".to_string())
+    let open_with = |candidate: &str| -> Result<Vec<u8>, String> {
+        let key = derive_key(
+            candidate,
+            &salt,
+            kdf.memory_kib,
+            kdf.iterations,
+            kdf.parallelism,
+        )?;
+        let cipher =
+            Aes256Gcm::new_from_slice(&*key).map_err(|_| "backup.crypto_failed".to_string())?;
+        cipher
+            .decrypt(
+                Nonce::from_slice(&nonce),
+                Payload {
+                    msg: &ciphertext,
+                    aad: AAD,
+                },
+            )
+            // GCM authentication fails for both a wrong password and tampering.
+            .map_err(|_| "backup.password_wrong".to_string())
+    };
+    let normalized = normalize_nfc(password);
+    match open_with(&normalized) {
+        Ok(plain) => Ok(plain),
+        Err(error) if normalized.as_str() != password => open_with(password).map_err(|_| error),
+        Err(error) => Err(error),
+    }
 }
 
 #[cfg(test)]

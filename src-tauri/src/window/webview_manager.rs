@@ -194,7 +194,23 @@ fn navigate_content_history(app: &AppHandle, window_id: &str, go_back: bool) -> 
         Ok(())
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::WebViewExt;
+        webview
+            .with_webview_isolated(move |platform| {
+                let native = platform.inner();
+                if go_back {
+                    native.go_back();
+                } else {
+                    native.go_forward();
+                }
+            })
+            .map_err(|error| format!("Failed to access content WebView: {error}"))?;
+        Ok(())
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let script = if go_back {
             "window.history.back();"

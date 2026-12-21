@@ -59,6 +59,38 @@ pub fn ask_running_instance(directory: &Path, action: &LaunchAction) -> Result<b
     Ok(reply.trim() == REPLY_OK)
 }
 
+const MAX_WIRE_BYTES: u64 = 4096;
+const MAX_CONCURRENT_CLIENTS: usize = 4;
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn write_endpoint(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        f.write_all(bytes)
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::write(path, bytes)
+    }
+}
+
 /// Starts listening for other launches. Call once the first window exists.
 pub fn serve(app: &AppHandle, directory: &Path) -> Result<(), String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|e| e.to_string())?;
@@ -67,18 +99,39 @@ pub fn serve(app: &AppHandle, directory: &Path) -> Result<(), String> {
         port: listener.local_addr().map_err(|e| e.to_string())?.port(),
         token: token.clone(),
     };
-    std::fs::write(
-        file(directory),
-        serde_json::to_vec(&endpoint).map_err(|e| e.to_string())?,
+    write_endpoint(
+        &file(directory),
+        &serde_json::to_vec(&endpoint).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
     let app = app.clone();
+    let active = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     std::thread::Builder::new()
         .name("spark-instance-link".into())
         .spawn(move || {
             for stream in listener.incoming() {
                 match stream {
-                    Ok(stream) => handle(&app, &token, stream),
+                    Ok(stream) => {
+                        if active.fetch_add(1, std::sync::atomic::Ordering::AcqRel)
+                            >= MAX_CONCURRENT_CLIENTS
+                        {
+                            active.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+                            continue;
+                        }
+                        let app = app.clone();
+                        let token = token.clone();
+                        let active_worker = active.clone();
+                        if std::thread::Builder::new()
+                            .name("spark-instance-client".into())
+                            .spawn(move || {
+                                handle(&app, &token, stream);
+                                active_worker.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+                            })
+                            .is_err()
+                        {
+                            active.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+                        }
+                    }
                     Err(error) => error_log::report(
                         Level::Warning,
                         "instance-link",
@@ -93,6 +146,7 @@ pub fn serve(app: &AppHandle, directory: &Path) -> Result<(), String> {
 }
 
 fn handle(app: &AppHandle, token: &str, mut stream: TcpStream) {
+    use std::io::Read;
     if let Err(error) = stream
         .set_read_timeout(Some(IO_TIMEOUT))
         .and_then(|()| stream.set_write_timeout(Some(IO_TIMEOUT)))
@@ -105,11 +159,13 @@ fn handle(app: &AppHandle, token: &str, mut stream: TcpStream) {
         );
         return;
     }
-    let mut lines = BufReader::new(&stream).lines();
+    let mut lines = BufReader::new((&stream).take(MAX_WIRE_BYTES)).lines();
     let received_token = lines.next().and_then(Result::ok).unwrap_or_default();
     let command = lines.next().and_then(Result::ok).unwrap_or_default();
     drop(lines);
-    let Some(action) = LaunchAction::from_wire(&command).filter(|_| received_token == token) else {
+    let Some(action) = LaunchAction::from_wire(&command)
+        .filter(|_| constant_time_eq(received_token.as_bytes(), token.as_bytes()))
+    else {
         error_log::report(
             Level::Warning,
             "instance-link",

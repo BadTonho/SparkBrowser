@@ -22,6 +22,10 @@
 
   onMount(() => {
     void loadLockState();
+  });
+
+  $effect(() => {
+    if (waitUntil <= now) return;
     const tick = setInterval(() => { now = Date.now(); }, 500);
     return () => clearInterval(tick);
   });

@@ -54,7 +54,11 @@ pub fn erase_contents(dir: &Path, keep: &[&str]) -> Result<(), String> {
             continue;
         }
         let path = entry.path();
-        let removed = if path.is_dir() {
+        let is_real_dir = entry
+            .file_type()
+            .map(|ft| ft.is_dir() && !ft.is_symlink())
+            .unwrap_or(false);
+        let removed = if is_real_dir {
             std::fs::remove_dir_all(&path)
         } else {
             std::fs::remove_file(&path)

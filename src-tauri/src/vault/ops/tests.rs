@@ -411,7 +411,7 @@ fn the_methods_are_turned_on_and_off_independently_but_one_always_remains() {
         disable_password(&conn, &service, PASSWORD, now).unwrap_err(),
         "vault.last_method"
     );
-    disable_hello(&conn, &service, now).unwrap(); // already off: nothing to do, nothing lost
+    disable_hello(&conn, &service, None, now).unwrap(); // already off: nothing to do, nothing lost
     enable_hello(&conn, &service, HELLO, now).unwrap();
     assert!(status(&conn, &service, now).unwrap().has_hello);
     assert_eq!(
@@ -451,7 +451,7 @@ fn the_methods_are_turned_on_and_off_independently_but_one_always_remains() {
         enable_password(&conn, &service, "another password", HELLO, now).unwrap_err(),
         "vault.method_already_on"
     );
-    disable_hello(&conn, &service, now).unwrap();
+    disable_hello(&conn, &service, None, now).unwrap();
     service.lock();
     assert!(unlock_with_hello(&conn, &service, HELLO, now).is_err());
     unlock(&conn, &service, "a brand new password", now).unwrap();
@@ -459,7 +459,7 @@ fn the_methods_are_turned_on_and_off_independently_but_one_always_remains() {
     service.lock();
     for result in [
         enable_hello(&conn, &service, HELLO, now),
-        disable_hello(&conn, &service, now),
+        disable_hello(&conn, &service, None, now),
         enable_password(&conn, &service, "a brand new password", HELLO, now),
         disable_password(&conn, &service, "a brand new password", now),
     ] {
@@ -567,8 +567,13 @@ fn asking_for_windows_hello_each_time_guards_passwords_and_needs_windows_hello()
     );
     set_require_hello(&conn, &service, false, Some(HELLO), now).unwrap();
     set_require_hello(&conn, &service, true, None, now).unwrap();
-    // Turning Windows Hello off drops the setting with it, so passwords never get stuck.
-    disable_hello(&conn, &service, now).unwrap();
+    // Turning Windows Hello off while require_hello is on needs Windows Hello proof first,
+    // and then drops the setting with it so passwords never get stuck.
+    assert_eq!(
+        disable_hello(&conn, &service, None, now).unwrap_err(),
+        "vault.hello_required"
+    );
+    disable_hello(&conn, &service, Some(HELLO), now).unwrap();
     assert!(!status(&conn, &service, now).unwrap().require_hello);
     assert!(confirm_if_required(&conn, None).is_ok());
 }

@@ -1,0 +1,21 @@
+# Spark 0.2.5
+
+## Improvements
+
+- **Safer payment card autofill:** payment cards are now suggested, filled, and offered to save only on encrypted `https://` pages (or local development addresses), protecting card numbers from unencrypted connections.
+- **Stronger Windows Hello and vault protection:** turning off or re-enrolling Windows Hello for the vault now requires confirmation when "ask every time" is active, and adding Windows Hello to the app lock verifies the current credential before replacing the system key.
+- **Cross-platform encrypted backups:** backup encryption now normalizes passwords in Unicode NFC so passwords with accented characters unlock reliably across operating systems, wipes derived keys and saved contact records from memory when dropped, and enforces stronger minimum key derivation parameters.
+- **Faster startup and leaner SQLite storage:** ad-block filter loading now starts in parallel with profile cleanup, site favicon writes use an index, SQLite WAL file size is bounded, and the PiP player script is cached once instead of rebuilt for every tab.
+- **New tab search suggestions stay inside the screen:** when the search bar is placed near the bottom of the new tab page, the suggestion list flips upward and scrolls within the visible viewport.
+
+## Fixes
+
+- Fixed login popups and floating Picture-in-Picture windows failing or losing profile isolation when opened from isolated workspaces or account containers.
+- Fixed links inside site popups doing nothing instead of opening as a tab in the parent window, and added a notification event when a popup is blocked.
+- Fixed fullscreen conflicts on Windows and allowed videos in an unfocused split-view pane to enter fullscreen normally.
+- Fixed deadlock and premature download-shutdown edge cases during browser shutdown and backup import, and isolated native window/GTK callbacks against unexpected panics.
+- Fixed cleared downloads reappearing after a restart by removing finished entries from the resumable download queue as well, and pruned failed download jobs at startup.
+- Fixed a continuous CPU and IPC loop in the History panel when more than 200 unique sites were loaded.
+- Fixed an error when reverting the forced dark pages switch on failure, a listener leak when toggling the titlebar layout, and accidental middle-click tab closure on mouse release.
+- Fixed native Back/Forward history navigation on Linux using WebKitGTK directly instead of injected page scripts, and blocked local-network redirects in RSS feeds and oversized payloads in Google Drive backup sync.
+- Fixed silent error drops in self-update downloads and several interface bridges so failures are always recorded in the error log.

@@ -41,6 +41,7 @@ pub fn valid_url(raw: &str) -> Result<String, String> {
         || u.host_str().is_none()
         || !u.username().is_empty()
         || u.password().is_some()
+        || !crate::downloads::local_network::allowed(&u, None)
     {
         return Err("feeds.invalid_url".into());
     }
@@ -142,10 +143,21 @@ fn shared_client() -> Result<&'static reqwest::blocking::Client, String> {
         std::sync::OnceLock::new();
     CLIENT
         .get_or_init(|| {
+            let policy = reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() >= 5 {
+                    attempt.error("too many redirects")
+                } else if !matches!(attempt.url().scheme(), "http" | "https")
+                    || !crate::downloads::local_network::allowed(attempt.url(), None)
+                {
+                    attempt.error("redirect to local network blocked")
+                } else {
+                    attempt.follow()
+                }
+            });
             crate::network::http::blocking_client()
                 .connect_timeout(Duration::from_secs(10))
                 .timeout(Duration::from_secs(25))
-                .redirect(reqwest::redirect::Policy::limited(5))
+                .redirect(policy)
                 .build()
                 .map_err(|_| "feeds.network_error".into())
         })

@@ -251,11 +251,14 @@ fn path_for_id(dir: &Path, id: &str) -> Result<PathBuf, String> {
 
 fn looks_encrypted(path: &Path) -> bool {
     let mut head = Vec::with_capacity(SNIFF_BYTES);
-    fs::File::open(path)
+    if fs::File::open(path)
         .and_then(|file| file.take(SNIFF_BYTES as u64).read_to_end(&mut head))
-        .is_ok()
-        && String::from_utf8_lossy(&head).contains(crypto::ENCRYPTED_FORMAT)
-        || String::from_utf8_lossy(&head).contains(crypto::LEGACY_ENCRYPTED_FORMAT)
+        .is_err()
+    {
+        return false;
+    }
+    let text = String::from_utf8_lossy(&head);
+    text.contains(crypto::ENCRYPTED_FORMAT) || text.contains(crypto::LEGACY_ENCRYPTED_FORMAT)
 }
 
 /// Newest first. Foreign files and temporary exports are ignored.

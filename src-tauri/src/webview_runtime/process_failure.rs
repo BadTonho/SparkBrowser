@@ -345,8 +345,10 @@ pub fn install(app: &AppHandle, view: &tauri::Webview) -> Result<(), String> {
         platform
             .inner()
             .connect_web_process_terminated(move |_, reason| {
-                // WebKitGTK keeps the view and has no separate engine process to lose.
-                handle(&app, &label, Failure::Renderer, format!("{reason:?}"));
+                crate::isolate::run(|| {
+                    // WebKitGTK keeps the view and has no separate engine process to lose.
+                    handle(&app, &label, Failure::Renderer, format!("{reason:?}"));
+                });
             });
     })
     .map_err(|e| e.to_string())

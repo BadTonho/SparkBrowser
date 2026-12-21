@@ -168,7 +168,8 @@
   }
 
   $effect(() => {
-    void $isSitePermissionsOpen; void $activeTabPermissionRequests; void $currentUrl; void $tabs; void $activeWorkspaceId;
+    if (!$isSitePermissionsOpen && !$activeTabPermissionRequests.length && !sessionKey) return;
+    void $currentUrl; void $tabs; void $activeWorkspaceId;
     void $locale; void error; void busy; void settings; void confirmingReload; void anchor; void deferred;
     untrack(() => { void push(); });
   });
@@ -190,11 +191,11 @@
       if (sessionKey) void push().catch(logIgnored);
     }) : undefined;
     let stopClosed: (() => void) | undefined;
-    void onPermissionPopoverAction(action => { void handleAction(action); }).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; });
-    void onPermissionPopoverClosed(closedByItself).then(unlisten => { if (disposed) unlisten(); else stopClosed = unlisten; });
+    void onPermissionPopoverAction(action => { void handleAction(action); }).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; }).catch(logIgnored);
+    void onPermissionPopoverClosed(closedByItself).then(unlisten => { if (disposed) unlisten(); else stopClosed = unlisten; }).catch(logIgnored);
     // Once the overlay that was in the way closes, the waiting request comes back by itself.
     const stopOverlays = onOverlayVisibilityChange(visible => { if (!visible && deferred && !sessionKey && !hasBlockingOverlay()) deferred = null; });
     void refresh();
-    return () => { disposed = true; stopTheme?.(); stop?.(); stopClosed?.(); stopOverlays(); if (sessionKey) void setPermissionPopover(false, sessionId); };
+    return () => { disposed = true; stopTheme?.(); stop?.(); stopClosed?.(); stopOverlays(); if (sessionKey) void setPermissionPopover(false, sessionId).catch(logIgnored); };
   });
 </script>

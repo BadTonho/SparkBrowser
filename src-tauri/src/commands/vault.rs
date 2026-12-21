@@ -224,6 +224,7 @@ pub async fn vault_hello_enable(
     let service = service.inner().clone();
     // Ask Windows only for an open vault: asking replaces the key pair, so a locked vault must not get that far.
     service.key(Instant::now())?;
+    let _proof = proof_if_required(&app, &service, "turning on Windows Hello").await?;
     let secret = hello_step("turning on Windows Hello", hello::enroll).await?;
     executor::run(app, move |conn| {
         ops::enable_hello(conn, &service, &secret, Instant::now())
@@ -238,8 +239,14 @@ pub async fn vault_hello_disable(
 ) -> Result<(), String> {
     allowed(&app)?;
     let service = service.inner().clone();
+    let proof = proof_if_required(&app, &service, "turning off Windows Hello").await?;
     executor::run(app, move |conn| {
-        ops::disable_hello(conn, &service, Instant::now())
+        ops::disable_hello(
+            conn,
+            &service,
+            proof.as_deref().map(|p| p.as_slice()),
+            Instant::now(),
+        )
     })
     .await?;
     forget_hello().await;

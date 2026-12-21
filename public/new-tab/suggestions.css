@@ -1,7 +1,8 @@
 /* The list hangs below the search field, over the cards, so nothing on the page moves. It is solid: with a
    wallpaper the field is translucent and the rows must stay readable. */
 #search-form { position:relative; z-index:3; }
-#suggestions { position:absolute; top:calc(100% + 8px); left:0; right:0; display:flex; flex-direction:column; gap:2px; padding:6px; border:1px solid #ffffff24; border-radius:16px; background:#1b1b1d; box-shadow:0 12px 32px #0006; }
+#suggestions { position:absolute; top:calc(100% + 8px); left:0; right:0; display:flex; flex-direction:column; gap:2px; max-height:min(360px, 50vh); overflow-y:auto; padding:6px; border:1px solid #ffffff24; border-radius:16px; background:#1b1b1d; box-shadow:0 12px 32px #0006; }
+#suggestions.above { top:auto; bottom:calc(100% + 8px); }
 #suggestions .suggestion { display:flex; align-items:center; gap:12px; width:100%; height:44px; flex:none; padding:0 12px; border:0; border-radius:11px; background:transparent; text-align:left; }
 #suggestions .suggestion:hover { background:#ffffff14; }
 #suggestions .suggestion.highlighted { background:#ffffff21; }

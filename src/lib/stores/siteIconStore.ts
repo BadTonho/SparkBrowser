@@ -19,7 +19,7 @@ export function siteKey(raw: string): string | null {
 }
 
 // key -> a page address with that key; a key is only asked for again after the native side reports a change.
-const MAX_CACHED_ICONS = 200;
+const MAX_CACHED_ICONS = 1024;
 const known = new Map<string, string>();
 const asked = new Set<string>();
 let listening = false;
@@ -76,7 +76,7 @@ export function ensureSiteIcon(url: string) {
       asked.clear();
       for (const sample of known.values()) { const k = siteKey(sample); if (k) { asked.add(k); pending.add(sample); } }
       if (!scheduled) { scheduled = true; queueMicrotask(flush); }
-    });
+    }).catch(logIgnored);
   }
   touchKey(key, url);
   if (asked.has(key)) return;

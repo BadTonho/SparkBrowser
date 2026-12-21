@@ -194,7 +194,8 @@
         class:active={$activeWorkspaceId === workspace.id}
         aria-pressed={selectedWorkspaceId === workspace.id}
         onclick={() => editWorkspace(workspace)}
-        style="--c1: {workspace.accent_primary}; --c2: {workspace.accent_secondary};"
+        style:--c1={workspace.accent_primary}
+        style:--c2={workspace.accent_secondary}
       >
         <span class="workspace-icon-badge"><AppIcon name={workspace.icon || "◌"} size={15} /></span>
         <span class="workspace-meta">
@@ -212,7 +213,8 @@
     <div
       class="editor"
       aria-label={$t("settings.edit_workspace_52e3")}
-      style="--draft-c1: {draft.accent_primary}; --draft-c2: {draft.accent_secondary};"
+      style:--draft-c1={draft.accent_primary}
+      style:--draft-c2={draft.accent_secondary}
     >
       <div class="editor-heading">
         <div class="editor-title-block">

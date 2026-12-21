@@ -32,15 +32,6 @@ pub fn setup(
 
     let state = app.state::<BrowserState>();
     let data_directory = app.path().app_data_dir()?;
-    crate::resources::webkit_memory::apply_to_app(
-        app.handle(),
-        crate::resources::engine_flags::load(&data_directory),
-    );
-    crate::tools::ffmpeg::init(&data_directory);
-    crate::tools::ffmpeg::install::update_later();
-    crate::tools::lumen::init(&data_directory);
-    crate::tools::lumen::install::update_in_background(app.handle().clone());
-    prepare_profile_session(app)?;
     crate::privacy::shield_rules::init(&data_directory.join("filter-lists"));
     crate::privacy::shield_rules::start_updates();
     let filter_cache = data_directory.join("filter-lists").join("last-valid.json");
@@ -51,6 +42,15 @@ pub fn setup(
             let lists = privacy::filter_lists::FilterLists::new(filter_cache);
             (lists, started.elapsed())
         })?;
+    crate::resources::webkit_memory::apply_to_app(
+        app.handle(),
+        crate::resources::engine_flags::load(&data_directory),
+    );
+    crate::tools::ffmpeg::init(&data_directory);
+    crate::tools::ffmpeg::install::update_later();
+    crate::tools::lumen::init(&data_directory);
+    crate::tools::lumen::install::update_in_background(app.handle().clone());
+    prepare_profile_session(app)?;
     error_log::trail("start-up: opening the profile database and its preferences");
     let mut profile_startup = state.infrastructure().diagnostics().span("startup.profile");
     let conn = init_database(app.handle()).map_err(std::io::Error::other)?;

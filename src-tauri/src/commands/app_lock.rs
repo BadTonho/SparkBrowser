@@ -289,9 +289,18 @@ pub async fn app_lock_add_method(
     proof: ProofInput,
 ) -> Result<(), String> {
     allowed(&app)?;
-    let proof = gather(proof, "confirming Windows Hello to add a way to open Spark").await?;
+    let proof = std::sync::Arc::new(
+        gather(proof, "confirming Windows Hello to add a way to open Spark").await?,
+    );
     let typed = secret.map(Zeroizing::new);
     let hello_secret = if method == Method::Hello {
+        // Verify the caller's existing proof BEFORE calling `enroll_app_lock`, which uses
+        // `ReplaceExisting` and would otherwise destroy the active OS key on a wrong password.
+        let check_proof = proof.clone();
+        executor::run(app.clone(), move |conn| {
+            ops::verify(conn, &check_proof.proof(), unix_now()).map(|_| ())
+        })
+        .await?;
         Some(
             super::vault::hello_step(
                 "turning on Windows Hello for the app lock",

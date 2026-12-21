@@ -2,7 +2,7 @@
 
 > 🌍 **Idioma:** [English (Main)](../../en/contributing/rules-and-standards.md) | **Português (pt-BR)**
 
-Para manter um projeto open-source seguro, escalável e impecável, todos os contribuidores e agentes devem seguir estas sete regras fundamentais:
+Para manter um projeto open-source seguro, escalável e impecável, todos os contribuidores e agentes devem seguir estas onze regras fundamentais:
 
 ---
 
@@ -40,6 +40,11 @@ Para manter um projeto open-source seguro, escalável e impecável, todos os con
 - **Mantenha o changelog atualizado durante o trabalho:** qualquer mudança que o usuário possa perceber (comportamento novo, comportamento melhor ou correção de bug) deve adicionar um item ao changelog da versão em andamento, nos dois idiomas, na mesma alteração. Changelogs de versões já lançadas nunca são reescritos.
 - O formato, as orientações de escrita e um exemplo estão no [guia de changelog](./changelog.md).
 
+## Regra 8: Registro de Erros com Quatro Níveis (Nada Falha em Silêncio)
+- Toda falha, em Rust e na interface, deve ser gravada no registro local de erros (`logs/spark-errors.log` na pasta de dados) com um dos quatro níveis: **Critical**, **Error**, **Warning**, **Info**.
+- Nunca descarte um erro em silêncio: use `crate::error_log::ignored(result)` em vez de `let _ = result;` em Rust, e `logIgnored` em vez de `.catch(() => {})` vazio na interface.
+- Os detalhes estão em [registro de erros](../features/error-log.md).
+
 ## Regra 9: Isolamento de Falhas (Uma Função Não Pode Derrubar o App)
 - A falha de uma função deve ficar nessa função. Falhas graves ainda podem fechar o aplicativo; falhas comuns não podem travá-lo nem derrubá-lo.
 - Tudo o que a thread da interface executa passa por `src-tauri/src/isolate.rs`; nunca chame as versões sem proteção.
@@ -52,3 +57,8 @@ Para manter um projeto open-source seguro, escalável e impecável, todos os con
 - Marcas: ✅ testado, 🟡 parcial (dizer o que falta), ❌ falhou, ⬜ não testado, ➖ não se aplica (nunca para algo que apenas falta fazer). Ao lado da marca vai a versão do último teste, e cada teste registrado informa data, versão, commit, ambiente e como foi feito.
 - **Nunca marcar como testado sem um resultado observado.** Compilar não é testar, e um teste simulado ou parcial vale no máximo 🟡.
 - Quando o código muda, a marca de um sistema afetado em que a mudança não foi testada volta para ⬜ ou 🟡. Um teste feito depois atualiza a marca, mesmo sem mudança no código.
+
+## Regra 11: O Lumen Fica Fora do Spark
+- O motor web secundário **Lumen** (`TonhoStudios/lumen`) é um programa separado que o Spark baixa de seus lançamentos assinados no GitHub. Nunca adicione um crate `lumen-*` em `src-tauri/Cargo.toml` ou `Cargo.lock`, e nunca inclua o Lumen nos instaladores.
+- WebView2 (Windows) e WebKitGTK (Linux) continuam sendo os motores principais e devem funcionar normalmente sem o Lumen.
+- Os detalhes estão em [motor Lumen](../features/lumen-engine.md).

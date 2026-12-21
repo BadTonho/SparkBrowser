@@ -117,15 +117,15 @@ sudo pacman -S --needed \
 ## 5. Key Source Code Locations
 
 * **Platform implementation for Linux:**
-  [linux.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/extensions/linux.rs)
+  [linux.rs](../../../src-tauri/src/extensions/linux.rs)
 * **Shared Extension Service:**
-  [mod.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/extensions/mod.rs)
+  [mod.rs](../../../src-tauri/src/extensions/mod.rs)
 * **Manifest Parser (cross-platform):**
-  [manifest.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/extensions/manifest.rs)
+  [manifest.rs](../../../src-tauri/src/extensions/manifest.rs)
 * **Database Repository:**
-  [extensions_repo.rs](file:///d:/code/ProjetosCode/projetos/navegador/src-tauri/src/database/extensions_repo.rs)
+  [extensions_repo.rs](../../../src-tauri/src/database/extensions_repo.rs)
 * **Frontend Manager & Popover:**
-  [ExtensionsModal.svelte](file:///d:/code/ProjetosCode/projetos/navegador/src/lib/components/extensions/ExtensionsModal.svelte)
+  [ExtensionsModal.svelte](../../../src/lib/components/extensions/ExtensionsModal.svelte)
 
 ---
 

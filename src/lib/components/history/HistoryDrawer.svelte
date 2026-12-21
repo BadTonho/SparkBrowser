@@ -131,7 +131,6 @@
     const rows = historyRows($historyEntries, Date.now(), siteKey);
     const icons: Record<string, string> = {};
     for (const row of rows) {
-      ensureSiteIcon(row.url);
       const icon = row.site ? $siteIcons[row.site] : undefined;
       if (row.site && icon?.startsWith("data:image/") && icon.length <= 64 * 1024) icons[row.site] = icon;
     }
@@ -228,12 +227,21 @@
   }
 
   $effect(() => {
-    void $isHistoryDrawerOpen; void $historyEntries; void $historyBusy; void $historyError; void $historyHasMore;
+    if (!$isHistoryDrawerOpen && !historyTab) return;
+    const entries = $historyEntries;
+    untrack(() => {
+      for (const entry of entries) ensureSiteIcon(entry.url);
+    });
+  });
+  $effect(() => {
+    if (!$isHistoryDrawerOpen && !nativeSessionKey) return;
+    void $historyEntries; void $historyBusy; void $historyError; void $historyHasMore;
     void filterQuery; void $currentUrl; void $tabs; void $activeWorkspaceId; void $locale; void $t; void $siteIcons;
     untrack(() => { void pushNativeOverlay(); });
   });
   $effect(() => {
-    void historyTab; void $historyEntries; void $historyBusy; void $historyError; void $historyHasMore;
+    if (!historyTab) return;
+    void $historyEntries; void $historyBusy; void $historyError; void $historyHasMore;
     void filterQuery; void $locale; void $t; void $siteIcons;
     untrack(() => { void pushHistoryTab(); });
   });
@@ -246,14 +254,14 @@
     }) : undefined;
     const stops: Array<() => void> = [];
     const keep = (unlisten: () => void) => { if (disposed) unlisten(); else stops.push(unlisten); };
-    void onHistoryOverlayAction(handleNativeAction).then(keep);
-    void onHistoryTabAction((action) => void handleTabAction(action)).then(keep);
-    void onHistoryTabLoaded((tabId) => { if (historyTab?.id === tabId) void pushHistoryTab(true); }).then(keep);
+    void onHistoryOverlayAction(handleNativeAction).then(keep).catch(logIgnored);
+    void onHistoryTabAction((action) => void handleTabAction(action)).then(keep).catch(logIgnored);
+    void onHistoryTabLoaded((tabId) => { if (historyTab?.id === tabId) void pushHistoryTab(true); }).then(keep).catch(logIgnored);
     return () => {
       disposed = true;
       stopTheme?.();
       for (const unlisten of stops.splice(0)) unlisten();
-      if (nativeSessionKey) void setHistoryOverlay(false, nativeSessionId);
+      if (nativeSessionKey) void setHistoryOverlay(false, nativeSessionId).catch(logIgnored);
     };
   });
 

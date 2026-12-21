@@ -57,7 +57,8 @@ async function compute(query: string, run: number): Promise<void> {
   let history: Awaited<ReturnType<typeof fetchHistorySuggestions>> = [];
   try {
     history = await fetchHistorySuggestions(HISTORY_ROWS, query.trim());
-  } catch {
+  } catch (error) {
+    logIgnored(error);
     history = [];
   }
   if (run !== generation) return;

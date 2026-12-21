@@ -1,0 +1,21 @@
+# Spark 0.2.5
+
+## Melhorias
+
+- **Preenchimento de cartões mais seguro:** cartões de pagamento agora só são sugeridos, preenchidos e oferecidos para salvar em páginas criptografadas `https://` (ou endereços locais de desenvolvimento), protegendo os dados contra conexões sem criptografia.
+- **Proteção reforçada do Windows Hello e do cofre:** desativar ou reconfigurar o Windows Hello no cofre agora exige confirmação quando a opção de pedir sempre está ativa, e adicionar o Windows Hello ao bloqueio do app valida a credencial atual antes de substituir a chave do sistema.
+- **Backups criptografados compatíveis entre sistemas:** a criptografia de backups agora normaliza senhas em Unicode NFC para que senhas com acentos abram corretamente em diferentes sistemas operacionais, limpa chaves derivadas e contatos salvos da memória ao descartar e exige parâmetros mínimos mais fortes na derivação de chaves.
+- **Inicialização mais rápida e SQLite mais enxuto:** o carregamento dos filtros de bloqueio agora roda em paralelo com a limpeza da sessão, os favicons usam índice no banco, o arquivo WAL do SQLite tem limite de tamanho e o script do player PiP é montado uma única vez em cache.
+- **Sugestões da Nova Aba sempre dentro da tela:** quando a barra de pesquisa fica próxima à base da página inicial, a lista de sugestões abre para cima automaticamente com rolagem dentro da área visível.
+
+## Correções
+
+- Corrigidas falhas e perda de isolamento em popups de login e janelas flutuantes Picture-in-Picture abertos a partir de workspaces isolados ou contêineres de conta.
+- Corrigidos links dentro de popups de sites que não abriam nada em vez de abrir uma aba na janela principal, além de notificar quando um popup é bloqueado.
+- Corrigidos conflitos de tela cheia no Windows e liberada a entrada em tela cheia para vídeos exibidos no painel secundário do Split View.
+- Corrigidos riscos de travamento (deadlock) e encerramento prematuro de downloads durante o fechamento do navegador e a importação de backups, além de isolar callbacks nativos do Windows e GTK contra pânicos.
+- Corrigido o retorno de downloads já apagados após reiniciar o navegador, removendo registros concluídos também da fila de downloads retomáveis e podando falhas antigas na inicialização.
+- Corrigido um loop contínuo de CPU e IPC no painel de Histórico quando mais de 200 sites únicos eram carregados.
+- Corrigidos um erro ao reverter o interruptor de modo escuro forçado em caso de falha, um vazamento de listeners ao alternar o layout da barra superior e o fechamento acidental de abas ao soltar o botão do meio do mouse.
+- Corrigida a navegação Voltar/Avançar no Linux usando a API nativa do WebKitGTK em vez de script injetado, além de bloquear redirecionamentos para a rede local em feeds RSS e limites de memória no sync do Google Drive.
+- Corrigidos descartes silenciosos de erros no download de atualizações e em pontes da interface para que toda falha fique registrada no log de erros.
