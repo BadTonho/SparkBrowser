@@ -4,7 +4,7 @@
  * the user grabbed under the pointer.
  */
 export interface TabGhost {
-  move(x: number, y: number): void;
+  move(x: number, y: number, attached?: boolean): void;
   /** Hidden while the pointer is over the page, where the native preview takes over. */
   setHidden(hidden: boolean): void;
   destroy(): void;
@@ -36,10 +36,10 @@ export function createTabGhost(source: HTMLElement, container: HTMLElement, poin
   });
   container.appendChild(node);
   let x = rect.left, y = rect.top;
-  const draw = () => { node.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) scale(1.04)`; };
+  const draw = (attached = false) => { node.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) scale(${attached ? 1 : 1.04})`; };
   draw();
   return {
-    move(pointerX, pointerY) { x = pointerX - grabX; y = pointerY - grabY; draw(); },
+    move(pointerX, pointerY, attached) { x = pointerX - grabX; y = pointerY - grabY; draw(attached); },
     setHidden(hidden) { node.style.visibility = hidden ? "hidden" : "visible"; },
     destroy() { node.remove(); },
   };

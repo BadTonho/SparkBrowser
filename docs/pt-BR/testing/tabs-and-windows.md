@@ -6,6 +6,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
+| Encaixe das guias horizontais | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, Edge | `11537939` + árvore de trabalho |
 | Opacidade e desfoque da Barra de Comandos e dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + árvore de trabalho |
 | Ações e configurações na Barra de Comandos | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + árvore de trabalho |
 | Fundo transparente atrás dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + árvore de trabalho |
@@ -77,6 +78,8 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Fechar a primeira janela (Windows):** 2026-12-10, 0.2.2 em desenvolvimento, alterações locais sobre `0baae29`, Windows 11 build 26300, W-auto. Relatado pelo usuário: com duas janelas abertas, o botão de fechar da primeira janela fechava as duas e encerrava o app. Agora a primeira janela assume a outra janela mais nova (lugar, tamanho, abas, seleção) e as abas dela vão para as abas fechadas recentemente. Os testes Rust passaram (a troca, e uma gravação que falha deixando as duas janelas como estavam), junto com `cargo clippy` e os testes JavaScript. **Não executado:** o novo cenário nativo `close-first-window` (a compilação nativa foi cancelada), e fechar a janela à mão; Linux não testado.
 
 ## Detalhes
+
+- **Encaixe das guias horizontais** (2026-12-20, 0.2.4-beta.2, árvore de trabalho sobre `11537939`, Windows, Node 24.18 e Edge sem interface). Os 887 testes JavaScript passaram. Eventos de mouse na prévia compilada confirmaram o alinhamento, a saída, o retorno e a troca de posição ao soltar logo abaixo da barra. As simulações cobriram oscilações, inversões rápidas e a soltura acima da janela. Faltam validar a criação de janela nativa, a tela dividida e o Linux nesta alteração.
 
 - **Motor encerrado de fora (Windows):** 2026-12-10, 0.2.3 em desenvolvimento, alterações locais sobre `8f0e506`, teste manual na build de teste isolada (`parallel`), perfil novo. Encontrado no log da 0.2.2 instalada: depois de a pessoa encerrar o Spark pelo Gerenciador de Tarefas, `The web engine process ended (main): Spark is restarting`, duas vezes em 10 minutos. Com a mudança, encerrar o processo principal do motor com `Stop-Process -Force` (código de saída `0xffffffff`) e com `taskkill -F` (`0x1`) fechou o Spark em até 12 segundos, registrado como encerrado de fora; encerrá-lo com o código de uma falha de acesso à memória (`0xc0000005`, simulando uma queda) o reiniciou como antes. O WebView2 informou o motivo 0 (`UNEXPECTED`) em todos os casos, então quem decide é o código de saída. Também `npm test` (855) e Rust (754). Não testado: o **Finalizar tarefa** do próprio Gerenciador de Tarefas e uma queda real do motor. Linux: o WebKitGTK não tem um processo de motor separado.
 

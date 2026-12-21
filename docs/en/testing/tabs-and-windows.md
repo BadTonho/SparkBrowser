@@ -6,6 +6,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
+| Horizontal tab snapping | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, Edge | `11537939` + working tree |
 | Command Bar and pop-up opacity and blur | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + working tree |
 | Command Bar actions and settings | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + working tree |
 | Transparent pop-up backdrops | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + working tree |
@@ -77,6 +78,8 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Closing the first window (Windows):** 2026-12-10, 0.2.2 in development, working tree on `0baae29`, Windows 11 build 26300, W-auto. Reported by the user: with two windows open, the close button of the first window closed both and quit. The first window now takes over the newest other window (place, size, tabs, selection) and its own tabs go to recently closed tabs. Rust tests passed (the take-over, and a failed save leaving both windows as they were), with `cargo clippy` and the JavaScript tests. **Not run:** the new native `close-first-window` scenario (the native build was cancelled), and closing it by hand; Linux not tested.
 
 ## Details
+
+- **Horizontal tab snapping** (2026-12-20, 0.2.4-beta.2, working tree on `11537939`, Windows, Node 24.18 and headless Edge). All 887 JavaScript tests passed. Mouse events in the compiled preview confirmed alignment, pulling away, returning and committing a reorder just below the strip. Simulated tests covered jitter, fast reversals and detaching above the window. Native window creation, split layouts and Linux remain unverified for this change.
 
 - **Engine ended from outside (Windows):** 2026-12-10, 0.2.3 in development, working tree on `8f0e506`, manual test on the isolated test build (`parallel`), fresh profile. Found in the installed 0.2.2's log: after the person ended Spark from Task Manager, `The web engine process ended (main): Spark is restarting`, twice within 10 minutes. With the change, ending the engine's main process with `Stop-Process -Force` (exit code `0xffffffff`) and with `taskkill -F` (`0x1`) closed Spark within 12 seconds, logged as ended from outside; ending it with the code of an access violation (`0xc0000005`, standing in for a crash) restarted it as before. WebView2 reported reason 0 (`UNEXPECTED`) in every case, so the exit code decides. Also `npm test` (855) and Rust (754). Not tested: **End task** in Task Manager itself, and a real engine crash. Linux: WebKitGTK has no separate engine process.
 

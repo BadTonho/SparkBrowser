@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { replaceGroupOrder } from '../src/lib/services/split-tab-groups.js';
+import { onTabStrip, tabSlotAt } from '../src/lib/services/tab-drag-geometry.js';
 
 function load(path, imports, globals = {}) {
   const source = ts.transpileModule(readFileSync(path, 'utf8'), {
@@ -25,7 +26,7 @@ const writable = initial => {
 };
 const get = store => { let value; store.subscribe(next => { value = next; })(); return value; };
 
-function fixture({ failDrop = false, split = null } = {}) {
+function fixture({ failDrop = false, split = null, horizontal = false } = {}) {
   const calls = [], listeners = new Map();
   let frame;
   let acknowledge;
@@ -48,8 +49,19 @@ function fixture({ failDrop = false, split = null } = {}) {
     { id: 'a', workspace_id: 'ws', is_active: true },
     { id: 'b', workspace_id: 'ws', is_active: false },
   ]);
+  const strip = {
+    scrollLeft: 0, dataset: {},
+    closest: selector => selector.includes('.tabs-scroll') ? strip : null,
+    getBoundingClientRect: () => ({ left: 0, right: 200, top: 0, bottom: 40 }),
+    querySelectorAll: () => get(items).map(({ id }, i) => ({ dataset: { tabId: id }, offsetLeft: i * 100, offsetWidth: 100 })),
+  };
+  const source = { closest: strip.closest, getBoundingClientRect: () => ({ left: 100, width: 100 }) };
   const browser = {
-    tabs: items, beginTabReorder() {}, previewTabReorder() {}, selectTab() {}, changeTabWorkspace() {},
+    tabs: items, beginTabReorder() {}, selectTab() {}, changeTabWorkspace() {},
+    previewTabReorder(ids) {
+      calls.push({ command: 'reorder', ids: [...ids] });
+      items.set(ids.map(id => get(items).find(tab => tab.id === id)));
+    },
     finishTabReorder: async cancel => { calls.push({ command: 'finish-reorder', cancel }); },
     applyTabsSnapshot: snapshot => { calls.push({ command: 'snapshot', snapshot }); },
   };
@@ -66,9 +78,9 @@ function fixture({ failDrop = false, split = null } = {}) {
     '../services/ignored-error': { logIgnored() {} }, '../services/bridge/overlays': { onOverlayOpening: () => () => {} },
     '../services/bridge/tab-drag': bridge,
     '../services/bridge/windows': { detachTabToNewWindow: async (tabId, x, y) => { calls.push({ command: 'detach', tabId, x, y }); } },
-    '../services/tab-drag-ghost': { createTabGhost: () => ({ move() {}, setHidden() {}, destroy() {} }) },
+    '../services/tab-drag-ghost': { createTabGhost: () => ({ move(x,y) { calls.push({ command: 'ghost', x, y }); }, setHidden() {}, destroy() {} }) },
     '../services/split-tab-groups.js': { replaceGroupOrder },
-    '../services/tab-drag-geometry.js': { crossedDragThreshold: () => true, splitDropSide: () => 'right', splitPaneDropSide: () => 'right' },
+    '../services/tab-drag-geometry.js': { onTabStrip, tabSlotAt, crossedDragThreshold: () => true, splitDropSide: (_,x,y) => y >= 80 ? 'right' : null, splitPaneDropSide: () => 'right' },
     './mediaPopoverStore': { mediaPopover: writable(null), closeMedia: async () => {} },
     './privacyPopoverStore': { privacyPopover: writable(null), closePrivacy: async () => {} },
     './zoomPopoverStore': { zoomPopover: writable(null), closeZoom: async () => {} },
@@ -80,7 +92,7 @@ function fixture({ failDrop = false, split = null } = {}) {
     },
     document: {
       body: { style: { cursor: '', userSelect: '' } },
-      querySelector: selector => selector === '.browser-root' ? root : {
+      querySelector: selector => selector === '.browser-root' ? root : selector.startsWith('[data-tab-id') ? (horizontal ? source : null) : {
         getBoundingClientRect: () => ({ x: 0, y: 80, width: 800, height: 520 }),
       },
       querySelectorAll: () => [], elementFromPoint: () => ({ closest: () => null }),
@@ -91,11 +103,46 @@ function fixture({ failDrop = false, split = null } = {}) {
   const event = (x, y) => ({ clientX: x, clientY: y, screenX: x + 1000, screenY: y + 50, pointerId: 1, button: 0, isPrimary: true,
     target: { closest: () => null }, preventDefault() {} });
   store.startTabDrag(event(100, 20), 'b');
-  listeners.get('pointermove')(event(790, 300));
+  if (!horizontal) listeners.get('pointermove')(event(790, 300));
   return { calls, acknowledge, bridge, store, captured: () => captured,
     move: (x, y) => listeners.get('pointermove')(event(x, y)), frame: () => frame?.(),
     release: () => listeners.get('pointerup')(event(790, 300)), releaseAt: (x, y) => listeners.get('pointerup')(event(x, y)) };
 }
+
+test('horizontal drag follows the grabbed tab center, resists jitter and commits just below the strip', async () => {
+  const f = fixture({ horizontal: true });
+  f.acknowledge();
+  const orders = () => f.calls.filter(c => c.command === 'reorder').map(c => c.ids.join());
+  const move = (x, y) => { f.move(x,y); f.frame(); };
+  move(49, 50);
+  assert.deepEqual(orders(), []);
+  move(40, 52);
+  assert.equal(f.calls.filter(c => c.command === 'ghost').at(-1).y, 20);
+  move(53, 52);
+  assert.deepEqual(orders(), ['b,a']);
+  move(60, 52);
+  assert.deepEqual(orders(), ['b,a','a,b']);
+  move(40, 52);
+  move(60, 52);
+  assert.deepEqual(orders(), ['b,a','a,b','b,a','a,b']);
+  move(40, 60);
+  assert.equal(f.calls.filter(c => c.command === 'ghost').at(-1).y, 60);
+  move(40, 50);
+  assert.equal(f.calls.filter(c => c.command === 'ghost').at(-1).y, 50);
+  move(40, 42);
+  await f.releaseAt(40, 52);
+  assert.deepEqual(orders(), ['b,a','a,b','b,a','a,b','b,a']);
+  assert.equal(f.calls.find(c => c.command === 'finish-reorder').cancel, false);
+});
+
+test('pulling a snapped tab through the top edge still detaches it', async () => {
+  const f = fixture({ horizontal: true });
+  f.acknowledge();
+  f.move(40, 22); f.frame();
+  await f.releaseAt(40, -3);
+  assert.equal(f.calls.find(c => c.command === 'detach').tabId, 'b');
+  assert.equal(f.calls.find(c => c.command === 'finish-reorder').cancel, true);
+});
 
 test('pointer movements are coalesced until the next frame and release flushes the latest position', async () => {
   const f = fixture();

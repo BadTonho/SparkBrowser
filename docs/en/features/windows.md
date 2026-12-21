@@ -8,6 +8,8 @@ This is different from a [private window](./private-window.md): it is a separate
 
 ## Moving tabs between windows
 
+Drag a horizontal tab along the bar to change its position. Small vertical movements keep it aligned. Pull it farther away to move freely, or bring it back to the bar to resume reordering. Press **Esc** to cancel.
+
 Drag a tab out of the window and release it outside to open it in a **new window** placed at the drop point (a window's only tab stays where it is). Or right-click a tab and choose **Move to window N** or **Move to a new window**. The tab becomes the selected one in the destination; the window it left selects a neighbour (or a new-tab page when that was its last tab). The page reloads in its new window.
 
 ## Closing

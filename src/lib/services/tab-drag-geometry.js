@@ -18,3 +18,26 @@ export function splitPaneDropSide(bounds, ratio, x, y) {
 }
 /** @param {number} startX @param {number} startY @param {number} x @param {number} y */
 export const crossedDragThreshold = (startX, startY, x, y) => Math.hypot(x - startX, y - startY) >= 6;
+
+/** Keep small vertical slips on the strip. Returning after a deliberate pull requires coming closer.
+ * @param {{left:number,right:number,top:number,bottom:number}} strip
+ * @param {number} x @param {number} y @param {boolean} attached */
+export function onTabStrip(strip, x, y, attached) {
+  const margin = attached ? 16 : 4;
+  return x >= strip.left && x <= strip.right && y >= strip.top - margin && y <= strip.bottom + margin;
+}
+
+/** Use layout positions, unaffected by the sliding animation. Require a few pixels past
+ * the halfway point in either direction so small reversals don't swap the tabs back.
+ * @param {ArrayLike<{offsetLeft:number,offsetWidth:number,dataset:{tabId?:string}}>} slots
+ * @param {string} id @param {number} center */
+export function tabSlotAt(slots, id, center) {
+  let nearest, distance = Infinity, current = Infinity;
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    const delta = Math.abs(center - slot.offsetLeft - slot.offsetWidth / 2);
+    if (slot.dataset.tabId === id) current = delta;
+    if (delta < distance) { nearest = slot.dataset.tabId; distance = delta; }
+  }
+  return current < Infinity && distance + 10 < current ? nearest : undefined;
+}

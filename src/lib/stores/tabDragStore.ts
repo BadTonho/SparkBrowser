@@ -9,7 +9,7 @@ import { locale, tr } from "../i18n";
 import { onOverlayOpening } from "../services/bridge/overlays";
 import { detachTabToNewWindow } from "../services/bridge/windows";
 import { dockTabToSplit, moveTabInSplit, setDragPreview, flushDragPreview, type DockSide, type DockContext } from "../services/bridge/tab-drag";
-import { crossedDragThreshold, splitDropSide, splitPaneDropSide } from "../services/tab-drag-geometry.js";
+import { crossedDragThreshold, onTabStrip, tabSlotAt, splitDropSide, splitPaneDropSide } from "../services/tab-drag-geometry.js";
 import { tabGroups, addTabsToGroup, removeTabsFromGroup } from "./tabGroupsStore";
 import { selectedTabIds } from "./tabSelectionStore";
 import { mediaPopover, closeMedia } from "./mediaPopoverStore";
@@ -25,6 +25,7 @@ interface Drag {
   moved: boolean; side: DockSide | null; context: DockContext; layout: string;
   cursor: string; userSelect: string; original: import("../types/browser").TabItem[];
   ghost: TabGhost | null;
+  strip?: { list: HTMLElement; centerOffset: number; attached: boolean };
 }
 /** Vertical list in split view: where the dragged tab would land on the other side, so the list can show it. */
 export const splitDragPreview = writable<{ id: string; side: DockSide; beforeId: string | null } | null>(null);
@@ -104,13 +105,22 @@ function move(event: PointerEvent) {
   if (!drag.moved && crossedDragThreshold(drag.startX, drag.startY, event.clientX, event.clientY)) {
     drag.moved = true; document.body.style.cursor = 'grabbing'; document.body.style.userSelect = 'none';
     const source = document.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(drag.id)}"]`);
-    if (source) drag.ghost = createTabGhost(source, drag.root, drag.startX, drag.startY);
+    if (source) {
+      drag.ghost = createTabGhost(source, drag.root, drag.startX, drag.startY);
+      const list = drag.layout === 'horizontal' && source.closest<HTMLElement>('.tabs-scroll');
+      if (list) {
+        const rect = source.getBoundingClientRect();
+        drag.strip = { list, centerOffset: rect.left + rect.width / 2 - drag.startX, attached: true };
+      }
+    }
     void closeMedia(); void closePrivacy(); void closeZoom();
     publish();
   }
   if (!drag.moved) return;
   drag.x = event.clientX; drag.y = event.clientY;
-  drag.ghost?.move(drag.x, drag.y);
+  const strip = drag.strip;
+  if (strip) strip.attached = !outsideWindow(event) && onTabStrip(strip.list.getBoundingClientRect(), drag.x, drag.y, strip.attached);
+  drag.ghost?.move(drag.x, strip?.attached ? drag.startY : drag.y, strip?.attached);
   pendingMove = true;
 }
 /** The split side of the vertical list section under the pointer: the tabs above the separator are the left
@@ -156,7 +166,8 @@ function processMove() {
   if (!drag || !pendingMove) return;
   pendingMove = false;
   updateDestination();
-  const target = document.elementFromPoint(drag.x, drag.y);
+  const list = drag.strip?.attached ? drag.strip.list : null;
+  const target = list ?? document.elementFromPoint(drag.x, drag.y);
   updateSplitPreview(target);
   const pill = target?.closest<HTMLElement>('.ws-pill');
   if (hoveredWorkspace !== pill) {
@@ -170,8 +181,12 @@ function processMove() {
     group?.classList.add('drop-hover');
     hoveredGroup = group;
   }
-  const over = target?.closest<HTMLElement>('.h-tab,.tab-row')?.dataset.tabId;
-  if (drag.side || !over || over === drag.id) lastReorderTarget = null;
+  const over = list && drag.strip
+    ? tabSlotAt(list.querySelectorAll<HTMLElement>('.h-tab[data-tab-id]'), drag.id,
+        drag.x + drag.strip.centerOffset - list.getBoundingClientRect().left + list.scrollLeft)
+    : target?.closest<HTMLElement>('.h-tab,.tab-row')?.dataset.tabId;
+  // A fast reversal can cross the same neighbor twice without an intermediate frame.
+  if (list || drag.side || !over || over === drag.id) lastReorderTarget = null;
   if (!drag.side && over && over !== drag.id && over !== lastReorderTarget) {
     const split = get(splitLayout);
     const membership = split && drag.layout === 'horizontal' ? (split.left_tab_ids.includes(drag.id) ? split.left_tab_ids : split.right_tab_ids) : null;
@@ -190,7 +205,7 @@ async function release(event: PointerEvent) {
   processMove();
   if (drag?.moved) updateDestination();
   if (!drag) return;
-  const target = document.elementFromPoint(event.clientX, event.clientY);
+  const target = drag.strip?.attached ? drag.strip.list : document.elementFromPoint(event.clientX, event.clientY);
   const targetWorkspace = target?.closest<HTMLElement>('.ws-pill')?.dataset.wsId;
   const targetTabList = target?.closest('.tabs-scroll,.tabs-list');
   // Vertical list: the side under the pointer is the section between two separators, so a drop anywhere in it counts.

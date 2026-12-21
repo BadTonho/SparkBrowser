@@ -8,6 +8,8 @@
 
 ## Melhorias
 
+- As guias horizontais ficam alinhadas durante a reorganização. Puxe uma guia para longe da barra para movê-la livremente ou solte-a fora da janela para abri-la em outra.
+
 - Abrir a Barra de Comandos, as configurações ou outros pop-ups mantém o brilho da página e o desfoque configurado.
 
 - **Sombras das janelas** agora vale para a pesquisa de guias, configurações, histórico, downloads e outros pop-ups e menus do Spark. A opção mantém a escolha anterior do vídeo flutuante.

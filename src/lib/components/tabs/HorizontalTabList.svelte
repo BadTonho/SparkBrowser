@@ -120,7 +120,7 @@
 
 <style>
   .tab-strip { display:flex; flex:0 1 auto; align-items:center; gap:4px; height:100%; min-width:0; max-width:100%; }
-  .tabs-scroll { display:flex; flex:0 1 auto; align-items:center; gap:4px; height:100%; min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+  .tabs-scroll { position:relative; display:flex; flex:0 1 auto; align-items:center; gap:4px; height:100%; min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
   .tabs-scroll::-webkit-scrollbar { display:none; }
   .tab-scroll-btn { width:24px; height:var(--h-new-tab-size, 27px); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; color:var(--text-secondary); background:rgba(255,255,255,.04); border:1px solid var(--border-subtle); flex-shrink:0; cursor:pointer; transition:background .15s ease, color .15s ease, opacity .15s ease; }
   .tab-scroll-btn:hover:not(:disabled) { background:var(--bg-glass-hover); color:var(--text-primary); border-color:var(--accent-primary); }
