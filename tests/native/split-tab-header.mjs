@@ -78,7 +78,7 @@ export async function checkSplitTabHeader(context, originalLayout) {
   await withWebview('/privacy-popover.html', async () => {
     await until(() => script('return !document.querySelector("#privacy-popover").hidden'), 'More opens the native privacy popover');
     await script('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
-  });
+  }, { fresh: true });
   await until(() => script('return document.activeElement?.matches("[data-testid=open-titlebar-menu]")'), 'native privacy returns focus to More');
 
   await open(); await resizeWindow(1001,780); await closed();

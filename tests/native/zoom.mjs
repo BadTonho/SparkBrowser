@@ -69,6 +69,8 @@ export async function checkZoom(context) {
   assert.ok(visible.tabs.some(t=>t.id===a.id));
   // Minimize last: WebDriver's child-view dimensions are not a restoration API.
   await ui.open();
+  // The trigger reports open at once; minimize only once the native panel exists.
+  await ui.inside(() => true);
   await invoke('plugin:window|minimize',{label:'main'});
   await ui.expanded(false);
 }

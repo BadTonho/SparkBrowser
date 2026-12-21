@@ -94,7 +94,9 @@ export async function checkPrivacy(context) {
   await open(); await script('document.querySelector("[data-testid=open-media]").click()'); await expanded(false);
   await script('document.querySelector("[data-testid=open-media]").click()');
   // Use a real pointer click so focus leaves the privacy trigger before the next panel opens.
-  await open(); await click('[data-testid=open-settings]'); await expanded(false);
+  // Panels close when Spark loses the foreground, so the window must hold it for this click.
+  await open(); await until(() => context.focusWindow().then(() => true, () => false), 'test window holds the foreground');
+  await click('[data-testid=open-settings]'); await expanded(false);
   await until(() => script('return !!document.querySelector("[data-testid=settings-quick-menu]")'), 'quick settings takes over from privacy');
   await context.closeSettings();
   const b = (await invoke('create_tab', { url: fixture.origin + '/page/privacy-b' })).tabs.find(t => t.is_active);

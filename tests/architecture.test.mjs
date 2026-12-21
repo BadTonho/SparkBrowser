@@ -13,7 +13,7 @@ test('the mandatory native suite resolves real scenarios and rejects unknown sel
   const names = selectScenarios(['--suite', 'critical'], scenarios);
   assert.deepEqual(names, criticalScenarios);
   for (const name of names) assert.equal(typeof scenarios[name], 'function', name);
-  assert.equal(new Set(names).size, 7);
+  assert.equal(new Set(names).size, 8);
   assert.throws(() => selectScenarios(['--suite', 'typo'], scenarios));
   assert.throws(() => selectScenarios(['--case', 'constructor'], scenarios));
 });

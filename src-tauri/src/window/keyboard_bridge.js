@@ -234,8 +234,30 @@
     if (href) { apply(preventDefault, event, []); later(() => notifyBrowser('link', undefined, href), 0); }
   });
 
+  // A split pane is selected only when the person moves into it. The engine also focuses pages by
+  // itself (a restored session focuses whichever pane is created last), so focus without a click or
+  // a key waits for the next one. A click always reports: the page may already hold the engine's
+  // focus, and then clicking it does not focus it again.
+  let lastInput = -Infinity, lastReport = -Infinity, focusPending = false;
+  const clock = performance, now = performance.now;
+  const reportPaneFocus = () => {
+    focusPending = false;
+    lastReport = apply(now, clock, []);
+    if (typeof send === 'function') send('spark-internal://pane-focus?token=' + encode(bridgeToken));
+  };
+  on(window, 'pointerdown', (event) => {
+    if (!trusted(event)) return;
+    lastInput = apply(now, clock, []);
+    if (focusPending || lastInput - lastReport > 300) reportPaneFocus();
+  }, true);
+  on(window, 'keydown', (event) => {
+    if (!trusted(event)) return;
+    lastInput = apply(now, clock, []);
+    if (focusPending) reportPaneFocus();
+  }, true);
   on(window, 'focus', () => {
-    if (!nativeAltCapture && typeof send === 'function') send('spark-internal://pane-focus?token=' + encode(bridgeToken));
+    if (apply(now, clock, []) - lastInput < 1000) reportPaneFocus();
+    else focusPending = true;
     holdPressed = false;
   }, true);
   on(document, 'visibilitychange', () => {

@@ -89,7 +89,9 @@ export async function runScenario(name, scenario, { pageLoadStrategy = 'normal' 
     if (process.platform === 'linux') await script('document.querySelector(arguments[0])?.scrollIntoView({ block: "nearest", inline: "nearest" })', selector);
   }
   const webviewHandles = new Map();
-  async function withWebview(path, operation) {
+  // `fresh` skips the remembered view: a panel that was closed and opened again can have a new
+  // view while the old one is still being released.
+  async function withWebview(path, operation, { fresh = false } = {}) {
     const previous = await request('GET', `/session/${session}/window`);
     const started = Date.now();
     let polls = 0;
@@ -97,7 +99,7 @@ export async function runScenario(name, scenario, { pageLoadStrategy = 'normal' 
       await until(async () => {
         polls++;
         const handles = await request('GET', `/session/${session}/window/handles`);
-        const cached = webviewHandles.get(path);
+        const cached = fresh ? undefined : webviewHandles.get(path);
         const ordered = [...new Set([cached, ...handles.slice().reverse()].filter(handle => handle && handles.includes(handle)))];
         for (const handle of ordered) {
           try {

@@ -1,5 +1,5 @@
 export const criticalScenarios = Object.freeze([
-  'backup-identities', 'persistence-split', 'persistence-workspaces',
+  'backup-identities', 'persistence-split', 'split-focus', 'persistence-workspaces',
   'workspace-switcher', 'recovery', 'shutdown', 'security-boundaries',
 ]);
 

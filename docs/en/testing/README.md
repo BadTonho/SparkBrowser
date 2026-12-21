@@ -12,8 +12,6 @@ What has been tested on **Windows** and on **Linux**, organised by feature. It i
 - [Browsing and pages](browsing.md)
 - [Extensions](extensions.md)
 
-Open issues found during testing, until they are fixed: [split view can reopen with the wrong pane focused](open-issues/split-view-focus-after-restart.md).
-
 The Linux checklist of version 0.1.7 is kept as history in [`testes-linux.md`](../../../testes-linux.md) (in Portuguese). What it covers has not been brought into this record yet.
 
 ## Marks

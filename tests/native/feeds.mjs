@@ -18,7 +18,8 @@ export async function checkFeeds({ invoke, fixture, restart }) {
   await assert.rejects(invoke('refresh_feed', { id: feed.id }));
   assert.equal((await invoke('get_feed_entries', { id: feed.id })).length, 1);
   assert.ok((await invoke('get_feeds'))[0].last_error);
-  assert.deepEqual(await invoke('get_experimental_flags'), { compact_feed_cards: false });
+  // Other experiments (such as lumen_engine) share this list; only the feed flag is checked here.
+  assert.equal((await invoke('get_experimental_flags')).compact_feed_cards, false);
   await invoke('set_experimental_flag', { name: 'compact_feed_cards', enabled: true });
   await restart();
   assert.equal((await invoke('get_feeds')).length, 1);

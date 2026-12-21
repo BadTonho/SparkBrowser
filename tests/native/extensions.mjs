@@ -199,10 +199,14 @@ export async function checkExtensions(context) {
     assert.ok(!(await invoke('get_tabs')).tabs.some(tab => tab.url.startsWith('chrome-extension://aaaa')));
 
     // Turning it off and on again reaches every open profile.
+    // A profile that was just created or reloaded loads the extension a moment later, and a popup
+    // opened before that reports the extension as off: open it again until it answers.
     const popupReady = async (what) => {
-      fixture.reports.delete('extension-popup');
-      await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } });
-      await until(() => fixture.reports.get('extension-popup')?.ready === id, what);
+      await until(async () => {
+        fixture.reports.delete('extension-popup');
+        await invoke('open_extension_popup', { id, anchor: { x: 900, y: 8, width: 32, height: 32 } }).catch(() => {});
+        return until(() => fixture.reports.get('extension-popup')?.ready === id, what, 2000).then(() => true, () => false);
+      }, what);
       return fixture.reports.get('extension-popup');
     };
     await invoke('toggle_extension', { id, enabled: false });
@@ -271,7 +275,8 @@ export async function checkExtensions(context) {
     await until(() => second.scriptIn('return Boolean(document.querySelector(arguments[0]))', trigger), 'the Extensions button is visible in the second window');
     await second.scriptIn('document.querySelector(arguments[0]).click()', trigger);
     await until(() => second.scriptIn('return Boolean(document.querySelector(".extensions-controller"))'), 'second window owns the controller');
-    await inside(() => until(() => script('return Boolean(document.querySelector(".extensions-panel"))'), 'the native panel renders in the second window'));
+    // The second window has its own panel view; the handle kept from the first one may be closed already.
+    await withWebview('/index.html?surface=extensions', () => until(() => script('return Boolean(document.querySelector(".extensions-panel"))'), 'the native panel renders in the second window'), { fresh: true });
     assert.equal(await script('return Boolean(document.querySelector(".extensions-controller"))'), false, 'the first shell does not open its controller');
     await inside(() => script('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))'));
     await until(() => second.scriptIn('return !document.querySelector(".extensions-controller")'), 'closing reaches the second window');

@@ -12,8 +12,6 @@ O que já foi testado no **Windows** e no **Linux**, organizado por funcionalida
 - [Navegação e páginas](browsing.md)
 - [Extensões](extensions.md)
 
-Problemas em aberto encontrados nos testes, até serem corrigidos: [a tela dividida pode reabrir com o painel errado em foco](open-issues/split-view-focus-after-restart.md).
-
 A lista de testes do Linux da versão 0.1.7 continua como histórico em [`testes-linux.md`](../../../testes-linux.md). O que ela cobre ainda não foi trazido para este registro.
 
 ## Marcas

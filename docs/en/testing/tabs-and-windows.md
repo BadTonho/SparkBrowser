@@ -15,6 +15,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Tab lists in split view | 🟡 0.1.9 | ⬜ | `split-tab-groups`, `downloads-popover` | Working tree on `a8a2305` |
 | Docking a background tab onto its own split pane | ✅ 0.1.9 | ⬜ | `tab-docking`, `tab-drag-lifecycle.test.mjs` | Working tree on `51d15cc` |
 | Split view persistence | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
+| Split view keeps the selected pane after a restart, and a click selects a pane | 🟡 0.2.4 | ⬜ | 2026-12-21, Windows, native release build, WebView2 159.0.4402.72. `split-focus` restarted three times with either pane selected and clicked each pane with the real mouse; `persistence-split`, `tab-docking`, `split-tab-groups` and `recovery` passed. Selecting a pane by typing in it was not checked. Linux: the GTK focus path was not compiled or run. | Working tree on `1350c29b` |
 | Shield persistence | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
 | Protected shutdown | 🟡 0.2.3 | ⬜ | `shutdown`, `shutdown-skip.test.mjs`, Rust `shutdown::model` and `content_bridge` tests | Working tree on `db20a72` |
 | WebView engine memory tuning (Windows startup flags, working-set trim & Multi-Profile for new isolated workspaces/containers/Google Drive; Linux WebKitGTK memory pressure & cache model) | 🟡 0.2.3 | ⬜ | Rust `engine_flags`, `webkit_memory`, `workspace_data` and `content_profiles` tests | Working tree on `HEAD` |
@@ -22,7 +23,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Tab Search button & native popover (`Ctrl+Shift+A`, open tabs in active workspace, enter/exit animation) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, Rust `panel_popover` tests | Working tree on `HEAD` |
 | Linux: settings changed just before closing are kept | ➖ | 🟡 0.2.0 | `shutdown`, `shutdown-skip.test.mjs` | Linux: `b17ee2c0` + working tree |
 | Close review: lost page downloads by name, stale page downloads ignored, "Don't ask again" only when it applies | ⬜ | ⬜ | — | — |
-| Session recovery | ❌ 0.2.4-beta.1 | ⬜ | 2026-12-16, Windows, fast build, WebView2 159.0.4402.55. The critical suite and isolated `recovery` rerun failed. After a crash the left split tab was active instead of the right one. The other six critical scenarios passed. | Working tree on `48b5d75` |
+| Session recovery | 🟡 0.2.4 | ⬜ | 2026-12-21, Windows, native release build, WebView2 159.0.4402.72. `recovery` passed in the full native run and in the critical suite. The earlier failure (left split tab active after a crash, 0.2.4-beta.1) came from the split view focus problem fixed in the row above. | Working tree on `1350c29b` |
 | Windows: ending the web engine from outside (Task Manager, `taskkill`) closes Spark instead of restarting it; an engine crash still restarts it | 🟡 0.2.3 | ➖ | Rust `process_failure` tests, manual test | Working tree on `8f0e506` |
 | Multiple windows | 🟡 0.2.2 | ⬜ | `browser-windows`, `window-restore` | Working tree on `a4aee95` |
 | Multiple windows: shortcuts and events reach only their own window | 🟡 0.2.2 | ⬜ | `window-events.test.mjs`, `browser-windows`, `keyboard` | Working tree on `651081c` |

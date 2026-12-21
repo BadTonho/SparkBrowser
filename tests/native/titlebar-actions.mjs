@@ -79,6 +79,7 @@ export async function checkTitlebarActions(context) {
   await click('[data-action="privacy"]');
   await until(() => script('return document.querySelector("[data-action=privacy]").getAttribute("aria-expanded")==="true"'), 'privacy still opens');
   await withWebview('/privacy-popover.html', async () => {
+    await until(() => script('return !document.querySelector("#privacy-popover").hidden'), 'native privacy panel');
     await script('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
   });
   await until(() => script('return document.querySelector("[data-action=privacy]").getAttribute("aria-expanded")==="false"'), 'privacy closes');

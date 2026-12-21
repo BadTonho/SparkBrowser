@@ -24,6 +24,7 @@
 
 - On Windows, turning off ad blocking for a site now covers embedded content from other domains, including advertising frames on YouTube.
 - Turning off ad blocking on YouTube also pauses Auto skip ads. Open tabs on Windows now receive updated site exceptions immediately.
+- After a restart, split view selects the pane that was selected before closing, instead of sometimes switching to the other side. Clicking or typing in a pane still selects it.
 - The Command Bar and other pop-ups now fully hide the page at 100% opacity, including with Liquid glass. Window blur also works inside the Command Bar when dialog blur is off.
 
 - Fixed local backups and backup sync failing repeatedly (`backup.invalid_selection`) when more than one browser window was open: backup snapshots now normalize active tab selection to a single tab (preferring the main window's active tab).

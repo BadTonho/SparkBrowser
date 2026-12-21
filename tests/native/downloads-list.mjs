@@ -97,10 +97,15 @@ export async function checkDownloadsList(c) {
   assert.ok((await invoke('get_download_visual',{source:{kind:'history',id:old.id}})).thumbnail_png);
   const installerPath = (await state(tasks[4].id)).save_path;
   const installerHistory = history.find(row => row.save_path === installerPath);
-  truncateSync(installerPath, 34 * 1024 * 1024);
+  // Icons are read from executables up to 32 MiB (visual/extra.rs); a larger one shows its type icon.
+  truncateSync(installerPath, 30 * 1024 * 1024);
   const historicalInstaller = await invoke('get_download_visual',{source:{kind:'history',id:installerHistory.id}});
   assert.ok(historicalInstaller.thumbnail_png);
-  assert.equal(historicalInstaller.size_bytes,34 * 1024 * 1024);
+  assert.equal(historicalInstaller.size_bytes,30 * 1024 * 1024);
+  truncateSync(installerPath, 34 * 1024 * 1024);
+  const largeInstaller = await invoke('get_download_visual',{source:{kind:'history',id:installerHistory.id}});
+  assert.equal(largeInstaller.thumbnail_png ?? null, null, 'no icon is read from an executable over 32 MiB');
+  assert.equal(largeInstaller.size_bytes,34 * 1024 * 1024);
   for(const source of [{kind:'task',id:'../outside.png'},{kind:'history',id:-1},{kind:'task',id:first.id,path:'C:/Windows/file.png'},{kind:'history',id:99999999}]) await assert.rejects(invoke('get_download_visual',{source}));
   await inside(() => assert.rejects(invoke('get_download_visual',{source:{kind:'task',id:first.id}}),/restricted|denied|not allowed/i));
   const saved = (await state(first.id)).save_path, root = resolve(c.directory,'data','downloads');

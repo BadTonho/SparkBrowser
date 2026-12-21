@@ -14,6 +14,7 @@ import {newTabDriver} from './new-tab-driver.mjs';
 import {checkAudioBackground} from './audio-background.mjs';
 import {checkSystemWallpaper} from './system-wallpaper.mjs';
 import { checkSplitTabGroups } from './split-tab-groups.mjs';
+import { checkSplitFocus } from './split-focus.mjs';
 import { checkTabDividers } from './tab-dividers.mjs';
 import { checkPrivacy } from './privacy.mjs';
 import { checkMediaMute, checkMediaVolume, checkMediaPip } from "./media.mjs";
@@ -129,6 +130,7 @@ export const scenarios = {
   'audio-background': checkAudioBackground,
   'system-wallpaper': checkSystemWallpaper,
   'split-tab-groups': checkSplitTabGroups,
+  'split-focus': checkSplitFocus,
   'tab-docking': checkTabDocking,
   'privacy': checkPrivacy,
   'persistence-split': checkSplitPersistence,
