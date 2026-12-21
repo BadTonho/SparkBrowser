@@ -85,6 +85,8 @@ pub(in crate::state::session_ops) struct TabProfile {
     pub workspace_id: Option<String>,
     /// The window that opens the tab; the main window when not given.
     pub window_id: Option<String>,
+    /// When set, the new tab opens right after this tab (Chrome-style opener ordering).
+    pub opener_tab_id: Option<String>,
 }
 
 pub(in crate::state::session_ops) fn create_tab_inner_ext(
@@ -100,6 +102,7 @@ pub(in crate::state::session_ops) fn create_tab_inner_ext(
         container_id,
         workspace_id,
         window_id,
+        opener_tab_id,
     } = profile;
     let window_id =
         window_id.unwrap_or_else(|| crate::state::tab_model::MAIN_WINDOW_ID.to_string());
@@ -154,12 +157,18 @@ pub(in crate::state::session_ops) fn create_tab_inner_ext(
             tab_info.container_id = container_id;
         }
         tab_info.window_id.clone_from(&window_id);
-        state
-            .session()
-            .edit_tabs()
-            .lock()
-            .map_err(|e| e.to_string())?
-            .push(tab_info);
+        {
+            let mut tabs = state
+                .session()
+                .edit_tabs()
+                .lock()
+                .map_err(|e| e.to_string())?;
+            if let Some(opener) = opener_tab_id.as_deref() {
+                super::links::insert_after_opener(&mut tabs, opener, tab_info);
+            } else {
+                tabs.push(tab_info);
+            }
+        }
         if let Some(side) = side {
             if let Some(layout) = state
                 .session()
@@ -236,6 +245,7 @@ pub(in crate::state::session_ops) fn switch_tab_inner(
         None
     };
     if previous_active_id != tab_id {
+        super::links::clear_opener_chain(&previous_active_id);
         if let Some(label) = crate::window::fullscreen::active_in(app, &window_id) {
             crate::window::fullscreen::exit(app, &label, true);
         }
