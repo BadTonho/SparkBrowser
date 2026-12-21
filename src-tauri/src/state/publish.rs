@@ -6,8 +6,7 @@ use tauri::AppHandle;
 /// can answer its caller with exactly what was published.
 pub fn publish_tabs(app: &AppHandle, state: &BrowserState, window_id: &str) -> TabSnapshot {
     let mut answer = None;
-    for id in state.session().window_ids() {
-        let snapshot = state.snapshot_packet_for(&id);
+    for (id, snapshot) in state.snapshot_packets_all() {
         crate::error_log::ignored(crate::security::emit_shell_to(
             app,
             &id,

@@ -90,7 +90,7 @@ pub fn validate_context(
     state: &BrowserState,
     context: &DockContext,
     tab_id: &str,
-) -> Result<(), String> {
+) -> Result<String, String> {
     // The window that shows the tab being dragged decides what "current" means.
     let window_id = state
         .window_of_tab(&context.active_tab_id)
@@ -127,7 +127,7 @@ pub fn validate_context(
     {
         return Err("Dragged tab is no longer in this workspace".into());
     }
-    Ok(())
+    Ok(window_id)
 }
 
 pub fn plan(
@@ -136,10 +136,10 @@ pub fn plan(
     tab_id: &str,
     side: DockSide,
 ) -> Result<SplitLayout, String> {
-    validate_context(state, context, tab_id)?;
+    let window_id = validate_context(state, context, tab_id)?;
     layout(
         &state.snapshot_tabs(),
-        state.current_split(),
+        state.current_split_in(&window_id),
         context,
         tab_id,
         side,

@@ -150,9 +150,11 @@ pub fn install(
         let web_view = platform.inner();
         let (a, l) = (app.clone(), label.clone());
         web_view.connect_load_changed(move |_, event| {
-            if event == LoadEvent::Started {
-                cancel(&a, &l);
-            }
+            crate::isolate::run(|| {
+                if event == LoadEvent::Started {
+                    cancel(&a, &l);
+                }
+            });
         });
         web_view.connect_permission_request(move |view, request| {
             let Some(kinds) = kinds_of(request) else {

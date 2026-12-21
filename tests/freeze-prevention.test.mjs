@@ -20,7 +20,7 @@ const WAITS_FOR_INTERFACE = /\.(url|bounds|inner_size|outer_size|inner_position|
 // `let guard = x.lock()…;` or `if let Ok(guard) = x.lock() {`, where nothing after the lock takes
 // the value out of the guard (a `.clone()` or a field read releases it at the end of the line).
 const BINDING = /^\s*(?:let\s+(?:mut\s+)?(\w+)\s*(?::[^=]+)?=|(?:if|while)\s+let\s+(?:Ok|Some)\((?:mut\s+)?(\w+)\)\s*=)/;
-const KEEPS_GUARD = /(?:\.lock\(\)|error_log::lock\(&[\w.]+\)|\.guard\(\)|\.write\(\)|\.read\(\)|creation_guard\(\))(?:\s*\.map_err\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\s*\.unwrap\(\)|\s*\.expect\([^)]*\)|\s*\?)*\s*(?:;|\{|else\s*\{)\s*$/;
+const KEEPS_GUARD = /(?:\.lock\(\)|error_log::lock\(&[\w.]+\)|\.guard\(\)|\.write\(\)|\.read\(\)|creation_guard\(\)|\.blocking_operation\(\))(?:\s*\.map_err\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\s*\.unwrap\(\)|\s*\.expect\([^)]*\)|\s*\?)*\s*(?:;|\{|else\s*\{)\s*$/;
 
 /** Calls that wait for the interface thread while a lock is held, as {line, guard, call}. */
 export function heldAcrossWait(source) {
@@ -47,7 +47,7 @@ export function heldAcrossWait(source) {
         if (depth <= 0) { skippingElse = false; depth = 0; }
         continue;
       }
-      if (line.includes(`drop(${guard})`)) break;
+      if (!line.trim().startsWith('//') && line.includes(`drop(${guard})`)) break;
       const call = !line.trim().startsWith('//') && WAITS_FOR_INTERFACE.exec(line);
       if (call) { found.push({ line: index + 1, guard, call: line.trim() }); break; }
       depth += change;

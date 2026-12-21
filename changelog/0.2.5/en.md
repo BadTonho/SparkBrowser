@@ -7,8 +7,11 @@
 - **Cross-platform encrypted backups:** backup encryption now normalizes passwords in Unicode NFC so passwords with accented characters unlock reliably across operating systems, wipes derived keys and saved contact records from memory when dropped, and enforces stronger minimum key derivation parameters.
 - **Faster startup and leaner SQLite storage:** ad-block filter loading now starts in parallel with profile cleanup, site favicon writes use an index, SQLite WAL file size is bounded, and the PiP player script is cached once instead of rebuilt for every tab.
 - **New tab search suggestions stay inside the screen:** when the search bar is placed near the bottom of the new tab page, the suggestion list flips upward and scrolls within the visible viewport.
+- **Smoother multi-window tab updates:** tab snapshots across multiple open windows now build in a single pass instead of duplicating tab state per window, and diagnostics metrics precompute percentiles once per refresh.
 
 ## Fixes
+
+- Fixed split-view docking and divider resizing in secondary browser windows when they use a different layout from the main window, and skipped pane slide animations during fullscreen transitions.
 
 - Fixed login popups and floating Picture-in-Picture windows failing or losing profile isolation when opened from isolated workspaces or account containers.
 - Fixed links inside site popups doing nothing instead of opening as a tab in the parent window, and added a notification event when a popup is blocked.

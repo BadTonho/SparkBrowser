@@ -47,21 +47,31 @@
     if (!done) logIgnored(new Error("Could not copy the recent problems to the clipboard"));
     setTimeout(() => { copied = false; copyFailed = false; }, 1800);
   }
-  function nativeP95(operation: string): string {
-    const values = (native?.metrics.samples ?? []).filter(sample => sample.operation === operation).map(sample => sample.duration_ms).sort((a, b) => a - b);
-    return values.length ? values[Math.ceil(values.length * 0.95) - 1].toFixed(2) : "—";
-  }
+  const nativeP95ByOperation = $derived.by(() => {
+    const grouped = new Map<string, number[]>();
+    for (const sample of native?.metrics.samples ?? []) {
+      let bucket = grouped.get(sample.operation);
+      if (!bucket) { bucket = []; grouped.set(sample.operation, bucket); }
+      bucket.push(sample.duration_ms);
+    }
+    const result = new Map<string, string>();
+    for (const [operation, values] of grouped) {
+      values.sort((a, b) => a - b);
+      result.set(operation, values[Math.ceil(values.length * 0.95) - 1].toFixed(2));
+    }
+    return result;
+  });
   async function setCompact(enabled: boolean) {
     try { await invoke("set_experimental_flag", { name: "compact_feed_cards", enabled }); compactFeeds = enabled; experimentError = ""; }
-    catch { experimentError = $t("settings.experiments_error"); }
+    catch (err) { logIgnored(err); experimentError = $t("settings.experiments_error"); }
   }
   async function setLumenEngine(enabled: boolean) {
     try { await invoke("set_experimental_flag", { name: "lumen_engine", enabled }); lumenJustEnabled = enabled; lumenEngine = enabled; syncLumenFlag(enabled); experimentError = ""; }
-    catch { experimentError = $t("settings.experiments_error"); }
+    catch (err) { logIgnored(err); experimentError = $t("settings.experiments_error"); }
   }
   async function resetExperiments() {
     try { await invoke("reset_experimental_flags"); compactFeeds = false; lumenEngine = false; syncLumenFlag(false); experimentError = ""; }
-    catch { experimentError = $t("settings.experiments_error"); }
+    catch (err) { logIgnored(err); experimentError = $t("settings.experiments_error"); }
   }
   async function refresh() {
     void loadProblems();
@@ -71,11 +81,12 @@
       native = result;
       ipc = ipcDiagnostics.snapshot();
       error = "";
-    } catch {
+    } catch (err) {
+      logIgnored(err);
       if (!disposed) error = "Could not read local diagnostics";
     }
   }
-  onMount(() => { void refresh(); if (isTauriRuntime()) void invoke<{compact_feed_cards:boolean; lumen_engine?:boolean}>("get_experimental_flags").then(flags => { compactFeeds = flags.compact_feed_cards; lumenEngine = Boolean(flags.lumen_engine); syncLumenFlag(lumenEngine); }).catch(() => experimentError = $t("settings.experiments_error")); return () => { disposed = true; }; });
+  onMount(() => { void refresh(); if (isTauriRuntime()) void invoke<{compact_feed_cards:boolean; lumen_engine?:boolean}>("get_experimental_flags").then(flags => { compactFeeds = flags.compact_feed_cards; lumenEngine = Boolean(flags.lumen_engine); syncLumenFlag(lumenEngine); }).catch((err) => { logIgnored(err); experimentError = $t("settings.experiments_error"); }); return () => { disposed = true; }; });
 </script>
 
 <section class="setting-group" aria-labelledby="diagnostics-heading">
@@ -121,8 +132,8 @@
     <table>
       <caption>{$t("settings.native_work_05cc")}</caption>
       <thead><tr><th>{$t("settings.operation_0f04")}</th><th>{$t("settings.calls_b73a")}</th><th>{$t("settings.failures_7bd3")}</th><th>{$t("settings.rows_written_4bd0")}</th><th>{$t("settings.recent_p95_ms_337e")}</th></tr></thead>
-      <tbody>{#each Object.entries(native.metrics.totals) as [operation, total]}
-        <tr><td>{operation}</td><td>{total.calls}</td><td>{total.failures}</td><td>{total.affected_rows}</td><td>{nativeP95(operation)}</td></tr>
+      <tbody>{#each Object.entries(native.metrics.totals) as [operation, total] (operation)}
+        <tr><td>{operation}</td><td>{total.calls}</td><td>{total.failures}</td><td>{total.affected_rows}</td><td>{nativeP95ByOperation.get(operation) ?? "—"}</td></tr>
       {/each}</tbody>
     </table>
   {/if}

@@ -25,6 +25,11 @@ test('tasks for the interface thread and web view access are isolated', () => {
 
 test('callbacks of the web engine are isolated', () => {
   assert.deepEqual(places(/Handler::create\(\s*(?!crate::isolate::com::)(?=\S)/g), [], 'wrap the closure in crate::isolate::com');
+  for (const file of files) {
+    for (const match of file.text.matchAll(/extern\s+"system"\s+fn\s+wnd_proc\b/g)) {
+      assert.match(file.text.slice(match.index, match.index + 400), /crate::isolate::run\(/, `wnd_proc in ${file.name}`);
+    }
+  }
 });
 
 test('web view callbacks are isolated', () => {

@@ -12,6 +12,7 @@ test('documentation translations mirror the English tree and have valid text enc
       const text = readFileSync(join('docs', language, file), 'utf8');
       assert.ok(!text.includes('\uFFFD'), `${language}/${file} has invalid UTF-8`);
       assert.ok(!/[\p{L}]\?\?[\p{L}]/u.test(text), `${language}/${file} has corrupted accents`);
+      assert.doesNotMatch(text, /file:\/\/\/[a-z]:\//i, `${language}/${file} contains a local machine file:/// path`);
     }
   }
 });

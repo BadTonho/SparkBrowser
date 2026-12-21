@@ -180,10 +180,11 @@ pub(super) fn sync_changed_content_geometry(
                 .viewport(&window_id)
                 .map(|view| (view.width, view.height))
                 .unwrap_or_default();
-            let slides = matches!(
-                super::pane_animation::plan(app, &label, &window_id, area, bounds),
-                super::pane_animation::Plan::Animated
-            );
+            let slides = full.is_none()
+                && matches!(
+                    super::pane_animation::plan(app, &label, &window_id, area, bounds),
+                    super::pane_animation::Plan::Animated
+                );
             #[cfg(target_os = "linux")]
             if !slides {
                 super::linux_layout::update_bounds(

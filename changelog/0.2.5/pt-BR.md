@@ -7,8 +7,11 @@
 - **Backups criptografados compatíveis entre sistemas:** a criptografia de backups agora normaliza senhas em Unicode NFC para que senhas com acentos abram corretamente em diferentes sistemas operacionais, limpa chaves derivadas e contatos salvos da memória ao descartar e exige parâmetros mínimos mais fortes na derivação de chaves.
 - **Inicialização mais rápida e SQLite mais enxuto:** o carregamento dos filtros de bloqueio agora roda em paralelo com a limpeza da sessão, os favicons usam índice no banco, o arquivo WAL do SQLite tem limite de tamanho e o script do player PiP é montado uma única vez em cache.
 - **Sugestões da Nova Aba sempre dentro da tela:** quando a barra de pesquisa fica próxima à base da página inicial, a lista de sugestões abre para cima automaticamente com rolagem dentro da área visível.
+- **Atualizações de abas mais leves em múltiplas janelas:** os snapshots de abas para várias janelas abertas agora são montados em uma única passada sem duplicar o estado por janela, e os percentis de diagnóstico são pré-calculados uma vez por atualização.
 
 ## Correções
+
+- Corrigidos o encaixe de abas e o redimensionamento do divisor no Split View em janelas secundárias quando usam um layout diferente da janela principal, além de evitar animação de deslizamento durante transições de tela cheia.
 
 - Corrigidas falhas e perda de isolamento em popups de login e janelas flutuantes Picture-in-Picture abertos a partir de workspaces isolados ou contêineres de conta.
 - Corrigidos links dentro de popups de sites que não abriam nada em vez de abrir uma aba na janela principal, além de notificar quando um popup é bloqueado.

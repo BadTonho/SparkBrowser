@@ -57,13 +57,15 @@ pub(super) fn install_native_navigation(
         // Same-document navigations (pushState, hash changes) only surface as a URI change.
         let (a, t, l, secret) = (app.clone(), tab_id.clone(), label.clone(), token.clone());
         webview.connect_uri_notify(move |webview| {
-            let url = webview
-                .uri()
-                .and_then(|uri| url::Url::parse(uri.as_str()).ok())
-                .and_then(|url| super::new_tab::logical_url(&a, &url));
-            if let Some(url) = url {
-                update_navigation(&a, &t, &l, &secret, |tab| tab.url = url);
-            }
+            crate::isolate::run(|| {
+                let url = webview
+                    .uri()
+                    .and_then(|uri| url::Url::parse(uri.as_str()).ok())
+                    .and_then(|url| super::new_tab::logical_url(&a, &url));
+                if let Some(url) = url {
+                    update_navigation(&a, &t, &l, &secret, |tab| tab.url = url);
+                }
+            });
         });
         let (a, t, l, secret) = (app.clone(), tab_id.clone(), label.clone(), token.clone());
         let report_history = move |webview: &webkit2gtk::WebView| {
@@ -77,35 +79,39 @@ pub(super) fn install_native_navigation(
         if let Some(list) = webview.back_forward_list() {
             let (report, webview) = (report.clone(), webview.clone());
             list.connect_local("changed", false, move |_| {
-                report(&webview);
+                crate::isolate::run(|| report(&webview));
                 None
             });
         }
         let report_loaded = report.clone();
         let (a, t) = (app.clone(), tab_id.clone());
         webview.connect_load_changed(move |webview, event| {
-            if event == webkit2gtk::LoadEvent::Committed {
-                report_loaded(webview);
-            }
-            if event == webkit2gtk::LoadEvent::Finished {
-                if let Some(url) = webview
-                    .uri()
-                    .and_then(|uri| url::Url::parse(uri.as_str()).ok())
-                {
-                    crate::privacy::https_only::navigation_succeeded(&a, &t, &url);
+            crate::isolate::run(|| {
+                if event == webkit2gtk::LoadEvent::Committed {
+                    report_loaded(webview);
                 }
-            }
+                if event == webkit2gtk::LoadEvent::Finished {
+                    if let Some(url) = webview
+                        .uri()
+                        .and_then(|uri| url::Url::parse(uri.as_str()).ok())
+                    {
+                        crate::privacy::https_only::navigation_succeeded(&a, &t, &url);
+                    }
+                }
+            });
         });
         let (a, t, l, secret) = (app.clone(), tab_id.clone(), label.clone(), token.clone());
         webview.connect_load_failed(move |_, _, uri, error| {
-            // A navigation the browser itself cancelled (an HTTP address replaced by its HTTPS form) is not a failure.
-            if !error.matches(webkit2gtk::NetworkError::Cancelled) {
-                crate::privacy::https_only::navigation_failed(&a, &t);
-            }
-            let message = format!("Navigation failed ({}: {})", uri, error);
-            update_navigation(&a, &t, &l, &secret, |tab| {
-                tab.navigation.loading = false;
-                tab.navigation.error = Some(message);
+            crate::isolate::run(|| {
+                // A navigation the browser itself cancelled (an HTTP address replaced by its HTTPS form) is not a failure.
+                if !error.matches(webkit2gtk::NetworkError::Cancelled) {
+                    crate::privacy::https_only::navigation_failed(&a, &t);
+                }
+                let message = format!("Navigation failed ({}: {})", uri, error);
+                update_navigation(&a, &t, &l, &secret, |tab| {
+                    tab.navigation.loading = false;
+                    tab.navigation.error = Some(message);
+                });
             });
             false
         });

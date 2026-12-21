@@ -509,6 +509,7 @@ pub async fn set_workspace_switcher_overlay(
                 .lock()
                 .map(|overlay| *overlay)
                 .unwrap_or(true);
+            drop(_operation);
             // Looked up as a Window: get_webview_window finds nothing once it hosts several WebViews.
             let app_is_focused = app_for_hide
                 .get_window(&hide_window)

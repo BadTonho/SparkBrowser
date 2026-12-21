@@ -88,8 +88,10 @@ impl BrowserState {
             return Err("Invalid split ratio".into());
         }
         let layout = self
-            .current_split()
-            .filter(|l| l.key() == key)
+            .session()
+            .window_ids()
+            .into_iter()
+            .find_map(|id| self.current_split_in(&id).filter(|l| l.key() == key))
             .ok_or("Split view changed")?;
         *self
             .session()

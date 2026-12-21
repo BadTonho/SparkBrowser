@@ -300,6 +300,35 @@ impl BrowserState {
         }
     }
 
+    /// Snapshots every open window in a single pass, avoiding O(W * T) clones and normalizations.
+    pub fn snapshot_packets_all(&self) -> Vec<(String, TabSnapshot)> {
+        let mut revision = self.session().edit_snapshot_revision().guard();
+        crate::error_log::ignored(self.refresh_visible_tabs());
+        let window_ids = self.session().window_ids();
+        let mut by_window: std::collections::HashMap<String, Vec<TabInfo>> =
+            std::collections::HashMap::with_capacity(window_ids.len());
+        for tab in self.snapshot_tabs() {
+            by_window
+                .entry(tab.window_id.clone())
+                .or_default()
+                .push(tab);
+        }
+        window_ids
+            .into_iter()
+            .map(|id| {
+                *revision += 1;
+                let tabs = by_window.remove(&id).unwrap_or_default();
+                let snapshot = TabSnapshot {
+                    revision: *revision,
+                    window_id: id.clone(),
+                    tabs,
+                    split_layout: self.current_split_in(&id),
+                };
+                (id, snapshot)
+            })
+            .collect()
+    }
+
     pub fn persist_session(&self) -> Result<(), String> {
         self.persist_tab_change(&[], None)
     }
