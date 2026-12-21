@@ -146,7 +146,15 @@ pub async fn enter(
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
-        let _ = (app, id, context, document, video, presentation, prefer_native);
+        let _ = (
+            app,
+            id,
+            context,
+            document,
+            video,
+            presentation,
+            prefer_native,
+        );
         Err("media.unavailable".into())
     }
 }

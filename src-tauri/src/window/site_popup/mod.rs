@@ -75,7 +75,9 @@ fn open(
     let profile = match crate::window::workspace_data::content_directory(app, tab) {
         Ok(profile) => profile,
         Err(error) => {
-            crate::error_log::warn(&format!("Could not resolve profile for site popup: {error}"));
+            crate::error_log::warn(&format!(
+                "Could not resolve profile for site popup: {error}"
+            ));
             return None;
         }
     };

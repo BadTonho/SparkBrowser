@@ -454,7 +454,9 @@ pub fn new_window(
     let profile = match crate::window::workspace_data::content_directory(app, tab) {
         Ok(profile) => profile,
         Err(error) => {
-            crate::error_log::warn(&format!("Could not resolve profile for floating video: {error}"));
+            crate::error_log::warn(&format!(
+                "Could not resolve profile for floating video: {error}"
+            ));
             return NewWindowResponse::Deny;
         }
     };
