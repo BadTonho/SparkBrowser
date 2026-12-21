@@ -74,7 +74,13 @@ test("the ghost is a copy of the tab that keeps the grabbed point under the poin
   assert.equal(clone.attributes.has("data-tab-id") || clone.attributes.has("id") || clone.attributes.has("tabindex"), false);
   assert.equal(clone.style.pointerEvents, "none");
   assert.equal(clone.style.width, "240px");
+  ghost.move(310, 39, 344);
+  assert.equal(clone.style.transform, "translate3d(344px, 10px, 0) scale(1)");
+  assert.match(clone.style.transition, /^transform /);
+  ghost.move(50, 30, 0);
+  assert.equal(clone.style.transform, "translate3d(0px, 10px, 0) scale(1)");
   ghost.move(500, 60);
+  assert.equal(clone.style.transition, "none");
   // The pointer grabbed the tab 30px from its left edge and 10px from its top.
   assert.match(clone.style.transform, /translate3d\(470px, 50px, 0\)/);
   ghost.setHidden(true);

@@ -1,10 +1,11 @@
+import { reducedMotion } from "./motion";
+
 /**
  * The copy of a tab that follows the pointer while the tab is dragged. It is a clone of the real tab
- * element, so it looks exactly like the tab (icon, title, colors), and it keeps the point of the tab
- * the user grabbed under the pointer.
+ * element. It snaps to the drop slot on the strip and follows the original grab point elsewhere.
  */
 export interface TabGhost {
-  move(x: number, y: number, attached?: boolean): void;
+  move(x: number, y: number, slotLeft?: number): void;
   /** Hidden while the pointer is over the page, where the native preview takes over. */
   setHidden(hidden: boolean): void;
   destroy(): void;
@@ -35,11 +36,15 @@ export function createTabGhost(source: HTMLElement, container: HTMLElement, poin
     transform: `translate3d(${rect.left}px, ${rect.top}px, 0)`,
   });
   container.appendChild(node);
-  let x = rect.left, y = rect.top;
-  const draw = (attached = false) => { node.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) scale(${attached ? 1 : 1.04})`; };
-  draw();
+  const slide = reducedMotion() ? "none" : "transform 140ms cubic-bezier(0.22, 1, 0.36, 1)";
   return {
-    move(pointerX, pointerY, attached) { x = pointerX - grabX; y = pointerY - grabY; draw(attached); },
+    move(pointerX, pointerY, slotLeft) {
+      const attached = slotLeft !== undefined;
+      const x = slotLeft ?? Math.round(pointerX - grabX);
+      const y = attached ? rect.top : Math.round(pointerY - grabY);
+      node.style.transition = attached ? slide : "none";
+      node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${attached ? 1 : 1.04})`;
+    },
     setHidden(hidden) { node.style.visibility = hidden ? "hidden" : "visible"; },
     destroy() { node.remove(); },
   };

@@ -8,7 +8,7 @@
 
 ## Melhorias
 
-- As guias horizontais ficam alinhadas durante a reorganização. Puxe uma guia para longe da barra para movê-la livremente ou solte-a fora da janela para abri-la em outra.
+- A guia horizontal que você arrasta desliza e se encaixa na posição em que vai ficar ao soltar. Puxe a guia para longe da barra para movê-la livremente ou solte-a fora da janela para abri-la em outra.
 
 - Abrir a Barra de Comandos, as configurações ou outros pop-ups mantém o brilho da página e o desfoque configurado.
 

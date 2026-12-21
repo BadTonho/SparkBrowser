@@ -8,7 +8,7 @@
 
 ## Improvements
 
-- Horizontal tabs stay aligned while you reorder them. Pull a tab away from the bar to move it freely, or release it outside the window to open it in a new one.
+- The horizontal tab you drag slides into place so you can see exactly where it will land. Pull it away from the bar to move it freely, or release it outside the window to open it in a new one.
 
 - Opening the Command Bar, Settings or other pop-ups keeps the page brightness unchanged. Your blur setting still applies.
 

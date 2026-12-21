@@ -6,7 +6,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
-| Encaixe das guias horizontais | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, Edge | `11537939` + árvore de trabalho |
+| Encaixe das guias horizontais | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, `tab-drag-visuals.test.mjs`, Edge | `6aa5b407` + árvore de trabalho |
 | Opacidade e desfoque da Barra de Comandos e dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + árvore de trabalho |
 | Ações e configurações na Barra de Comandos | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + árvore de trabalho |
 | Fundo transparente atrás dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + árvore de trabalho |
@@ -78,6 +78,8 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Fechar a primeira janela (Windows):** 2026-12-10, 0.2.2 em desenvolvimento, alterações locais sobre `0baae29`, Windows 11 build 26300, W-auto. Relatado pelo usuário: com duas janelas abertas, o botão de fechar da primeira janela fechava as duas e encerrava o app. Agora a primeira janela assume a outra janela mais nova (lugar, tamanho, abas, seleção) e as abas dela vão para as abas fechadas recentemente. Os testes Rust passaram (a troca, e uma gravação que falha deixando as duas janelas como estavam), junto com `cargo clippy` e os testes JavaScript. **Não executado:** o novo cenário nativo `close-first-window` (a compilação nativa foi cancelada), e fechar a janela à mão; Linux não testado.
 
 ## Detalhes
+
+- **Prévia da guia arrastada** (2026-12-20, 0.2.4-beta.2, árvore de trabalho sobre `6aa5b407`, Windows, Node 24.18 e Edge sem interface). Os 887 testes JavaScript passaram. Eventos de mouse na prévia compilada confirmaram alinhamento com diferença inferior a um pixel CSS em três posições, estabilidade em uma mesma posição, movimento livre, retorno e soltura no local indicado. Faltam validar janelas nativas, tela dividida e Linux nesta alteração.
 
 - **Encaixe das guias horizontais** (2026-12-20, 0.2.4-beta.2, árvore de trabalho sobre `11537939`, Windows, Node 24.18 e Edge sem interface). Os 887 testes JavaScript passaram. Eventos de mouse na prévia compilada confirmaram o alinhamento, a saída, o retorno e a troca de posição ao soltar logo abaixo da barra. As simulações cobriram oscilações, inversões rápidas e a soltura acima da janela. Faltam validar a criação de janela nativa, a tela dividida e o Linux nesta alteração.
 

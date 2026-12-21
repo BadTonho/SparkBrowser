@@ -78,7 +78,7 @@ function fixture({ failDrop = false, split = null, horizontal = false } = {}) {
     '../services/ignored-error': { logIgnored() {} }, '../services/bridge/overlays': { onOverlayOpening: () => () => {} },
     '../services/bridge/tab-drag': bridge,
     '../services/bridge/windows': { detachTabToNewWindow: async (tabId, x, y) => { calls.push({ command: 'detach', tabId, x, y }); } },
-    '../services/tab-drag-ghost': { createTabGhost: () => ({ move(x,y) { calls.push({ command: 'ghost', x, y }); }, setHidden() {}, destroy() {} }) },
+    '../services/tab-drag-ghost': { createTabGhost: () => ({ move(x,y,slotLeft) { calls.push({ command: 'ghost', x, y, slotLeft }); }, setHidden() {}, destroy() {} }) },
     '../services/split-tab-groups.js': { replaceGroupOrder },
     '../services/tab-drag-geometry.js': { onTabStrip, tabSlotAt, crossedDragThreshold: () => true, splitDropSide: (_,x,y) => y >= 80 ? 'right' : null, splitPaneDropSide: () => 'right' },
     './mediaPopoverStore': { mediaPopover: writable(null), closeMedia: async () => {} },
@@ -114,22 +114,28 @@ test('horizontal drag follows the grabbed tab center, resists jitter and commits
   f.acknowledge();
   const orders = () => f.calls.filter(c => c.command === 'reorder').map(c => c.ids.join());
   const move = (x, y) => { f.move(x,y); f.frame(); };
+  const ghost = () => f.calls.filter(c => c.command === 'ghost').at(-1);
   move(49, 50);
+  assert.equal(ghost().slotLeft, 100);
   assert.deepEqual(orders(), []);
   move(40, 52);
-  assert.equal(f.calls.filter(c => c.command === 'ghost').at(-1).y, 20);
+  assert.equal(ghost().slotLeft, 0);
   move(53, 52);
+  assert.equal(ghost().slotLeft, 0);
   assert.deepEqual(orders(), ['b,a']);
   move(60, 52);
+  assert.equal(ghost().slotLeft, 100);
   assert.deepEqual(orders(), ['b,a','a,b']);
   move(40, 52);
   move(60, 52);
   assert.deepEqual(orders(), ['b,a','a,b','b,a','a,b']);
   move(40, 60);
-  assert.equal(f.calls.filter(c => c.command === 'ghost').at(-1).y, 60);
+  assert.equal(ghost().slotLeft, undefined);
+  assert.equal(ghost().y, 60);
   move(40, 50);
-  assert.equal(f.calls.filter(c => c.command === 'ghost').at(-1).y, 50);
+  assert.equal(ghost().slotLeft, undefined);
   move(40, 42);
+  assert.equal(ghost().slotLeft, 0);
   await f.releaseAt(40, 52);
   assert.deepEqual(orders(), ['b,a','a,b','b,a','a,b','b,a']);
   assert.equal(f.calls.find(c => c.command === 'finish-reorder').cancel, false);

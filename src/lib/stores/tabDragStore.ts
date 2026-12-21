@@ -120,7 +120,7 @@ function move(event: PointerEvent) {
   drag.x = event.clientX; drag.y = event.clientY;
   const strip = drag.strip;
   if (strip) strip.attached = !outsideWindow(event) && onTabStrip(strip.list.getBoundingClientRect(), drag.x, drag.y, strip.attached);
-  drag.ghost?.move(drag.x, strip?.attached ? drag.startY : drag.y, strip?.attached);
+  if (!strip?.attached) drag.ghost?.move(drag.x, drag.y);
   pendingMove = true;
 }
 /** The split side of the vertical list section under the pointer: the tabs above the separator are the left
@@ -181,10 +181,16 @@ function processMove() {
     group?.classList.add('drop-hover');
     hoveredGroup = group;
   }
-  const over = list && drag.strip
-    ? tabSlotAt(list.querySelectorAll<HTMLElement>('.h-tab[data-tab-id]'), drag.id,
-        drag.x + drag.strip.centerOffset - list.getBoundingClientRect().left + list.scrollLeft)
-    : target?.closest<HTMLElement>('.h-tab,.tab-row')?.dataset.tabId;
+  let over: string | undefined;
+  if (list && drag.strip) {
+    const origin = list.getBoundingClientRect().left - list.scrollLeft;
+    const slot = tabSlotAt(list.querySelectorAll<HTMLElement>('.h-tab[data-tab-id]'), drag.id,
+      drag.x + drag.strip.centerOffset - origin);
+    drag.ghost?.move(drag.x, drag.y, slot && origin + slot.left);
+    over = slot?.over;
+  } else {
+    over = target?.closest<HTMLElement>('.h-tab,.tab-row')?.dataset.tabId;
+  }
   // A fast reversal can cross the same neighbor twice without an intermediate frame.
   if (list || drag.side || !over || over === drag.id) lastReorderTarget = null;
   if (!drag.side && over && over !== drag.id && over !== lastReorderTarget) {

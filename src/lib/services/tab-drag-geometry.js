@@ -32,12 +32,16 @@ export function onTabStrip(strip, x, y, attached) {
  * @param {ArrayLike<{offsetLeft:number,offsetWidth:number,dataset:{tabId?:string}}>} slots
  * @param {string} id @param {number} center */
 export function tabSlotAt(slots, id, center) {
-  let nearest, distance = Infinity, current = Infinity;
+  let nearest, source, distance = Infinity, current = Infinity;
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
     const delta = Math.abs(center - slot.offsetLeft - slot.offsetWidth / 2);
-    if (slot.dataset.tabId === id) current = delta;
-    if (delta < distance) { nearest = slot.dataset.tabId; distance = delta; }
+    if (slot.dataset.tabId === id) { current = delta; source = slot; }
+    if (delta < distance) { nearest = slot; distance = delta; }
   }
-  return current < Infinity && distance + 10 < current ? nearest : undefined;
+  if (!source || !nearest) return;
+  const target = distance + 10 < current ? nearest : source;
+  // Moving right places the tab after its neighbor, even when their widths differ.
+  const left = target.offsetLeft + (target.offsetLeft > source.offsetLeft ? target.offsetWidth - source.offsetWidth : 0);
+  return { left, over: target === source ? undefined : target.dataset.tabId };
 }

@@ -8,7 +8,7 @@ Abrir o Spark de novo (pelo atalho, pela barra de tarefas ou pelo executável) e
 
 ## Mover abas entre janelas
 
-Arraste uma guia horizontal ao longo da barra para mudar sua posição. Pequenos movimentos verticais mantêm a guia alinhada. Puxe-a para longe da barra para movê-la livremente ou aproxime-a de novo para voltar a reorganizar. Pressione **Esc** para cancelar.
+Arraste uma guia horizontal ao longo da barra para mudar sua posição. A prévia se encaixa onde a guia vai ficar ao soltar e permanece ali durante pequenos movimentos do cursor. Puxe a guia para longe da barra para movê-la livremente ou aproxime-a de novo para voltar a encaixá-la. Pressione **Esc** para cancelar.
 
 Arraste uma aba para fora da janela e solte para abri-la em uma **nova janela** posicionada no ponto onde soltou (a única aba de uma janela fica onde está). Ou clique com o botão direito em uma aba e escolha **Mover para a janela N** ou **Mover para uma nova janela**. A aba passa a ser a selecionada no destino; a janela de onde ela saiu seleciona uma vizinha (ou uma página de nova aba, se era a última). A página recarrega na nova janela.
 

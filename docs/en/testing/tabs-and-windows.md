@@ -6,7 +6,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
-| Horizontal tab snapping | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, Edge | `11537939` + working tree |
+| Horizontal tab snapping | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, `tab-drag-visuals.test.mjs`, Edge | `6aa5b407` + working tree |
 | Command Bar and pop-up opacity and blur | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + working tree |
 | Command Bar actions and settings | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + working tree |
 | Transparent pop-up backdrops | 🟡 0.2.4-beta.2 | ⬜ | `command-bar-layer.test.mjs`, Edge | `f2d1371` + working tree |
@@ -78,6 +78,8 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Closing the first window (Windows):** 2026-12-10, 0.2.2 in development, working tree on `0baae29`, Windows 11 build 26300, W-auto. Reported by the user: with two windows open, the close button of the first window closed both and quit. The first window now takes over the newest other window (place, size, tabs, selection) and its own tabs go to recently closed tabs. Rust tests passed (the take-over, and a failed save leaving both windows as they were), with `cargo clippy` and the JavaScript tests. **Not run:** the new native `close-first-window` scenario (the native build was cancelled), and closing it by hand; Linux not tested.
 
 ## Details
+
+- **Dragged tab preview** (2026-12-20, 0.2.4-beta.2, working tree on `6aa5b407`, Windows, Node 24.18 and headless Edge). All 887 JavaScript tests passed. Mouse events in the compiled preview confirmed alignment within one CSS pixel across three slots, stability within a slot, free movement, reattachment and release in the previewed position. Native windows, split view and Linux remain untested for this change.
 
 - **Horizontal tab snapping** (2026-12-20, 0.2.4-beta.2, working tree on `11537939`, Windows, Node 24.18 and headless Edge). All 887 JavaScript tests passed. Mouse events in the compiled preview confirmed alignment, pulling away, returning and committing a reorder just below the strip. Simulated tests covered jitter, fast reversals and detaching above the window. Native window creation, split layouts and Linux remain unverified for this change.
 
