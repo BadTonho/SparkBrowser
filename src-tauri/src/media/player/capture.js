@@ -1,14 +1,17 @@
 // Own the capture stream for the lifetime of one source element/document.
-(popup, source, image, initial, failed) => {
+(popup, source, image, initial, failed, onResize) => {
   const document = source.ownerDocument;
   const mirror = new popup.MediaStream();
   const now = () => popup.performance.now();
   // The page-visible styling marker is unrelated to the native bridge token.
   const className = `spark-pip-source-${popup.crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   const sheet = new document.defaultView.CSSStyleSheet();
-  sheet.replaceSync(`.${className} { visibility: hidden !important; }`);
-  let disposed = false, hidden = false, capture, frameCallback, recoveryTimer, watch;
+  // Keep the source visually hidden without `visibility: hidden`, which lets Chromium throttle
+  // frame decoding for off-screen/hidden videos and drop captureStream() framerate.
+  sheet.replaceSync(`.${className} { opacity: 0.001 !important; pointer-events: none !important; }`);
+  let disposed = false, hidden = false, capture, frameCallback, recoveryTimer, resizeTimer, watch;
   let lastFrame = now(), lastAttempt = -Infinity, healthySince = 0, attempts = 0, sourceChanged = false, transitions = 0;
+  let lastWidth = source.videoWidth || 0, lastHeight = source.videoHeight || 0;
   let previousTime = source.currentTime, previousDecoded = source.getVideoPlaybackQuality?.().totalVideoFrames ?? 0, advancingUntil = 0;
   const listeners = [], captureListeners = [], trackListeners = new Map();
   function listen(target, type, callback, removers = listeners) {
@@ -71,7 +74,7 @@
   function stop() {
     if (disposed) return;
     disposed = true;
-    popup.clearTimeout(recoveryTimer); popup.clearInterval(watch);
+    popup.clearTimeout(recoveryTimer); popup.clearTimeout(resizeTimer); popup.clearInterval(watch);
     image.cancelVideoFrameCallback(frameCallback);
     listeners.splice(0).forEach(remove => remove());
     releaseCapture();
@@ -79,6 +82,32 @@
     image.srcObject = null; revealSource();
   }
   function fail() { stop(); if (current()) failed(); }
+  function refreshForResolution() {
+    resizeTimer = undefined;
+    if (disposed || !current() || source.mediaKeys || source.disablePictureInPicture || source.readyState < 2) return;
+    const track = mirror.getVideoTracks()[0];
+    const settings = track?.getSettings?.();
+    if (settings && settings.width === lastWidth && settings.height === lastHeight) return;
+    try {
+      const stream = source.captureStream();
+      if (!stream.getVideoTracks().some(t => t.readyState === 'live')) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+      lastFrame = now();
+      healthySince = 0;
+      bind(stream);
+    } catch { /* Keep the active stream if recapture is not allowed right now. */ }
+  }
+  function handleSourceResize() {
+    if (disposed || !current()) return;
+    const width = source.videoWidth || 0, height = source.videoHeight || 0;
+    if (!width || !height || (width === lastWidth && height === lastHeight)) return;
+    lastWidth = width; lastHeight = height;
+    onResize?.(width, height);
+    popup.clearTimeout(resizeTimer);
+    resizeTimer = popup.setTimeout(refreshForResolution, 150);
+  }
   function recover() {
     recoveryTimer = undefined;
     if (disposed || !current()) return;
@@ -123,6 +152,7 @@
     if (transitions < 6) { attempts = 0; transitions++; }
     scheduleRecovery();
   });
+  listen(source, 'resize', handleSourceResize);
   for (const event of ['loadedmetadata', 'loadeddata', 'playing']) listen(source, event, scheduleRecovery);
   listen(source, 'seeking', () => { lastFrame = now(); healthySince = 0; });
   listen(popup.document, 'visibilitychange', () => { lastFrame = now(); healthySince = 0; });

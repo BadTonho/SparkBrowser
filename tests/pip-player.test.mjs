@@ -103,6 +103,19 @@ test('header displays the source domain and uses accessible SVG buttons for wind
   f.find('pip-minimize').fire('click');assert.equal(f.sent.at(-1).action,'minimize');
 });
 
+test('clicking anywhere on the video surface drags the window, while buttons and sliders do not',()=>{
+  const f=fixture();
+  const count=()=>f.sent.filter(item=>item.action==='drag').length;
+  f.doc.fire('pointerdown',{button:0,target:f.find('pip-image'),preventDefault(){}});
+  assert.equal(count(),1);
+  f.popup.__sparkPipDragFinished();
+  f.doc.fire('pointerdown',{button:0,target:f.find('pip-play'),preventDefault(){}});
+  f.doc.fire('pointerdown',{button:0,target:f.find('pip-progress'),preventDefault(){}});
+  f.doc.fire('pointerdown',{button:0,target:f.find('pip-volume'),preventDefault(){}});
+  assert.equal(count(),1);
+  f.cleanup();
+});
+
 test('a temporarily disconnected or replaced video element keeps PiP open instead of closing immediately',()=>{
   const f=fixture();
   const replacement={...f.source,listeners:new Map(),addEventListener(n,c){this.listeners.set(n,c);},removeEventListener(n){this.listeners.delete(n);},fire(n,e={}){this.listeners.get(n)?.(e);},isConnected:true,paused:false,readyState:4,currentTime:5,duration:200,captureStream(){return {getTracks:()=>[{stop(){}}]};}};

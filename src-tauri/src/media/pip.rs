@@ -88,6 +88,7 @@ pub async fn enter(
     document: &str,
     video: &str,
     presentation: Option<Presentation>,
+    prefer_native: bool,
 ) -> Result<MediaSnapshot, String> {
     #[cfg(any(windows, target_os = "linux"))]
     {
@@ -127,7 +128,7 @@ pub async fn enter(
             id,
             &token,
             context,
-            json!({"kind":"pip-enter","document":document,"video":video,"session":session,"presentation":presentation.unwrap_or_default()}),
+            json!({"kind":"pip-enter","document":document,"video":video,"session":session,"preferNative":prefer_native,"presentation":presentation.unwrap_or_default()}),
             true,
         )
         .await;
@@ -135,7 +136,7 @@ pub async fn enter(
             super::pip_window::discard(app, &session);
         }
         let result = result?;
-        if result["custom"] == false && result["ok"] == true {
+        if !prefer_native && result["custom"] == false && result["ok"] == true {
             crate::error_log::ignored(crate::security::emit_shell(app, "media-pip-fallback", ()));
         }
         if let Some(code) = result["error"].as_str() {
@@ -145,7 +146,7 @@ pub async fn enter(
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
-        let _ = (app, id, context, document, video, presentation);
+        let _ = (app, id, context, document, video, presentation, prefer_native);
         Err("media.unavailable".into())
     }
 }

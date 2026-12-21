@@ -6,6 +6,11 @@ import {isTauriRuntime} from "../services/bridge/runtime";
 import {describeError,errorDetails} from "../services/user-errors.js";
 
 export const pipWindowShadow=writable(false);
+export const PIP_NATIVE_STORAGE_KEY="spark.pip.preferNative";
+function readPreferNativePip():boolean {
+  try { return safeStorage.getItem(PIP_NATIVE_STORAGE_KEY)==="true"; } catch { return false; }
+}
+export const preferNativePip=writable(readPreferNativePip());
 
 export const pipShadowBusy=writable(false);
 export const pipShadowError=writable("");
@@ -25,10 +30,17 @@ if (typeof window !== "undefined") {
     if (event.key === null || event.key === PIP_SHADOW_STORAGE_KEY) {
       pipWindowShadow.set(readPipShadow(safeStorage));
     }
+    if (event.key === null || event.key === PIP_NATIVE_STORAGE_KEY) {
+      preferNativePip.set(readPreferNativePip());
+    }
   });
 }
 
 export const initializePipAppearance=()=>preference.initialize();
 export async function setPipWindowShadow(enabled:boolean):Promise<void> {
   pipShadowError.set("");await preference.set(enabled);
+}
+export function setPreferNativePip(enabled:boolean):void {
+  preferNativePip.set(enabled);
+  try { safeStorage.setItem(PIP_NATIVE_STORAGE_KEY, enabled ? "true" : "false"); } catch { /* ignore storage failure */ }
 }

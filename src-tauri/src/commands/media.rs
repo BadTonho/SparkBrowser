@@ -76,9 +76,19 @@ pub async fn enter_video_pip(
     document: String,
     video: String,
     presentation: Option<crate::media::pip::Presentation>,
+    prefer_native: Option<bool>,
 ) -> Result<MediaSnapshot, String> {
     let _operation = service.operations.lock().await;
-    crate::media::pip::enter(&app, &tab_id, &context, &document, &video, presentation).await
+    crate::media::pip::enter(
+        &app,
+        &tab_id,
+        &context,
+        &document,
+        &video,
+        presentation,
+        prefer_native.unwrap_or(false),
+    )
+    .await
 }
 #[tauri::command]
 pub async fn exit_video_pip(

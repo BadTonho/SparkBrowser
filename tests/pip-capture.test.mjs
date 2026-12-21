@@ -110,6 +110,22 @@ test('a recovered stream keeps running and resets its retry budget only after su
   f.advance(2000);assert.equal(f.stats().captures,2);assert.equal(f.stats().failed,0);f.stop();
 });
 
+test('source resolution changes recapture cleanly without consuming stall attempts',()=>{
+  const f=fixture();f.frame();
+  f.source.videoWidth=640;f.source.videoHeight=360;
+  f.source.fire('resize');
+  f.advance(200);
+  assert.equal(f.stats().captures,1);
+  assert.equal(f.stats().failed,0);
+  // Stepping up to 1080p recaptures again so the mirrored track does not stay stuck at 360p.
+  f.source.videoWidth=1920;f.source.videoHeight=1080;
+  f.source.fire('resize');
+  f.advance(200);
+  assert.equal(f.stats().captures,2);
+  assert.equal(f.stats().failed,0);
+  f.stop();
+});
+
 test('MediaSource ad-to-video transitions recapture promptly when the old track ends without closing PiP',()=>{
   const f=fixture();f.frame();
   // Simulate an ad ending and YouTube swapping the MediaSource back to the main video.

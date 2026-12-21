@@ -224,10 +224,15 @@ pub(super) fn sync_changed_content_geometry(
             #[cfg(not(target_os = "linux"))]
             {
                 _view.hide().map_err(|e| e.to_string())?;
+                // Keep the tab feeding an active floating video at normal priority so WebView2 does
+                // not throttle captureStream() framerate while the user works in another tab.
+                let feeds_pip = crate::media::pip_window::is_source_tab(tab_id);
                 crate::error_log::ignored(crate::resources::memory_level::set_webview_level(
-                    &_view, true,
+                    &_view, !feeds_pip,
                 ));
-                crate::resources::memory_level::schedule_suspend_tab(app, tab_id);
+                if !feeds_pip {
+                    crate::resources::memory_level::schedule_suspend_tab(app, tab_id);
+                }
             }
         }
     }

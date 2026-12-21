@@ -275,7 +275,8 @@
       if(!el)return {error:'media.pip_unavailable'};
       try {
         let stream,popup;
-        if(action.session && (typeof el.captureStream==='function'||mirrorByCanvas)) {
+        const wantsNative=Boolean(action.preferNative && document.pictureInPictureEnabled && typeof el.requestPictureInPicture==='function');
+        if(!wantsNative && action.session && (typeof el.captureStream==='function'||mirrorByCanvas)) {
           try {
             if(!mirrorByCanvas) {
               stream=el.captureStream();
@@ -283,7 +284,10 @@
               const tracks=stream.getVideoTracks();
               if(!tracks.length||tracks.some(t=>t.readyState!=='live'||(t.muted&&!el.paused)))throw Error('capture');
             }
-            popup=window.open(`about:blank#spark-pip-${action.session}`,'','popup,width=400,height=225');
+            const ratio=el.videoWidth&&el.videoHeight?Math.max(0.35,Math.min(3.5,el.videoWidth/el.videoHeight)):16/9;
+            const popW=ratio>=1?400:Math.max(220,Math.round(400*ratio));
+            const popH=ratio>=1?Math.max(158,Math.round(400/ratio)):400;
+            popup=window.open(`about:blank#spark-pip-${action.session}`,'','popup,width='+popW+',height='+popH);
             if(!popup)throw Error('popup');
             const initialDocument=popup.document;
             await popupReady(popup,initialDocument);

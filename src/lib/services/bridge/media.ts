@@ -8,7 +8,7 @@ export const onTabMedia = (callback: (state: MediaSnapshot) => void) => isTauriR
 export const refreshTabMedia = (tabId: string) => invoke<MediaSnapshot>("refresh_tab_media", {tabId});
 export const setTabVolume = (tabId: string, volume: number, documentKey: string, pipSession?: string, pipSequence?: number) => invoke<MediaSnapshot>("set_tab_volume", {tabId, volume, documentKey, pipSession, pipSequence});
 
-export const enterVideoPip = (tabId:string,context:string,document:string,video:string,presentation?:{locale:string;labels:Record<string,string>}) => invoke<MediaSnapshot>("enter_video_pip",{tabId,context,document,video,presentation});
+export const enterVideoPip = (tabId:string,context:string,document:string,video:string,presentation?:{locale:string;labels:Record<string,string>},preferNative = false) => invoke<MediaSnapshot>("enter_video_pip",{tabId,context,document,video,presentation,preferNative});
 export const exitVideoPip = () => invoke<MediaSnapshot>("exit_video_pip");
 export const setNativePipWindowShadow = (enabled:boolean) => invoke<boolean>("set_pip_window_shadow",{enabled});
 

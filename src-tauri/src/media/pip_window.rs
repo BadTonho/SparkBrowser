@@ -46,6 +46,75 @@ fn layout_for_ratio(aspect_ratio: f64) -> ((f64, f64), (f64, f64)) {
     (initial, min)
 }
 
+/// Computes the initial physical `(x, y)` for the floating player: anchored to the bottom-right
+/// corner of the source browser window (with `margin` inset) and clamped inside its monitor work
+/// area so it always opens on the same monitor and fully on screen.
+fn initial_position_in_window(
+    win_pos: (i32, i32),
+    win_size: (u32, u32),
+    work_pos: (i32, i32),
+    work_size: (u32, u32),
+    pip_size: (u32, u32),
+    margin: i32,
+) -> (i32, i32) {
+    let desired_x = win_pos.0 + win_size.0 as i32 - pip_size.0 as i32 - margin;
+    let desired_y = win_pos.1 + win_size.1 as i32 - pip_size.1 as i32 - margin;
+    let min_x = work_pos.0 + margin;
+    let max_x = (work_pos.0 + work_size.0 as i32 - pip_size.0 as i32 - margin).max(min_x);
+    let min_y = work_pos.1 + margin;
+    let max_y = (work_pos.1 + work_size.1 as i32 - pip_size.1 as i32 - margin).max(min_y);
+    (desired_x.clamp(min_x, max_x), desired_y.clamp(min_y, max_y))
+}
+
+/// Places the floating player in the bottom-right corner of the browser window that owns `tab_id`,
+/// keeping it within that window's monitor work area.
+fn place_near_source_window(app: &AppHandle, pip: &tauri::WebviewWindow, tab_id: &str) {
+    let source_window_id = app
+        .try_state::<crate::state::browser_state::BrowserState>()
+        .and_then(|state| state.window_of_tab(tab_id).ok())
+        .unwrap_or_else(|| crate::state::tab_model::MAIN_WINDOW_ID.to_string());
+    let Some(source) = app.get_window(&source_window_id) else {
+        return;
+    };
+    let (Ok(win_pos), Ok(win_size), Ok(pip_size)) = (
+        source.outer_position(),
+        source.outer_size(),
+        pip.outer_size(),
+    ) else {
+        return;
+    };
+    let scale = source.scale_factor().unwrap_or(1.0);
+    let margin = (24.0 * scale).round().max(8.0) as i32;
+    let (work_pos, work_size) = source
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            (
+                (area.position.x, area.position.y),
+                (area.size.width, area.size.height),
+            )
+        })
+        .unwrap_or(((win_pos.x, win_pos.y), (win_size.width, win_size.height)));
+    let (x, y) = initial_position_in_window(
+        (win_pos.x, win_pos.y),
+        (win_size.width, win_size.height),
+        work_pos,
+        work_size,
+        (pip_size.width, pip_size.height),
+        margin,
+    );
+    crate::error_log::ignored(pip.set_position(tauri::PhysicalPosition::new(x, y)));
+}
+
+/// True when `tab_id` is currently feeding the active custom floating video window.
+pub fn is_source_tab(tab_id: &str) -> bool {
+    SESSION
+        .lock()
+        .is_ok_and(|state| state.as_ref().is_some_and(|s| s.opened && s.tab == tab_id))
+}
+
 /// Snaps a physical window size to `aspect_ratio` while respecting minimum dimensions.
 fn snap_size_to_ratio(
     size: tauri::PhysicalSize<u32>,
@@ -165,6 +234,8 @@ mod win_aspect {
     struct Hook {
         prev_proc: isize,
         ratio: f64,
+        min_logical_w: f64,
+        min_logical_h: f64,
         min_w: i32,
         min_h: i32,
     }
@@ -193,10 +264,37 @@ mod win_aspect {
                 Hook {
                     prev_proc: prev,
                     ratio,
+                    min_logical_w: min_w,
+                    min_logical_h: min_h,
                     min_w: min_phys_w,
                     min_h: min_phys_h,
                 },
             );
+        }
+    }
+
+    pub(super) fn update(
+        window: &tauri::WebviewWindow,
+        ratio: Option<f64>,
+        min_logical: Option<(f64, f64)>,
+    ) {
+        let Ok(raw_hwnd) = window.hwnd() else {
+            return;
+        };
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let key = raw_hwnd.0 as isize;
+        if let Ok(mut map) = hooks().lock() {
+            if let Some(hook) = map.get_mut(&key) {
+                if let Some(ratio) = ratio {
+                    hook.ratio = ratio;
+                }
+                if let Some((min_w, min_h)) = min_logical {
+                    hook.min_logical_w = min_w;
+                    hook.min_logical_h = min_h;
+                }
+                hook.min_w = (hook.min_logical_w * scale).round().max(1.0) as i32;
+                hook.min_h = (hook.min_logical_h * scale).round().max(1.0) as i32;
+            }
         }
     }
 
@@ -206,8 +304,21 @@ mod win_aspect {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        const WM_DPICHANGED: u32 = 0x02E0;
         crate::isolate::run(|| {
             let key = hwnd.0 as isize;
+            if msg == WM_DPICHANGED {
+                let dpi = (wparam.0 & 0xFFFF) as f64;
+                if dpi > 0.0 {
+                    let scale = dpi / 96.0;
+                    if let Ok(mut map) = hooks().lock() {
+                        if let Some(hook) = map.get_mut(&key) {
+                            hook.min_w = (hook.min_logical_w * scale).round().max(1.0) as i32;
+                            hook.min_h = (hook.min_logical_h * scale).round().max(1.0) as i32;
+                        }
+                    }
+                }
+            }
             let entry = hooks().lock().ok().and_then(|map| {
                 map.get(&key)
                     .map(|h| (h.prev_proc, h.ratio, h.min_w, h.min_h))
@@ -561,11 +672,26 @@ fn navigation(app: &AppHandle, id: &str, url: &Url) {
     let action = url.path().trim_matches('/');
     let value = query("value")
         .and_then(|s| s.parse::<u16>().ok())
-        .filter(|v| *v <= 200);
+        .filter(|v| {
+            if action == "aspect" {
+                (350..=3500).contains(v)
+            } else {
+                *v <= 200
+            }
+        });
     if !matches!(
         action,
-        "ready" | "volume" | "flush" | "return" | "close" | "capture-failed" | "minimize" | "drag"
-    ) || ((action == "volume" || parameters.contains_key("value")) && value.is_none())
+        "ready"
+            | "volume"
+            | "flush"
+            | "return"
+            | "close"
+            | "capture-failed"
+            | "minimize"
+            | "drag"
+            | "aspect"
+    ) || ((action == "volume" || action == "aspect" || parameters.contains_key("value"))
+        && value.is_none())
     {
         return;
     }
@@ -596,16 +722,57 @@ fn navigation(app: &AppHandle, id: &str, url: &Url) {
         s.sequence = sequence;
     }
     if action == "ready" {
+        let session = SESSION.lock().ok().and_then(|s| s.clone());
         if let Some(window) = app.get_webview_window(&label(id)) {
             // WebView2 attaches the supplied popup after window construction.
             // Reattach Tauri's frameless resize region above that content view.
             crate::error_log::ignored(window.set_resizable(false));
             crate::error_log::ignored(window.set_resizable(true));
+            if let Some(s) = &session {
+                place_near_source_window(app, &window, &s.tab);
+            }
+            #[cfg(windows)]
+            win_aspect::update(&window, None, None);
             crate::error_log::ignored(window.show());
         }
-        let session = SESSION.lock().ok().and_then(|s| s.clone());
         if let Some(s) = session {
+            // Keep the source tab at normal priority so WebView2 does not throttle captureStream FPS.
+            crate::error_log::ignored(crate::resources::memory_level::set_tab_level(
+                app, &s.tab, false,
+            ));
             sync(app, &app.state::<MediaService>().tab(&s.tab));
+        }
+    } else if action == "aspect" {
+        if let Some(raw) = value {
+            let ratio = (f64::from(raw) / 1000.0).clamp(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO);
+            let (_, min_logical) = layout_for_ratio(ratio);
+            if let Ok(mut state) = SESSION.lock() {
+                if let Some(s) = state.as_mut().filter(|s| s.id == id) {
+                    s.aspect_ratio = ratio;
+                    s.min_logical_size = min_logical;
+                }
+            }
+            if let Some(window) = app.get_webview_window(&label(id)) {
+                #[cfg(windows)]
+                win_aspect::update(&window, Some(ratio), Some(min_logical));
+                crate::error_log::ignored(
+                    window
+                        .set_min_size(Some(tauri::LogicalSize::new(min_logical.0, min_logical.1))),
+                );
+                if !window.is_minimized().unwrap_or(false) {
+                    if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
+                        let snapped = snap_size_to_ratio(
+                            size,
+                            ratio,
+                            (min_logical.0 * scale).round().max(1.0) as u32,
+                            (min_logical.1 * scale).round().max(1.0) as u32,
+                        );
+                        if snapped != size {
+                            crate::error_log::ignored(window.set_size(snapped));
+                        }
+                    }
+                }
+            }
         }
     } else if matches!(action, "minimize" | "drag") {
         if let Some(window) = app.get_webview_window(&label(id)) {
@@ -682,6 +849,14 @@ pub fn discard(app: &AppHandle, id: &str) {
     if let Some(s) = s {
         if let Some(window) = app.get_webview_window(&label(&s.id)) {
             crate::error_log::ignored(window.destroy());
+        }
+        if let Some(browser) = app.try_state::<crate::state::browser_state::BrowserState>() {
+            if !browser.is_active_tab(&s.tab) {
+                crate::error_log::ignored(crate::resources::memory_level::set_tab_level(
+                    app, &s.tab, true,
+                ));
+                crate::resources::memory_level::schedule_suspend_tab(app, &s.tab);
+            }
         }
     }
 }
@@ -808,5 +983,34 @@ mod tests {
         let (l, t, r, b) =
             constrain_sizing_rect((100, 100, 740, 500), 4, 16.0 / 9.0, 0, 0, 280, 158);
         assert_eq!((l, t, r, b), (100, 140, 740, 500));
+    }
+
+    #[test]
+    fn initial_position_anchors_to_source_window_and_clamps_to_its_monitor() {
+        // Browser window on a second monitor to the right (x = 1920..3840).
+        assert_eq!(
+            initial_position_in_window(
+                (2000, 100),
+                (1200, 800),
+                (1920, 0),
+                (1920, 1040),
+                (400, 225),
+                24,
+            ),
+            (2776, 651)
+        );
+        // Browser window partially off the right/bottom edge of a left monitor (-1920..0):
+        // clamped inside that monitor's work area.
+        assert_eq!(
+            initial_position_in_window(
+                (-600, 700),
+                (1200, 800),
+                (-1920, 0),
+                (1920, 1040),
+                (400, 225),
+                24,
+            ),
+            (-424, 791)
+        );
     }
 }
