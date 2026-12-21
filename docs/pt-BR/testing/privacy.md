@@ -12,7 +12,7 @@
 | [Painel de privacidade](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Limites de segurança entre páginas e o app](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
 | [Permissões de sites](#cenários-de-regressão) | 🟡 0.1.9 | ⬜ |
-| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.2.2 | ⬜ |
+| [Auto skip ads do YouTube](#auto-skip-ads-do-youtube) | 🟡 0.2.5 | ⬜ |
 | [Endurecimento do cofre de senhas e autofill](#endurecimento-do-cofre-de-senhas-e-autofill) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Lista de preenchimento e pergunta de salvar desenhadas pelo navegador](#lista-de-preenchimento-e-pergunta-de-salvar-desenhadas-pelo-navegador) | 🟡 0.2.0 | ⬜ |
 | [Preenchimento só em campos visíveis](#preenchimento-só-em-campos-visíveis) | 🟡 0.2.0 | ⬜ |
@@ -69,6 +69,8 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 - **Windows, regras:** 2026-12-08, 0.2.2 em desenvolvimento, commit `e1b9b1e` + alterações locais, Windows 11 build 26300, W-auto. Os botões de pular, as classes de anúncio e os marcadores agora vêm das [regras do escudo](ad-blocking.md#regras-do-escudo); o `tests/auto-skip.test.mjs` passou com as regras embutidas no Spark. O cenário nativo e o YouTube real não foram executados.
 - **Windows, nativo:** 2026-12-10, 0.2.2 em desenvolvimento, alterações locais sobre `a4aee95`, W-nativo (build `parallel`). O cenário `privacy` passou com o script preenchido com as regras do escudo embutidas no Spark, como o app faz. O YouTube real não foi testado.
 - **Linux:** não testado desde que o script passou a ler as regras do escudo.
+- **Windows, independente das proteções:** 2026-12-21, 0.2.5 em desenvolvimento, alterações locais sobre `150ad823`, Windows 11 build 26300. O Auto skip não é mais pausado quando o escudo, as proteções do site ou o bloqueio de anúncios estão desligados. `tests/auto-skip.test.mjs`, `tests/privacy-popover.test.mjs` e os testes unitários Rust passaram. O cenário nativo, a verificação real `--shield-off` e um pulo real com o bloqueio desligado no YouTube não foram executados.
+- **Linux, independente das proteções:** não testado.
 
 ## Endurecimento do cofre de senhas e autofill
 

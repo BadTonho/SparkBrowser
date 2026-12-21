@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-// Explicit network check with an isolated, signed-out profile. Do not change playback.
+// Explicit network check with an isolated, signed-out profile. Auto skip stays active with protections off.
 export async function checkYoutubeShieldOff({ invoke, withWebview, script, wait, until, click, request, sessionId }) {
   const url = 'https://www.youtube.com/watch?v=WKc0w7t6mzE';
   const { protection } = await invoke('get_site_protection', { url });
@@ -65,9 +65,9 @@ export async function checkYoutubeShieldOff({ invoke, withWebview, script, wait,
   await click('[data-testid=open-privacy]');
   await withWebview('/privacy-popover.html', () => until(() => script(`
     const skip = document.querySelector('#auto-skip');
-    return !document.querySelector('#row-scripts').hidden && skip.disabled && !skip.checked &&
+    return !document.querySelector('#row-scripts').hidden && !skip.disabled && skip.checked === ${!checkFrames} &&
       !document.querySelector('#site-shields').checked;
-  `), 'auto skip is paused in the site panel'));
+  `), 'auto skip stays usable in the site panel with protections off'));
 }
 
 // Explicit network check; ad delivery is not deterministic and is never required.

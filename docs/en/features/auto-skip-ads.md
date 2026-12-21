@@ -1,6 +1,6 @@
 # Protection pop-up and Auto skip ads
 
-**Allowing ads on YouTube.** Turning off the global shield, site protections or tracker and ad blocking for YouTube pauses Auto skip ads. A shield exception also pauses it. The switch appears off and disabled while paused. Spark remembers your preference and resumes it when protection returns. Reload a video opened before the change to fetch fresh player data.
+**Allowing ads on YouTube.** Auto skip ads works on its own. Turning off the global shield, site protections or tracker and ad blocking for YouTube does not pause it, and a shield exception does not either. This lets YouTube load its ads, so it does not detect an ad blocker, while Spark still skips them. The switch always follows your saved preference. Reload a video opened before changing protections to fetch fresh player data.
 
 **Embedded content on Windows.** Spark checks the top page when applying the ad blocker to embedded documents, including blank and nested frames. A YouTube exception covers third-party frames within that tab. It does not exempt the advertising domain when another site loads it. Open frames receive changes to the global switch and site exceptions. Fingerprinting protection retains its own rules.
 
@@ -16,7 +16,7 @@ Backups include `auto_skip_ads_enabled`; older backups without that field defaul
 
 ## Validation
 
-Run `node tools/testing/auto-skip-youtube.mjs --shield-off` to check a public video with site protections off in an isolated profile. The scenario checks that the panel shows the pause and records playback observations without changing playback.
+Run `node tools/testing/auto-skip-youtube.mjs --shield-off` to check a public video with site protections off in an isolated profile. The scenario checks that the Auto skip switch stays usable in the panel and records playback observations.
 
 Run `npm run validate`, then the [isolated native setup](../contributing/native-tests.md) and `npm run test:native -- --case privacy`. Local regression fixtures use the unchanged controller with a lexical test URL/window facade; production hosts and IPC permissions are not broadened. Run `npm run test:native:auto-skip:youtube` explicitly for the network check. Its report distinguishes an observed skip from a run without a skippable advertisement; absence of an ad does not prove a real skip.
 

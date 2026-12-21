@@ -11,6 +11,7 @@
 
 ## Fixes
 
+- Fixed Auto skip ads becoming disabled and unclickable on YouTube when ad blocking or site protections were turned off for it. It now works independently, so ads can be allowed (avoiding YouTube's ad blocker warning) and still skipped.
 - Fixed split-view docking and divider resizing in secondary browser windows when they use a different layout from the main window, and skipped pane slide animations during fullscreen transitions.
 
 - Fixed login popups and floating Picture-in-Picture windows failing or losing profile isolation when opened from isolated workspaces or account containers.

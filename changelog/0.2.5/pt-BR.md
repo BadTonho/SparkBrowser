@@ -11,6 +11,7 @@
 
 ## Correções
 
+- Corrigido o Auto skip ads ficando desativado e sem responder a cliques no YouTube quando o bloqueio de anúncios ou as proteções do site estavam desligados. Agora ele funciona de forma independente, permitindo os anúncios (evitando o aviso de bloqueador do YouTube) e ainda assim pulando-os.
 - Corrigidos o encaixe de abas e o redimensionamento do divisor no Split View em janelas secundárias quando usam um layout diferente da janela principal, além de evitar animação de deslizamento durante transições de tela cheia.
 
 - Corrigidas falhas e perda de isolamento em popups de login e janelas flutuantes Picture-in-Picture abertos a partir de workspaces isolados ou contêineres de conta.

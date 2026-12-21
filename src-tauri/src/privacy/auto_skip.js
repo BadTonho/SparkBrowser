@@ -95,11 +95,9 @@
     window.removeEventListener('popstate', schedule);
   }
   Object.defineProperty(window, '__sparkSetAutoSkip', { writable: false, configurable: false,
-    value(secret, value, exceptions = []) {
+    value(secret, value) {
       if (secret !== token || typeof value !== 'boolean') return;
-      stop();
-      const host = location.hostname.toLowerCase().replace(/\.$/, '');
-      enabled = value && !exceptions.some(domain => host === domain || host.endsWith('.' + domain));
+      stop(); enabled = value;
       if (!enabled) return;
       if (!['youtube.com', 'www.youtube.com'].includes(location.hostname) || location.protocol !== 'https:' || window.top !== window) return;
       observer = new MutationObserver(schedule);

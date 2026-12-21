@@ -1,6 +1,6 @@
 # Pop-up de proteção e Auto skip ads
 
-**Permitir anúncios no YouTube.** Desligar o escudo global, as proteções do YouTube ou o bloqueio de rastreadores e anúncios no site pausa o Auto skip ads. Uma exceção do escudo também pausa o recurso. O botão aparece desligado e indisponível durante a pausa. O Spark guarda sua preferência e volta a aplicá-la quando a proteção retorna. Recarregue um vídeo aberto antes da mudança para obter os dados atualizados do player.
+**Permitir anúncios no YouTube.** O Auto skip ads funciona de forma independente. Desligar o escudo global, as proteções do YouTube ou o bloqueio de rastreadores e anúncios no site não o pausa, e uma exceção do escudo também não. Assim o YouTube carrega os anúncios, não detecta um bloqueador, e o Spark continua pulando-os. O botão sempre segue a preferência salva. Recarregue um vídeo aberto antes de mudar as proteções para obter os dados atualizados do player.
 
 **Conteúdo incorporado no Windows.** O Spark consulta a página principal ao aplicar o bloqueador de anúncios aos documentos incorporados, inclusive quadros vazios e aninhados. Uma exceção do YouTube abrange os quadros de terceiros naquela guia. Ela não libera o domínio de publicidade quando outro site o carrega. Os quadros abertos recebem alterações do controle global e das exceções por site. A proteção contra impressões digitais mantém suas próprias regras.
 
@@ -16,7 +16,7 @@ Backups incluem `auto_skip_ads_enabled`; backups antigos sem o campo usam false.
 
 ## Validação
 
-Execute `node tools/testing/auto-skip-youtube.mjs --shield-off` para verificar um vídeo público com as proteções do site desligadas em um perfil isolado. O cenário verifica a pausa no painel e registra o que acontece no player sem alterar a reprodução.
+Execute `node tools/testing/auto-skip-youtube.mjs --shield-off` para verificar um vídeo público com as proteções do site desligadas em um perfil isolado. O cenário verifica que o botão do Auto skip continua disponível no painel e registra o que acontece no player.
 
 Execute `npm run validate`, depois a [preparação nativa isolada](../contributing/native-tests.md) e `npm run test:native -- --case privacy`. As páginas locais de regressão usam o controlador sem alterações com uma fachada léxica de URL/window para teste; os hosts e as permissões IPC de produção não são ampliados. Execute `npm run test:native:auto-skip:youtube` explicitamente para a verificação de rede. Seu relatório distingue um pulo observado de uma execução sem anúncio pulável; a ausência de anúncio não comprova um pulo real.
 

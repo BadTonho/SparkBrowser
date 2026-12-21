@@ -178,12 +178,6 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
         let Some(view) = app.get_webview(&label) else {
             continue;
         };
-        let skip = crate::privacy::auto_skip::policy_script(
-            &token,
-            state.policies().auto_skip_ads_enabled(),
-            enabled,
-            &exceptions,
-        )?;
         let key = shield_key(&token);
         let policy = format!(
             "window.__sparkSetShieldPolicy?.({}, {enabled}, {sites});",
@@ -229,8 +223,7 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
             .map_err(|e| e.to_string())?;
             receive.await.map_err(|e| e.to_string())??;
         }
-        view.eval(format!("{skip}{policy}"))
-            .map_err(|e| e.to_string())?;
+        view.eval(policy.as_str()).map_err(|e| e.to_string())?;
         view.with_webview_isolated(move |_| frames::update(&key, &policy))
             .map_err(|e| e.to_string())?;
     }

@@ -354,11 +354,6 @@ pub fn set(
         return Err("Privacy popover context changed".into());
     }
     let mut payload = serde_json::to_value(&session.presentation).map_err(|e| e.to_string())?;
-    if session.presentation.site_host.as_deref() == Some("youtube.com") {
-        payload["autoSkipPaused"] =
-            (!crate::privacy::adblock_engine::site_is_protected(&state, &session.presentation.url))
-                .into();
-    }
     payload["visible"] = true.into();
     payload["token"] = session.token.clone().into();
     inner.session = Some(session);

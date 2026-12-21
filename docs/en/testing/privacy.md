@@ -12,7 +12,7 @@
 | [Privacy panel](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Security boundaries between pages and the app](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
 | [Site permissions](#regression-scenarios) | 🟡 0.1.9 | ⬜ |
-| [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.2.2 | ⬜ |
+| [YouTube Auto skip ads](#youtube-auto-skip-ads) | 🟡 0.2.5 | ⬜ |
 | [Password vault & autofill hardening](#password-vault--autofill-hardening) | 🟡 0.1.9 | 🟡 0.1.9 |
 | [Autofill list and save question drawn by the browser](#autofill-list-and-save-question-drawn-by-the-browser) | 🟡 0.2.0 | ⬜ |
 | [Autofill fills only visible fields](#autofill-fills-only-visible-fields) | 🟡 0.2.0 | ⬜ |
@@ -69,6 +69,8 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 - **Windows, rules:** 2026-12-08, 0.2.2 in development, commit `e1b9b1e` + working tree, Windows 11 build 26300, W-auto. The skip buttons, ad classes and markers now come from the [shield rules](ad-blocking.md#shield-rules); `tests/auto-skip.test.mjs` passed with the rules built into Spark. The native scenario and live YouTube were not run.
 - **Windows, native:** 2026-12-10, 0.2.2 in development, working tree on `a4aee95`, W-native (`parallel` build). The `privacy` scenario passed with the script filled in with the shield rules built into Spark, as the app does. Live YouTube was not run.
 - **Linux:** not tested since the script reads the shield rules.
+- **Windows, independent of protections:** 2026-12-21, 0.2.5 in development, working tree on `150ad823`, Windows 11 build 26300. Auto skip no longer pauses when the shield, site protections or ad blocking are off. `tests/auto-skip.test.mjs`, `tests/privacy-popover.test.mjs` and the Rust unit tests passed. The native scenario, `--shield-off` live check and a real skip with ad blocking off on YouTube were not run.
+- **Linux, independent of protections:** not tested.
 
 ## Password vault & autofill hardening
 
