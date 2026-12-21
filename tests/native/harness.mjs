@@ -8,7 +8,7 @@ import { nativeDriverPath } from './driver-path.mjs';
 import { stopDriverProcess, stopRunProcesses, waitForAppExit } from './driver-cleanup.mjs';
 import { nativeTestBinary } from './test-binary.mjs';
 
-export async function runScenario(name, scenario) {
+export async function runScenario(name, scenario, { pageLoadStrategy = 'normal' } = {}) {
   if (!['win32', 'linux'].includes(process.platform)) throw new Error('This direct tauri-driver suite supports Windows/Linux. Use an embedded WebDriver service on macOS.');
   const binary = nativeTestBinary();
   const directory = createRunDirectory(name);
@@ -231,7 +231,7 @@ export async function runScenario(name, scenario) {
     const profileRoot = profileId ? resolve(directory, 'profile', 'profiles', profileId) : directory;
     const webviewFolder = launcher ? resolve(directory, 'profile', 'launcher', 'profile') : resolve(profileRoot, 'profile');
     if (process.platform === 'win32') options.webviewOptions = { userDataFolder: webviewFolder, additionalBrowserArguments: ['--use-fake-device-for-media-stream', ...(name.startsWith('media') ? ['--autoplay-policy=no-user-gesture-required'] : [])] };
-    const result = await request('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': options } } });
+    const result = await request('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': options, pageLoadStrategy } } });
     session = result.sessionId; wantedHandle = undefined; actualHandle = undefined; frameSelected = false; switchAsked = false;
     // A local new-tab child can become WebDriver's initial target. Select the shell explicitly.
     await until(async () => {

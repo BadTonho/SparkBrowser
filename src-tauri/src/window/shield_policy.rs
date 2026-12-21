@@ -19,13 +19,23 @@ use webview2_com::{
     Microsoft::Web::WebView2::Win32::ICoreWebView2,
 };
 
+#[cfg(windows)]
+mod frames;
+
+// A frame only needs the shield credential, never the tab's native bridge token.
+#[cfg(windows)]
+fn shield_key(token: &str) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(format!("spark-shield:{token}")))
+}
+
 /// The protections of the documents of the tab that holds `token`, as they are set now.
 #[cfg(windows)]
 fn page_script(state: &BrowserState, enabled: bool, token: &str) -> Result<String, String> {
     let exceptions = crate::privacy::adblock_engine::effective_shield_exceptions(state);
     let shield = crate::privacy::adblock_engine::build_content_shield_script_with_exceptions(
         enabled,
-        token,
+        &shield_key(token),
         &exceptions,
     );
     let protections = state.policies().site_protections();
@@ -91,6 +101,7 @@ pub(crate) fn install_then(
             return then();
         }
     };
+    crate::error_log::ignored(frames::install(core, shield_key(token)));
     let (app, label, token, view) = (
         app.clone(),
         label.to_owned(),
@@ -151,7 +162,7 @@ fn report_missing(app: &AppHandle, error: &str) {
 }
 
 /// Replaces each tab's script with one for the current protections, then updates the shield switch
-/// of the live document without navigating it. Site exceptions apply from the next document on.
+/// and site exceptions of the live document without navigating it.
 #[cfg(windows)]
 pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), String> {
     let state = app.state::<BrowserState>();
@@ -161,13 +172,22 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
         .lock()
         .map_err(|e| e.to_string())?
         .clone();
+    let exceptions = crate::privacy::adblock_engine::effective_shield_exceptions(&state);
+    let sites = serde_json::to_string(&exceptions).map_err(|e| e.to_string())?;
     for (label, token) in tokens {
         let Some(view) = app.get_webview(&label) else {
             continue;
         };
-        let live = format!(
-            "window.__sparkSetShieldPolicy?.({}, {enabled});",
-            serde_json::to_string(&token).map_err(|e| e.to_string())?
+        let skip = crate::privacy::auto_skip::policy_script(
+            &token,
+            state.policies().auto_skip_ads_enabled(),
+            enabled,
+            &exceptions,
+        )?;
+        let key = shield_key(&token);
+        let policy = format!(
+            "window.__sparkSetShieldPolicy?.({}, {enabled}, {sites});",
+            serde_json::to_string(&key).map_err(|e| e.to_string())?
         );
         let replacement = page_script(&state, enabled, &token)?;
         let old = state
@@ -209,7 +229,10 @@ pub async fn apply_content_policy(app: &AppHandle, enabled: bool) -> Result<(), 
             .map_err(|e| e.to_string())?;
             receive.await.map_err(|e| e.to_string())??;
         }
-        view.eval(live).map_err(|e| e.to_string())?;
+        view.eval(format!("{skip}{policy}"))
+            .map_err(|e| e.to_string())?;
+        view.with_webview_isolated(move |_| frames::update(&key, &policy))
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }

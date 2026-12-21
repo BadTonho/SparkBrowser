@@ -1,6 +1,10 @@
 # Pop-up de proteção e Auto skip ads
 
-Clique no botão do escudo para abrir **Proteção** diretamente abaixo dele. Abrir o painel não altera a proteção. O painel de 300 px contém interruptores independentes de **Adblock** e **Auto skip ads**, além da contagem existente de navegações bloqueadas. Ele fica sobre as páginas nativas e os dois painéis da divisão sem recarregar ou ocultar documentos. Clique fora ou no botão, pressione Escape, alterne abas/workspaces ou abra outro painel para fechá-lo. Escape devolve o foco ao botão do escudo. Tab percorre os controles e sai ao chegar ao limite. O pop-up de volume e o de Proteção não permanecem abertos juntos.
+**Permitir anúncios no YouTube.** Desligar o escudo global, as proteções do YouTube ou o bloqueio de rastreadores e anúncios no site pausa o Auto skip ads. Uma exceção do escudo também pausa o recurso. O botão aparece desligado e indisponível durante a pausa. O Spark guarda sua preferência e volta a aplicá-la quando a proteção retorna. Recarregue um vídeo aberto antes da mudança para obter os dados atualizados do player.
+
+**Conteúdo incorporado no Windows.** O Spark consulta a página principal ao aplicar o bloqueador de anúncios aos documentos incorporados, inclusive quadros vazios e aninhados. Uma exceção do YouTube abrange os quadros de terceiros naquela guia. Ela não libera o domínio de publicidade quando outro site o carrega. Os quadros abertos recebem alterações do controle global e das exceções por site. A proteção contra impressões digitais mantém suas próprias regras.
+
+Clique no botão do escudo para abrir **Proteção** diretamente abaixo dele. Abrir o painel não altera a proteção. O painel de 300 px contém interruptores separados de **Adblock** e **Auto skip ads**, além da contagem existente de navegações bloqueadas. Ele fica sobre as páginas nativas e os dois painéis da divisão sem recarregar ou ocultar documentos. Clique fora ou no botão, pressione Escape, alterne abas/workspaces ou abra outro painel para fechá-lo. Escape devolve o foco ao botão do escudo. Tab percorre os controles e sai ao chegar ao limite. O pop-up de volume e o de Proteção não permanecem abertos juntos.
 
 O auto skip começa desligado e lembra sua configuração localmente. Atua em todas as páginas de reprodução do YouTube desktop carregadas (`https://youtube.com/watch` e `https://www.youtube.com/watch`), incluindo abas em segundo plano e a origem do Picture-in-Picture. Não acorda abas hibernadas. Players incorporados, YouTube móvel, Shorts e outros serviços ficam fora desta primeira versão.
 
@@ -8,9 +12,11 @@ O controlador clica em um botão conhecido, visível e habilitado de pular dentr
 
 O controlador de página começa inativo em cada documento. O navegador aplica a configuração atual após carregar e nas mudanças do usuário, sem conceder IPC nativo às páginas externas. Outros sites não recebem observador ativo. O pop-up auxiliar aceita somente ações autenticadas e ordenadas da sessão atual. Falhas de atualização nativa/armazenamento preservam a preferência confirmada anteriormente e mostram um erro.
 
-Backups incluem `auto_skip_ads_enabled`; backups antigos sem o campo usam false. Aplicar as preferências revisadas do backup também atualiza a política em execução. A configuração existente de adblock mantém seu comportamento independente.
+Backups incluem `auto_skip_ads_enabled`; backups antigos sem o campo usam false. Aplicar as preferências revisadas do backup também atualiza a política em execução.
 
 ## Validação
+
+Execute `node tools/testing/auto-skip-youtube.mjs --shield-off` para verificar um vídeo público com as proteções do site desligadas em um perfil isolado. O cenário verifica a pausa no painel e registra o que acontece no player sem alterar a reprodução.
 
 Execute `npm run validate`, depois a [preparação nativa isolada](../contributing/native-tests.md) e `npm run test:native -- --case privacy`. As páginas locais de regressão usam o controlador sem alterações com uma fachada léxica de URL/window para teste; os hosts e as permissões IPC de produção não são ampliados. Execute `npm run test:native:auto-skip:youtube` explicitamente para a verificação de rede. Seu relatório distingue um pulo observado de uma execução sem anúncio pulável; a ausência de anúncio não comprova um pulo real.
 

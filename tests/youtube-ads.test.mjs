@@ -96,6 +96,27 @@ test("a disabled shield or a site exception keeps the data intact, and switching
   assert.equal(p.sheets[0].disabled, true);
 });
 
+test("live exceptions restore player properties and allow new ad data in an open tab", async () => {
+  const p = page();
+  const cosmetic = [];
+  p.context.__sparkSetCosmeticsEnabled = value => cosmetic.push(value);
+  p.context.ytInitialPlayerResponse = player();
+  p.context.__sparkSetShieldPolicy("wrong", true, ["youtube.com"]);
+  assert.equal(p.sheets[0].disabled, false);
+  p.context.__sparkSetShieldPolicy("t", true, ["youtube.com"]);
+  assert.equal(p.sheets[0].disabled, true);
+  assert.equal(p.context.ytInitialPlayerResponse.videoDetails.videoId, "x");
+  assert.equal(p.run("Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse').get"), undefined);
+  const body = JSON.stringify(player());
+  p.context.ytInitialPlayerResponse = player();
+  assert.ok(p.context.ytInitialPlayerResponse.playerAds);
+  assert.ok(p.run(`JSON.parse('${body}')`).adSlots);
+  assert.ok((await p.run(`new Response('${body}').json()`)).adPlacements);
+  p.context.__sparkSetShieldPolicy("t", true, []);
+  assert.equal(p.sheets[0].disabled, false);
+  assert.deepEqual(cosmetic, [false, true]);
+});
+
 test("the page's ad boxes are hidden with a style sheet that cannot be refused by a content security policy", () => {
   const p = page();
   assert.equal(p.sheets.length, 1);

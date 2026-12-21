@@ -6,9 +6,23 @@
   // The shield rules (privacy/shield_rules): data from spark-filters, never code.
   const domains = __BLOCKED_DOMAINS__;
   const hideSelectors = __HIDE_SELECTORS__;
-  const exceptions = __SHIELD_EXCEPTIONS__;
+  let exceptions = __SHIELD_EXCEPTIONS__;
+  // Match the tab that owns the requests, including cross-origin, blank and
+  // nested frames. The last ancestor is the top document, not the embedding ad.
+  const ownerHost = () => {
+    const origins = location.ancestorOrigins;
+    if (origins?.length) {
+      const origin = origins[origins.length - 1];
+      if (origin && origin !== 'null') return new URL(origin).hostname;
+    }
+    if (window.top && window.top !== window) {
+      try { return window.top.location.hostname; }
+      catch { /* The engine does not expose a cross-origin ancestor. */ }
+    }
+    return location.hostname;
+  };
+  const host = ownerHost().toLowerCase().replace(/\.$/, '');
   const siteExcluded = () => {
-    const host = location.hostname.toLowerCase().replace(/\.$/, '');
     return exceptions.some(domain => host === domain || host.endsWith('.' + domain));
   };
   let refreshYoutube;
@@ -78,12 +92,14 @@
     (document.head || document.documentElement).appendChild(style);
   };
   Object.defineProperty(window, "__sparkSetShieldPolicy", { configurable: false, writable: false,
-    value: (secret, value) => {
+    value: (secret, value, sites) => {
       if (secret !== token) return;
+      if (Array.isArray(sites)) exceptions = sites;
       enabled = Boolean(value);
       syncNetworkHooks();
       refreshYoutube?.();
       if (document.readyState !== "loading") injectStyle();
+      window.__sparkSetCosmeticsEnabled?.(enabled && !siteExcluded());
     }
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectStyle, { once: true });

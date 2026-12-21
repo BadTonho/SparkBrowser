@@ -4,13 +4,17 @@
 
 | Funcionalidade | Windows | Linux |
 |---|---|---|
-| [Bloqueio de rede pelas listas e exceção do escudo](#bloqueio-de-rede-pelas-listas-e-exceção-do-escudo) | ✅ 0.1.9 | ⬜ |
+| [Bloqueio de rede pelas listas e exceção do escudo](#bloqueio-de-rede-pelas-listas-e-exceção-do-escudo) | ✅ 0.2.4-beta.2 | ⬜ |
 | [Atualização das listas, uma a uma e com novas tentativas](#atualização-das-listas) | 🟡 0.1.9 | 🟡 0.1.9 |
-| [Remoção de anúncios do YouTube](#remoção-de-anúncios-do-youtube) | 🟡 0.2.2 | ⬜ |
+| [Remoção de anúncios do YouTube](#remoção-de-anúncios-do-youtube) | 🟡 0.2.4-beta.2 | ⬜ |
 | [Regras do escudo: assinadas, conferidas e atualizadas sem versão nova](#regras-do-escudo) | 🟡 0.2.2 | ⬜ |
 | [Protótipo de injeção de scriptlets (só no app de testes)](#protótipo-de-injeção-de-scriptlets) | ✅ 0.1.9 | ⬜ |
 
 ## Bloqueio de rede pelas listas e exceção do escudo
+
+- **Exceções em quadros, 2026-12-21, 0.2.4-beta.2, árvore de trabalho sobre `53422e57`, Windows, Node 24.18 e WebView2 isolado.** Os 891 testes JavaScript passaram. O cenário nativo `shield-frames` confirmou que a página principal, um quadro vazio, um quadro de terceiros e seu quadro interno respeitam a exceção do site. Alterar a configuração por site ou global com a guia em segundo plano atualizou os filtros sem recarregar os documentos. Falta testar no Linux. Os testes de listas de filtros e persistência do escudo também passaram. Após duas tentativas em que a troca de Privacidade para Configurações rápidas por clique sintético excedeu o tempo, o cenário de privacidade passou com um clique do WebDriver.
+
+- **Windows, 2026-12-21, 0.2.4-beta.2, árvore de trabalho sobre `53422e57`, compilação isolada com WebView2.** Passaram os cenários `filter-lists`, `persistence-shield` e `privacy`. Desativar e reativar o bloqueio de rastreadores atualizou os estilos na página em segundo plano sem recarregá-la. Falta testar no Linux.
 
 - **Como testar:** cenário `filter-lists`.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-nativo. Um script coberto pela EasyList não chegou ao servidor de teste; com a exceção do site ele carregou, e a exceção continuou após reiniciar.
@@ -27,6 +31,14 @@ Cada lista vence e é atualizada separadamente; falhas são tentadas de novo ap�
 - **Linux:** 2026-12-02, 0.1.9 em desenvolvimento, commit `51d15cc`, Ubuntu 22.04 no GitHub Actions. A suíte Rust passou com atualizações e novas tentativas simuladas. Faltam os testes com rede real e em uma página do WebKitGTK aberta após uma atualização de lista. [Resultados do CI](README.md#validação-automatizada-da-019)
 
 ## Remoção de anúncios do YouTube
+
+- **Conta logada, 2026-12-21, 0.2.4-beta.2, árvore de trabalho sobre `53422e57`, Windows, build `tauri dev` com o perfil de uso diário.** A conta que mostrava o aviso "Bloqueadores de anúncios violam os Termos de Serviço do YouTube" com o instalador 0.2.4-beta.2 (gerado em 2026-12-17, sem esta correção) abriu um vídeo com as proteções do `youtube.com` desligadas e o escudo global ligado. O anúncio em vídeo tocou com o botão Pular, o aviso não apareceu e o Auto skip ads apareceu desligado e indisponível. O teste foi manual e curto (alguns vídeos); falta testar no Linux.
+
+- **Verificação dos quadros, 2026-12-21, 0.2.4-beta.2, árvore de trabalho sobre `53422e57`, Windows, WebView2 isolado.** O teste `node tools/testing/auto-skip-youtube.mjs --shield-off --check-frames` rodou sem login e com o Auto skip desligado. Antes da correção, um quadro de publicidade do Google ainda tinha o filtro de requisições e o CSS do Spark. Depois, nenhum dos dois apareceu nos quadros vazios nem em `tpc.googlesyndication.com`. Das 19 amostras, 14 mostraram anúncio em reprodução e as três últimas mostraram o vídeo tocando, sem avisos. Faltam testar em uma conta afetada e no Linux.
+
+- **Windows, 2026-12-21, 0.2.4-beta.2, árvore de trabalho sobre `53422e57`, compilação isolada com WebView2.** Com o Auto skip ads salvo como ligado e as proteções do site desligadas, `node tools/testing/auto-skip-youtube.mjs --shield-off` confirmou a pausa no painel. Após duas tentativas em que o WebDriver excedeu o tempo de carregamento da página, o teste passou a esperar diretamente pelo player. Das 29 amostras de um vídeo público sem login, 23 mostraram anúncio em reprodução e as três últimas mostraram o vídeo tocando. Não houve aviso nem sinal de filtragem pelo Spark.
+
+- **Windows, 2026-12-21, 0.2.4-beta.2, árvore de trabalho sobre `53422e57`, Node 24.18.** Os 890 testes JavaScript passaram. Páginas simuladas do YouTube confirmaram o cancelamento de cliques pendentes, a ausência de alvos para cliques nativos e de avanços no anúncio, a preservação dos novos dados do player, as mudanças de exceção e o botão em pausa. Faltam testar no Linux e em uma conta que recebeu o aviso.
 
 - **Como testar:** `tests/youtube-ads.test.mjs`; no app, assistir a vídeos com o escudo ligado e desligado.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-auto: passou em uma página **simulada**.

@@ -25,6 +25,23 @@ test('privacy panel aligns its right edge below the trigger, clamping to the win
   f.update({ anchor: { left: 900, top: 590, width: 30, height: 30 } });
   assert.equal(panel.style.left, '492px'); assert.equal(panel.style.top, '392px');
 });
+test('the YouTube panel shows auto skip paused while keeping the saved preference', () => {
+  const f = fixture();
+  const skip = f.element('auto-skip');
+  const site = { siteHost: 'youtube.com', autoSkip: true };
+  for (const change of [{ shield: false }, { autoSkipPaused: true },
+    { siteProtection: { shieldsUp: false, blockTrackers: true } },
+    { siteProtection: { shieldsUp: true, blockTrackers: false } }]) {
+    f.update({ ...site, ...change });
+    assert.equal(skip.checked, false);
+    assert.equal(skip.disabled, true);
+  }
+  f.update(site);
+  assert.equal(skip.checked, true);
+  assert.equal(skip.disabled, false);
+  assert.equal(f.sent.length, 0);
+});
+
 test('controls send independent desired values without optimistically changing the checkbox', () => {
   const f = fixture(); f.update();
   f.element('auto-skip').checked = true; f.fire('auto-skip', 'change');

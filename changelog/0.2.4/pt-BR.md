@@ -22,6 +22,8 @@
 
 ## Correções
 
+- No Windows, desligar o bloqueio de anúncios para um site agora inclui o conteúdo incorporado de outros domínios, como os quadros de publicidade do YouTube.
+- Desligar o bloqueio de anúncios no YouTube também pausa o Auto skip ads. No Windows, as guias abertas agora recebem as exceções do site imediatamente.
 - A Barra de Comandos e outros pop-ups agora ocultam a página em 100% de opacidade, inclusive com Vidro líquido. O desfoque das janelas também funciona dentro da barra quando o desfoque atrás de diálogos está desligado.
 
 - Corrigidas as falhas repetidas em backups locais e sincronização de backup (`backup.invalid_selection`) quando havia mais de uma janela aberta: os snapshots de backup agora normalizam a seleção para uma única aba ativa (priorizando a aba ativa da janela principal).

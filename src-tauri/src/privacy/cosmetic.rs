@@ -240,7 +240,14 @@ pub fn page_script(
         "(()=>{{try{{\
          const key='__sparkShieldCosmetic';\
          if(window[key])return;window[key]=true;\
-         const apply=(css)=>{{if(!css)return;\
+         let active=true;\
+         const fallback=[];\
+         window.__sparkSetCosmeticsEnabled=(value)=>{{\
+           active=value;\
+           if(window.__sparkCosmeticSheet)window.__sparkCosmeticSheet.disabled=!active;\
+           for(const style of fallback)style.disabled=!active;\
+         }};\
+         const apply=(css)=>{{if(!active||!css)return;\
            try{{\
              if(!window.__sparkCosmeticSheet){{\
                const s=new CSSStyleSheet();s.replaceSync(css);\
@@ -252,7 +259,7 @@ pub fn page_script(
              }}\
            }}catch(e){{\
              const st=document.createElement('style');st.textContent=css;\
-             (document.head||document.documentElement).appendChild(st);\
+             (document.head||document.documentElement).appendChild(st);fallback.push(st);\
            }}\
          }};\
          window.__sparkCosmeticApply=apply;\
@@ -274,7 +281,7 @@ pub fn page_script(
            }}}}\
          }};\
          const flush=()=>{{timer=0;\
-           if(!qC.length&&!qI.length)return;\
+           if(!active||(!qC.length&&!qI.length))return;\
            const c=qC.splice(0,250).join(','),i=qI.splice(0,150).join(',');\
            post('spark-internal://cosmetic/query?token='+encodeURIComponent(tok)+'&c='+encodeURIComponent(c)+'&i='+encodeURIComponent(i));\
            if(qC.length||qI.length)timer=setTimeout(flush,60);\
@@ -288,6 +295,7 @@ pub fn page_script(
          flush();\
          if(typeof MutationObserver==='function'&&document.documentElement){{\
            new MutationObserver((muts)=>{{\
+             if(!active)return;\
              for(const m of muts){{\
                if(m.type==='attributes')addEl(m.target);\
                else for(const n of m.addedNodes)scan(n);\

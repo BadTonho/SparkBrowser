@@ -90,7 +90,9 @@
       siteShields.hidden = !hasSite;
     }
     shield.checked = hasSite ? (payload.shield && prot.blockTrackers) : payload.shield;
-    autoSkip.checked = payload.autoSkip;
+    const skipPaused = !payload.shield || payload.autoSkipPaused ||
+      (payload.siteHost === 'youtube.com' && (!effectiveUp || !prot.blockTrackers));
+    autoSkip.checked = !skipPaused && payload.autoSkip;
     if (siteScripts) siteScripts.checked = prot.blockScripts;
     if (siteFingerprinting) siteFingerprinting.checked = prot.blockFingerprinting;
     if (siteCookies) siteCookies.value = prot.cookiePolicy || 'block_third_party';
@@ -102,6 +104,7 @@
     }
 
     setDisabled(payload.busy);
+    if (skipPaused) autoSkip.disabled = true;
     if (hasSite && !effectiveUp) {
       for (const el of [siteScripts, siteFingerprinting, siteCookies, siteForget]) {
         if (el) el.disabled = true;

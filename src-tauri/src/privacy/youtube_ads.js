@@ -8,7 +8,7 @@
 //   2. hides the ad boxes of the home page, search results and watch page;
 //   3. never touches anything that is not a YouTube page.
 // It is part of the shield: it follows the shield switch and the site exceptions through `isOn`.
-// The "Auto skip ads" switch is separate and only acts on ads that still reach the player.
+// The "Auto skip ads" preference is also paused while the shield is off for this site.
 // Which fields and boxes are ads comes from the shield rules (`rules`, privacy/shield_rules), so a
 // change on YouTube is fixed in spark-filters without a new Spark release.
 const youtubeAds = (isOn, rules) => {
@@ -29,6 +29,7 @@ const youtubeAds = (isOn, rules) => {
   let hooksInstalled = false;
   let origJsonParse = null;
   let origResponseJson = null;
+  let playerGetter = null;
 
   const installHooks = () => {
     if (hooksInstalled) return;
@@ -37,10 +38,11 @@ const youtubeAds = (isOn, rules) => {
     try {
       if (!('ytInitialPlayerResponse' in window)) {
         let initial;
+        playerGetter = () => initial;
         Object.defineProperty(window, 'ytInitialPlayerResponse', {
           configurable: true,
           enumerable: true,
-          get: () => initial,
+          get: playerGetter,
           set: (value) => { initial = prune(value); },
         });
       }
@@ -66,6 +68,13 @@ const youtubeAds = (isOn, rules) => {
   const restoreHooks = () => {
     if (!hooksInstalled) return;
     hooksInstalled = false;
+    const player = Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse');
+    if (playerGetter && player?.configurable && player.get === playerGetter) {
+      const value = playerGetter();
+      if (value === undefined) delete window.ytInitialPlayerResponse;
+      else Object.defineProperty(window, 'ytInitialPlayerResponse', { configurable: true, enumerable: true, writable: true, value });
+    }
+    playerGetter = null;
     try { if (origJsonParse) JSON.parse = origJsonParse; } catch {}
     try { if (origResponseJson && typeof Response === 'function') Response.prototype.json = origResponseJson; } catch {}
   };
@@ -92,6 +101,7 @@ const youtubeAds = (isOn, rules) => {
       const style = document.createElement('style');
       style.textContent = css;
       (document.head || document.documentElement).appendChild(style);
+      sheet = style;
     }
   };
   apply();

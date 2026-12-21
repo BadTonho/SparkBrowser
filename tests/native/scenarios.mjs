@@ -64,6 +64,7 @@ import { checkTrackingCleaning } from './tracking-cleaning.mjs';
 import { checkGpc } from './gpc.mjs';
 import { checkGpcContexts } from './gpc-contexts.mjs';
 import { checkFilterLists } from './filter-lists.mjs';
+import { checkShieldFrames } from './shield-frames.mjs';
 import { checkTrackingClicks } from './tracking-clicks.mjs';
 import { checkFeeds } from './feeds.mjs';
 import { checkFullscreenCorrection, checkNavigationCorrections } from './navigation-corrections.mjs';
@@ -98,6 +99,7 @@ export const scenarios = {
   'gpc': checkGpc,
   'gpc-contexts': checkGpcContexts,
   'filter-lists': checkFilterLists,
+  'shield-frames': checkShieldFrames,
   'tracking-clicks': checkTrackingClicks,
   'feeds': checkFeeds,
   'capture-probe': checkFullPageCaptureProbe,

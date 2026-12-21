@@ -35,6 +35,26 @@ function fixture(url = 'https://www.youtube.com/watch?v=fixture') {
     advance(ms = 500) { now += ms; for (const [id, timer] of [...timers]) if (timer.due <= now) { timers.delete(id); timer.callback(); } },
   };
 }
+test('a YouTube exception cancels pending clicks, native targets and seeking across page restores', () => {
+  for (const host of ['youtube.com', 'www.youtube.com']) {
+    const f = fixture('https://' + host + '/watch?v=fixture');
+    const button = f.buttons()[0];
+    f.enable(true);
+    f.context.__sparkSetAutoSkip('fixture-token', true, ['youtube.com']);
+    assert.equal(f.timers.size, 0);
+    f.event('pageshow'); f.mutate(); f.advance();
+    assert.equal(button.clicks, 0);
+    assert.equal(f.context.__sparkAutoSkipTarget('fixture-token'), null);
+    const ad = { duration: 15, currentTime: 1 };
+    f.setButtons([]); f.setVideo(ad); f.mutate(); f.advance();
+    assert.equal(ad.currentTime, 1);
+    f.setButtons([button]);
+    f.context.__sparkSetAutoSkip('fixture-token', true, ['example.com']);
+    f.advance();
+    assert.equal(button.clicks, 1);
+  }
+});
+
 test('auto skip starts inert, requires token, ad state and a usable player control', () => {
   const f = fixture(), b = f.buttons()[0];
   f.advance(); assert.equal(b.clicks, 0);

@@ -4,13 +4,17 @@
 
 | Feature | Windows | Linux |
 |---|---|---|
-| [Network blocking by the lists and the shield exception](#network-blocking-by-the-lists-and-the-shield-exception) | ✅ 0.1.9 | ⬜ |
+| [Network blocking by the lists and the shield exception](#network-blocking-by-the-lists-and-the-shield-exception) | ✅ 0.2.4-beta.2 | ⬜ |
 | [List updates, one by one and retried](#list-updates) | 🟡 0.1.9 | 🟡 0.1.9 |
-| [YouTube ad removal](#youtube-ad-removal) | 🟡 0.2.2 | ⬜ |
+| [YouTube ad removal](#youtube-ad-removal) | 🟡 0.2.4-beta.2 | ⬜ |
 | [Shield rules: signed, checked and updated without a release](#shield-rules) | 🟡 0.2.2 | ⬜ |
 | [Scriptlet injection prototype (test app only)](#scriptlet-injection-prototype) | ✅ 0.1.9 | ⬜ |
 
 ## Network blocking by the lists and the shield exception
+
+- **Frame exceptions, 2026-12-21, 0.2.4-beta.2, working tree on `53422e57`, Windows, Node 24.18 and isolated WebView2.** All 891 JavaScript tests passed. The native `shield-frames` scenario confirmed that the main page, a blank frame, a third-party frame and its child honor the site exception. Changing the site or global setting in the background updated the live filters without reloading the documents. Linux remains untested. The filter list and shield persistence checks also passed. After two timeouts switching from Privacy to Quick Settings via a synthetic click, the privacy scenario passed using a WebDriver pointer click.
+
+- **Windows, 2026-12-21, 0.2.4-beta.2, working tree on `53422e57`, isolated WebView2 build.** The `filter-lists`, `persistence-shield` and `privacy` scenarios passed. Disabling and restoring tracker blocking updated styles on the background page without reloading it. Linux remains untested.
 
 - **How to test:** the `filter-lists` scenario.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-native. A script covered by EasyList did not reach the test server; with the site exception it loaded, and the exception stayed after a restart.
@@ -27,6 +31,14 @@ Each list falls due and is updated on its own; failures are retried after 5 min,
 - **Linux:** 2026-12-02, 0.1.9 in development, commit `51d15cc`, Ubuntu 22.04 on GitHub Actions. The Rust suite passed with simulated list updates and retries. Testing remains pending with a real network and with a WebKitGTK page opened after a list update. [CI results](README.md#automated-validation-for-019)
 
 ## YouTube ad removal
+
+- **Signed-in account, 2026-12-21, 0.2.4-beta.2, working tree on `53422e57`, Windows, `tauri dev` build with the everyday profile.** The account that had shown YouTube's "Ad blockers violate YouTube's Terms of Service" warning with the 0.2.4-beta.2 installer (built on 2026-12-17, without this fix) opened a video with site protections off for `youtube.com` and the global shield on. The video ad played with its Skip button, the warning did not appear, and Auto skip ads showed as off and disabled. The test was manual and short (a few videos); Linux remains untested.
+
+- **Frame check, 2026-12-21, 0.2.4-beta.2, working tree on `53422e57`, Windows, isolated WebView2.** `node tools/testing/auto-skip-youtube.mjs --shield-off --check-frames` ran without login and with Auto skip off. Before the fix, a Google advertising frame still had Spark’s request filter and CSS. After the fix, neither was observed in blank frames or `tpc.googlesyndication.com`. Of 19 samples, 14 showed ad playback and the final three showed video playback, with no warnings. An affected account and Linux remain untested.
+
+- **Windows, 2026-12-21, 0.2.4-beta.2, working tree on `53422e57`, isolated WebView2 build.** With Auto skip ads saved as on and site protections off, `node tools/testing/auto-skip-youtube.mjs --shield-off` confirmed that the panel showed the pause. After two WebDriver page-load timeouts, the test waited for the player directly. Of 29 samples on a public video without signing in, 23 showed an ad playing and the last three showed video playback. No warning or Spark filtering was observed.
+
+- **Windows, 2026-12-21, 0.2.4-beta.2, working tree on `53422e57`, Node 24.18.** All 890 JavaScript tests passed. Simulated YouTube pages verified cancellation of queued clicks, native click targets and seeks, unmodified new player data, live exception changes, and the paused switch. Linux and playback on an affected account remain untested.
 
 - **How to test:** `tests/youtube-ads.test.mjs`; in the app, watch videos with the shield on and off.
 - **Windows:** 2026-12-01, 0.1.9, commit `4e2394b`, W-auto: passed on a **simulated** page.

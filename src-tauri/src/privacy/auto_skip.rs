@@ -15,13 +15,43 @@ pub fn initializer(token: &str) -> String {
         )
 }
 
-/// No content-page IPC. The immutable initializer starts disabled on every document.
-pub fn apply_view(view: &tauri::Webview, token: &str, enabled: bool) -> Result<(), String> {
-    view.eval(format!(
-        "window.__sparkSetAutoSkip?.({}, {enabled});",
-        serde_json::to_string(token).map_err(|e| e.to_string())?
+/// The saved preference survives a shield pause. Check the document's own host
+/// at evaluation time, even if the tab navigated while the update was queued.
+pub(crate) fn policy_script(
+    token: &str,
+    preference: bool,
+    shield: bool,
+    exceptions: &[String],
+) -> Result<String, String> {
+    let enabled = preference && shield;
+    // Only these two hosts can run the controller. Keep unrelated exceptions out of the update.
+    let sites: Vec<_> = exceptions
+        .iter()
+        .filter(|domain| {
+            let host = "www.youtube.com";
+            host == domain.as_str()
+                || host
+                    .strip_suffix(domain.as_str())
+                    .is_some_and(|part| part.ends_with('.'))
+        })
+        .collect();
+    Ok(format!(
+        "window.__sparkSetAutoSkip?.({}, {enabled}, {});",
+        serde_json::to_string(token).map_err(|e| e.to_string())?,
+        serde_json::to_string(&sites).map_err(|e| e.to_string())?
     ))
-    .map_err(|e| e.to_string())
+}
+
+fn apply_view(view: &tauri::Webview, token: &str, enabled: bool) -> Result<(), String> {
+    let state = view.state::<BrowserState>();
+    let shield = *state
+        .policies()
+        .shield_enabled()
+        .lock()
+        .map_err(|e| e.to_string())?;
+    let exceptions = super::adblock_engine::effective_shield_exceptions(&state);
+    view.eval(policy_script(token, enabled, shield, &exceptions)?)
+        .map_err(|e| e.to_string())
 }
 
 pub fn apply(app: &AppHandle, enabled: bool) -> Result<(), String> {
@@ -98,22 +128,35 @@ fn ensure_watcher(app: &AppHandle) {
 
 #[cfg(windows)]
 fn youtube_watch_targets(state: &BrowserState) -> Vec<(String, String)> {
+    if !state.policies().shield_enabled().lock().is_ok_and(|on| *on) {
+        return Vec::new();
+    }
     let Ok(tabs) = state.session().tabs().lock() else {
         return Vec::new();
     };
-    let matching_labels: Vec<String> = tabs
+    let matching_labels: Vec<_> = tabs
         .iter()
         .filter(|tab| !tab.is_hibernated && is_youtube_watch(&tab.url))
-        .map(|tab| crate::state::tab_model::webview_label_for_tab(&tab.id))
+        .map(|tab| {
+            (
+                crate::state::tab_model::webview_label_for_tab(&tab.id),
+                tab.url.clone(),
+            )
+        })
         .collect();
     drop(tabs);
     if matching_labels.is_empty() {
         return Vec::new();
     }
+    let allowed: Vec<_> = matching_labels
+        .into_iter()
+        .filter(|(_, url)| super::adblock_engine::site_is_protected(state, url))
+        .map(|(label, _)| label)
+        .collect();
     let Ok(tokens) = state.security().keyboard_bridge_tokens().lock() else {
         return Vec::new();
     };
-    matching_labels
+    allowed
         .into_iter()
         .filter_map(|label| tokens.get(&label).cloned().map(|token| (label, token)))
         .collect()
@@ -221,6 +264,15 @@ mod windows_click {
         let Ok(Ok(Some((x, y)))) = tokio::time::timeout(Duration::from_secs(2), rx).await else {
             return;
         };
+        // The site can be paused while WebView2 is locating the button.
+        let state = app.state::<crate::state::browser_state::BrowserState>();
+        if !state.policies().auto_skip_ads_enabled()
+            || !super::youtube_watch_targets(&state)
+                .iter()
+                .any(|(id, key)| id == label && key == token)
+        {
+            return;
+        }
         let Some(view) = app.get_webview(label) else {
             return;
         };
