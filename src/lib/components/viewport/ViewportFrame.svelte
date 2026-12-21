@@ -14,7 +14,7 @@
   import { isAddressLauncherOpen } from "../../stores/addressLauncherStore";
   import { isHistoryDrawerOpen } from "../../stores/persistenceStore";
   import { isDownloadsDrawerOpen } from "../../stores/downloadsStore";
-  import { isSettingsModalOpen, isZenMode, roundedContentFrame } from "../../stores/settingsStore";
+  import { compactToolbar, isSettingsModalOpen, isZenMode, roundedContentFrame, tabLayout } from "../../stores/settingsStore";
   import { isWorkspaceSwitcherOverlayOpen } from "../../stores/workspaceSwitcherStore";
   import { toolbarInSidebar } from "../../stores/toolbarLocationStore";
   import { titlebarMenu } from "../../stores/titlebarMenuStore";
@@ -61,6 +61,41 @@
       $isWorkspaceSwitcherOverlayOpen || Boolean($titlebarMenu)
   );
 
+  function measureTabBar() {
+    const horizontal = document.querySelector<HTMLElement>(".h-tabbar");
+    if (horizontal) {
+      const rect = horizontal.getBoundingClientRect();
+      if (rect.width >= 16 && rect.height >= 16) {
+        return {
+          x: Math.round(rect.left),
+          y: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      }
+    }
+    const vertical = document.querySelector<HTMLElement>(".tabs-section");
+    if (vertical) {
+      const rect = vertical.getBoundingClientRect();
+      const sidebar = vertical.closest<HTMLElement>(".sidebar")?.getBoundingClientRect();
+      const left = sidebar ? Math.max(rect.left, sidebar.left) : rect.left;
+      const right = sidebar ? Math.min(rect.right, sidebar.right) : rect.right;
+      const top = sidebar ? Math.max(rect.top, sidebar.top) : rect.top;
+      const bottom = sidebar ? Math.min(rect.bottom, sidebar.bottom) : rect.bottom;
+      const width = right - left;
+      const height = bottom - top;
+      if (width >= 16 && height >= 16) {
+        return {
+          x: Math.round(left),
+          y: Math.round(top),
+          width: Math.round(width),
+          height: Math.round(height),
+        };
+      }
+    }
+    return null;
+  }
+
   const viewportSync = createViewportSync(() => {
     if (!viewportEl) return;
     const rect = viewportEl.getBoundingClientRect();
@@ -72,6 +107,7 @@
     return {
       split_ratio: $splitLayout ? $splitDragRatio ?? $splitLayout.ratio : undefined,
       split_key: $splitLayout ? splitKey($splitLayout) : undefined,
+      tab_bar: measureTabBar(),
       x,
       y,
       width: Math.max(100, width),
@@ -86,6 +122,8 @@
     void $splitDragRatio;
     void $sidebarWidth;
     void $isZenMode;
+    void $tabLayout;
+    void $compactToolbar;
     // Moving the toolbar moves the page without necessarily changing its size.
     void $toolbarInSidebar;
     void sidePanelOpen;

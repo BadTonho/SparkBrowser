@@ -10,10 +10,18 @@ export interface SitePermission { origin: string; kind: "camera" | "microphone" 
 export interface PermissionRequest { id: string; tab_id: string; origin: string; top_origin: string; frame_origin: string | null; kind: SitePermission["kind"]; }
 export interface PermissionSnapshot { supported: boolean; message: string; settings: SitePermission[]; requests: PermissionRequest[]; }
 
+export interface TabBarBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ViewportBounds {
   split_ratio?: number;
   split_key?: string;
   right_inset?: number;
+  tab_bar?: TabBarBounds | null;
   x: number;
   y: number;
   width: number;

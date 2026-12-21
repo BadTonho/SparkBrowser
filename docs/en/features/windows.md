@@ -10,7 +10,9 @@ This is different from a [private window](./private-window.md): it is a separate
 
 Drag a horizontal tab along the bar to change its position. The preview snaps to the drop position and stays there through small pointer movements. Pull the tab away from the bar to move it freely, or bring it back to resume snapping. Press **Esc** to cancel.
 
-Drag a tab out of the window and release it outside to open it in a **new window** placed at the drop point (a window's only tab stays where it is). Or right-click a tab and choose **Move to window N** or **Move to a new window**. The tab becomes the selected one in the destination; the window it left selects a neighbour (or a new-tab page when that was its last tab). The page reloads in its new window.
+Drag a tab out of its window and release it over **another Spark window's tab bar** (horizontal or vertical, including on another monitor) to move the tab into that window and focus it. If it was the only tab in the source window, the source window stays open with a new-tab page. Release it anywhere else outside the window to open it in a **new window** placed at the drop point (a window's only tab stays where it is when dropped outside every tab bar). Or right-click a tab and choose **Move to window N** or **Move to a new window**. The tab becomes the selected one in the destination; the window it left selects a neighbour (or a new-tab page when that was its last tab). The page reloads in its new window.
+
+On **Wayland**, compositors do not expose global window positions, so dropping onto another window's tab bar falls back to opening a new window; use the tab's right-click menu (**Move to window N**) there.
 
 ## Closing
 

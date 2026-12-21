@@ -33,7 +33,7 @@ export async function moveTabToWindow(tabId: string, windowId: string): Promise<
   await invoke<void>("move_tab_to_window", { tabId, windowId });
 }
 
-/** Moves a tab into a new window placed at the screen position (physical pixels) where it was dropped. */
+/** Drops a tab outside its window: moves it into another window's tab bar when dropped there, or opens a new window. */
 export async function detachTabToNewWindow(tabId: string, x: number, y: number): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke<void>("detach_tab_to_new_window", { tabId, x, y });

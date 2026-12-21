@@ -21,7 +21,8 @@ pub async fn move_tab_to_window(
     browser_windows::move_tab(&app, &tab_id, &window_id).await
 }
 
-/// Moves a tab into a new window placed at the screen position where it was dropped.
+/// Drops a tab released outside its window: moves it into another browser window when dropped over
+/// that window's tab bar, or opens it in a new window at the drop point when the source has others.
 #[tauri::command]
 pub async fn detach_tab_to_new_window(
     app: AppHandle,

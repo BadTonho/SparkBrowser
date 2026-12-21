@@ -10,7 +10,9 @@ Abrir o Spark de novo (pelo atalho, pela barra de tarefas ou pelo executável) e
 
 Arraste uma guia horizontal ao longo da barra para mudar sua posição. A prévia se encaixa onde a guia vai ficar ao soltar e permanece ali durante pequenos movimentos do cursor. Puxe a guia para longe da barra para movê-la livremente ou aproxime-a de novo para voltar a encaixá-la. Pressione **Esc** para cancelar.
 
-Arraste uma aba para fora da janela e solte para abri-la em uma **nova janela** posicionada no ponto onde soltou (a única aba de uma janela fica onde está). Ou clique com o botão direito em uma aba e escolha **Mover para a janela N** ou **Mover para uma nova janela**. A aba passa a ser a selecionada no destino; a janela de onde ela saiu seleciona uma vizinha (ou uma página de nova aba, se era a última). A página recarrega na nova janela.
+Arraste uma aba para fora da janela e solte sobre a **barra de abas de outra janela do Spark** (horizontal ou vertical, inclusive em outro monitor) para mover a aba para aquela janela e trazê-la para a frente. Se era a única aba da janela de origem, a janela de origem continua aberta com uma página de nova aba. Solte em qualquer outro lugar fora da janela para abri-la em uma **nova janela** posicionada no ponto onde soltou (a única aba de uma janela fica onde está quando solta fora de outras barras de abas). Ou clique com o botão direito em uma aba e escolha **Mover para a janela N** ou **Mover para uma nova janela**. A aba passa a ser a selecionada no destino; a janela de onde ela saiu seleciona uma vizinha (ou uma página de nova aba, se era a última). A página recarrega na nova janela.
+
+No **Wayland**, o compositor não expõe a posição global das janelas, então soltar sobre outra barra de abas abre uma nova janela; use o menu de contexto da aba (**Mover para a janela N**) nesse caso.
 
 ## Fechar
 

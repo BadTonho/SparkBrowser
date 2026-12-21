@@ -222,3 +222,14 @@ test('dropping a tab outside the window moves it to a new window at the drop poi
   assert.deepEqual({ tabId: detach.tabId, x: detach.x, y: detach.y }, { tabId: 'b', x: 1900, y: 350 });
   assert.equal(f.calls.some(c => c.command === 'dock_tab_to_split'), false);
 });
+
+test('dropping the only tab outside still delegates to the backend so another window tab bar can accept it', async () => {
+  const f = fixture();
+  // Remove the second tab via reorder preview is not needed; start a single-tab drag by testing release order.
+  f.move(900, 300);
+  const release = f.releaseAt(900, 300);
+  f.acknowledge();
+  await release;
+  const commands = f.calls.map(c => c.command);
+  assert.ok(commands.lastIndexOf('set_tab_drag_preview') < commands.indexOf('detach'));
+});

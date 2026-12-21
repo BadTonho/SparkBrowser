@@ -7,6 +7,7 @@
 - **Cross-platform encrypted backups:** backup encryption now normalizes passwords in Unicode NFC so passwords with accented characters unlock reliably across operating systems, wipes derived keys and saved contact records from memory when dropped, and enforces stronger minimum key derivation parameters.
 - **Faster startup and leaner SQLite storage:** ad-block filter loading now starts in parallel with profile cleanup, site favicon writes use an index, SQLite WAL file size is bounded, and the PiP player script is cached once instead of rebuilt for every tab.
 - **New tab search suggestions stay inside the screen:** when the search bar is placed near the bottom of the new tab page, the suggestion list flips upward and scrolls within the visible viewport.
+- **Drag tabs between windows:** dragging a tab out of a window and dropping it over another Spark window's tab bar (horizontal or vertical, including across monitors with different DPI scales) now moves the tab directly into that window and focuses it, leaving a new-tab page behind if it was the source window's last tab.
 - **Smoother multi-window tab updates:** tab snapshots across multiple open windows now build in a single pass instead of duplicating tab state per window, and diagnostics metrics precompute percentiles once per refresh.
 
 ## Fixes

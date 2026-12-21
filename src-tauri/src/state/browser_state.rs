@@ -17,6 +17,15 @@ pub struct ViewportBounds {
     pub right_inset: f64,
 }
 
+/// Where a window's tab bar sits inside its own client area (logical pixels).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct TabBarBounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 impl Default for ViewportBounds {
     fn default() -> Self {
         Self {

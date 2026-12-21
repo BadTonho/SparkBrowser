@@ -85,11 +85,32 @@ pub async fn open(app: &AppHandle, from_window: &str) -> Result<String, String> 
     Ok(id)
 }
 
-/// Takes a tab out of its window into a new one placed at the given screen position (physical
-/// pixels), where the tab was dropped. The page reloads in its new window.
+/// Drops a tab that was released outside its window. If the cursor landed over another browser
+/// window's tab bar, the tab moves into that window (leaving a new-tab page behind if it was the
+/// last tab of its source window). Otherwise, if the source window has more than one tab, it opens
+/// in a new window placed at the drop point. The page reloads in its destination window.
 pub async fn detach_tab(app: &AppHandle, tab_id: &str, x: i32, y: i32) -> Result<String, String> {
     let state = app.state::<BrowserState>();
+    let (drop_x, drop_y) = drop_point(app, x, y);
+    let source = state.window_of_tab(tab_id)?;
+    if let Some(target) = tab_bar_target_at(app, &state, &source, drop_x, drop_y) {
+        move_tab(app, tab_id, &target).await?;
+        if let Some(window) = app.get_window(&target) {
+            crate::error_log::ignored(window.set_focus());
+        }
+        return Ok(target);
+    }
     let _operation = state.session().operation().await;
+    let source = state.window_of_tab(tab_id)?;
+    // The only tab of a window has nothing to leave behind when dropped outside every tab bar.
+    let tabs_in_source = state
+        .snapshot_tabs()
+        .into_iter()
+        .filter(|tab| tab.window_id == source)
+        .count();
+    if tabs_in_source <= 1 {
+        return Ok(source);
+    }
     let id = next_window_id(&state);
     let source = crate::state::session_ops::windows::move_tab_to_new_window(&state, tab_id, &id)?;
     let window = match build(app, &id) {
@@ -103,7 +124,7 @@ pub async fn detach_tab(app: &AppHandle, tab_id: &str, x: i32, y: i32) -> Result
             return Err(error);
         }
     };
-    place_near(&window, x, y);
+    place_near(&window, drop_x, drop_y);
     super::webview_manager::close_tab_webview(app, tab_id)?;
     super::webview_manager::sync_all_webviews(app, &state)?;
     for window_id in [source.as_str(), id.as_str()] {
@@ -111,6 +132,128 @@ pub async fn detach_tab(app: &AppHandle, tab_id: &str, x: i32, y: i32) -> Result
     }
     crate::error_log::ignored(window.set_focus());
     Ok(id)
+}
+
+/// Physical screen coordinates of the drop. Reading the OS cursor directly stays accurate across
+/// multiple monitors with different DPI scales, where WebView `screenX * devicePixelRatio` drifts.
+fn drop_point(app: &AppHandle, fallback_x: i32, fallback_y: i32) -> (i32, i32) {
+    #[cfg(windows)]
+    {
+        let _ = app;
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut pt = POINT::default();
+        if unsafe { GetCursorPos(&mut pt) }.is_ok() {
+            return (pt.x, pt.y);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if can_place_windows() {
+            if let Ok(pos) = app.cursor_position() {
+                if pos.x.is_finite() && pos.y.is_finite() {
+                    return (pos.x.round() as i32, pos.y.round() as i32);
+                }
+            }
+        }
+    }
+    (fallback_x, fallback_y)
+}
+
+fn point_in_tab_bar(
+    x: i32,
+    y: i32,
+    inner_x: i32,
+    inner_y: i32,
+    scale: f64,
+    bar: crate::state::browser_state::TabBarBounds,
+) -> bool {
+    if !scale.is_finite() || scale <= 0.0 || bar.width <= 0.0 || bar.height <= 0.0 {
+        return false;
+    }
+    let left = inner_x as f64 + bar.x * scale;
+    let top = inner_y as f64 + bar.y * scale;
+    let right = left + bar.width * scale;
+    let bottom = top + bar.height * scale;
+    let (px, py) = (x as f64, y as f64);
+    px >= left && px <= right && py >= top && py <= bottom
+}
+
+/// Returns the other browser window whose visible tab bar contains physical point `(x, y)`.
+fn tab_bar_target_at(
+    app: &AppHandle,
+    state: &BrowserState,
+    source: &str,
+    x: i32,
+    y: i32,
+) -> Option<String> {
+    if !can_place_windows() {
+        return None;
+    }
+    // Copy window ids and tab bar rects before calling any window getters (which wait for the UI thread).
+    let candidates: Vec<(String, crate::state::browser_state::TabBarBounds)> = state
+        .session()
+        .window_ids()
+        .into_iter()
+        .filter(|id| id != source)
+        .filter_map(|id| state.surfaces().tab_bar(&id).map(|bar| (id, bar)))
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, WindowFromPoint, GA_ROOT};
+        let top_root = unsafe {
+            let hit = WindowFromPoint(POINT { x, y });
+            if hit.0.is_null() {
+                None
+            } else {
+                let root = GetAncestor(hit, GA_ROOT);
+                let target = if root.0.is_null() { hit } else { root };
+                Some(target.0 as isize)
+            }
+        }?;
+        for (id, bar) in candidates {
+            let Some(window) = app.get_window(&id) else {
+                continue;
+            };
+            let matches_top = window
+                .hwnd()
+                .ok()
+                .is_some_and(|hwnd| hwnd.0 as isize == top_root);
+            if !matches_top {
+                continue;
+            }
+            if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+                return None;
+            }
+            let (Ok(pos), Ok(scale)) = (window.inner_position(), window.scale_factor()) else {
+                return None;
+            };
+            return point_in_tab_bar(x, y, pos.x, pos.y, scale, bar).then_some(id);
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        for (id, bar) in candidates.into_iter().rev() {
+            let Some(window) = app.get_window(&id) else {
+                continue;
+            };
+            if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+                continue;
+            }
+            let (Ok(pos), Ok(scale)) = (window.inner_position(), window.scale_factor()) else {
+                continue;
+            };
+            if point_in_tab_bar(x, y, pos.x, pos.y, scale, bar) {
+                return Some(id);
+            }
+        }
+        None
+    }
 }
 
 /// Puts the window's top-left corner a little up and left of the drop point, so the pointer lands on
@@ -378,5 +521,44 @@ pub async fn restore_saved(app: &AppHandle) {
     crate::state::session_ops::closed_tabs::notify(app, &state);
     for id in state.session().window_ids() {
         crate::state::publish::publish_tabs(app, &state, &id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::point_in_tab_bar;
+    use crate::state::browser_state::TabBarBounds;
+
+    #[test]
+    fn hit_tests_horizontal_tab_bar_across_scaled_monitors() {
+        // Second monitor at x = 1920, 150% DPI scaling, horizontal tab bar 1280x44 logical px.
+        let bar = TabBarBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1280.0,
+            height: 44.0,
+        };
+        assert!(point_in_tab_bar(1920, 0, 1920, 0, 1.5, bar));
+        assert!(point_in_tab_bar(2600, 65, 1920, 0, 1.5, bar));
+        // Below the tab bar (address bar / page content) does not match.
+        assert!(!point_in_tab_bar(2600, 67, 1920, 0, 1.5, bar));
+        // Left of the second monitor does not match.
+        assert!(!point_in_tab_bar(1919, 20, 1920, 0, 1.5, bar));
+    }
+
+    #[test]
+    fn hit_tests_vertical_tab_bar_and_negative_monitor_coordinates() {
+        // Secondary monitor to the left of primary (negative X), vertical tab bar inside sidebar.
+        let bar = TabBarBounds {
+            x: 8.0,
+            y: 120.0,
+            width: 240.0,
+            height: 600.0,
+        };
+        assert!(point_in_tab_bar(-1800, 300, -1920, 0, 1.0, bar));
+        // Above the tab list (workspace/bookmarks section) does not match.
+        assert!(!point_in_tab_bar(-1800, 80, -1920, 0, 1.0, bar));
+        // Over the page area to the right of the sidebar does not match.
+        assert!(!point_in_tab_bar(-1500, 300, -1920, 0, 1.0, bar));
     }
 }

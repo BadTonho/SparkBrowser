@@ -1,4 +1,4 @@
-use crate::state::browser_state::{BrowserState, ViewportBounds};
+use crate::state::browser_state::{BrowserState, TabBarBounds, ViewportBounds};
 use crate::window::viewport::resize_visible_webviews;
 use crate::window::webview_manager::{
     active_content_webview_in, go_back_content_webview, go_forward_content_webview,
@@ -58,6 +58,7 @@ pub async fn sync_viewport_bounds(
     bounds: ViewportBounds,
     split_ratio: Option<f64>,
     split_key: Option<String>,
+    tab_bar: Option<TabBarBounds>,
 ) -> Result<(), String> {
     if ![
         bounds.x,
@@ -79,6 +80,14 @@ pub async fn sync_viewport_bounds(
         _ => false,
     };
     let window_id = super::access::caller_window(&webview);
+    let valid_tab_bar = tab_bar.filter(|bar| {
+        [bar.x, bar.y, bar.width, bar.height]
+            .iter()
+            .all(|v| v.is_finite())
+            && bar.width >= 16.0
+            && bar.height >= 16.0
+    });
+    state.surfaces().set_tab_bar(&window_id, valid_tab_bar);
     if !state.surfaces().set_viewport(&window_id, bounds)? && !ratio_changed {
         return Ok(());
     }

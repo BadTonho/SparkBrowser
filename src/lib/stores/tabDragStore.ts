@@ -260,17 +260,18 @@ async function release(event: PointerEvent) {
     finally { busy = false; }
   }
 }
-/** Dropping a tab outside the window opens it in a new window at the drop point. */
+/** Dropping a tab outside the window moves it into another window's tab bar, or opens a new window at the drop point. */
 async function detachDraggedTab(event: PointerEvent) {
   const dragged = drag;
   if (!dragged) return;
-  // The only tab of a window has nothing to leave behind, so it stays where it is.
-  const detachable = dragged.moved && isTauriRuntime() && get(tabs).length > 1;
+  // The backend checks whether the drop landed on another window's tab bar (allowed even for the last tab).
+  const droppable = dragged.moved && isTauriRuntime();
   const ended = cleanup();
   if (!ended) return;
   busy = true;
   try {
-    if (!detachable) { await finishTabReorder(true); return; }
+    await ended.hidden;
+    if (!droppable) { await finishTabReorder(true); return; }
     await finishTabReorder(true);
     const scale = window.devicePixelRatio || 1;
     await detachTabToNewWindow(ended.id, Math.round(event.screenX * scale), Math.round(event.screenY * scale));
