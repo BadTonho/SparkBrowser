@@ -14,6 +14,7 @@ pub(super) const TOOLS_LABEL: &str = <Tools as Panel>::LABEL;
 pub(super) const EXTENSIONS_LABEL: &str = <Extensions as Panel>::LABEL;
 pub(super) const DOWNLOADS_LABEL: &str = <Downloads as Panel>::LABEL;
 pub(super) const QUICK_SETTINGS_LABEL: &str = <QuickSettings as Panel>::LABEL;
+pub(super) const TITLEBAR_MENU_LABEL: &str = <TitlebarMenu as Panel>::LABEL;
 pub(super) const SETTINGS_LABEL: &str = <Settings as Panel>::LABEL;
 pub(super) const SUGGESTIONS_LABEL: &str = <Suggestions as Panel>::LABEL;
 pub(super) const COMMANDS_LABEL: &str = <Commands as Panel>::LABEL;
@@ -77,6 +78,17 @@ impl Panel for VideoDownload {
     const HOST: &'static str = "video-download-popover";
     const SETTER: &'static str = "__sparkSetVideoDownloadPopover";
     const EVENT: &'static str = "video-download-popover-action";
+}
+/// The titlebar overflow ("...") menu, rendered above content WebViews so Split View and pages stay visible.
+#[derive(Default)]
+pub struct TitlebarMenu;
+impl Panel for TitlebarMenu {
+    const BACKDROP_SETTER: Option<&'static str> = Some("__sparkSetPanelBackdrop");
+    const LABEL: &'static str = "titlebar-menu-popover-webview";
+    const SURFACE: &'static str = "/index.html?surface=titlebar-menu";
+    const HOST: &'static str = "titlebar-menu-popover";
+    const SETTER: &'static str = "__sparkSetTitlebarMenuPopover";
+    const EVENT: &'static str = "titlebar-menu-popover-action";
 }
 /// The tab search popover (open and recently closed tabs), opened from the tab bar or Ctrl+Shift+A.
 #[derive(Default)]
@@ -306,6 +318,7 @@ fn warm<P: Panel>(app: &AppHandle, window_id: &str) {
 pub fn prepare(app: &AppHandle, window_id: &str, panel: &str) -> Result<(), String> {
     match panel {
         "quick-settings" => warm::<QuickSettings>(app, window_id),
+        "titlebar-menu" => warm::<TitlebarMenu>(app, window_id),
         "tools" => warm::<Tools>(app, window_id),
         "downloads" => warm::<Downloads>(app, window_id),
         "settings" => warm::<Settings>(app, window_id),
@@ -694,6 +707,9 @@ pub fn set<P: Panel>(
     } else {
         super::resources_popover::dismiss(app);
     }
+    if P::HOST != "titlebar-menu-popover" {
+        super::titlebar_menu_popover::dismiss(app);
+    }
     super::zoom_popover::dismiss(app);
     super::media_popover::dismiss(app);
     super::privacy_popover::dismiss(app);
@@ -720,7 +736,7 @@ pub fn set<P: Panel>(
 mod tests {
     use super::{
         can_finish_animated_close, Commands, Downloads, Inner, Panel, Presentation, QuickSettings,
-        Resources, Session, Suggestions, TabSearch, Tools, VideoDownload,
+        Resources, Session, Suggestions, TabSearch, TitlebarMenu, Tools, VideoDownload,
     };
 
     #[test]
@@ -728,6 +744,7 @@ mod tests {
         assert_eq!(Tools::HOST, "tools-popover");
         assert_eq!(Downloads::HOST, "downloads-popover");
         assert_eq!(QuickSettings::HOST, "settings-quick-popover");
+        assert_eq!(TitlebarMenu::HOST, "titlebar-menu-popover");
         assert_eq!(Suggestions::HOST, "suggestions-popover");
         assert_eq!(Commands::HOST, "commands-popover");
         assert_eq!(Resources::HOST, "resources-popover");

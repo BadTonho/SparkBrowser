@@ -1869,6 +1869,12 @@
           "markdownDescription": "Enables the set_taskbar_sites command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_titlebar_menu_popover command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-titlebar-menu-popover",
+          "markdownDescription": "Enables the set_titlebar_menu_popover command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_tools_popover command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-tools-popover",
@@ -3859,6 +3865,12 @@
           "type": "string",
           "const": "deny-set-taskbar-sites",
           "markdownDescription": "Denies the set_taskbar_sites command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_titlebar_menu_popover command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-titlebar-menu-popover",
+          "markdownDescription": "Denies the set_titlebar_menu_popover command without any pre-configured scope."
         },
         {
           "description": "Denies the set_tools_popover command without any pre-configured scope.",

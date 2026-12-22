@@ -18,6 +18,7 @@
 - Fixed intermittent low framerate and soft resolution in the floating video (Picture-in-Picture) window by keeping the source tab at normal memory priority, avoiding `visibility: hidden` throttling, recapturing and updating window aspect ratio on video `resize` events, and refreshing DPI scaling when moving across monitors.
 - Fixed Auto skip ads becoming disabled and unclickable on YouTube when ad blocking or site protections were turned off for it. It now works independently, so ads can be allowed (avoiding YouTube's ad blocker warning) and still skipped.
 - Fixed split-view docking and divider resizing in secondary browser windows when they use a different layout from the main window, and skipped pane slide animations during fullscreen transitions.
+- Fixed the titlebar overflow menu (`...`) hiding the content WebViews (including Split View panes) when opened on narrow windows by rendering it in a native popover above the page.
 
 - Fixed login popups and floating Picture-in-Picture windows failing or losing profile isolation when opened from isolated workspaces or account containers.
 - Fixed links inside site popups doing nothing instead of opening as a tab in the parent window, and added a notification event when a popup is blocked.

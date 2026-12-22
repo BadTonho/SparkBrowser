@@ -16,61 +16,76 @@ function load(path, imports) {
   return exports;
 }
 
-function fixture(invoke = async () => {}) {
+function fixture() {
   const writable = initial => {
     let value = initial;
     return { set: next => { value = next; }, subscribe: listener => { listener(value); return () => {}; } };
   };
   const get = store => { let value; store.subscribe(next => { value = next; })(); return value; };
-  const calls = [];
+  const overlayCalls = [];
+  const popoverCalls = [];
   const overlays = load('src/lib/services/bridge/overlays.ts', {
     'svelte/store': { get }, '../ignored-error': { logIgnored() {} }, '../../i18n': {}, './window-events': {},
     './runtime': { isTauriRuntime: () => true, invoke: async (command, args) => {
-      calls.push(args.visible);
-      await invoke(command, args);
+      overlayCalls.push({ command, visible: args.visible });
     } },
   });
   const store = load('src/lib/stores/titlebarMenuStore.ts', {
-    'svelte/store': { get, writable }, './workspaceSelectionStore': { activeWorkspaceId: writable('ws') },
+    'svelte/store': { get, writable },
+    './workspaceSelectionStore': { activeWorkspaceId: writable('ws') },
     '../services/bridge/overlays': overlays,
+    '../services/bridge/titlebar-menu-popover': {
+      setTitlebarMenuPopover: async (visible, sessionId, presentation, restoreFocus) => {
+        popoverCalls.push({ visible, sessionId, presentation, restoreFocus });
+      },
+    },
   });
   const anchor = { isConnected: true, getClientRects: () => [1], focus: () => { anchor.focused++; }, focused: 0 };
-  return { ...store, overlays, anchor, calls, current: () => get(store.titlebarMenu) };
+  return { ...store, overlays, anchor, overlayCalls, popoverCalls, current: () => get(store.titlebarMenu) };
 }
 
-test('dismissing a pending menu prevents a delayed native response from reopening it', async () => {
-  let release;
-  const pending = new Promise(resolve => { release = resolve; });
-  const f = fixture(async (_, args) => { if (args.visible) await pending; });
-  const opening = f.openTitlebarMenu(f.anchor);
-  await Promise.resolve();
-  const closing = f.closeTitlebarMenu();
-  release();
-  await Promise.all([opening, closing]);
-  assert.equal(f.current(), null);
-  assert.deepEqual(f.calls, [true, false]);
+test('opening the titlebar overflow menu never hides content WebViews or Split View', async () => {
+  const f = fixture();
+  await f.openTitlebarMenu(f.anchor);
+  assert.ok(f.current());
+  assert.equal(f.overlays.hasBlockingOverlay(), false);
+  assert.deepEqual(f.overlayCalls, []);
+  await f.overlays.setOverlayVisibility(true, 'titlebar-menu');
+  assert.equal(f.overlays.hasBlockingOverlay(), false);
+  assert.equal(f.overlayCalls.at(-1)?.visible, false);
 });
 
-test('menu-to-settings handoff restores pages for the native settings surface', async () => {
+test('menu-to-settings handoff dismisses the native titlebar menu popover cleanly', async () => {
   const f = fixture();
   f.overlays.onOverlayOpening(id => { if (id !== 'titlebar-menu') void f.closeTitlebarMenu(); });
   await f.openTitlebarMenu(f.anchor);
-  assert.ok(f.current());
+  const openedSession = f.current();
+  assert.ok(openedSession);
   await f.overlays.setOverlayVisibility(true, 'settings');
   assert.equal(f.current(), null);
-  assert.equal(f.calls.at(-1), false);
-  await f.overlays.setOverlayVisibility(false, 'settings');
-  assert.equal(f.calls.at(-1), false);
+  assert.equal(f.popoverCalls.length, 1);
+  assert.equal(f.popoverCalls[0].visible, false);
+  assert.equal(f.popoverCalls[0].sessionId, openedSession.id);
 });
 
-test('failed menu presentation releases the overlay and allows retry with focus restoration', async () => {
-  let fail = true;
-  const f = fixture(async (_, args) => { if (args.visible && fail) { fail = false; throw Error('injected failure'); } });
-  await assert.rejects(f.openTitlebarMenu(f.anchor), /injected failure/);
-  assert.equal(f.current(), null);
-  assert.deepEqual(f.calls, [true, false]);
+test('closing the titlebar menu dismisses the native popover and restores focus when requested', async () => {
+  const f = fixture();
   await f.openTitlebarMenu(f.anchor);
+  assert.ok(f.current());
   await f.closeTitlebarMenu(true);
   assert.equal(f.current(), null);
+  assert.equal(f.popoverCalls.at(-1)?.visible, false);
+  assert.equal(f.popoverCalls.at(-1)?.restoreFocus, true);
   assert.equal(f.anchor.focused, 1);
+});
+
+test('titlebar menu is wired as a native popover across frontend and Rust', () => {
+  const mainTs = readFileSync('src/main.ts', 'utf8');
+  const surface = readFileSync('src/lib/components/panels/PanelSurface.svelte', 'utf8');
+  const overlaysRs = readFileSync('src-tauri/src/commands/overlays.rs', 'utf8');
+  const capabilities = readFileSync('src-tauri/capabilities/default.json', 'utf8');
+  assert.match(mainTs, /"titlebar-menu":\s*\(\)\s*=>\s*import\("\.\/lib\/components\/titlebar\/TitlebarMenuSurface\.svelte"\)/);
+  assert.match(surface, /__sparkSetTitlebarMenuPopover/);
+  assert.match(overlaysRs, /pub async fn set_titlebar_menu_popover/);
+  assert.match(capabilities, /"allow-set-titlebar-menu-popover"/);
 });

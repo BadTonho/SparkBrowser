@@ -18,6 +18,7 @@
 - Corrigidas a queda intermitente de taxa de quadros e a perda de nitidez/resolução no vídeo flutuante (Picture-in-Picture), mantendo a aba de origem em prioridade normal de memória, evitando o estrangulamento de `visibility: hidden`, recapturando e ajustando a proporção quando a resolução do vídeo muda (`resize`) e atualizando a escala de DPI ao trocar de monitor.
 - Corrigido o Auto skip ads ficando desativado e sem responder a cliques no YouTube quando o bloqueio de anúncios ou as proteções do site estavam desligados. Agora ele funciona de forma independente, permitindo os anúncios (evitando o aviso de bloqueador do YouTube) e ainda assim pulando-os.
 - Corrigidos o encaixe de abas e o redimensionamento do divisor no Split View em janelas secundárias quando usam um layout diferente da janela principal, além de evitar animação de deslizamento durante transições de tela cheia.
+- Corrigido o sumiço do fundo dos WebViews (incluindo os painéis do Split View) ao abrir o menu de opções (`...`) da barra superior em janelas pequenas, passando o menu para um popover nativo acima da página.
 
 - Corrigidas falhas e perda de isolamento em popups de login e janelas flutuantes Picture-in-Picture abertos a partir de workspaces isolados ou contêineres de conta.
 - Corrigidos links dentro de popups de sites que não abriam nada em vez de abrir uma aba na janela principal, além de notificar quando um popup é bloqueado.

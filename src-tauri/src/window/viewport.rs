@@ -88,6 +88,7 @@ pub fn resize_visible_webviews(app: &AppHandle, state: &BrowserState) -> Result<
     super::video_download_popover::resize(app)?;
     super::tab_search_popover::resize(app)?;
     super::quick_settings_popover::resize(app)?;
+    super::titlebar_menu_popover::resize(app)?;
     super::settings_overlay::resize(app)?;
     super::privacy_popover::resize(app)?;
     super::permission_popover::resize(app)?;

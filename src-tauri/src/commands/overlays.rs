@@ -206,6 +206,27 @@ pub async fn set_quick_settings_popover(
 }
 
 #[tauri::command]
+pub async fn set_titlebar_menu_popover(
+    app: AppHandle,
+    webview: tauri::Webview,
+    state: State<'_, BrowserState>,
+    visible: bool,
+    session_id: u64,
+    presentation: Option<crate::window::titlebar_menu_popover::Presentation>,
+    restore_focus: bool,
+) -> Result<(), String> {
+    let _operation = state.session().operation().await;
+    crate::window::titlebar_menu_popover::set(
+        &app,
+        &crate::commands::access::caller_window(&webview),
+        visible,
+        session_id,
+        presentation,
+        restore_focus,
+    )
+}
+
+#[tauri::command]
 pub async fn set_zoom_popover(
     app: AppHandle,
     webview: tauri::Webview,

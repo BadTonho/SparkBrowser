@@ -86,6 +86,7 @@ pub fn shell_only(
                         | "set_video_download_popover"
                         | "set_tab_search_popover"
                         | "set_quick_settings_popover"
+                        | "set_titlebar_menu_popover"
                         | "set_permission_popover"
                         | "set_error_card"
                         | "set_history_overlay"

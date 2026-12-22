@@ -332,6 +332,7 @@ pub fn set(
     super::tools_popover::dismiss(app);
     super::downloads_popover::dismiss(app);
     super::quick_settings_popover::dismiss(app);
+    super::titlebar_menu_popover::dismiss(app);
     super::extensions_popover::dismiss(app);
     super::privacy_popover::dismiss(app);
     let result = (|| {

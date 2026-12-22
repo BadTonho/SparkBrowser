@@ -49,10 +49,10 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
     use super::{
         commands_popover, downloads_popover, extensions_popover, history_overlay, media_popover,
         permission_popover, privacy_popover, quick_settings_popover, resources_popover,
-        settings_overlay, suggestions_popover, tab_search_popover, tools_popover,
-        video_download_popover, zoom_popover,
+        settings_overlay, suggestions_popover, tab_search_popover, titlebar_menu_popover,
+        tools_popover, video_download_popover, zoom_popover,
     };
-    let panels: [(&str, Dismiss); 15] = [
+    let panels: [(&str, Dismiss); 16] = [
         (media_popover::LABEL, |app| media_popover::dismiss(app)),
         (history_overlay::LABEL, |app| history_overlay::dismiss(app)),
         (zoom_popover::LABEL, |app| zoom_popover::dismiss(app)),
@@ -83,6 +83,9 @@ pub fn dismiss_label(app: &AppHandle, label: &str) {
         (panel::QUICK_SETTINGS_LABEL, |app| {
             quick_settings_popover::dismiss(app)
         }),
+        (panel::TITLEBAR_MENU_LABEL, |app| {
+            titlebar_menu_popover::dismiss(app)
+        }),
         (panel::SETTINGS_LABEL, |app| settings_overlay::dismiss(app)),
     ];
     if let Some((_, dismiss)) = panels.iter().find(|(known, _)| *known == label) {
@@ -104,8 +107,8 @@ pub fn release_window(app: &AppHandle, window_id: &str) {
     use super::{
         commands_popover, downloads_popover, extensions_popover, history_overlay, media_popover,
         permission_popover, privacy_popover, quick_settings_popover, resources_popover,
-        settings_overlay, suggestions_popover, tab_search_popover, tools_popover,
-        video_download_popover, zoom_popover,
+        settings_overlay, suggestions_popover, tab_search_popover, titlebar_menu_popover,
+        tools_popover, video_download_popover, zoom_popover,
     };
     let hosted = |label: &str| host_id(app, label) == window_id && app.get_webview(label).is_some();
     if hosted(media_popover::LABEL) {
@@ -149,6 +152,9 @@ pub fn release_window(app: &AppHandle, window_id: &str) {
     }
     if hosted(super::panel_popover::QUICK_SETTINGS_LABEL) {
         quick_settings_popover::dismiss(app);
+    }
+    if hosted(super::panel_popover::TITLEBAR_MENU_LABEL) {
+        titlebar_menu_popover::dismiss(app);
     }
     if hosted(super::panel_popover::SETTINGS_LABEL) {
         settings_overlay::dismiss(app);

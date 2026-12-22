@@ -245,6 +245,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "set_game_mode",
     "set_performance_level",
     "set_quick_settings_popover",
+    "set_titlebar_menu_popover",
     "set_settings_overlay",
     "set_media_popover",
     "set_zoom_popover",

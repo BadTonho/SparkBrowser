@@ -1,0 +1,68 @@
+.titlebar-menu-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: transparent;
+}
+
+.titlebar-menu-surface {
+  position: absolute;
+  max-height: min(560px, calc(100vh - 16px));
+}
+
+.titlebar-menu-controller {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 240px;
+  height: 560px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.titlebar-menu-controller .titlebar-menu-surface {
+  position: static;
+  width: 240px !important;
+  max-height: 560px !important;
+}
+
+.titlebar-menu {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  max-height: inherit;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--bg-downloads-panel, #1c1c1c);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--popup-shadow-override, 0 8px 24px #0006);
+}
+
+.captured-panel .titlebar-menu {
+  background: color-mix(in srgb, var(--bg-downloads-panel, #1c1c1c) calc(var(--modal-surface-opacity, 1) * 100%), transparent);
+}
+
+.titlebar-menu button {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.titlebar-menu button:hover,
+.titlebar-menu button:focus-visible {
+  background: var(--bg-glass-hover);
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.titlebar-menu button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -158,8 +158,8 @@ use commands::overlays::{
     set_extensions_popover, set_history_overlay, set_history_tab, set_media_popover,
     set_overlay_visibility, set_permission_popover, set_privacy_popover,
     set_quick_settings_popover, set_resources_popover, set_settings_overlay,
-    set_suggestions_popover, set_tab_search_popover, set_tools_popover, set_video_download_popover,
-    set_workspace_switcher_overlay, set_zoom_popover,
+    set_suggestions_popover, set_tab_search_popover, set_titlebar_menu_popover, set_tools_popover,
+    set_video_download_popover, set_workspace_switcher_overlay, set_zoom_popover,
 };
 use commands::persistence::{
     clear_browsing_history, create_bookmark_folder, delete_bookmark_folder, delete_history_entries,
@@ -465,6 +465,7 @@ pub fn run() {
         .manage(vault::service::VaultService::default())
         .manage(vault::clipboard::VaultClipboard::default())
         .manage(window::quick_settings_popover::QuickSettingsPopover::default())
+        .manage(window::titlebar_menu_popover::TitlebarMenuPopover::default())
         .manage(window::settings_overlay::SettingsOverlay::default())
         .manage(window::privacy_popover::PrivacyPopover::default())
         .manage(window::permission_popover::PermissionPopover::default())
@@ -585,6 +586,7 @@ pub fn run() {
                     window::video_download_popover::focus_lost(window.app_handle());
                     window::tab_search_popover::focus_lost(window.app_handle());
                     window::quick_settings_popover::focus_lost(window.app_handle());
+                    window::titlebar_menu_popover::focus_lost(window.app_handle());
                     if let Some(state) = window.try_state::<BrowserState>() {
                         state
                             .surfaces()
@@ -886,6 +888,7 @@ pub fn run() {
             set_game_mode,
             set_performance_level,
             set_quick_settings_popover,
+            set_titlebar_menu_popover,
             set_settings_overlay,
             set_privacy_popover,
             set_permission_popover,

@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { onMount, tick } from "svelte";
   import { get } from "svelte/store";
   import { t } from "../../i18n";
   import { titlebarMenu, closeTitlebarMenu } from "../../stores/titlebarMenuStore";
   import { onOverlayOpening } from "../../services/bridge/overlays";
+  import { isTauriRuntime } from "../../services/bridge/runtime";
+  import { readPanelAnchor, samePanelAnchor, panelPosition, type PanelAnchor } from "../../services/panel-presentation";
+  import { mountTitlebarMenuHost } from "./titlebar-menu-host";
   import { openTools } from "../../stores/toolsStore";
   import { openHistoryDrawer } from "../../stores/persistenceStore";
   import { openDownloadsDrawer, downloadProgressText } from "../../stores/downloadsStore";
@@ -15,14 +18,28 @@
   import { quitBrowser } from "../../services/bridge/shutdown";
   import { isPrivateWindow } from "../../stores/privateWindowStore";
   import { keyboardShortcuts, shortcutLabel } from "../../stores/shortcutsStore";
+  import "./titlebar-menu.css";
 
+  const native = isTauriRuntime();
   let menu: HTMLDivElement | undefined = $state();
-  let position = $state({ top: 40, right: 8 });
+  let viewport = $state({ width: innerWidth, height: innerHeight });
+  let anchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
   let busy = $state(false);
+  const position = $derived(panelPosition(anchor, viewport.width, viewport.height, { width: 240, maxHeight: 560 }));
 
-  function measure() {
-    const anchor = get(titlebarMenu)?.anchor.getBoundingClientRect();
-    if (anchor) position = { top: anchor.bottom + 6, right: Math.max(8, window.innerWidth - anchor.right) };
+  function host(node: HTMLElement) {
+    const stop = mountTitlebarMenuHost(node, native);
+    let frame = 0;
+    const measure = () => {
+      const trigger = $titlebarMenu?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(anchor, measured)) anchor = measured;
+      }
+      frame = requestAnimationFrame(measure);
+    };
+    if (!native) measure();
+    return { destroy() { cancelAnimationFrame(frame); stop(); } };
   }
 
   async function run(action: "window" | "private" | "tools" | "bookmarks" | "commands" | "history" | "downloads" | "privacy" | "settings" | "zen" | "quit") {
@@ -74,8 +91,7 @@
 
   $effect(() => {
     const session = $titlebarMenu;
-    if (!session) return;
-    untrack(measure);
+    if (!session || native) return;
     void tick().then(() => {
       if (get(titlebarMenu) === session) menu?.querySelector<HTMLButtonElement>("button")?.focus();
     });
@@ -84,7 +100,7 @@
   onMount(() => {
     const stop = onOverlayOpening(id => { if (id !== "titlebar-menu") void closeTitlebarMenu(); });
     const dismiss = (event: KeyboardEvent) => {
-      if (!get(titlebarMenu) || !["Escape", "Tab"].includes(event.key)) return;
+      if (native || !get(titlebarMenu) || !["Escape", "Tab"].includes(event.key)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       void closeTitlebarMenu(true);
@@ -98,35 +114,50 @@
   });
 </script>
 
-<svelte:window onresize={measure} onblur={() => closeTitlebarMenu()} />
+<svelte:window onresize={() => { viewport = { width: innerWidth, height: innerHeight }; }} onblur={() => { if (!native) void closeTitlebarMenu(); }} />
 
 {#if $titlebarMenu}
-  <div class="menu-dismiss" role="presentation" onclick={() => closeTitlebarMenu(true)}>
-    <div class="titlebar-menu" data-testid="titlebar-menu" role="menu" aria-label={$t("titlebar.more")} tabindex="-1" bind:this={menu}
-      style:top="{position.top}px" style:right="{position.right}px" onclick={event => event.stopPropagation()} onkeydown={keys}>
-      {#if !$isPrivateWindow}
-        <button role="menuitem" data-testid="open-new-window" disabled={busy} onclick={() => run("window")}>{$t("titlebar.new_window")}<small> · {$keyboardShortcuts && shortcutLabel("new-window")}</small></button>
-        <button role="menuitem" data-testid="open-private-window" disabled={busy} onclick={() => run("private")}>{$t("titlebar.new_private_window")}<small> · {$keyboardShortcuts && shortcutLabel("private-window")}</small></button>
-      {/if}
-      <button role="menuitem" data-testid="open-tools" disabled={busy} onclick={() => run("tools")}>{$t("titlebar.tools_ea93")}</button>
-      <button role="menuitemcheckbox" data-testid="toggle-bookmarks" aria-checked={$showBookmarksBar} disabled={busy} onclick={() => run("bookmarks")}>{$showBookmarksBar ? $t("titlebar.hide_bookmarks_bar_31b5") : $t("titlebar.show_bookmarks_bar_570b")}</button>
-      <button role="menuitem" data-testid="open-command-bar" disabled={busy} onclick={() => run("commands")}>{$t("titlebar.command_bar_1356")}</button>
-      <button role="menuitem" data-testid="open-history" disabled={busy} onclick={() => run("history")}>{$t("titlebar.browsing_history_13cc")}</button>
-      <button role="menuitem" data-testid="open-downloads" disabled={busy} onclick={() => run("downloads")}>{$t("titlebar.downloads_d5fd")}{#if $downloadProgressText}<small> · {$downloadProgressText}</small>{/if}</button>
-      <button role="menuitem" data-testid="open-privacy" disabled={busy} onclick={() => run("privacy")}>{$t("privacy.controls")}</button>
-      <button role="menuitem" data-testid="open-settings" disabled={busy} onclick={() => run("settings")}>{$t("titlebar.settings_74a8")}</button>
-      <button role="menuitem" data-testid="toggle-zen" disabled={busy} onclick={() => run("zen")}>{$t("titlebar.zen_mode_826b")}</button>
-      {#if !$isPrivateWindow}
-        <button role="menuitem" data-testid="quit-browser" disabled={busy} onclick={() => run("quit")}>{$t("titlebar.quit")}<small> · {$keyboardShortcuts && shortcutLabel("quit")}</small></button>
-      {/if}
+  <div
+    class="titlebar-menu-dismiss"
+    class:titlebar-menu-controller={native}
+    aria-hidden={native ? "true" : undefined}
+    role="presentation"
+    onclick={(event) => { if (event.target === event.currentTarget) void closeTitlebarMenu(true); }}
+  >
+    <div
+      class="titlebar-menu-surface"
+      style:left="{position.left}px"
+      style:top="{position.top}px"
+      style:width="{position.width}px"
+      style:max-height="{position.maxHeight}px"
+    >
+      <div
+        class="titlebar-menu"
+        data-testid="titlebar-menu"
+        role="menu"
+        aria-label={$t("titlebar.more")}
+        tabindex="-1"
+        bind:this={menu}
+        use:host
+        onclick={event => event.stopPropagation()}
+        onkeydown={keys}
+      >
+        {#if !$isPrivateWindow}
+          <button role="menuitem" data-testid="open-new-window" disabled={busy} onclick={() => run("window")}>{$t("titlebar.new_window")}<small> · {$keyboardShortcuts && shortcutLabel("new-window")}</small></button>
+          <button role="menuitem" data-testid="open-private-window" disabled={busy} onclick={() => run("private")}>{$t("titlebar.new_private_window")}<small> · {$keyboardShortcuts && shortcutLabel("private-window")}</small></button>
+        {/if}
+        <button role="menuitem" data-testid="open-tools" disabled={busy} onclick={() => run("tools")}>{$t("titlebar.tools_ea93")}</button>
+        <button role="menuitemcheckbox" data-testid="toggle-bookmarks" aria-checked={$showBookmarksBar} disabled={busy} onclick={() => run("bookmarks")}>{$showBookmarksBar ? $t("titlebar.hide_bookmarks_bar_31b5") : $t("titlebar.show_bookmarks_bar_570b")}</button>
+        <button role="menuitem" data-testid="open-command-bar" disabled={busy} onclick={() => run("commands")}>{$t("titlebar.command_bar_1356")}</button>
+        <button role="menuitem" data-testid="open-history" disabled={busy} onclick={() => run("history")}>{$t("titlebar.browsing_history_13cc")}</button>
+        <button role="menuitem" data-testid="open-downloads" disabled={busy} onclick={() => run("downloads")}>{$t("titlebar.downloads_d5fd")}{#if $downloadProgressText}<small> · {$downloadProgressText}</small>{/if}</button>
+        <button role="menuitem" data-testid="open-privacy" disabled={busy} onclick={() => run("privacy")}>{$t("privacy.controls")}</button>
+        <button role="menuitem" data-testid="open-settings" disabled={busy} onclick={() => run("settings")}>{$t("titlebar.settings_74a8")}</button>
+        <button role="menuitem" data-testid="toggle-zen" disabled={busy} onclick={() => run("zen")}>{$t("titlebar.zen_mode_826b")}</button>
+        {#if !$isPrivateWindow}
+          <button role="menuitem" data-testid="quit-browser" disabled={busy} onclick={() => run("quit")}>{$t("titlebar.quit")}<small> · {$keyboardShortcuts && shortcutLabel("quit")}</small></button>
+        {/if}
+      </div>
     </div>
   </div>
 {/if}
-
-<style>
-  .menu-dismiss { position:fixed; inset:0; z-index:1000; }
-  .titlebar-menu { position:absolute; display:flex; flex-direction:column; gap:2px; width:240px; max-width:calc(100vw - 16px); max-height:calc(100vh - 56px); overflow-y:auto; padding:6px; background:var(--bg-downloads-panel, #1c1c1c); border:1px solid var(--border-subtle); border-radius:var(--radius-md); box-shadow:var(--popup-shadow-override, 0 8px 24px #0006); }
-  button { padding:8px 12px; border-radius:var(--radius-sm); text-align:left; color:var(--text-primary); font-size:12px; }
-  button:hover,button:focus-visible { background:var(--bg-glass-hover); outline:2px solid var(--accent-primary); outline-offset:-2px; }
-  button:disabled { opacity:.5; }
-</style>
