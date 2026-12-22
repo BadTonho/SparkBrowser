@@ -68,6 +68,7 @@ pub async fn set_tab_volume(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn enter_video_pip(
     app: AppHandle,
     service: State<'_, MediaService>,

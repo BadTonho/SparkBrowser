@@ -107,7 +107,7 @@ pub(super) fn create_tab_webview(
                     "__MEDIA_TOKEN__",
                     &serde_json::to_string(&keyboard_bridge_token).expect("token serializable"),
                 )
-                .replace("__PIP_PLAYER__", &crate::media::pip::player_script())
+                .replace("__PIP_PLAYER__", crate::media::pip::player_script())
                 .replace(
                     "__MEDIA_ENGINE_ECHO__",
                     if cfg!(target_os = "linux") { "true" } else { "false" },
