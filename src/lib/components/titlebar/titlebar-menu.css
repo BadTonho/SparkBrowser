@@ -66,3 +66,38 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.titlebar-menu .ws-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.titlebar-menu .ws-dropdown-item.active {
+  background: color-mix(in srgb, var(--ws-primary, var(--accent-primary)) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws-primary, var(--accent-primary)) 65%, transparent);
+}
+
+.titlebar-menu .ws-dropdown-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.titlebar-menu .ws-dropdown-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.titlebar-menu .ws-dropdown-shortcut {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}

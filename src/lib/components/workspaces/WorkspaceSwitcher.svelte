@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { get } from "svelte/store";
   import AppIcon from "../icons/AppIcon.svelte";
   import { t } from "../../i18n";
   import {
@@ -9,6 +10,20 @@
   } from "../../stores/workspaceStore";
   import { changeTabWorkspace } from "../../stores/browserStore";
   import { formatShortcut, getShortcutBinding, keyboardShortcuts } from "../../stores/shortcutsStore";
+  import {
+    workspaceDropdown,
+    openWorkspaceDropdown,
+    closeWorkspaceDropdown,
+  } from "../../stores/workspaceDropdownStore";
+  import { onOverlayOpening } from "../../services/bridge/overlays";
+  import { isTauriRuntime } from "../../services/bridge/runtime";
+  import { readPanelAnchor, samePanelAnchor, panelPosition, type PanelAnchor } from "../../services/panel-presentation";
+  import { mountWorkspaceDropdownHost } from "./workspace-dropdown-host";
+  import {
+    chooseHorizontalWorkspaceMode,
+    type HorizontalWorkspaceMode,
+  } from "./workspace-bar-layout";
+  import "../titlebar/titlebar-menu.css";
 
   function workspaceShortcut(index: number): string {
     const binding = getShortcutBinding($keyboardShortcuts, "switch-workspaces");
@@ -17,7 +32,30 @@
 
   let { horizontal = false }: { horizontal?: boolean } = $props();
 
+  const native = isTauriRuntime();
   let dropTargetWsId = $state<string | null>(null);
+  let horizontalMode = $state<HorizontalWorkspaceMode>("full");
+  let measureEl = $state<HTMLDivElement | null>(null);
+  let dropdownMenu = $state<HTMLDivElement | undefined>();
+  let viewport = $state({ width: typeof innerWidth !== "undefined" ? innerWidth : 1280, height: typeof innerHeight !== "undefined" ? innerHeight : 820 });
+  let dropdownAnchor = $state<PanelAnchor>({ left: 0, top: 0, width: 0, height: 0 });
+  const dropdownPosition = $derived(panelPosition(dropdownAnchor, viewport.width, viewport.height, { width: 240, maxHeight: 560 }));
+  const activeWs = $derived($workspaces.find((w) => w.id === $activeWorkspaceId) ?? $workspaces[0] ?? null);
+
+  function dropdownHost(node: HTMLElement) {
+    const stop = mountWorkspaceDropdownHost(node, native);
+    let frame = 0;
+    const measure = () => {
+      const trigger = $workspaceDropdown?.anchor;
+      if (trigger) {
+        const measured = readPanelAnchor(trigger);
+        if (!samePanelAnchor(dropdownAnchor, measured)) dropdownAnchor = measured;
+      }
+      frame = requestAnimationFrame(measure);
+    };
+    if (!native) measure();
+    return { destroy() { cancelAnimationFrame(frame); stop(); } };
+  }
 
   function handleDragOver(event: DragEvent, wsId: string) {
     event.preventDefault();
@@ -48,6 +86,27 @@
     dropTargetWsId = null;
   }
 
+  async function selectFromDropdown(wsId: string) {
+    activateWorkspace(wsId);
+    await closeWorkspaceDropdown(true);
+  }
+
+  function dropdownKeys(event: KeyboardEvent) {
+    const items = [...(dropdownMenu?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next: number;
+    switch (event.key) {
+      case "ArrowDown": next = (index + 1) % items.length; break;
+      case "ArrowUp": next = (index - 1 + items.length) % items.length; break;
+      case "Home": next = 0; break;
+      case "End": next = items.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    items[next]?.focus();
+  }
+
   // Sliding highlight behind the active workspace.
   type Indicator = { x: number; y: number; w: number; h: number; primary: string; secondary: string };
 
@@ -57,7 +116,89 @@
   // only slides when the active workspace changes.
   let animateIndicator = $state(false);
 
+  function measureAvailableWidth(): number {
+    if (!barEl) return 0;
+    const barStyle = getComputedStyle(barEl);
+    const barMax = Number.parseFloat(barStyle.maxWidth);
+    let budget = Number.isFinite(barMax) ? barMax : window.innerWidth;
+
+    const parent = barEl.parentElement;
+    if (parent) {
+      const parentStyle = getComputedStyle(parent);
+      const parentMax = Number.parseFloat(parentStyle.maxWidth);
+      const gap = Number.parseFloat(parentStyle.columnGap || parentStyle.gap) || 0;
+      let siblingsWidth = 0;
+      let visibleSiblings = 0;
+      for (const child of parent.children) {
+        if (child === barEl) continue;
+        const rect = child.getBoundingClientRect();
+        if (rect.width > 0) {
+          siblingsWidth += rect.width;
+          visibleSiblings++;
+        }
+      }
+      const paddingX =
+        (Number.parseFloat(parentStyle.paddingLeft) || 0) +
+        (Number.parseFloat(parentStyle.paddingRight) || 0);
+      const reserved = siblingsWidth + visibleSiblings * gap + paddingX;
+
+      if (Number.isFinite(parentMax)) {
+        budget = Math.min(budget, Math.max(0, parentMax - reserved));
+      }
+
+      const header = parent.parentElement;
+      if (header) {
+        const headerStyle = getComputedStyle(header);
+        const headerGap = Number.parseFloat(headerStyle.columnGap || headerStyle.gap) || 0;
+        const headerPadding =
+          (Number.parseFloat(headerStyle.paddingLeft) || 0) +
+          (Number.parseFloat(headerStyle.paddingRight) || 0);
+        let otherMinWidth = 0;
+        let otherCount = 0;
+        for (const section of header.children) {
+          if (section === parent) continue;
+          const sectionStyle = getComputedStyle(section);
+          const flexGrow = Number.parseFloat(sectionStyle.flexGrow) || 0;
+          if (flexGrow > 0) {
+            const minWidth = Number.parseFloat(sectionStyle.minWidth) || 0;
+            otherMinWidth += Math.max(minWidth, 260);
+          } else {
+            otherMinWidth += section.getBoundingClientRect().width;
+          }
+          otherCount++;
+        }
+        const leftAllowance = header.clientWidth - headerPadding - otherMinWidth - otherCount * headerGap;
+        budget = Math.min(budget, Math.max(0, leftAllowance - reserved));
+      }
+    }
+    return Math.floor(budget);
+  }
+
+  function updateHorizontalMode() {
+    if (!horizontal || !barEl || !measureEl) {
+      horizontalMode = "full";
+      return;
+    }
+    const availableWidth = measureAvailableWidth();
+    const fullWidth = Math.ceil(measureEl.scrollWidth);
+    const next = chooseHorizontalWorkspaceMode({
+      availableWidth,
+      fullWidth,
+      workspaceCount: $workspaces.length,
+    });
+    if (next !== horizontalMode) {
+      horizontalMode = next;
+      if (next !== "collapsed") {
+        void closeWorkspaceDropdown();
+      }
+    }
+  }
+
   function measureIndicator() {
+    if (horizontal && horizontalMode === "collapsed") {
+      indicator = null;
+      return;
+    }
     const id = $activeWorkspaceId;
     const ws = $workspaces.find((w) => w.id === id);
     const pill = ws
@@ -78,16 +219,26 @@
   }
 
   $effect(() => {
-    // Only the active workspace and the list should re-run this; reading or
-    // writing `indicator` here must not, or the effect loops on itself.
     void $activeWorkspaceId;
     void $workspaces;
+    void horizontalMode;
     untrack(() => {
+      updateHorizontalMode();
       const hadIndicator = indicator !== null;
-      measureIndicator();
-      if (!hadIndicator && indicator) {
-        requestAnimationFrame(() => (animateIndicator = true));
-      }
+      void tick().then(() => {
+        measureIndicator();
+        if (!hadIndicator && indicator) {
+          requestAnimationFrame(() => (animateIndicator = true));
+        }
+      });
+    });
+  });
+
+  $effect(() => {
+    const session = $workspaceDropdown;
+    if (!session || native) return;
+    void tick().then(() => {
+      if (get(workspaceDropdown) === session) dropdownMenu?.querySelector<HTMLButtonElement>("button")?.focus();
     });
   });
 
@@ -95,44 +246,169 @@
     if (!barEl) return;
     const observer = new ResizeObserver(() => {
       animateIndicator = false;
-      measureIndicator();
-      requestAnimationFrame(() => (animateIndicator = true));
+      updateHorizontalMode();
+      void tick().then(() => {
+        measureIndicator();
+        requestAnimationFrame(() => (animateIndicator = true));
+      });
     });
     observer.observe(barEl);
+    if (barEl.parentElement) observer.observe(barEl.parentElement);
+    if (barEl.parentElement?.parentElement) observer.observe(barEl.parentElement.parentElement);
     for (const child of barEl.children) observer.observe(child);
     return () => observer.disconnect();
   });
+
+  onMount(() => {
+    if (!horizontal) return;
+    const stop = onOverlayOpening((id) => {
+      if (id !== "workspace-dropdown") void closeWorkspaceDropdown();
+    });
+    const dismiss = (event: KeyboardEvent) => {
+      if (native || !get(workspaceDropdown) || !["Escape", "Tab"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void closeWorkspaceDropdown(true);
+    };
+    window.addEventListener("keydown", dismiss, true);
+    return () => {
+      stop();
+      window.removeEventListener("keydown", dismiss, true);
+      void closeWorkspaceDropdown();
+    };
+  });
 </script>
 
-<div class="workspace-bar" class:horizontal bind:this={barEl}>
-  {#if indicator}
-    <span
-      class="ws-indicator"
-      class:animate={animateIndicator}
-      aria-hidden="true"
-      style="transform: translate({indicator.x}px, {indicator.y}px); width: {indicator.w}px; height: {indicator.h}px; --ind-primary: {indicator.primary}; --ind-secondary: {indicator.secondary};"
-    ></span>
+<svelte:window
+  onresize={() => {
+    viewport = { width: innerWidth, height: innerHeight };
+    if (horizontal) updateHorizontalMode();
+  }}
+  onblur={() => {
+    if (horizontal && !native) void closeWorkspaceDropdown();
+  }}
+/>
+
+<div
+  class="workspace-bar"
+  class:horizontal
+  class:icons-only={horizontal && horizontalMode === "icons"}
+  class:collapsed={horizontal && horizontalMode === "collapsed"}
+  bind:this={barEl}
+>
+  {#if horizontal}
+    <!-- Off-flow measurement strip to compute exact full-label width without oscillation or scrollbars. -->
+    <div class="ws-measure" aria-hidden="true" bind:this={measureEl}>
+      {#each $workspaces as ws (ws.id)}
+        <span class="ws-pill">
+          <span class="ws-icon"><AppIcon name={ws.icon} /></span>
+          <span class="ws-name">{ws.name}</span>
+        </span>
+      {/each}
+    </div>
   {/if}
-  {#each $workspaces as ws, index (ws.id)}
+
+  {#if horizontal && horizontalMode === "collapsed" && activeWs}
     <button
-      class="ws-pill"
-      data-ws-id={ws.id}
-      class:active={$activeWorkspaceId === ws.id}
-      class:drop-hover={dropTargetWsId === ws.id}
-      onclick={() => activateWorkspace(ws.id)}
-      ondragover={(e) => handleDragOver(e, ws.id)}
-      ondragleave={(e) => handleDragLeave(e, ws.id)}
-      ondrop={(e) => handleDrop(e, ws.id)}
-      title={index < 9
-        ? $t("workspaces.switch_to_p0_workspace_p1_b346", { p0: ws.name, p1: workspaceShortcut(index + 1) })
-        : $t("workspaces.switch_to_p0_workspace_c856", { p0: ws.name })}
-      style="--ws-primary: {ws.accent_primary}; --ws-secondary: {ws.accent_secondary};"
+      type="button"
+      class="ws-pill ws-collapsed-trigger active"
+      data-testid="workspace-dropdown-trigger"
+      aria-haspopup="menu"
+      aria-expanded={Boolean($workspaceDropdown)}
+      aria-label={$t("workspaces.choose_a_workspace_995c")}
+      title={activeWs.name}
+      style="--ws-primary: {activeWs.accent_primary}; --ws-secondary: {activeWs.accent_secondary};"
+      onclick={(event) => void openWorkspaceDropdown(event.currentTarget)}
+      onkeydown={(event) => {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          void openWorkspaceDropdown(event.currentTarget);
+        }
+      }}
     >
-      <span class="ws-icon"><AppIcon name={ws.icon} /></span>
-      <span class="ws-name">{ws.name}</span>
+      <span class="ws-icon"><AppIcon name={activeWs.icon} /></span>
     </button>
-  {/each}
+  {:else}
+    {#if indicator}
+      <span
+        class="ws-indicator"
+        class:animate={animateIndicator}
+        aria-hidden="true"
+        style="transform: translate({indicator.x}px, {indicator.y}px); width: {indicator.w}px; height: {indicator.h}px; --ind-primary: {indicator.primary}; --ind-secondary: {indicator.secondary};"
+      ></span>
+    {/if}
+    {#each $workspaces as ws, index (ws.id)}
+      <button
+        class="ws-pill"
+        data-ws-id={ws.id}
+        class:active={$activeWorkspaceId === ws.id}
+        class:drop-hover={dropTargetWsId === ws.id}
+        onclick={() => activateWorkspace(ws.id)}
+        ondragover={(e) => handleDragOver(e, ws.id)}
+        ondragleave={(e) => handleDragLeave(e, ws.id)}
+        ondrop={(e) => handleDrop(e, ws.id)}
+        title={index < 9
+          ? $t("workspaces.switch_to_p0_workspace_p1_b346", { p0: ws.name, p1: workspaceShortcut(index + 1) })
+          : $t("workspaces.switch_to_p0_workspace_c856", { p0: ws.name })}
+        style="--ws-primary: {ws.accent_primary}; --ws-secondary: {ws.accent_secondary};"
+      >
+        <span class="ws-icon"><AppIcon name={ws.icon} /></span>
+        {#if !(horizontal && horizontalMode === "icons")}
+          <span class="ws-name">{ws.name}</span>
+        {/if}
+      </button>
+    {/each}
+  {/if}
 </div>
+
+{#if horizontal && $workspaceDropdown}
+  <div
+    class="titlebar-menu-dismiss"
+    class:titlebar-menu-controller={native}
+    aria-hidden={native ? "true" : undefined}
+    role="presentation"
+    onclick={(event) => { if (event.target === event.currentTarget) void closeWorkspaceDropdown(true); }}
+  >
+    <div
+      class="titlebar-menu-surface"
+      style:left="{dropdownPosition.left}px"
+      style:top="{dropdownPosition.top}px"
+      style:width="{dropdownPosition.width}px"
+      style:max-height="{dropdownPosition.maxHeight}px"
+    >
+      <div
+        class="titlebar-menu"
+        data-testid="workspace-dropdown-menu"
+        role="menu"
+        aria-label={$t("workspaces.choose_a_workspace_995c")}
+        tabindex="-1"
+        bind:this={dropdownMenu}
+        use:dropdownHost
+        onclick={(event) => event.stopPropagation()}
+        onkeydown={dropdownKeys}
+      >
+        {#each $workspaces as ws, index (ws.id)}
+          <button
+            type="button"
+            role="menuitemradio"
+            class="ws-dropdown-item"
+            class:active={$activeWorkspaceId === ws.id}
+            aria-checked={$activeWorkspaceId === ws.id}
+            data-testid={`workspace-dropdown-option-${ws.id}`}
+            style="--ws-primary: {ws.accent_primary}; --ws-secondary: {ws.accent_secondary};"
+            onclick={() => void selectFromDropdown(ws.id)}
+          >
+            <span class="ws-dropdown-icon"><AppIcon name={ws.icon} /></span>
+            <span class="ws-dropdown-name">{ws.name}</span>
+            {#if index < 9 && $keyboardShortcuts}
+              <small class="ws-dropdown-shortcut">{workspaceShortcut(index + 1)}</small>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .workspace-bar {
@@ -156,18 +432,23 @@
     flex: 0 1 auto;
     min-width: 0;
     max-width: min(36vw, 460px);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--accent-primary) 45%, transparent) transparent;
+    overflow: hidden;
     background: transparent;
     border: 0;
   }
 
-  .workspace-bar.horizontal::-webkit-scrollbar { height: 4px; }
-  .workspace-bar.horizontal::-webkit-scrollbar-thumb {
-    border-radius: 99px;
-    background: color-mix(in srgb, var(--accent-primary) 45%, transparent);
+  .ws-measure {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    width: max-content;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
   }
 
   .workspace-bar.horizontal .ws-pill { flex: 0 0 auto; }
@@ -245,6 +526,27 @@
     white-space: nowrap;
   }
 
+  .workspace-bar.horizontal.icons-only .ws-pill,
+  .workspace-bar.horizontal.collapsed .ws-collapsed-trigger {
+    width: 30px;
+    justify-content: center;
+    padding: 5px 4px;
+  }
+
+  .ws-collapsed-trigger {
+    background-color: color-mix(in srgb, var(--ws-primary) 26%, transparent);
+    background-image: linear-gradient(
+      135deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ws-secondary) 14%, transparent) 100%
+    );
+    box-shadow: inset 0 0 0 1px var(--ws-primary);
+  }
+
+  .ws-collapsed-trigger:hover {
+    background-color: color-mix(in srgb, var(--ws-primary) 34%, transparent);
+  }
+
   .ws-icon {
     font-size: 13px;
   }
@@ -253,18 +555,6 @@
     font-size: 9.5px;
     font-weight: 600;
     letter-spacing: 0.2px;
-  }
-
-  @media (max-width: 800px) {
-    .workspace-bar.horizontal .ws-name {
-      display: none;
-    }
-
-    .workspace-bar.horizontal .ws-pill {
-      width: 30px;
-      justify-content: center;
-      padding: 5px 4px;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -279,4 +569,3 @@
     }
   }
 </style>
-
