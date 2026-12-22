@@ -1,69 +1,74 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "../../i18n";
-  import type { MessageKey } from "../../i18n/catalogs";
-  import { invoke, isTauriRuntime } from "../../services/bridge/runtime";
   import { logIgnored } from "../../services/ignored-error";
   import {
-    loadWorkspaceIsolation,
+    requestedSetting,
     setActiveSettingsCategory,
-    setWorkspaceIsolationEnabled,
-    workspaceIsolation,
   } from "../../stores/settingsStore";
   import {
-    performanceState,
-    setPerformanceLevel,
-  } from "../../stores/performanceModeStore";
-  import type { PerformanceLevel } from "../../services/performance-mode";
-  import {
-    lumenEnabled,
-    refreshLumenFlag,
-    syncLumenFlag,
-  } from "../../stores/lumenStore";
-  import { WHATS_NEW_RELEASES } from "./whats-new-registry";
+    WHATS_NEW_ITEMS,
+    WHATS_NEW_RELEASES,
+    type WhatsNewItem,
+  } from "./whats-new-registry";
 
   let statusError = $state("");
-  let savingIsolation = $state(false);
-  let savingLumen = $state(false);
+  let busyById = $state<Record<string, boolean>>({});
+  let toggleValues = $state<Record<string, boolean>>({});
+  let pillValues = $state<Record<string, string>>({});
 
   onMount(() => {
-    void refreshLumenFlag();
-    void loadWorkspaceIsolation().catch(logIgnored);
+    const unsubscribers: (() => void)[] = [];
+    for (const item of WHATS_NEW_ITEMS) {
+      if (item.control.kind === "toggle") {
+        unsubscribers.push(
+          item.control.value.subscribe((value) => {
+            toggleValues = { ...toggleValues, [item.id]: value };
+          }),
+        );
+        if (item.control.onMount) {
+          void Promise.resolve(item.control.onMount()).catch(logIgnored);
+        }
+      } else if (item.control.kind === "pills") {
+        unsubscribers.push(
+          item.control.value.subscribe((value) => {
+            pillValues = { ...pillValues, [item.id]: value };
+          }),
+        );
+        if (item.control.onMount) {
+          void Promise.resolve(item.control.onMount()).catch(logIgnored);
+        }
+      }
+    }
+    return () => {
+      for (const unsubscribe of unsubscribers) unsubscribe();
+    };
   });
 
-  async function toggleLumen(enabled: boolean) {
-    if (!isTauriRuntime() || savingLumen) return;
-    savingLumen = true;
-    statusError = "";
-    try {
-      await invoke("set_experimental_flag", { name: "lumen_engine", enabled });
-      syncLumenFlag(enabled);
-    } catch {
-      statusError = $t("settings.experiments_error");
-    } finally {
-      savingLumen = false;
-    }
+  function setBusy(id: string, busy: boolean) {
+    busyById = { ...busyById, [id]: busy };
   }
 
-  async function toggleWorkspaceIsolation(enabled: boolean) {
-    if (savingIsolation) return;
-    savingIsolation = true;
+  async function runControl(item: WhatsNewItem, operation: () => void | Promise<void>) {
+    if (busyById[item.id] || item.control.disabled?.()) return;
+    setBusy(item.id, true);
     statusError = "";
     try {
-      await setWorkspaceIsolationEnabled(enabled);
+      await operation();
     } catch (error) {
       logIgnored(error);
-      statusError = $t("settings.whats_new_save_error");
+      statusError = $t(item.control.errorKey ?? "settings.whats_new_save_error");
     } finally {
-      savingIsolation = false;
+      setBusy(item.id, false);
     }
   }
 
-  const perfLevels: { value: PerformanceLevel; labelKey: MessageKey }[] = [
-    { value: "off", labelKey: "settings.whats_new_perf_off" },
-    { value: "performance", labelKey: "settings.whats_new_perf_on" },
-    { value: "ultra", labelKey: "settings.whats_new_perf_ultra" },
-  ];
+  function openOriginSection(item: WhatsNewItem) {
+    if (item.originSettingId) {
+      requestedSetting.set(item.originSettingId);
+    }
+    setActiveSettingsCategory(item.originCategory);
+  }
 </script>
 
 <section class="setting-group whats-new-section" aria-labelledby="whats-new-heading">
@@ -103,57 +108,57 @@
               <button
                 type="button"
                 class="whats-new-origin"
-                onclick={() => setActiveSettingsCategory(item.originCategory)}
+                onclick={() => openOriginSection(item)}
               >
                 {$t("settings.whats_new_in_section", { section: $t(item.originLabelKey) })} →
               </button>
             </div>
 
             <div class="whats-new-control">
-              {#if item.control === "lumen_engine"}
+              {#if item.control.kind === "toggle"}
+                {@const checked = Boolean(toggleValues[item.id])}
+                {@const control = item.control}
                 <label class="whats-new-toggle">
                   <input
                     type="checkbox"
-                    checked={$lumenEnabled}
-                    disabled={!isTauriRuntime() || savingLumen}
+                    {checked}
+                    disabled={Boolean(busyById[item.id]) || Boolean(control.disabled?.())}
                     onchange={(event) => {
                       const input = event.currentTarget as HTMLInputElement;
-                      const value = input.checked;
-                      input.checked = $lumenEnabled;
-                      void toggleLumen(value);
+                      const nextValue = input.checked;
+                      input.checked = checked;
+                      void runControl(item, () => control.set(nextValue));
                     }}
                   />
-                  <span>{$lumenEnabled ? $t("settings.whats_new_on") : $t("settings.whats_new_off")}</span>
+                  <span>{checked ? $t("settings.whats_new_on") : $t("settings.whats_new_off")}</span>
                 </label>
-              {:else if item.control === "performance_level"}
+              {:else if item.control.kind === "pills"}
+                {@const current = pillValues[item.id]}
+                {@const control = item.control}
                 <div class="whats-new-pills" role="group" aria-label={$t(item.titleKey)}>
-                  {#each perfLevels as option (option.value)}
+                  {#each control.options as option (option.value)}
                     <button
                       type="button"
                       class="mini-pill"
-                      class:selected={$performanceState.level === option.value}
-                      aria-pressed={$performanceState.level === option.value}
-                      onclick={() => setPerformanceLevel(option.value)}
+                      class:selected={current === option.value}
+                      aria-pressed={current === option.value}
+                      disabled={Boolean(busyById[item.id]) || Boolean(control.disabled?.())}
+                      onclick={() => void runControl(item, () => control.set(option.value))}
                     >
                       {$t(option.labelKey)}
                     </button>
                   {/each}
                 </div>
-              {:else if item.control === "workspace_isolation"}
-                <label class="whats-new-toggle">
-                  <input
-                    type="checkbox"
-                    checked={$workspaceIsolation}
-                    disabled={savingIsolation}
-                    onchange={(event) => {
-                      const input = event.currentTarget as HTMLInputElement;
-                      const value = input.checked;
-                      input.checked = $workspaceIsolation;
-                      void toggleWorkspaceIsolation(value);
-                    }}
-                  />
-                  <span>{$workspaceIsolation ? $t("settings.whats_new_on") : $t("settings.whats_new_off")}</span>
-                </label>
+              {:else if item.control.kind === "action"}
+                {@const control = item.control}
+                <button
+                  type="button"
+                  class="pill-action"
+                  disabled={Boolean(busyById[item.id]) || Boolean(control.disabled?.())}
+                  onclick={() => void runControl(item, () => control.run())}
+                >
+                  {$t(control.labelKey)}
+                </button>
               {/if}
             </div>
           </article>

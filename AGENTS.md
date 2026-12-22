@@ -63,3 +63,9 @@ These rules are mandatory for all development, file operations, documentation, a
 - WebView2 (Windows) and WebKitGTK (Linux) remain the main engines and must work normally without Lumen.
 - To run a local Lumen in a development build, set `SPARK_LUMEN_RUNTIME` to its `target/release` folder. Release builds ignore it.
 - Details are in [`docs/en/features/lumen-engine.md`](docs/en/features/lumen-engine.md).
+
+## 12. Keep Settings "What's New" Up to Date
+- Settings → **What's New** (`src/lib/components/settings/whats-new-registry.ts`) surfaces live interactive buttons/controls for new features so users discover them.
+- Whenever a new user-facing setting or interactive feature is added, register an entry in `WHATS_NEW_ITEMS` with `addedIn` set to the release version (reusing the real live store/command and existing i18n keys whenever possible) in the same change.
+- If a release intentionally ships with no new interactive controls (e.g. a bugfix-only release), add its base version to `WHATS_NEW_NO_CONTROLS_RELEASES`.
+- `tests/whats-new-settings.test.mjs` enforces that the current version and every release in `changelog/` since `0.2.3` are covered.

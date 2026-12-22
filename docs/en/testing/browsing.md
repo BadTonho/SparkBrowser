@@ -14,7 +14,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Computer monitoring | 🟡 0.2.3-beta.2 | ⬜ | Two Rust readings. Visual comparison of metrics pending | Working tree on `efc62a1` |
 | Interface error reporting | 🟡 0.2.3-beta.2 | ⬜ | Expiry and 256-entry limit. Manual queue review pending | Working tree on `efc62a1` |
 | Release dependencies for Lumen (removed: Spark no longer contains Lumen) | ➖ | ➖ | | Working tree on `f44481e` |
-| Settings "What's New" section surfacing live release controls | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Working tree on `95c7e58` |
+| Settings "What's New" section surfacing live release controls | 🟡 0.2.5-beta.1 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs`, `svelte-check` (2026-12-22, Windows). Manual UI check of 0.2.4/0.2.5 controls pending | Working tree on `eae2d64f` |
 | New tab page | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + working tree |
 | WebKitGTK favicon database for default and isolated profiles | ➖ | ⬜ | Pending native check of favicon capture and database locations | — |
 | Site pop-ups | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |

@@ -11,6 +11,7 @@
 - **Vídeo flutuante (Picture-in-Picture) mais prático e opção de player nativo:** o vídeo flutuante agora abre no canto inferior direito da janela do navegador (e do monitor) onde o vídeo está tocando e pode ser arrastado por qualquer área do vídeo, não apenas pela barra superior. Em **Configurações → Aparência e disposição → Player de vídeo flutuante**, agora também é possível alternar opcionalmente do player padrão do Spark para o Picture-in-Picture nativo do motor para máxima nitidez.
 - **Arrastar guias entre janelas:** arrastar uma guia para fora da janela e soltá-la sobre a barra de guias de outra janela do Spark (horizontal ou vertical, inclusive entre monitores com escalas de DPI diferentes) agora move a guia diretamente para essa janela e a traz para a frente, mantendo uma nova guia aberta na janela de origem caso fosse a última.
 - **Atualizações de abas mais leves em múltiplas janelas:** os snapshots de abas para várias janelas abertas agora são montados em uma única passada sem duplicar o estado por janela, e os percentis de diagnóstico são pré-calculados uma vez por atualização.
+- **Configurações → Novidades atualizado e verificado automaticamente:** a seção **Novidades** agora usa um registro declarativo de controles reais, inclui as funções novas da `0.2.4` e `0.2.5` (Player de vídeo flutuante, Barra de Comandos, Sombras das janelas e Perfil inicial) e conta com verificação automática nos testes para nunca ficar desatualizada em novas versões.
 
 ## Correções
 

@@ -14,7 +14,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Monitoramento do computador | 🟡 0.2.3-beta.2 | ⬜ | Duas leituras Rust. Comparação visual das métricas pendente | Alterações sobre `efc62a1` |
 | Registro de falhas da interface | 🟡 0.2.3-beta.2 | ⬜ | Expiração e limite de 256 entradas. Revisão manual das filas pendente | Alterações sobre `efc62a1` |
 | Dependências do Lumen no lançamento (removido: o Spark não contém mais o Lumen) | ➖ | ➖ | | Alterações sobre `f44481e` |
-| Seção "Novidades" nas Configurações com controles reais de cada versão | 🟡 0.2.3 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs` | Alterações locais sobre `95c7e58` |
+| Seção "Novidades" nas Configurações com controles reais de cada versão | 🟡 0.2.5-beta.1 | ⬜ | `whats-new-settings.test.mjs`, `settings-sections.test.mjs`, `svelte-check` (2026-12-22, Windows). Verificação manual na interface dos controles da 0.2.4/0.2.5 pendente | Alterações locais sobre `eae2d64f` |
 | Nova guia | 🟡 0.1.9 | 🟡 0.2.0 | `new-tab` | `6ff76d5`; Linux: `b17ee2c0` + alterações locais |
 | Banco de favicons do WebKitGTK para perfis padrão e isolados | ➖ | ⬜ | Pendente a verificação nativa da captura e dos diretórios dos bancos de favicons | — |
 | Pop-ups de sites | 🟡 0.1.9 | ⬜ | `site-popup` | `6ff76d5` |

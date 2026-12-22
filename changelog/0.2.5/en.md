@@ -11,6 +11,7 @@
 - **Floating video (Picture-in-Picture) ergonomics & native engine option:** the floating video window now opens in the bottom-right corner of the browser window (and monitor) where the video is playing and can be dragged from anywhere on the video surface, not only the top header. **Settings → Appearance & Layout → Floating video player** also lets you optionally switch from Spark's default player to the browser engine's native Picture-in-Picture for maximum sharpness.
 - **Drag tabs between windows:** dragging a tab out of a window and dropping it over another Spark window's tab bar (horizontal or vertical, including across monitors with different DPI scales) now moves the tab directly into that window and focuses it, leaving a new-tab page behind if it was the source window's last tab.
 - **Smoother multi-window tab updates:** tab snapshots across multiple open windows now build in a single pass instead of duplicating tab state per window, and diagnostics metrics precompute percentiles once per refresh.
+- **Updated Settings → What's New with automatic freshness checks:** the **What's New** section now uses a declarative registry of live controls, includes the new controls from `0.2.4` and `0.2.5` (Floating video player, Command Bar, Window shadows and Startup profile), and is checked automatically by tests so new releases never go out of date.
 
 ## Fixes
 
