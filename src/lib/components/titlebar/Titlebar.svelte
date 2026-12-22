@@ -392,7 +392,7 @@
     flex-shrink: 0;
   }
 
-  .split-horizontal .titlebar-left { flex:0 1 auto; min-width:0; max-width:min(24vw,300px); }
+  .split-horizontal .titlebar-left { flex:0 1 auto; min-width:0; max-width:min(34vw,420px); }
   .split-horizontal .titlebar-center { min-width:380px; }
   .split-horizontal .omnibox-input { min-width:64px; }
   .responsive-compact .titlebar-left { max-width:96px; }

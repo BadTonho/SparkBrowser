@@ -37,6 +37,9 @@ test('horizontal workspace bar never uses a horizontal scrollbar and collapses i
   assert.doesNotMatch(switcher, /::-webkit-scrollbar/);
   assert.match(switcher, /data-testid="workspace-dropdown-trigger"/);
   assert.match(switcher, /mountWorkspaceDropdownHost/);
+  assert.match(switcher, /scheduleHorizontalModeUpdate/);
+  assert.match(switcher, /ws-measure-pill/);
+  assert.doesNotMatch(switcher, /void horizontalMode;[\s\S]{0,120}updateHorizontalMode\(\)/, 'horizontalMode effect must never synchronously call updateHorizontalMode');
   assert.match(overlays, /"workspace-dropdown"/);
 });
 

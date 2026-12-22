@@ -161,7 +161,7 @@
           const flexGrow = Number.parseFloat(sectionStyle.flexGrow) || 0;
           if (flexGrow > 0) {
             const minWidth = Number.parseFloat(sectionStyle.minWidth) || 0;
-            otherMinWidth += Math.max(minWidth, 260);
+            otherMinWidth += Math.max(minWidth, 520);
           } else {
             otherMinWidth += section.getBoundingClientRect().width;
           }
@@ -174,9 +174,22 @@
     return Math.floor(budget);
   }
 
+  let modeFrame = 0;
+  function scheduleHorizontalModeUpdate() {
+    if (!horizontal) {
+      if (horizontalMode !== "full") horizontalMode = "full";
+      return;
+    }
+    if (modeFrame) cancelAnimationFrame(modeFrame);
+    modeFrame = requestAnimationFrame(() => {
+      modeFrame = 0;
+      updateHorizontalMode();
+    });
+  }
+
   function updateHorizontalMode() {
     if (!horizontal || !barEl || !measureEl) {
-      horizontalMode = "full";
+      if (horizontalMode !== "full") horizontalMode = "full";
       return;
     }
     const availableWidth = measureAvailableWidth();
@@ -218,18 +231,28 @@
     };
   }
 
+  // Re-evaluate responsive mode only when the workspace list or orientation changes (never tracks `horizontalMode`).
+  $effect(() => {
+    void horizontal;
+    void $workspaces;
+    untrack(() => scheduleHorizontalModeUpdate());
+  });
+
   $effect(() => {
     void $activeWorkspaceId;
     void $workspaces;
-    void horizontalMode;
+    const mode = horizontalMode;
     untrack(() => {
-      updateHorizontalMode();
       const hadIndicator = indicator !== null;
       void tick().then(() => {
+        if (horizontal && mode !== "full") animateIndicator = false;
         measureIndicator();
-        if (!hadIndicator && indicator) {
-          requestAnimationFrame(() => (animateIndicator = true));
-        }
+        requestAnimationFrame(() => {
+          measureIndicator();
+          if (!hadIndicator || (horizontal && mode !== "full")) {
+            animateIndicator = true;
+          }
+        });
       });
     });
   });
@@ -244,19 +267,24 @@
 
   $effect(() => {
     if (!barEl) return;
-    const observer = new ResizeObserver(() => {
-      animateIndicator = false;
-      updateHorizontalMode();
-      void tick().then(() => {
-        measureIndicator();
-        requestAnimationFrame(() => (animateIndicator = true));
-      });
+    const layoutObserver = new ResizeObserver(() => {
+      scheduleHorizontalModeUpdate();
     });
-    observer.observe(barEl);
-    if (barEl.parentElement) observer.observe(barEl.parentElement);
-    if (barEl.parentElement?.parentElement) observer.observe(barEl.parentElement.parentElement);
-    for (const child of barEl.children) observer.observe(child);
-    return () => observer.disconnect();
+    if (barEl.parentElement) layoutObserver.observe(barEl.parentElement);
+    if (barEl.parentElement?.parentElement) layoutObserver.observe(barEl.parentElement.parentElement);
+
+    const indicatorObserver = new ResizeObserver(() => {
+      animateIndicator = false;
+      measureIndicator();
+      requestAnimationFrame(() => (animateIndicator = true));
+    });
+    indicatorObserver.observe(barEl);
+    return () => {
+      if (modeFrame) cancelAnimationFrame(modeFrame);
+      modeFrame = 0;
+      layoutObserver.disconnect();
+      indicatorObserver.disconnect();
+    };
   });
 
   onMount(() => {
@@ -282,7 +310,7 @@
 <svelte:window
   onresize={() => {
     viewport = { width: innerWidth, height: innerHeight };
-    if (horizontal) updateHorizontalMode();
+    if (horizontal) scheduleHorizontalModeUpdate();
   }}
   onblur={() => {
     if (horizontal && !native) void closeWorkspaceDropdown();
@@ -300,7 +328,7 @@
     <!-- Off-flow measurement strip to compute exact full-label width without oscillation or scrollbars. -->
     <div class="ws-measure" aria-hidden="true" bind:this={measureEl}>
       {#each $workspaces as ws (ws.id)}
-        <span class="ws-pill">
+        <span class="ws-measure-pill">
           <span class="ws-icon"><AppIcon name={ws.icon} /></span>
           <span class="ws-name">{ws.name}</span>
         </span>
@@ -448,6 +476,15 @@
     width: max-content;
     visibility: hidden;
     pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .ws-measure-pill {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 7px;
     white-space: nowrap;
   }
 
