@@ -20,6 +20,7 @@
 - Corrigidos o encaixe de abas e o redimensionamento do divisor no Split View em janelas secundárias quando usam um layout diferente da janela principal, além de evitar animação de deslizamento durante transições de tela cheia.
 - Corrigido o sumiço do fundo dos WebViews (incluindo os painéis do Split View) ao abrir o menu de opções (`...`) da barra superior em janelas pequenas, passando o menu para um popover nativo acima da página.
 - Corrigida a barra de rolagem nos botões de workspace da barra superior em janelas pequenas: quando os botões inteiros não cabem, passam a exibir apenas os ícones; quando nem os ícones cabem, colapsam para um único ícone do workspace ativo que abre um menu dropdown nativo logo abaixo do botão.
+- Corrigido o salvamento de downloads de releases do GitHub e outras URLs redirecionadas/assinadas (como links com UUID sem extensão) com um UUID aleatório no Windows em vez do nome real do arquivo enviado em `Content-Disposition` ou sugerido pelo motor.
 
 - Corrigidas falhas e perda de isolamento em popups de login e janelas flutuantes Picture-in-Picture abertos a partir de workspaces isolados ou contêineres de conta.
 - Corrigidos links dentro de popups de sites que não abriam nada em vez de abrir uma aba na janela principal, além de notificar quando um popup é bloqueado.

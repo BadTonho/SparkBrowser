@@ -73,7 +73,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Linux: downloads de páginas registrados, verificados e listados pelo Spark | ➖ | 🟡 0.2.0 | `download-security`, `downloads`, `downloads-list` | Linux: `475a3f01` + alterações locais |
 | Download cancelado mostra um X vermelho; um download novo vai para o topo da lista | ⬜ | ✅ 0.2.0 | Svelte check, testes de download em JavaScript e Rust | `b17ee2c0` + alterações locais |
 | Widget de clima na nova guia | ⬜ | ✅ 0.2.0 | Teste manual | Linux: `b17ee2c0` + alterações locais |
-| Arquivos baixados ficam com o nome do servidor | ⬜ | 🟡 0.2.0 | Testes de download em Rust, `download-security` | Linux: `b17ee2c0` + alterações locais |
+| Arquivos baixados ficam com o nome do servidor | 🟡 0.2.5-beta.1 | 🟡 0.2.0 | 2026-12-23, Windows: testes Rust `downloads::transfer` (8/8, incluindo `redirected_github_release_downloads_use_content_disposition_name`), `isolation.test.mjs`, `freeze-prevention.test.mjs`. Teste manual de download real no GitHub Releases pendente; Linux: `download-security` | Windows: alterações locais sobre `eae2d64f`; Linux: `b17ee2c0` + alterações locais |
 | O histórico guarda o título de uma página cujo título chega depois do carregamento | ⬜ | 🟡 0.2.0 | Testes de histórico em Rust, `new-tab` | Linux: `b17ee2c0` + alterações locais |
 | Alterar as configurações da nova guia depois de configurar a música de fundo (ligar e desligar o equalizador) | ✅ 0.2.1 | ⬜ | `new-tab-widgets.test.mjs`, reprodução nativa | `9c7c62e` + alterações locais |
 | Equalizador de áudio da nova guia seguindo o som de uma guia | ⬜ | 🟡 0.2.0 | `audio-background`, testes do visualizador em Rust | Linux: `b17ee2c0` + alterações locais |

@@ -54,15 +54,121 @@ pub fn suggested_name(suggested: &str, url: &Url) -> String {
     safe_name(base).unwrap_or_else(|| file_name(url))
 }
 
-/// The name of a download the engine started. A `blob:` address has no file name of its own (its last part is a
-/// random id), so the one the page asked for (`<a download="...">`, which the engine suggests) is kept.
+/// Extracts a safe file name from a `Content-Disposition` header (`filename*` preferred over `filename`).
 #[cfg_attr(not(windows), allow(dead_code))]
-pub fn engine_name(suggested: &str, url: &Url) -> String {
-    if url.scheme() == "blob" {
-        suggested_name(suggested, url)
-    } else {
-        file_name(url)
+pub fn disposition_file_name(header: &str) -> Option<String> {
+    let mut quoted = false;
+    let mut escaped = false;
+    let mut extended: Option<String> = None;
+    let mut plain: Option<String> = None;
+
+    for parameter in header
+        .split(|ch| {
+            if escaped {
+                escaped = false;
+            } else if quoted && ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                quoted = !quoted;
+            } else if !quoted && ch == ';' {
+                return true;
+            }
+            false
+        })
+        .skip(1)
+    {
+        let Some((key, value)) = parameter.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        let value = value.trim();
+        if key.eq_ignore_ascii_case("filename*") {
+            let unquoted = value.trim_matches('"');
+            if let Some(encoded) = unquoted.splitn(3, '\'').nth(2) {
+                let decoded = percent_decode_utf8(encoded);
+                let base = decoded.rsplit(['/', '\\']).next().unwrap_or_default();
+                if let Some(name) = safe_name(base) {
+                    extended = Some(name);
+                }
+            }
+        } else if key.eq_ignore_ascii_case("filename") && plain.is_none() {
+            let unquoted = unquote_disposition_value(value);
+            let base = unquoted.rsplit(['/', '\\']).next().unwrap_or_default();
+            plain = safe_name(base);
+        }
     }
+
+    extended.or(plain)
+}
+
+fn unquote_disposition_value(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let Some(inner) = trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+        return trimmed.to_string();
+    };
+    let mut out = String::with_capacity(inner.len());
+    let mut escaped = false;
+    for ch in inner.chars() {
+        if escaped {
+            out.push(ch);
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn percent_decode_utf8(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex_value(bytes[i + 1]), hex_value(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// The name of a download the engine started:
+/// 1. Server `Content-Disposition` filename (handles GitHub Releases, S3/Azure signed UUID URLs, etc.).
+/// 2. Engine-suggested filename for `blob:` URLs (`<a download="...">`).
+/// 3. Engine-suggested filename when the URL path segment has no extension (e.g. UUID/API endpoint).
+/// 4. The URL's own file name.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn engine_name(suggested: &str, disposition: &str, url: &Url) -> String {
+    if let Some(name) = disposition_file_name(disposition) {
+        return name;
+    }
+    if url.scheme() == "blob" {
+        return suggested_name(suggested, url);
+    }
+    let from_url = file_name(url);
+    if !from_url.contains('.') {
+        let base = suggested.rsplit(['/', '\\']).next().unwrap_or_default();
+        if let Some(name) = safe_name(base) {
+            return name;
+        }
+    }
+    from_url
 }
 
 /// Keeps the name the server or the address gave: letters (any alphabet), digits, spaces and
@@ -251,13 +357,53 @@ mod tests {
         let blob =
             Url::parse("blob:http://tauri.localhost/4f6c2a1e-0000-4000-8000-000000000000").unwrap();
         assert_eq!(
-            engine_name(r"C:\Users\me\Downloads\Night.sparkwallpaper", &blob),
+            engine_name(r"C:\Users\me\Downloads\Night.sparkwallpaper", "", &blob),
             "Night.sparkwallpaper"
         );
-        assert_eq!(engine_name("../../evil/../x.json", &blob), "x.json");
-        // Addresses with a name of their own keep it, whatever the engine suggests.
+        assert_eq!(engine_name("../../evil/../x.json", "", &blob), "x.json");
+        // Direct URLs with their own file name keep it when no Content-Disposition header is sent.
         let http = Url::parse("https://example.com/files/report.pdf").unwrap();
-        assert_eq!(engine_name(r"C:\Downloads\other.exe", &http), "report.pdf");
+        assert_eq!(
+            engine_name(r"C:\Downloads\other.exe", "", &http),
+            "report.pdf"
+        );
+    }
+
+    #[test]
+    fn redirected_github_release_downloads_use_content_disposition_name() {
+        let uuid_url = Url::parse(
+            "https://release-assets.githubusercontent.com/github-production-release-asset/12345/ff53f558-6e2b-493a-ba26-e96971bcb84e?skoid=abc",
+        )
+        .unwrap();
+        assert_eq!(
+            engine_name(
+                r"C:\Users\me\Downloads\SparkBrowser_0.2.5-beta.1_x64-setup (1).exe",
+                "attachment; filename=SparkBrowser_0.2.5-beta.1_x64-setup.exe",
+                &uuid_url
+            ),
+            "SparkBrowser_0.2.5-beta.1_x64-setup.exe"
+        );
+        assert_eq!(
+            engine_name(
+                "",
+                r#"attachment; filename="fallback.pdf"; filename*=UTF-8''relat%C3%B3rio%20final.pdf"#,
+                &uuid_url
+            ),
+            "relatório final.pdf"
+        );
+        assert_eq!(
+            engine_name(
+                "",
+                r#"attachment; filename="../../evil/setup.exe""#,
+                &uuid_url
+            ),
+            "setup.exe"
+        );
+        // Extensionless UUID URL with no Content-Disposition falls back to the engine-suggested file name.
+        assert_eq!(
+            engine_name(r"C:\Users\me\Downloads\archive.zip", "", &uuid_url),
+            "archive.zip"
+        );
     }
 
     #[test]

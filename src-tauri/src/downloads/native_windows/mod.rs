@@ -183,13 +183,22 @@ struct NativeDownloadStart<'a> {
     target: Option<std::path::PathBuf>,
 }
 
-/// The file name of a download: the address's, or for a `blob:` address the one the page suggested.
-fn download_name(args: &ICoreWebView2DownloadStartingEventArgs, parsed: &tauri::Url) -> String {
+/// The file name of a download, preferring `Content-Disposition` (e.g. GitHub Releases signed URLs),
+/// then the engine's suggested path for `blob:` or extensionless URLs, and finally the URL path.
+fn download_name(
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    operation: &ICoreWebView2DownloadOperation,
+    parsed: &tauri::Url,
+) -> String {
     let mut suggested = Default::default();
-    if parsed.scheme() == "blob" {
-        crate::error_log::ignored(unsafe { args.ResultFilePath(&mut suggested) });
-    }
-    super::transfer::engine_name(&CoTaskMemPWSTR::from(suggested).to_string(), parsed)
+    let mut disposition = Default::default();
+    crate::error_log::ignored(unsafe { args.ResultFilePath(&mut suggested) });
+    crate::error_log::ignored(unsafe { operation.ContentDisposition(&mut disposition) });
+    super::transfer::engine_name(
+        &CoTaskMemPWSTR::from(suggested).to_string(),
+        &CoTaskMemPWSTR::from(disposition).to_string(),
+        parsed,
+    )
 }
 
 fn remember_suggested_risk(
@@ -248,7 +257,7 @@ fn start_native_download(app: &AppHandle, start: NativeDownloadStart<'_>) -> Res
         Registration {
             tab_id: tab_id.to_owned(),
             url,
-            name: download_name(args, &parsed),
+            name: download_name(args, &operation, &parsed),
             native: true,
             selected_target: target,
             expected: None,
@@ -433,7 +442,7 @@ pub fn install(
                             let mut dialog = a
                                 .dialog()
                                 .file()
-                                .set_file_name(download_name(&args, &parsed));
+                                .set_file_name(download_name(&args, &operation, &parsed));
                             if let Ok(start) = super::files::directory(&a) {
                                 dialog = dialog.set_directory(start);
                             }
@@ -472,7 +481,7 @@ pub fn install(
                             Registration {
                                 tab_id: tab_id.clone(),
                                 url,
-                                name: download_name(&args, &parsed),
+                                name: download_name(&args, &operation, &parsed),
                                 native: true,
                                 selected_target: None,
                                 expected: None,
