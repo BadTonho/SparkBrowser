@@ -428,7 +428,8 @@ mod tests {
             "chave.txt"
         );
         // Percent-encoded URL segments decode cleanly instead of leaving `_20`.
-        let encoded = Url::parse("https://example.com/files/Meu%20Relat%C3%B3rio%20(1).pdf").unwrap();
+        let encoded =
+            Url::parse("https://example.com/files/Meu%20Relat%C3%B3rio%20(1).pdf").unwrap();
         assert_eq!(file_name(&encoded), "Meu Relatório (1).pdf");
     }
 

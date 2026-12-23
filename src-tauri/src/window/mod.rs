@@ -61,10 +61,10 @@ pub fn prepare_panel(app: &tauri::AppHandle, window_id: &str, panel: &str) -> Re
     panel_popover::prepare(app, window_id, panel)
 }
 pub mod quick_settings_popover;
-pub mod titlebar_menu_popover;
 pub mod settings_overlay;
 pub(crate) mod settings_tab;
 pub mod snap_layout;
+pub mod titlebar_menu_popover;
 pub(crate) mod wallpaper_tab;
 
 pub fn create_webview_builder(
