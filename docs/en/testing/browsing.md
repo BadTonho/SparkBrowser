@@ -74,6 +74,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Cancelled download shows a red X; a new download goes to the top of the list | ⬜ | ✅ 0.2.0 | Svelte check, JavaScript and Rust download tests | `b17ee2c0` + working tree |
 | New tab weather widget | ⬜ | ✅ 0.2.0 | Manual test | Linux: `b17ee2c0` + working tree |
 | Downloaded files keep the server's name | 🟡 0.2.5-beta.1 | 🟡 0.2.0 | 2026-12-23, Windows: Rust `downloads::transfer` tests (8/8, including `redirected_github_release_downloads_use_content_disposition_name`), `isolation.test.mjs`, `freeze-prevention.test.mjs`. Live GitHub Release download check in the app pending; Linux: `download-security` | Windows: working tree on `eae2d64f`; Linux: `b17ee2c0` + working tree |
+| Open file location in Downloads reveals and selects the downloaded file in Explorer | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-23, Windows: Rust `downloads::open::tests` (3/3), `isolation.test.mjs`, `freeze-prevention.test.mjs`. Live Explorer click check pending | Working tree on `6ce7a813` |
 | History keeps the title of a page whose title arrives after it loads | ⬜ | 🟡 0.2.0 | Rust history tests, `new-tab` | Linux: `b17ee2c0` + working tree |
 | Changing new tab settings after the background music was set (equalizer on/off) | ✅ 0.2.1 | ⬜ | `new-tab-widgets.test.mjs`, native reproduction | `9c7c62e` + working tree |
 | New tab Audio equalizer following the sound of a tab | ⬜ | 🟡 0.2.0 | `audio-background`, Rust visualizer tests | Linux: `b17ee2c0` + working tree |

@@ -59,6 +59,58 @@ fn validate_regular_file(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(windows)]
+fn normalize_windows_shell_path(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    let stripped = if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        raw.into_owned()
+    };
+    stripped.replace('/', r"\")
+}
+
+#[cfg(windows)]
+fn explorer_select_raw_arg(display_path: &str) -> String {
+    // Explorer requires `/select,"<path>"` (never `"/select,<path>"`) or it falls back to Documents.
+    let escaped = display_path.replace('"', "");
+    format!("/select,\"{escaped}\"")
+}
+
+#[cfg(windows)]
+fn reveal_with_shell_api(display_path: &str) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::{
+        core::PCWSTR,
+        Win32::{
+            Foundation::S_FALSE,
+            System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED},
+            UI::Shell::{ILCreateFromPathW, ILFree, SHOpenFolderAndSelectItems},
+        },
+    };
+    let wide: Vec<u16> = std::ffi::OsStr::new(display_path)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    let should_uninit = init.is_ok() || init == S_FALSE;
+    let result = (|| {
+        let pidl = unsafe { ILCreateFromPathW(PCWSTR(wide.as_ptr())) };
+        if pidl.is_null() {
+            return Err("ILCreateFromPathW returned null".to_string());
+        }
+        let res = unsafe { SHOpenFolderAndSelectItems(pidl, None, 0) };
+        unsafe { ILFree(Some(pidl)) };
+        res.map_err(|e| e.to_string())
+    })();
+    if should_uninit {
+        unsafe { CoUninitialize() };
+    }
+    result
+}
+
+#[cfg(windows)]
 fn open_file_blocking(path: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
     use windows::{
@@ -66,8 +118,8 @@ fn open_file_blocking(path: &Path) -> Result<(), String> {
         Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
     };
     validate_regular_file(path)?;
-    let wide: Vec<u16> = path
-        .as_os_str()
+    let normalized = normalize_windows_shell_path(path);
+    let wide: Vec<u16> = std::ffi::OsStr::new(&normalized)
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
@@ -99,20 +151,29 @@ fn open_file_blocking(path: &Path) -> Result<(), String> {
 
 #[cfg(windows)]
 fn reveal_file_blocking(path: &Path) -> Result<(), String> {
-    use std::ffi::OsString;
+    use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
+    let regular = validate_regular_file(path).is_ok();
+    let target = if regular {
+        normalize_windows_shell_path(path)
+    } else if let Some(parent) = path.parent().filter(|dir| dir.is_dir()) {
+        normalize_windows_shell_path(parent)
+    } else {
+        return Err("downloads.file_missing".into());
+    };
+    if regular {
+        if reveal_with_shell_api(&target).is_ok() {
+            return Ok(());
+        }
+    }
     let mut cmd = Command::new("explorer.exe");
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    if validate_regular_file(path).is_ok() {
-        let mut arg = OsString::from("/select,");
-        arg.push(path.as_os_str());
-        cmd.arg(arg);
-    } else if let Some(parent) = path.parent().filter(|dir| dir.is_dir()) {
-        cmd.arg(parent);
+    if regular {
+        cmd.raw_arg(explorer_select_raw_arg(&target));
     } else {
-        return Err("downloads.file_missing".into());
+        cmd.arg(&target);
     }
     cmd.spawn().map(|_| ()).map_err(|error| {
         crate::error_log::report(
@@ -211,5 +272,22 @@ mod tests {
         let file = dir.path().join("sample.txt");
         std::fs::write(&file, b"ok").unwrap();
         assert!(validate_regular_file(&file).is_ok());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_explorer_paths_strip_verbatim_prefix_and_quote_only_the_path() {
+        assert_eq!(
+            normalize_windows_shell_path(Path::new(r"\\?\C:\Users\Admin\Downloads\my file.exe")),
+            r"C:\Users\Admin\Downloads\my file.exe"
+        );
+        assert_eq!(
+            normalize_windows_shell_path(Path::new(r"\\?\UNC\server\share\file.zip")),
+            r"\\server\share\file.zip"
+        );
+        assert_eq!(
+            explorer_select_raw_arg(r"C:\Users\Admin\Downloads\my file.exe"),
+            r#"/select,"C:\Users\Admin\Downloads\my file.exe""#
+        );
     }
 }

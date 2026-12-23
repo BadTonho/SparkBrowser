@@ -21,6 +21,7 @@
 - Fixed the titlebar overflow menu (`...`) hiding the content WebViews (including Split View panes) when opened on narrow windows by rendering it in a native popover above the page.
 - Fixed the horizontal workspace switcher showing a scrollbar on narrow windows: it now switches to icons-only when full labels do not fit, and collapses to a single active-workspace icon button with a native dropdown menu below it when all icons do not fit.
 - Fixed downloads from GitHub Releases and other redirected/signed URLs (such as S3/Azure UUID links) being saved with a random extensionless UUID on Windows instead of the real filename from `Content-Disposition` / engine suggestion.
+- Fixed "Open file location" in the Downloads panel opening the Documents folder instead of selecting the downloaded file on Windows (handles `\\?\` verbatim paths, spaces and commas via `SHOpenFolderAndSelectItems` and properly quoted Explorer `/select`).
 
 - Fixed login popups and floating Picture-in-Picture windows failing or losing profile isolation when opened from isolated workspaces or account containers.
 - Fixed links inside site popups doing nothing instead of opening as a tab in the parent window, and added a notification event when a popup is blocked.
