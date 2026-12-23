@@ -272,6 +272,16 @@ pub async fn run(app: &AppHandle, id: &str, control: &Control, verify: bool) -> 
         .iter()
         .filter_map(|value| value.to_str().ok())
         .any(super::security::risky_disposition);
+    let name_from_response = if record.confirmed == 0 {
+        response
+            .headers()
+            .get_all(reqwest::header::CONTENT_DISPOSITION)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .find_map(super::transfer::disposition_file_name)
+    } else {
+        None
+    };
     let etag = response
         .headers()
         .get(reqwest::header::ETAG)
@@ -314,6 +324,11 @@ pub async fn run(app: &AppHandle, id: &str, control: &Control, verify: bool) -> 
     }
     manager.edit(app, id, true, |r| {
         r.risk.named |= risk_from_response;
+        if let Some(name) = name_from_response {
+            if r.task.save_path.is_none() {
+                r.task.file_name = name;
+            }
+        }
         r.final_url = Some(final_url);
         r.etag = etag;
         r.task.total = total;

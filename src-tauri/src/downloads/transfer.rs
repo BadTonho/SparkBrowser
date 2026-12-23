@@ -45,7 +45,9 @@ pub fn file_name(url: &Url) -> String {
         .path_segments()
         .and_then(|mut parts| parts.next_back())
         .unwrap_or("");
-    safe_name(raw).unwrap_or_else(|| "download.html".into())
+    let decoded = percent_decode_utf8(raw);
+    let base = decoded.rsplit(['/', '\\']).next().unwrap_or_default();
+    safe_name(base).unwrap_or_else(|| "download.html".into())
 }
 
 /// The name the engine suggests (from the server) when it is usable, else the one from the address.
@@ -55,7 +57,6 @@ pub fn suggested_name(suggested: &str, url: &Url) -> String {
 }
 
 /// Extracts a safe file name from a `Content-Disposition` header (`filename*` preferred over `filename`).
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn disposition_file_name(header: &str) -> Option<String> {
     let mut quoted = false;
     let mut escaped = false;
@@ -148,21 +149,31 @@ fn hex_value(byte: u8) -> Option<u8> {
     }
 }
 
+fn is_generic_endpoint(name: &str) -> bool {
+    let Some((_, ext)) = name.rsplit_once('.') else {
+        return true;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "php" | "asp" | "aspx" | "ashx" | "jsp" | "cgi" | "do" | "action"
+    )
+}
+
 /// The name of a download the engine started:
 /// 1. Server `Content-Disposition` filename (handles GitHub Releases, S3/Azure signed UUID URLs, etc.).
-/// 2. Engine-suggested filename for `blob:` URLs (`<a download="...">`).
-/// 3. Engine-suggested filename when the URL path segment has no extension (e.g. UUID/API endpoint).
-/// 4. The URL's own file name.
+/// 2. Engine-suggested filename for `blob:` and `data:` URLs (`<a download="...">`).
+/// 3. Engine-suggested filename when the URL path has no extension or is a server script endpoint (e.g. `download.php`).
+/// 4. The URL's own percent-decoded file name.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn engine_name(suggested: &str, disposition: &str, url: &Url) -> String {
     if let Some(name) = disposition_file_name(disposition) {
         return name;
     }
-    if url.scheme() == "blob" {
+    if matches!(url.scheme(), "blob" | "data") {
         return suggested_name(suggested, url);
     }
     let from_url = file_name(url);
-    if !from_url.contains('.') {
+    if is_generic_endpoint(&from_url) {
         let base = suggested.rsplit(['/', '\\']).next().unwrap_or_default();
         if let Some(name) = safe_name(base) {
             return name;
@@ -404,6 +415,21 @@ mod tests {
             engine_name(r"C:\Users\me\Downloads\archive.zip", "", &uuid_url),
             "archive.zip"
         );
+        // Script endpoints (e.g. download.php?id=42) without Content-Disposition use the engine-suggested name.
+        let php = Url::parse("https://example.com/download.php?id=42").unwrap();
+        assert_eq!(
+            engine_name(r"C:\Users\me\Downloads\relatorio.pdf", "", &php),
+            "relatorio.pdf"
+        );
+        // `data:` URLs keep the page-suggested download name.
+        let data = Url::parse("data:text/plain;base64,SGVsbG8=").unwrap();
+        assert_eq!(
+            engine_name(r"C:\Users\me\Downloads\chave.txt", "", &data),
+            "chave.txt"
+        );
+        // Percent-encoded URL segments decode cleanly instead of leaving `_20`.
+        let encoded = Url::parse("https://example.com/files/Meu%20Relat%C3%B3rio%20(1).pdf").unwrap();
+        assert_eq!(file_name(&encoded), "Meu Relatório (1).pdf");
     }
 
     #[test]
