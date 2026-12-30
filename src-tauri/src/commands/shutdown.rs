@@ -22,11 +22,20 @@ pub fn quit_browser(
 }
 #[tauri::command]
 pub fn prepare_shutdown(
+    webview: tauri::Webview,
+    retry: Option<bool>,
+    failed: Option<bool>,
     app: AppHandle,
     service: State<'_, ShutdownService>,
     attempt: String,
 ) -> Result<ShutdownState, String> {
-    service.prepare(&app, &attempt)
+    service.prepare(
+        &app,
+        &attempt,
+        webview.label(),
+        retry.unwrap_or(false),
+        failed.unwrap_or(false),
+    )
 }
 #[tauri::command]
 pub async fn confirm_shutdown(

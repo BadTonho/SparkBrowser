@@ -99,7 +99,7 @@ ${text.toLowerCase()}`;
 export function requestSuggestions(query: string, immediate = false): void {
   const run = ++generation;
   if (timer) clearTimeout(timer);
-  suggestionState.update(state => (state.open ? state : { ...state, open: true }));
+  suggestionState.update(state => ({ ...state, open: true, selected: -1, items: [] }));
   if (immediate) void compute(query, run);
   else timer = setTimeout(() => void compute(query, run), DEBOUNCE_MS);
 }

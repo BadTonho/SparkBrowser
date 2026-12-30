@@ -64,34 +64,46 @@ pub fn list_downloads(conn: &Connection) -> Result<Vec<DownloadItem>, String> {
         .map_err(|e| e.to_string())
 }
 
-pub fn clear_downloads(conn: &Connection) -> Result<(), String> {
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
-    super::download_jobs_repo::clear_finished(&tx)?;
-    tx.execute("DELETE FROM downloads", [])
-        .map_err(|e| format!("Failed to clear downloads: {}", e))?;
-    tx.commit().map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-/// Age of the finished download with this task id (Unix time it was recorded), if it has a record.
-pub fn recorded_at(conn: &Connection, task_id: &str) -> Result<Option<i64>, String> {
-    conn.query_row(
-        "SELECT created_at FROM downloads WHERE task_id = ?1",
-        [task_id],
-        |row| row.get(0),
+/// Return exactly the jobs removed so the live queue cannot re-save them on exit.
+/// The completion date takes precedence over the start date of a long transfer.
+pub fn clear_downloads(
+    tx: &rusqlite::Transaction<'_>,
+    cutoff: Option<i64>,
+    protected: &std::collections::HashSet<String>,
+) -> Result<Vec<String>, String> {
+    let mut query = tx
+        .prepare(
+            "SELECT j.id,json_extract(j.document,'$.task.status')
+         FROM download_jobs j LEFT JOIN downloads d ON d.task_id=j.id
+         WHERE ?1 IS NULL OR COALESCE(d.created_at,
+           CASE WHEN json_extract(j.document,'$.task.created_at') >= 1000000000000
+             THEN json_extract(j.document,'$.task.created_at') / 1000 END) < ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = query
+        .query_map([cutoff], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut removed = Vec::new();
+    for row in rows {
+        let (id, status) = row.map_err(|e| e.to_string())?;
+        if crate::downloads::model::finished_status(&status) && !protected.contains(&id) {
+            removed.push(id);
+        }
+    }
+    let mut delete = tx
+        .prepare_cached("DELETE FROM download_jobs WHERE id=?1")
+        .map_err(|e| e.to_string())?;
+    for id in &removed {
+        delete.execute([id]).map_err(|e| e.to_string())?;
+    }
+    tx.execute(
+        "DELETE FROM downloads WHERE ?1 IS NULL OR created_at < ?1",
+        [cutoff],
     )
-    .optional()
-    .map_err(|e| e.to_string())
-}
-
-/// Removes the records from before `cutoff` (a Unix time), including the ones from before downloads had a task id.
-pub fn clear_downloads_before(conn: &Connection, cutoff: i64) -> Result<(), String> {
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
-    super::download_jobs_repo::clear_finished_before(&tx, cutoff)?;
-    tx.execute("DELETE FROM downloads WHERE created_at < ?1", [cutoff])
-        .map_err(|e| format!("Failed to clear old downloads: {}", e))?;
-    tx.commit().map_err(|e| e.to_string())?;
-    Ok(())
+    .map_err(|e| format!("Failed to clear downloads: {e}"))?;
+    Ok(removed)
 }
 
 /// Bytes the download list takes (not the files, which stay on the disk), for the records before `cutoff`.
@@ -113,4 +125,55 @@ pub fn find_path(conn: &Connection, id: i64) -> Result<Option<String>, String> {
     )
     .optional()
     .map_err(|_| "downloads.error".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn clearing_joins_the_queue_transaction_and_respects_age_and_resumability() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE downloads(task_id TEXT,created_at INTEGER);
+            CREATE TABLE download_jobs(id TEXT PRIMARY KEY,document TEXT);
+            INSERT INTO downloads VALUES('a',1600000000),('b',1800000000),(NULL,1600000000);",
+        )
+        .unwrap();
+        for (id, status) in [
+            ("a", "Completed"),
+            ("b", "Completed"),
+            ("c", "Cancelled"),
+            ("d", "Interrupted"),
+            ("e", "Paused"),
+            ("f", "RestartRequired"),
+            ("g", "Failed"),
+            ("h", "Downloading"),
+        ] {
+            db.execute("INSERT INTO download_jobs VALUES(?1,json_object('task',json_object('status',?2,'created_at',1600000000000)))",params![id,status]).unwrap();
+        }
+        let tx = db.unchecked_transaction().unwrap();
+        assert_eq!(
+            clear_downloads(&tx, None, &Default::default())
+                .unwrap()
+                .len(),
+            4
+        );
+        tx.rollback().unwrap();
+        let tx = db.unchecked_transaction().unwrap();
+        let mut ids = clear_downloads(&tx, Some(1700000000), &Default::default()).unwrap();
+        ids.sort();
+        assert_eq!(ids, ["a", "c", "g"]);
+        tx.commit().unwrap();
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM downloads", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM download_jobs", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            5
+        );
+    }
 }

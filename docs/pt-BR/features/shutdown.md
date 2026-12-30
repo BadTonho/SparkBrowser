@@ -11,3 +11,7 @@ A revisão lista cada página com seu host e uma etiqueta do que está em risco 
 O atualizador usa o mesmo coordenador e a mesma sequência de persistência. Transferências ativas precisam terminar ou ser canceladas antes da instalação. Se o instalador retornar, o marcador de execução e o gravador de navegação voltam ao estado em execução. O preview não encerra processos desktop.
 
 Execute `node tools/testing/native-smoke.mjs --case shutdown` com a build isolada para validar debounce de notas, falha de gravação e nova tentativa, foco padrão seguro, mudanças de atividade e reinício limpo. O cenário não executa instaladores.
+
+## Gravação entre janelas
+
+Cada janela aberta confirma a gravação das próprias notas para a tentativa atual. O editor fica somente para leitura durante o encerramento. Se faltar uma confirmação após 10 segundos, o Spark informa a falha. Tentar novamente inicia uma nova rodada em todas as janelas. O prazo de 15 segundos da persistência aciona o cancelamento, verificado também antes de confirmar a transação. Uma nova tentativa aguarda o término da operação anterior. Cancelar o encerramento reativa os temporizadores de backup pendentes.

@@ -26,6 +26,10 @@ pub struct DownloadTask {
     #[serde(default)]
     pub created_at: u64,
 }
+/// Interrupted and restartable transfers still own their partial files.
+pub fn finished_status(status: &str) -> bool {
+    matches!(status, "Completed" | "Cancelled" | "Failed")
+}
 impl DownloadTask {
     pub fn pending(&self) -> bool {
         matches!(
@@ -40,7 +44,7 @@ impl DownloadTask {
         )
     }
     pub fn unfinished(&self) -> bool {
-        !matches!(self.status.as_str(), "Completed" | "Cancelled")
+        !finished_status(&self.status)
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]

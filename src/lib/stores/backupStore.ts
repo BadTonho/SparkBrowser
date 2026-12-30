@@ -1,111 +1,38 @@
+import { CloudQueue } from "./backup/scheduler";
+import { ownsSchedule, onSignal, signal } from "./backup/windows";
 import { createSharedLifecycle } from "../services/lifecycle.js";
 import { createBackupChangeTracker, serializePersistentTabs } from "../services/backup/change-tracker";
 import { applyWorkspaceSnapshot } from "./workspaceStore";
 import type { TabItem } from "../types/browser";
-import { applyBackupZoom } from "../services/bridge/zoom";
-import { get, writable } from "svelte/store";
+import { get } from "svelte/store";
 import { isTauriRuntime } from "../services/bridge/runtime";
-import {
-  cancelBackupUnlock,
-  chooseBackupFile,
-  chooseBackupSyncFolder,
-  commitBackupImport,
-  createLocalBackup,
-  deleteLocalBackup,
-  discardBackupImport,
-  exportBackup,
-  exportBookmarks,
-  fetchBackupSyncState,
-  fetchLocalBackupState,
-  fetchPendingBackupPreferences,
-  finishBackupPreferences,
-  previewBackupImport,
-  pullBackupSync,
-  pushBackupSync,
-  restoreLocalBackup,
-  saveBackupEncryption,
-  saveBackupIncludeVault,
-  saveBackupSyncConfig,
-  saveBackupSyncOptions,
-  syncBackupOnStart,
-  listBackupSyncVersions,
-  reviewBackupSyncVersion,
-  saveLocalBackupSchedule,
-  unlockBackupFile,
-} from "../services/bridge/backup";
-import { applyBackupPreferences, capturePreferences } from "../services/backup/preferences";
-import { UserError, describeError } from "../services/user-errors.js";
-import { noteWriter, notesRevision } from "./notesStore";
+import { chooseBackupSyncFolder, commitBackupImport, discardBackupImport, fetchBackupSyncState, fetchLocalBackupState, fetchPendingBackupPreferences, pullBackupSync, pushBackupSync, saveBackupSyncConfig, saveBackupSyncOptions, syncBackupOnStart, listBackupSyncVersions, reviewBackupSyncVersion } from "../services/bridge/backup";
+import { capturePreferences } from "../services/backup/preferences";
+import { describeError } from "../services/user-errors.js";
+import { invalidateSavedNotes, noteWriter, notesRevision } from "./notesStore";
 import { addTab, applyTabsSnapshot, tabs } from "./browserStore";
 import { reloadCurrentPage } from "../services/tauri-bridge";
 import { workspaces } from "./workspaceStore";
 import { bookmarkFolders, bookmarks, loadBookmarks } from "./persistenceStore";
 import { splitLayout } from "./splitViewStore";
-import {
-  askDownloadDestination,
-  autoHibernateMode,
-  closeSettingsModal,
-  defaultSearchEngine,
-  hibernationExemptions,
-  overlayBlurPx,
-  residentTabLimit,
-  showBookmarksBar,
-  tabLayout,
-  workspaceIsolation,
-  workspaceSwitcherDisplay,
-} from "./settingsStore";
+import { askDownloadDestination, autoHibernateMode, closeSettingsModal, defaultSearchEngine, hibernationExemptions, overlayBlurPx, residentTabLimit, showBookmarksBar, tabLayout, workspaceIsolation, workspaceSwitcherDisplay } from "./settingsStore";
 import { languagePreference, t } from "../i18n";
 import { showToast } from "./notificationStore";
 import { followsEachChange, syncPaused, tickShouldSync } from "../services/backup/sync-schedule";
-import type { SyncOptions, SyncVersion } from "../types/backup";
+import type { SyncOptions } from "../types/backup";
 import { keyboardShortcuts } from "./shortcutsStore";
 import { pipWindowShadow } from "./pipAppearanceStore";
-import type {
-  BackupImportResult,
-  BackupPreferenceTask,
-  BackupPreview,
-  BookmarkExportFormat,
-  BookmarkExportResult,
-  LocalBackupReason,
-  LocalBackupSchedule,
-  LocalBackupState,
-  RestoreGroup,
-  RestoreOptions,
-  SyncPullResponse,
-  SyncStateSnapshot,
-  SyncTargetConfig,
-} from "../types/backup";
+import type { BackupImportResult, SyncPullResponse, SyncStateSnapshot, SyncTargetConfig } from "../types/backup";
 import { logIgnored } from "../services/ignored-error";
 
-export const backupBusy = writable(false);
-export const backupError = writable("");
-export const backupPreview = writable<BackupPreview | null>(null);
-export const backupResult = writable<BackupImportResult | null>(null);
-export const DEFAULT_RESTORE_GROUPS: RestoreGroup[] = ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault"];
-export const restoreOptions = writable<RestoreOptions>({ groups: [...DEFAULT_RESTORE_GROUPS], mode: "merge" });
-export const backupExported = writable(false);
-export const bookmarkExportResult = writable<BookmarkExportResult | null>(null);
-export const pendingBackupPreferences = writable<BackupPreferenceTask | null>(null);
-export const backupSyncState = writable<SyncStateSnapshot>({
-  config: { mode: "disabled" },
-  has_secret: false,
-  connected_account: null,
-  last_synced_at: null,
-  last_error: null,
-  options: { interval: "auto", paused_until: null, pull_on_start: false, groups: ["workspaces", "bookmarks", "sessions", "notes", "site_search", "privacy", "history", "extensions", "vault", "settings", "shortcuts"] },
-  this_device: "",
-  last_device: null,
-});
-export const backupSyncNotice = writable<"pushed" | "unchanged" | "config_saved" | "">("");
-/** Syncs in progress right now, manual or automatic. */
-export const backupSyncRunning = writable(0);
-/** True for a moment after the last sync in progress ended without an error. */
-export const backupSyncFinished = writable(false);
-/** Google Drive stopped sending on its own until an account is chosen or linked again. */
-export const driveWaitingForAccount = writable(false);
+import { backupBusy, backupError, backupPreview, backupResult, pendingBackupPreferences, backupSyncState, backupSyncNotice, backupSyncRunning, backupSyncFinished, driveWaitingForAccount, syncPausedNow, localBackupState, localBackupBusy, localBackupError, syncVersions, action } from "./backup/state";
+import { restore, createPreview, resetRestoreOptions, applyPending } from "./backup/restore";
+import { noteLocalChange, localPending, localRetryPending, refreshLocalBackups, createLocal } from "./backup/local";
+export * from "./backup/state";
+export * from "./backup/restore";
+export * from "./backup/local";
+
 const SYNC_FINISHED_MS = 2_000;
-/** The automatic sync is paused right now; flips back by itself when the pause ends. */
-export const syncPausedNow = writable(false);
 let pauseEndTimer: ReturnType<typeof setTimeout> | undefined;
 /** Background sends in a row that failed; a notice shows once when it reaches the limit. */
 const FAILURE_NOTICE_AFTER = 3;
@@ -123,7 +50,10 @@ function refreshSyncPause(): void {
     const wait = Math.min(options.paused_until * 1000 - Date.now() + 500, 3_600_000);
     pauseEndTimer = setTimeout(() => {
       refreshSyncPause();
-      if (!get(syncPausedNow) && hasPendingChangesForCloud) void runBackgroundAutoSync();
+      if (!get(syncPausedNow) && ownsSchedule()) {
+        if (cloud.needsRead) void runSyncOnStart();
+        else if (cloud.pending) void runBackgroundAutoSync();
+      }
     }, wait);
   }
 }
@@ -133,10 +63,23 @@ backupSyncState.subscribe(() => refreshSyncPause());
 export async function saveSyncOptions(patch: Partial<SyncOptions>): Promise<void> {
   if (!isTauriRuntime()) return;
   try {
-    backupSyncState.set(await saveBackupSyncOptions({ ...get(backupSyncState).options, ...patch }));
+    applySyncOptions(await saveBackupSyncOptions({ ...get(backupSyncState).options, ...patch }));
+    signal("options");
   } catch (error) {
     backupError.set(describeError(error));
   }
+}
+
+function applySyncOptions(next: SyncStateSnapshot): void {
+  const previous = get(backupSyncState).options;
+  backupSyncState.set(next);
+  if (!ownsSchedule() || next.config.mode === "disabled") return;
+  if (previous.pull_on_start !== next.options.pull_on_start && !reviewedSource) {
+    cloud.configure(next.options.pull_on_start);
+  }
+  if (get(syncPausedNow)) return;
+  if (cloud.needsRead) void runSyncOnStart();
+  else if (cloud.pending && followsEachChange(next.options.interval)) scheduleAutoSync();
 }
 
 /** Opens Settings on Data & Backup (loaded on demand: the settings store imports this one). */
@@ -162,35 +105,14 @@ function noteAutoSyncFailure(): void {
   });
 }
 let syncFinishedTimer: ReturnType<typeof setTimeout> | undefined;
-/** Set while an encrypted file waits for its password; `wrong` after a failed attempt. */
-export const backupLocked = writable<{ wrong: boolean } | null>(null);
-export const localBackupState = writable<LocalBackupState>({
-  schedule: { enabled: true, interval: "daily", max_backups: 10, max_age_days: null },
-  encryption_enabled: false,
-  include_vault: false,
-  last_run_at: null,
-  last_failure: null,
-  next_due_at: null,
-  directory: "",
-  entries: [],
-  total_bytes: 0,
-});
-export const localBackupBusy = writable(false);
-export const localBackupError = writable("");
-export const localBackupNotice = writable<"created" | "encryption_saved" | "">("");
-
-let source: string | null = null;
 let folderAutoSaveTimer: ReturnType<typeof setTimeout> | undefined;
 let localAutoBackupTimer: ReturnType<typeof setTimeout> | undefined;
 let cloudMinuteInterval: ReturnType<typeof setInterval> | undefined;
 let autoSyncUnsubscribes: (() => void)[] = [];
-let hasPendingChangesForCloud = false;
-/**
- * Changes of the saved data since the last local backup was written or found unchanged, used to
- * save continuously in the background while Spark is open instead of waiting for browser exit.
- */
-let localChanges = 0;
-let localSavedChanges = 0;
+const cloud = new CloudQueue();
+let reviewedSource: string | null = null;
+let readingRemote = false;
+let closing = false;
 const changeTracker = createBackupChangeTracker(notifyPersistentDataChanged);
 export function markBackupHydrated(): void {
   changeTracker.markStoresHydrated();
@@ -202,6 +124,15 @@ function setDrivePause(paused: boolean): void {
 }
 let awaitingGoogleAccountSelection = false;
 let googleLoginTabId: string | null = null;
+let refreshDriveTab: string | null = null;
+
+function refreshSelectedDriveTab() {
+  if (!refreshDriveTab) return;
+  const id = refreshDriveTab;
+  refreshDriveTab = null;
+  const tab = get(tabs).find(item => item.is_active && item.id === id);
+  if (tab?.url.startsWith("https://drive.google.com/")) void reloadCurrentPage().catch(logIgnored);
+}
 let localScheduleInterval: ReturnType<typeof setInterval> | undefined;
 
 /**
@@ -230,159 +161,61 @@ async function trackSync<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-async function action(work: () => Promise<void>): Promise<void> {
-  if (get(backupBusy) || !isTauriRuntime()) return;
-  backupBusy.set(true);
-  backupError.set("");
-  backupSyncNotice.set("");
-  try {
-    await work();
-  } catch (error) {
-    backupError.set(describeError(error));
-  } finally {
-    backupBusy.set(false);
-  }
-}
-
-export const saveBackup = () =>
-  action(async () => {
-    await noteWriter.flushAll();
-    backupExported.set(await exportBackup(capturePreferences()));
-  });
-
-export const exportBookmarksAs = (format: BookmarkExportFormat) =>
-  action(async () => {
-    bookmarkExportResult.set(null);
-    // A cancelled dialog returns null and leaves no notice.
-    bookmarkExportResult.set(await exportBookmarks(format));
-  });
-
-export const selectBackup = () =>
-  action(async () => {
-    if (source) await discardBackupImport(source);
-    backupResult.set(null);
-    backupPreview.set(null);
-    source = null;
-    backupLocked.set(null);
-    resetRestoreOptions();
-    let document: string | null;
-    try {
-      document = await chooseBackupFile();
-    } catch (error) {
-      if (holdForPassword(error)) return;
-      throw error;
-    }
-    if (!document) return;
-    source = document;
-    await createPreview();
-  });
-
-function errorCode(error: unknown): string {
-  return error instanceof UserError ? error.code : "";
-}
-
-/** Encrypted backups pause the import and ask for a password instead of failing. */
-function holdForPassword(error: unknown): boolean {
-  const code = errorCode(error);
-  if (code !== "backup.password_required" && code !== "backup.password_wrong") return false;
-  backupLocked.set({ wrong: code === "backup.password_wrong" });
-  return true;
-}
-
-export const unlockBackup = (password: string) =>
-  action(async () => {
-    try {
-      source = await unlockBackupFile(password);
-    } catch (error) {
-      if (errorCode(error) === "backup.password_wrong") {
-        backupLocked.set({ wrong: true });
-        return;
-      }
-      throw error;
-    }
-    backupLocked.set(null);
-    await createPreview();
-  });
-
-export function cancelBackupPasswordPrompt(): void {
-  backupLocked.set(null);
-  void cancelBackupUnlock().catch((error) => backupError.set(describeError(error)));
-}
-
-async function createPreview(): Promise<void> {
-  if (!source) return;
-  await noteWriter.flushAll();
-  backupPreview.set(await previewBackupImport(source, capturePreferences(), get(restoreOptions)));
-}
-
-export const refreshBackupPreview = () => action(createPreview);
-
-/** Every new file starts from the safe default: all data merged, preferences left alone. */
-function resetRestoreOptions(): void {
-  restoreOptions.set({ groups: [...DEFAULT_RESTORE_GROUPS], mode: "merge" });
-}
-
-/** Changing the selection re-plans the import, so counts always match what will be written. */
-export const updateRestoreOptions = (next: RestoreOptions) =>
-  action(async () => {
-    restoreOptions.set(next);
-    // Nothing selected has no plan; confirming stays disabled until a group is picked again.
-    if (next.groups.length > 0) await createPreview();
-  });
-
-async function applyPending(): Promise<void> {
-  const task = await fetchPendingBackupPreferences();
-  pendingBackupPreferences.set(task);
-  if (!task) return;
-  try {
-    await applyBackupPreferences(task.preferences);
-    await applyBackupZoom(task.id);
-    await finishBackupPreferences(task.id, null);
-    pendingBackupPreferences.set(null);
-  } catch (error) {
-    const detail = describeError(error);
-    await finishBackupPreferences(task.id, detail);
-    pendingBackupPreferences.set({ ...task, error: detail });
-    throw error;
-  }
-}
-
-export const retryBackupPreferences = () => action(applyPending);
-
 /**
  * When Spark opens with "Download when Spark opens" on: applies the file in the cloud when only the cloud
  * changed, or prepares the review when this computer changed too. Runs before the first automatic send.
  */
 async function runSyncOnStart(): Promise<void> {
-  if (!isTauriRuntime() || get(backupBusy) || get(syncPausedNow)) return;
+  if (!ownsSchedule() || closing || !changeTracker.ready || readingRemote || !cloud.needsRead || restore.source || !isTauriRuntime() || get(backupBusy) || get(syncPausedNow)) return;
   if (get(backupSyncState).config.mode === "google_drive_web" && gdriveLoginRequiredPause) return;
   const tr = get(t);
+  readingRemote = true;
+  const snapshot = cloud.snapshot();
   try {
     await noteWriter.flushAll();
+    if (!cloud.current(snapshot) || closing || get(syncPausedNow)) return;
     const res = await trackSync(() => syncBackupOnStart(capturePreferences()));
+    if (!cloud.current(snapshot)) return;
     backupSyncState.set(res.state);
     if (res.kind === "applied") {
-      hasPendingChangesForCloud = false;
       await applyImportedResult(res.result);
+      cloud.acknowledge(snapshot);
       showToast({ type: "success", message: tr("backup.sync_start_applied", { device: res.state.last_device ?? tr("backup.sync_start_cloud") }) });
     } else if (res.kind === "review") {
-      if (source && source !== res.source_token) await discardBackupImport(source);
-      source = res.source_token;
+      cloud.checked("review");
+      reviewedSource = res.source_token;
+      if (restore.source && restore.source !== res.source_token) await discardBackupImport(restore.source);
+      restore.source = res.source_token;
       backupResult.set(null);
       resetRestoreOptions();
       await createPreview();
       showToast({ type: "info", message: tr("backup.sync_start_review"), actionLabel: tr("backup.sync_start_review_open"), onAction: openDataBackup, timeoutMs: 15_000 });
+      return;
+    } else if (res.kind === "skipped") {
+      return;
+    } else if (res.kind === "empty" || (res.kind === "up_to_date" && res.local_changed)) {
+      cloud.changed();
     }
+    if (!cloud.current(snapshot)) return;
+    cloud.checked("ready");
+    if (cloud.pending) scheduleAutoSync();
   } catch (error) {
+    if (!cloud.current(snapshot)) return;
+    cloud.checked("failed");
+    logIgnored(error);
     if (String(error).includes("backup.sync_gdrive_login_required")) setDrivePause(true);
     backupSyncState.update((s) => ({ ...s, last_error: describeError(error) }));
+  } finally {
+    readingRemote = false;
   }
 }
 
 async function applyImportedResult(result: BackupImportResult): Promise<void> {
+  invalidateSavedNotes();
+  signal("restored");
   backupResult.set(result);
   backupPreview.set(null);
-  source = null;
+  restore.source = null;
   applyWorkspaceSnapshot(result.workspaces);
   applyTabsSnapshot(result.snapshot);
   pendingBackupPreferences.set(result.pending_preferences);
@@ -402,9 +235,15 @@ export const importBackup = () =>
     // Preferences are queued only when the previewed selection includes settings or shortcuts.
     const applyPreferences = preview.groups.some((group) => group === "settings" || group === "shortcuts");
     await noteWriter.flushAll();
+    const resolvesConflict = restore.source !== null && restore.source === reviewedSource;
     const result = await commitBackupImport(preview.token, applyPreferences, capturePreferences());
     // Import data is already committed, even if applying preferences or refreshing the UI fails.
     await applyImportedResult(result);
+    if (resolvesConflict) {
+      reviewedSource = null;
+      cloud.checked("ready");
+      if (cloud.pending) scheduleAutoSync();
+    }
   });
 
 export const pickBackupSyncFolder = (
@@ -414,14 +253,7 @@ export const pickBackupSyncFolder = (
   action(async () => {
     const snap = await chooseBackupSyncFolder(autoSave, applyPreferencesOnDirectPull);
     if (!snap) return;
-    backupSyncState.set(snap);
-    backupSyncNotice.set("config_saved");
-    if (autoSave) {
-      await noteWriter.flushAll();
-      const pushed = await pushBackupSync(capturePreferences(), true);
-      backupSyncState.set(pushed.state);
-      hasPendingChangesForCloud = false;
-    }
+    adoptSyncState(snap);
   });
 
 export const saveBackupSyncSettings = (
@@ -434,15 +266,25 @@ export const saveBackupSyncSettings = (
 
 /** Shows a sync target saved elsewhere (Nextcloud sign-in) and sends to it when it syncs on its own. */
 export function adoptSyncState(snap: SyncStateSnapshot): void {
+  signal("config");
+  configureTarget(snap);
+}
+
+function configureTarget(snap: SyncStateSnapshot): void {
   const config = snap.config;
+  reviewedSource = null;
+  setDrivePause(false);
+  cloud.configure(config.mode !== "disabled" && snap.options.pull_on_start);
   backupSyncState.set(snap);
   backupSyncNotice.set("config_saved");
   if (config.mode !== "disabled" && config.auto_save) {
-    hasPendingChangesForCloud = true;
-    if (config.mode === "folder") {
+    cloud.changed();
+    if (!ownsSchedule()) return;
+    if (cloud.needsRead) {
+      setTimeout(() => void runSyncOnStart(), 150);
+    } else if (config.mode === "folder") {
       scheduleAutoSync();
     } else if (config.mode === "google_drive_web" || config.mode === "direct_webdav") {
-      setDrivePause(false);
       setTimeout(() => void runBackgroundAutoSync(), 150);
     }
   }
@@ -461,10 +303,8 @@ function finishGoogleAccountSelection(items: TabItem[]): void {
     const config = get(backupSyncState).config;
     if (config.mode === "google_drive_web") {
       void saveBackupSyncConfig(config, null, selected.id).then(state => {
-        backupSyncState.set(state);
-        setDrivePause(false);
-        hasPendingChangesForCloud = true;
-        setTimeout(() => void runBackgroundAutoSync(true), 1200);
+        refreshDriveTab = selected.id;
+        adoptSyncState(state);
       }).catch(error => backupError.set(describeError(error)));
     }
   }
@@ -486,18 +326,19 @@ export const syncPushNow = () =>
   action(() => trackSync(async () => {
     setDrivePause(false);
     await noteWriter.flushAll();
+    const snapshot = cloud.snapshot();
     const res = await pushBackupSync(capturePreferences(), false);
+    if (!cloud.current(snapshot)) return;
     backupSyncState.set(res.state);
-    hasPendingChangesForCloud = false;
+    cloud.acknowledge(snapshot);
+    reviewedSource = null;
+    cloud.checked("ready");
     backupSyncNotice.set(res.skipped_unchanged ? "unchanged" : "pushed");
     const activeTab = get(tabs).find((t) => t.is_active);
     if (activeTab && activeTab.url.includes("drive.google.com")) {
       void reloadCurrentPage().catch(logIgnored);
     }
   }));
-
-/** Earlier versions of the file in the cloud, once they were asked for (null until then). */
-export const syncVersions = writable<SyncVersion[] | null>(null);
 
 export const loadSyncVersions = () =>
   action(() => trackSync(async () => {
@@ -507,22 +348,22 @@ export const loadSyncVersions = () =>
 /** Opens an earlier version in the review panel; nothing changes until it is confirmed there. */
 export const reviewSyncVersion = (id: string) =>
   action(() => trackSync(async () => {
-    if (source) await discardBackupImport(source);
+    if (restore.source) await discardBackupImport(restore.source);
     backupResult.set(null);
     backupPreview.set(null);
-    source = null;
+    restore.source = null;
     resetRestoreOptions();
     await noteWriter.flushAll();
     const res = await reviewBackupSyncVersion(id, capturePreferences());
     backupSyncState.set(res.state);
     if (res.kind === "preview") {
-      source = res.source_token;
+      restore.source = res.source_token;
       await createPreview();
     }
   }));
 
 export const syncPullPreview = () =>
-  action(() => trackSync(() => openReview(() => pullBackupSync(capturePreferences(), false, null))));
+  action(() => trackSync(() => openReview(() => pullBackupSync(capturePreferences(), false, null), true)));
 
 /**
  * Opens a backup read from somewhere else (such as GitHub) in the review panel, like a sync pull:
@@ -538,17 +379,18 @@ export async function reviewFrom(read: () => Promise<SyncPullResponse>): Promise
   }
 }
 
-async function openReview(read: () => Promise<SyncPullResponse>): Promise<void> {
-  if (source) await discardBackupImport(source);
+async function openReview(read: () => Promise<SyncPullResponse>, currentTarget = false): Promise<void> {
+  if (restore.source) await discardBackupImport(restore.source);
   backupResult.set(null);
   backupPreview.set(null);
-  source = null;
+  restore.source = null;
   resetRestoreOptions();
   await noteWriter.flushAll();
   const res = await read();
   backupSyncState.set(res.state);
   if (res.kind === "preview") {
-    source = res.source_token;
+    restore.source = res.source_token;
+    if (currentTarget && cloud.blocked) reviewedSource = res.source_token;
     // The pull previews with backend defaults; re-plan with the UI selection (preferences off by default).
     await createPreview();
   }
@@ -556,122 +398,26 @@ async function openReview(read: () => Promise<SyncPullResponse>): Promise<void> 
 
 export const syncPullDirect = (applyPreferencesOverride: boolean | null = null) =>
   action(() => trackSync(async () => {
-    if (source) await discardBackupImport(source);
+    if (restore.source) await discardBackupImport(restore.source);
     backupResult.set(null);
     backupPreview.set(null);
-    source = null;
+    restore.source = null;
     await noteWriter.flushAll();
+    const snapshot = cloud.snapshot();
     const res = await pullBackupSync(capturePreferences(), true, applyPreferencesOverride);
+    if (!cloud.current(snapshot)) return;
     backupSyncState.set(res.state);
     if (res.kind === "imported") {
-      hasPendingChangesForCloud = false;
+      cloud.acknowledge(snapshot);
+      reviewedSource = null;
+      cloud.checked("ready");
       await applyImportedResult(res.result);
     }
   }));
 
-async function localAction(work: () => Promise<void>): Promise<void> {
-  if (get(localBackupBusy) || !isTauriRuntime()) return;
-  localBackupBusy.set(true);
-  localBackupError.set("");
-  localBackupNotice.set("");
-  try {
-    await work();
-  } catch (error) {
-    localBackupError.set(describeError(error));
-  } finally {
-    localBackupBusy.set(false);
-  }
-}
-
-export const refreshLocalBackups = () =>
-  localAction(async () => {
-    localBackupState.set(await fetchLocalBackupState());
-  });
-
-export const saveLocalSchedule = (schedule: LocalBackupSchedule) =>
-  localAction(async () => {
-    localBackupState.set(await saveLocalBackupSchedule(schedule));
-  });
-
-export const saveEncryption = (enabled: boolean, password: string | null = null) =>
-  localAction(async () => {
-    localBackupState.set(await saveBackupEncryption(enabled, password));
-    localBackupNotice.set("encryption_saved");
-  });
-
-/** Puts the password vault in backup files and GitHub backups, or leaves it out (needs encryption). */
-export const saveIncludeVault = (include: boolean) =>
-  localAction(async () => {
-    localBackupState.set(await saveBackupIncludeVault(include));
-  });
-
-async function createLocal(reason: LocalBackupReason, onlyIfChanged: boolean): Promise<boolean> {
-  await noteWriter.flushAll();
-  // A change made while the backup is written stays pending for the next one.
-  const changesAtStart = localChanges;
-  try {
-    const outcome = await createLocalBackup(capturePreferences(), reason, onlyIfChanged);
-    localBackupState.set(outcome.state);
-    localSavedChanges = changesAtStart;
-    return outcome.created;
-  } catch (error) {
-    // The backend recorded the failure; reload so the status panel shows it right away.
-    await fetchLocalBackupState().then((state) => localBackupState.set(state)).catch(logIgnored);
-    throw error;
-  }
-}
-
-export const backupNow = () =>
-  localAction(async () => {
-    if (await createLocal("manual", false)) localBackupNotice.set("created");
-  });
-
-export const removeLocalBackup = (id: string) =>
-  localAction(async () => {
-    localBackupState.set(await deleteLocalBackup(id));
-  });
-
-export const restoreFromHistory = (id: string) =>
-  action(async () => {
-    if (source) await discardBackupImport(source);
-    backupResult.set(null);
-    backupPreview.set(null);
-    source = null;
-    backupLocked.set(null);
-    resetRestoreOptions();
-    try {
-      source = await restoreLocalBackup(id);
-    } catch (error) {
-      if (holdForPassword(error)) return;
-      throw error;
-    }
-    await createPreview();
-  });
-
-/** Reopens the pre-replace safety copy as a replace-mode review of the same groups. */
-export const undoLastReplace = () =>
-  action(async () => {
-    const result = get(backupResult);
-    const id = result?.safety_snapshot;
-    if (!result || !id) return;
-    if (source) await discardBackupImport(source);
-    backupResult.set(null);
-    backupPreview.set(null);
-    source = null;
-    backupLocked.set(null);
-    restoreOptions.set({ groups: [...result.replaced], mode: "replace" });
-    try {
-      source = await restoreLocalBackup(id);
-    } catch (error) {
-      if (holdForPassword(error)) return;
-      throw error;
-    }
-    await createPreview();
-  });
-
 /** Writes a local snapshot in the background; failures surface in the panel without interrupting browsing. */
 async function runBackgroundLocalBackup(): Promise<void> {
-  if (!isTauriRuntime() || get(localBackupBusy) || get(backupBusy)) return;
+  if (!ownsSchedule() || backgroundBackupsPaused() || localRetryPending() || !isTauriRuntime() || get(localBackupBusy) || get(backupBusy)) return;
   if (!get(localBackupState).schedule.enabled) return;
   localBackupBusy.set(true);
   try {
@@ -679,8 +425,6 @@ async function runBackgroundLocalBackup(): Promise<void> {
     localBackupError.set("");
   } catch (error) {
     localBackupError.set(describeError(error));
-    // Retry in 15 minutes rather than every minute while the problem persists.
-    localBackupState.update((state) => ({ ...state, next_due_at: Math.floor(Date.now() / 1000) + 15 * 60 }));
   } finally {
     localBackupBusy.set(false);
   }
@@ -688,46 +432,51 @@ async function runBackgroundLocalBackup(): Promise<void> {
 
 /** Runs when the schedule is due or an earlier background write stayed pending. */
 async function runScheduledLocalBackup(): Promise<void> {
-  if (!isTauriRuntime() || get(localBackupBusy) || get(backupBusy)) return;
+  if (!ownsSchedule() || backgroundBackupsPaused() || localRetryPending() || !isTauriRuntime() || get(localBackupBusy) || get(backupBusy)) return;
   const { schedule, next_due_at } = get(localBackupState);
   if (!schedule.enabled) return;
   const due = next_due_at !== null && Date.now() / 1000 >= next_due_at;
-  const pending = localChanges !== localSavedChanges && localAutoBackupTimer === undefined;
+  const pending = localPending() && localAutoBackupTimer === undefined;
   if (!due && !pending) return;
   await runBackgroundLocalBackup();
 }
 
-async function runBackgroundAutoSync(reloadDriveTabOnSuccess = false): Promise<void> {
+async function runBackgroundAutoSync(): Promise<void> {
+  if (!ownsSchedule() || closing || restore.source || !changeTracker.ready || get(backupSyncRunning) || cloud.blocked || !cloud.pending) return;
   if (!isTauriRuntime() || get(backupBusy)) return;
   const current = get(backupSyncState).config;
   if (current.mode === "disabled" || !current.auto_save) return;
   if (current.mode === "google_drive_web" && gdriveLoginRequiredPause) return;
-  if (get(syncPausedNow)) return;
+  if (get(syncPausedNow) || !cloud.begin()) return;
   lastAutoSyncAt = Date.now();
   try {
-    const res = await trackSync(async () => {
+    await trackSync(async () => {
       await noteWriter.flushAll();
+      if (cloud.blocked || closing || restore.source || get(syncPausedNow)) return;
+      const snapshot = cloud.snapshot();
       const pushed = await pushBackupSync(capturePreferences(), true);
+      if (!cloud.current(snapshot)) return;
       backupSyncState.set(pushed.state);
-      return pushed;
-    });
-    hasPendingChangesForCloud = false;
-    setDrivePause(false);
-    autoSyncFailures = 0;
-    if (reloadDriveTabOnSuccess && res.synced) {
-      const activeTab = get(tabs).find((t) => t.is_active);
-      if (activeTab && activeTab.url.includes("drive.google.com")) {
-        void reloadCurrentPage().catch(logIgnored);
+      cloud.acknowledge(snapshot);
+      if (current.mode === "google_drive_web" && pushed.synced) {
+        refreshSelectedDriveTab();
+        signal("drive-sent");
       }
-    }
+      setDrivePause(false);
+      autoSyncFailures = 0;
+      if (cloud.pending && followsEachChange(pushed.state.options.interval)) scheduleAutoSync();
+    });
   } catch (error) {
     const raw = String(error);
+    logIgnored(error);
     if (raw.includes("backup.sync_gdrive_login_required")) {
       setDrivePause(true);
     } else {
       noteAutoSyncFailure();
     }
     backupSyncState.update((s) => ({ ...s, last_error: describeError(error) }));
+  } finally {
+    cloud.finish();
   }
 }
 
@@ -756,7 +505,7 @@ function scheduleLocalAutoBackup(): void {
   if (localAutoBackupTimer) clearTimeout(localAutoBackupTimer);
   localAutoBackupTimer = setTimeout(() => {
     localAutoBackupTimer = undefined;
-    if (get(localBackupState).schedule.enabled && localChanges !== localSavedChanges) {
+    if (get(localBackupState).schedule.enabled && localPending()) {
       void runBackgroundLocalBackup();
     }
   }, LOCAL_AUTO_BACKUP_DELAY_MS);
@@ -764,8 +513,10 @@ function scheduleLocalAutoBackup(): void {
 
 function notifyPersistentDataChanged(): void {
   if (!changeTracker.ready) return;
-  localChanges += 1;
-  hasPendingChangesForCloud = true;
+  noteLocalChange();
+  if (!ownsSchedule()) { signal("edit"); return; }
+  cloud.changed();
+  if (closing) return;
   if (get(localBackupState).schedule.enabled) {
     scheduleLocalAutoBackup();
   }
@@ -775,8 +526,18 @@ function notifyPersistentDataChanged(): void {
   }
 }
 
-/** Clears pending background backup/sync timers when the browser starts closing. */
+export const backgroundBackupsPaused = () => closing || !changeTracker.ready;
+
+export function resumeBackupTimers(): void {
+  closing = false;
+  if (!ownsSchedule()) return;
+  if (cloud.needsRead) void runSyncOnStart();
+  else if (cloud.pending && followsEachChange(get(backupSyncState).options.interval)) scheduleAutoSync();
+  if (localPending()) scheduleLocalAutoBackup();
+}
+
 export function cancelPendingBackupTimers(): void {
+  closing = true;
   if (folderAutoSaveTimer) {
     clearTimeout(folderAutoSaveTimer);
     folderAutoSaveTimer = undefined;
@@ -789,6 +550,19 @@ export function cancelPendingBackupTimers(): void {
 
 function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleScope): () => void {
   if (!isTauriRuntime()) return () => {};
+  scope.own(onSignal(scope.guard(kind => {
+    if (kind === "edit" && ownsSchedule()) notifyPersistentDataChanged();
+    if (kind === "restored") invalidateSavedNotes();
+    if (kind === "local") void refreshLocalBackups();
+    if (kind === "drive-sent") refreshSelectedDriveTab();
+    if (kind === "options") {
+      void fetchBackupSyncState().then(scope.guard(applySyncOptions)).catch(logIgnored);
+    }
+    if (kind === "config") {
+      cloud.configure(true);
+      void fetchBackupSyncState().then(scope.guard(configureTarget)).catch(logIgnored);
+    }
+  })));
   let startupTimer: ReturnType<typeof setTimeout> | undefined;
   let startupLocalTimer: ReturnType<typeof setTimeout> | undefined;
   void fetchPendingBackupPreferences()
@@ -798,19 +572,13 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
   void fetchBackupSyncState()
     .then(scope.guard((state) => {
       backupSyncState.set(state);
-      const firstSend = () => {
-        if (state.config.mode !== "disabled" && state.config.auto_save && !state.last_synced_at) {
-          hasPendingChangesForCloud = true;
-          startupTimer = setTimeout(() => { if (scope.active()) void runBackgroundAutoSync(); }, 1500);
-        }
-      };
-      // The cloud is read before anything is sent, so a newer file from another computer is not overwritten.
-      if (state.config.mode !== "disabled" && state.options.pull_on_start) {
-        startupTimer = setTimeout(() => {
-          if (scope.active()) void runSyncOnStart().finally(() => { if (scope.active()) firstSend(); });
-        }, 1500);
-      } else {
-        firstSend();
+      if (!ownsSchedule() || state.config.mode === "disabled") return;
+      cloud.configure(state.options.pull_on_start);
+      if (state.options.pull_on_start) {
+        startupTimer = setTimeout(() => { if (scope.active()) void runSyncOnStart(); }, 1500);
+      } else if (state.config.auto_save && !state.last_synced_at) {
+        cloud.changed();
+        startupTimer = setTimeout(() => { if (scope.active()) void runBackgroundAutoSync(); }, 1500);
       }
     }))
     .catch(scope.guard((error) => backupError.set(describeError(error))))
@@ -820,11 +588,11 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
     .then(scope.guard((state) => {
       localBackupState.set(state);
       // Catch up after the browser was closed while a backup came due.
-      startupLocalTimer = setTimeout(() => { if (scope.active()) void runScheduledLocalBackup(); }, 20_000);
+      if (ownsSchedule()) startupLocalTimer = setTimeout(() => { if (scope.active()) void runScheduledLocalBackup(); }, 20_000);
     }))
     .catch(scope.guard((error) => localBackupError.set(describeError(error))));
   if (localScheduleInterval) clearInterval(localScheduleInterval);
-  localScheduleInterval = setInterval(() => void runScheduledLocalBackup(), 60_000);
+  if (ownsSchedule()) localScheduleInterval = setInterval(() => void runScheduledLocalBackup(), 60_000);
 
   for (const unsub of autoSyncUnsubscribes) unsub();
   autoSyncUnsubscribes = [
@@ -850,16 +618,19 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
   ];
 
   if (cloudMinuteInterval) clearInterval(cloudMinuteInterval);
-  cloudMinuteInterval = setInterval(() => {
+  if (ownsSchedule()) cloudMinuteInterval = setInterval(() => {
+    if (cloud.needsRead) { void runSyncOnStart(); return; }
     const { config: cfg, options } = get(backupSyncState);
     if (cfg.mode === "disabled" || !cfg.auto_save) return;
     const now = Date.now();
-    if (tickShouldSync({ mode: cfg.mode, options, pending: hasPendingChangesForCloud, sinceLastMs: now - lastAutoSyncAt, nowMs: now })) {
+    if ((cfg.mode === "folder" && options.interval === "auto" && cloud.pending && !folderAutoSaveTimer) || tickShouldSync({ mode: cfg.mode, options, pending: cloud.pending, sinceLastMs: now - lastAutoSyncAt, nowMs: now })) {
       void runBackgroundAutoSync();
     }
   }, 60_000);
   return () => {
     changeTracker.reset();
+    clearTimeout(pauseEndTimer);
+    clearTimeout(syncFinishedTimer);
     for (const stop of autoSyncUnsubscribes.splice(0)) stop();
     clearInterval(cloudMinuteInterval);
     clearTimeout(folderAutoSaveTimer);
@@ -872,14 +643,6 @@ function startBackupStatus(scope: import("../services/lifecycle.js").LifecycleSc
     folderAutoSaveTimer = undefined;
     localAutoBackupTimer = undefined;
   };
-}
-
-export function dismissBackupPreview(): void {
-  const token = source;
-  source = null;
-  backupPreview.set(null);
-  if (token)
-    void discardBackupImport(token).catch((error) => backupError.set(describeError(error)));
 }
 
 export const initializeBackupStatus = createSharedLifecycle(scope => scope.own(startBackupStatus(scope)));

@@ -236,6 +236,15 @@ pub fn most_visited(
         .map_err(|e| e.to_string())
 }
 
+// A nullable cursor in an OR forces SQLite to scan from the newest row.
+const HISTORY_FIRST: &str = "SELECT id,title,url,visited_at FROM history
+    WHERE (?2 = '%%' OR title LIKE ?2 ESCAPE '!' OR url LIKE ?2 ESCAPE '!')
+    ORDER BY visited_at DESC,id DESC LIMIT ?1";
+const HISTORY_NEXT: &str = "SELECT id,title,url,visited_at FROM history
+    WHERE (visited_at,id) < (?3,?4)
+    AND (?2 = '%%' OR title LIKE ?2 ESCAPE '!' OR url LIKE ?2 ESCAPE '!')
+    ORDER BY visited_at DESC,id DESC LIMIT ?1";
+
 pub fn search_history(
     conn: &Connection,
     limit: usize,
@@ -243,36 +252,27 @@ pub fn search_history(
     before: Option<&HistoryCursor>,
 ) -> Result<Vec<HistoryEntry>, String> {
     let pattern = like_pattern(query);
-    let mut stmt = conn
-        .prepare_cached(
-            "SELECT id, title, url, visited_at
-             FROM history
-             WHERE (?2 = '%%' OR title LIKE ?2 ESCAPE '!' OR url LIKE ?2 ESCAPE '!')
-               AND (?3 IS NULL OR (visited_at, id) < (?3, ?4))
-             ORDER BY visited_at DESC, id DESC
-             LIMIT ?1",
-        )
-        .map_err(|e| e.to_string())?;
-
-    let rows = stmt
-        .query_map(
-            params![
-                limit.clamp(1, 200) as i64,
-                pattern,
-                before.map(|cursor| cursor.visited_at),
-                before.map(|cursor| cursor.id)
-            ],
-            |row| {
-                Ok(HistoryEntry {
-                    id: row.get(0)?,
-                    title: row.get(1)?,
-                    url: row.get(2)?,
-                    visited_at: row.get(3)?,
-                    visits: None,
-                })
-            },
-        )
-        .map_err(|e| e.to_string())?;
+    let sql = if before.is_some() {
+        HISTORY_NEXT
+    } else {
+        HISTORY_FIRST
+    };
+    let count = limit.clamp(1, 200) as i64;
+    let mut stmt = conn.prepare_cached(sql).map_err(|e| e.to_string())?;
+    let map = |row: &rusqlite::Row<'_>| {
+        Ok(HistoryEntry {
+            id: row.get(0)?,
+            title: row.get(1)?,
+            url: row.get(2)?,
+            visited_at: row.get(3)?,
+            visits: None,
+        })
+    };
+    let rows = match before {
+        Some(cursor) => stmt.query_map(params![count, pattern, cursor.visited_at, cursor.id], map),
+        None => stmt.query_map(params![count, pattern], map),
+    }
+    .map_err(|e| e.to_string())?;
 
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
@@ -578,6 +578,43 @@ mod tests {
         let plan: String = conn.query_row("EXPLAIN QUERY PLAN SELECT * FROM history ORDER BY visited_at DESC, id DESC LIMIT 60", [], |row| row.get(3)).unwrap();
         assert!(plan.contains("idx_history_recent"));
         assert!(!plan.contains("TEMP B-TREE"));
+    }
+
+    #[test]
+    fn deep_page_seeks_into_the_chronological_index() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE history(id INTEGER PRIMARY KEY,title TEXT,url TEXT,visited_at INTEGER);
+            CREATE INDEX idx_history_recent ON history(visited_at DESC,id DESC);
+            WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<100000)
+            INSERT INTO history SELECT i,'page','https://example.test/',i FROM seq;",
+        )
+        .unwrap();
+        let plan: String = conn
+            .query_row(
+                &format!("EXPLAIN QUERY PLAN {HISTORY_NEXT}"),
+                params![61, "%%", 1000, 1000],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(
+            plan.contains("SEARCH history USING INDEX idx_history_recent"),
+            "{plan}"
+        );
+        let rows = search_history(
+            &conn,
+            61,
+            "",
+            Some(&HistoryCursor {
+                visited_at: 1000,
+                id: 1000,
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+            (939..=999).rev().collect::<Vec<_>>()
+        );
     }
 
     #[test]

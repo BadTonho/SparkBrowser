@@ -11,3 +11,7 @@ The review lists each page with its host and a badge for what is at risk (edited
 The updater uses the same coordinator and persistence sequence. Active transfers must finish or be cancelled before installation. If the installer returns, the run marker and navigation writer return to their running state. Preview cannot close a desktop process.
 
 Run `node tools/testing/native-smoke.mjs --case shutdown` against the isolated test build for note debounce, save failure/retry, safe default focus, activity changes and clean restart. No installer is executed by this scenario.
+
+## Saving across windows
+
+Each open window acknowledges its own notes for the current attempt. The editor becomes read-only during shutdown. After 10 seconds with missing acknowledgements, Spark reports a failure. Retry starts a new attempt in every window. The 15-second persistence deadline requests cancellation and checks the transaction before commit. A retry waits for the previous worker to finish. Cancelling the shutdown resumes pending backup timers.

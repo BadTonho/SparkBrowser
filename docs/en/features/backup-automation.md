@@ -48,3 +48,9 @@ The vault is encrypted with its master password, but a copy that leaves the comp
 ## Verification
 
 Rust tests cover envelope roundtrip, wrong password, tampering, hostile KDF parameters, fresh salt and nonce per file, encrypted file and sync roundtrips, stored-password behavior, schedule validation and persistence, snapshot naming, traversal rejection, ordering, uniqueness within one second and retention. `npm test` checks command ACL coverage and mirrored catalogs.
+
+## Background work across windows
+
+The main window runs the timers. Other windows signal edits without copying backup contents into notifications. An upload acknowledges only the revision it started with. Later edits stay queued. Both the schedule and the edit timer respect the 15-minute retry delay after a failed local write. Manual saves remain available.
+
+With startup download enabled, a failed or skipped read keeps automatic uploads on hold. Spark retries the read on a later tick. An empty destination allows the first upload. A conflict requires a decision. Dismissing the preview does not authorize an overwrite. Confirm the review or use an explicit send or apply operation. Restoring a backup refreshes saved notes in open windows and keeps pending drafts.

@@ -2,6 +2,8 @@
 
 ## Melhorias
 
+- Reduzimos as medições repetidas de memória e as tarefas em segundo plano entre janelas. O Spark agora atualiza apenas os ícones de sites que mudaram.
+- Reduzimos as gravações de janelas sem alterações e otimizamos a paginação do histórico em perfis grandes.
 - **Preenchimento de cartões mais seguro:** cartões de pagamento agora só são sugeridos, preenchidos e oferecidos para salvar em páginas criptografadas `https://` (ou endereços locais de desenvolvimento), protegendo os dados contra conexões sem criptografia.
 - **Proteção reforçada do Windows Hello e do cofre:** desativar ou reconfigurar o Windows Hello no cofre agora exige confirmação quando a opção de pedir sempre está ativa, e adicionar o Windows Hello ao bloqueio do app valida a credencial atual antes de substituir a chave do sistema.
 - **Backups criptografados compatíveis entre sistemas:** a criptografia de backups agora normaliza senhas em Unicode NFC para que senhas com acentos abram corretamente em diferentes sistemas operacionais, limpa chaves derivadas e contatos salvos da memória ao descartar e exige parâmetros mínimos mais fortes na derivação de chaves.
@@ -15,6 +17,10 @@
 
 ## Correções
 
+- A limpeza de downloads agora remove registros concluídos e o histórico na mesma operação, respeita o período escolhido e mantém transferências que podem ser retomadas.
+- A sincronização automática aguarda a leitura inicial, preserva edições feitas durante o envio e para diante de conflitos. Backups locais com falha aguardam 15 minutos antes de tentar novamente.
+- As notas restauradas são atualizadas nos editores abertos. Ao fechar, o Spark aguarda as notas de todas as janelas e isola tentativas de gravação que excedem o prazo.
+- Digitar na barra de endereços limpa a seleção anterior imediatamente. Uma falha em um serviço opcional na abertura já não impede a inicialização dos demais.
 - Corrigidas a queda intermitente de taxa de quadros e a perda de nitidez/resolução no vídeo flutuante (Picture-in-Picture), mantendo a aba de origem em prioridade normal de memória, evitando o estrangulamento de `visibility: hidden`, recapturando e ajustando a proporção quando a resolução do vídeo muda (`resize`) e atualizando a escala de DPI ao trocar de monitor.
 - Corrigido o Auto skip ads ficando desativado e sem responder a cliques no YouTube quando o bloqueio de anúncios ou as proteções do site estavam desligados. Agora ele funciona de forma independente, permitindo os anúncios (evitando o aviso de bloqueador do YouTube) e ainda assim pulando-os.
 - Corrigidos o encaixe de abas e o redimensionamento do divisor no Split View em janelas secundárias quando usam um layout diferente da janela principal, além de evitar animação de deslizamento durante transições de tela cheia.

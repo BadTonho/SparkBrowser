@@ -1,10 +1,10 @@
 import { get } from "svelte/store";
 import { tabs, suspendTab } from "./browserStore";
-import { tabsMemory, refreshTabsMemory } from "./tabMemoryStore";
+import { refreshTabsMemory } from "./tabMemoryStore";
 import { resourceLimits, applyNativeLimits } from "./resourceLimitsStore";
 import { performanceState } from "./performanceModeStore";
 import { effectiveRamMb } from "../services/performance-mode";
-import { hibernationCandidates, usedMegabytes, isOverLimit, backgroundTabIds } from "../services/resource-limits";
+import { type MemoryTab, hibernationCandidates, usedMegabytes, isOverLimit, backgroundTabIds } from "../services/resource-limits";
 import { invoke, isTauriRuntime } from "../services/bridge/runtime";
 import { logIgnored } from "../services/ignored-error";
 
@@ -31,35 +31,39 @@ export async function enforceMemoryLimit(): Promise<boolean> {
   if (!limit) { await restoreMemoryLevels(); return false; }
   if (checking) return false;
   checking = true;
-  let slept = false;
+  const slept = new Set<string>();
   try {
-    await refreshTabsMemory(true);
-    const measured = get(tabsMemory);
+    const sample = await refreshTabsMemory(true);
+    if (!sample || limit !== memoryLimit()) return false;
+    const { memory: measured, tabs: allTabs } = sample;
+    const liveIds = new Set(allTabs.map(tab => tab.id));
+    for (const id of refused.keys()) if (!liveIds.has(id)) refused.delete(id);
     let used = usedMegabytes(measured);
     const now = Date.now();
-    for (const tab of hibernationCandidates(get(tabs))) {
-      if (!isOverLimit(used, limit)) break;
+    for (const tab of hibernationCandidates(allTabs)) {
+      if (!isOverLimit(used, limit) || limit !== memoryLimit()) break;
+      if (!measured[tab.id]) continue;
       if ((refused.get(tab.id) ?? 0) > now) continue;
       try {
         await suspendTab(tab.id);
         used -= usedMegabytes({ [tab.id]: measured[tab.id] ?? 0 });
         refused.delete(tab.id);
-        slept = true;
-      } catch {
-        // Expected: the native side protects tabs with something going on. Not an error; ask again later.
+        slept.add(tab.id);
+      } catch (error) {
+        logIgnored(error);
         refused.set(tab.id, now + REFUSED_FOR_MS);
       }
     }
-    await applyMemoryLevels(true);
-    return slept;
+    await applyMemoryLevels(Boolean(memoryLimit()), allTabs.filter(tab => !slept.has(tab.id)));
+    return slept.size > 0;
   } finally {
     checking = false;
   }
 }
 
 /** Background tabs that are still open get the low memory level while a limit is on; the visible ones the normal level. */
-async function applyMemoryLevels(limited: boolean): Promise<void> {
-  const open = get(tabs).filter(tab => !tab.is_hibernated);
+async function applyMemoryLevels(limited: boolean, allTabs: MemoryTab[]): Promise<void> {
+  const open = allTabs.filter(tab => !tab.is_hibernated);
   const background = limited ? backgroundTabIds(open) : new Set<string>();
   const low: string[] = [];
   const normal: string[] = [];
@@ -81,7 +85,8 @@ async function applyMemoryLevels(limited: boolean): Promise<void> {
 /** With no limit every tab goes back to the normal memory level. */
 async function restoreMemoryLevels(): Promise<void> {
   if ([...levels.values()].every(level => level === "normal")) return;
-  await applyMemoryLevels(false);
+  const sample = await refreshTabsMemory(true);
+  if (sample) await applyMemoryLevels(false, sample.tabs);
 }
 
 /** Starts the limits: sends the processor and network limits to the native side and watches the memory. */

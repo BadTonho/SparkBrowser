@@ -9,11 +9,11 @@ impl DownloadManager {
     ) -> Result<Vec<String>, String> {
         let _operation = self.operations.lock().await;
         let mut tasks = self.tasks.lock().map_err(|e| e.to_string())?;
-        let finished = tasks
+        let protected = tasks
             .iter()
-            .filter(|(_, v)| !v.worker && !v.record.task.unfinished())
+            .filter(|(_, v)| v.worker || v.record.task.unfinished())
             .map(|(id, _)| id.clone())
-            .collect::<Vec<_>>();
+            .collect();
         let state = app.state::<BrowserState>();
         let db = state
             .infrastructure()
@@ -25,33 +25,16 @@ impl DownloadManager {
             .ok_or("downloads.database_unavailable")?
             .unchecked_transaction()
             .map_err(|e| e.to_string())?;
-        let removed = match older_than_days {
-            None => {
-                crate::database::downloads_repo::clear_downloads(&tx)?;
-                finished
-            }
-            Some(days) => {
-                let cutoff = crate::database::history_repo::days_ago(days);
-                let mut old = Vec::new();
-                for id in finished {
-                    if crate::database::downloads_repo::recorded_at(&tx, &id)?
-                        .is_some_and(|recorded| recorded < cutoff)
-                    {
-                        old.push(id);
-                    }
-                }
-                crate::database::downloads_repo::clear_downloads_before(&tx, cutoff)?;
-                old
-            }
-        };
-        for id in &removed {
-            tx.execute("DELETE FROM download_jobs WHERE id=?1", [id])
-                .map_err(|e| e.to_string())?;
-        }
+        let removed = crate::database::downloads_repo::clear_downloads(
+            &tx,
+            older_than_days.map(crate::database::history_repo::days_ago),
+            &protected,
+        )?;
         tx.commit().map_err(|e| e.to_string())?;
         for id in &removed {
             tasks.remove(id);
         }
+        drop(db);
         drop(tasks);
         crate::error_log::ignored(crate::security::emit_shell(app, "downloads-updated", ()));
         Ok(removed)

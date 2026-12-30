@@ -129,11 +129,20 @@ impl NavigationWriter {
     pub fn flush(&self) -> Result<(), String> {
         const FLUSH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
         let (send, receive) = mpsc::channel();
-        self.send
-            .send(Write::Flush(send))
-            .map_err(|e| e.to_string())?;
+        let started = std::time::Instant::now();
+        let mut message = Write::Flush(send);
+        loop {
+            match self.send.try_send(message) {
+                Ok(()) => break,
+                Err(mpsc::TrySendError::Full(back)) if started.elapsed() < FLUSH_TIMEOUT => {
+                    message = back;
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                Err(error) => return Err(format!("navigation_writer.flush_enqueue: {error}")),
+            }
+        }
         receive
-            .recv_timeout(FLUSH_TIMEOUT)
+            .recv_timeout(FLUSH_TIMEOUT.saturating_sub(started.elapsed()))
             .map_err(|e| format!("navigation_writer.flush_timeout: {e}"))?
     }
 

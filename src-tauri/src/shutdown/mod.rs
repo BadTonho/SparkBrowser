@@ -1,3 +1,5 @@
+mod deadline;
+pub(crate) use deadline::Deadline;
 pub mod model;
 use crate::sync::Mutex;
 use crate::{
@@ -54,6 +56,12 @@ impl ShutdownService {
             return Ok(state.clone());
         }
         *state = ShutdownState {
+            pending_windows: app
+                .state::<BrowserState>()
+                .session()
+                .window_ids()
+                .into_iter()
+                .collect(),
             purpose,
             revision: state.revision + 1,
             phase: "flushing".into(),
@@ -62,8 +70,37 @@ impl ShutdownService {
             review: None,
             error: None,
         };
+        let revision = state.revision;
         drop(state);
+        Self::watch_flush(app.clone(), revision);
         self.publish(app)
+    }
+    // An unresponsive window must not silently bypass the save barrier.
+    fn watch_flush(app: AppHandle, revision: u64) {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            let service = app.state::<ShutdownService>();
+            let changed = service.0.lock().map(|mut state| {
+                if state.phase != "flushing" || state.revision != revision {
+                    return false;
+                }
+                crate::error_log::warn(&format!(
+                    "shutdown: note flush timed out for {:?}",
+                    state.pending_windows
+                ));
+                state.phase = "error".into();
+                state.error = Some("notes.flush_failed".into());
+                state.revision += 1;
+                true
+            });
+            match changed {
+                Ok(true) => crate::error_log::ignored(service.publish(&app)),
+                Ok(false) => {}
+                Err(error) => {
+                    crate::error_log::warn(&format!("shutdown: flush barrier lock: {error}"))
+                }
+            }
+        });
     }
     pub fn cancel(&self, app: &AppHandle, attempt: &str) -> Result<ShutdownState, String> {
         let mut state = self.0.lock().map_err(|e| e.to_string())?;
@@ -72,9 +109,7 @@ impl ShutdownService {
         {
             return Err("shutdown.stale_attempt".into());
         }
-        if state.phase == "error" {
-            crate::recovery::resume_after_installer(&app.state::<BrowserState>())?;
-        }
+
         *state = ShutdownState {
             revision: state.revision + 1,
             phase: "idle".into(),
@@ -101,12 +136,50 @@ impl ShutdownService {
         drop(state);
         self.publish(app)
     }
-    pub fn prepare(&self, app: &AppHandle, attempt: &str) -> Result<ShutdownState, String> {
+    pub fn prepare(
+        &self,
+        app: &AppHandle,
+        attempt: &str,
+        window: &str,
+        retry: bool,
+        failed: bool,
+    ) -> Result<ShutdownState, String> {
         let mut state = self.0.lock().map_err(|e| e.to_string())?;
         if state.attempt.as_deref() != Some(attempt)
             || !matches!(state.phase.as_str(), "flushing" | "error")
         {
             return Err("shutdown.stale_attempt".into());
+        }
+        if retry && state.phase == "error" {
+            state.phase = "flushing".into();
+            state.revision += 1;
+            state.error = None;
+            state.review = None;
+            state.attempt = Some(crate::window::webview_manager::create_internal_bridge_token());
+            state.pending_windows = app
+                .state::<BrowserState>()
+                .session()
+                .window_ids()
+                .into_iter()
+                .collect();
+            let revision = state.revision;
+            drop(state);
+            Self::watch_flush(app.clone(), revision);
+            return self.publish(app);
+        }
+        if retry || state.phase != "flushing" {
+            return Err("shutdown.stale_attempt".into());
+        }
+        if failed {
+            crate::error_log::warn(&format!("shutdown: could not flush notes in {window}"));
+            state.phase = "error".into();
+            state.revision += 1;
+            state.error = Some("notes.flush_failed".into());
+            drop(state);
+            return self.publish(app);
+        }
+        if !state.acknowledge(attempt, window)? {
+            return Ok(state.clone());
         }
         let mut review = review(app)?;
         state.revision += 1;
@@ -149,14 +222,32 @@ impl ShutdownService {
         const PERSIST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
         let purpose = approved.purpose;
         let a = app.clone();
-        let result = tokio::time::timeout(
-            PERSIST_TIMEOUT,
-            tauri::async_runtime::spawn_blocking(move || persist(&a, &approved)),
-        )
-        .await
-        .map_err(|_| "shutdown.persist_timeout".to_owned())
-        .and_then(|joined| joined.map_err(|e| e.to_string()))
-        .and_then(|r| r);
+        let deadline = Deadline::new(PERSIST_TIMEOUT);
+        let worker_deadline = deadline.clone();
+        let mut worker =
+            tauri::async_runtime::spawn_blocking(move || persist(&a, &approved, &worker_deadline));
+        let result = match tokio::time::timeout(PERSIST_TIMEOUT, &mut worker).await {
+            Ok(joined) => joined.map_err(|e| e.to_string()).and_then(|r| r),
+            Err(_) => {
+                deadline.cancel();
+                // Never release the session to a new attempt while the previous worker owns a transaction.
+                crate::error_log::warn(
+                    "shutdown: persistence timed out, cancelling pending writes",
+                );
+                tauri::async_runtime::spawn(async move {
+                    crate::error_log::ignored(
+                        worker.await.map_err(|e| e.to_string()).and_then(|r| r),
+                    );
+                    crate::error_log::ignored(resume(&app));
+                    crate::error_log::ignored(app.state::<ShutdownService>().failed(
+                        &app,
+                        "shutdown.save_failed: shutdown.persist_timeout".into(),
+                    ));
+                });
+                return Err("shutdown.save_failed: shutdown.persist_timeout".into());
+            }
+        };
+        deadline.cancel();
         match result {
             Ok(Some(changed)) => {
                 let mut state = self.0.lock().map_err(|e| e.to_string())?;
@@ -283,9 +374,15 @@ pub fn review(app: &AppHandle) -> Result<ShutdownReview, String> {
     Ok(out)
 }
 /// Off the UI thread: drain writers before taking the lock they also acquire.
-fn persist(app: &AppHandle, approved: &ShutdownState) -> Result<Option<ShutdownReview>, String> {
+fn persist(
+    app: &AppHandle,
+    approved: &ShutdownState,
+    deadline: &Deadline,
+) -> Result<Option<ShutdownReview>, String> {
     let writer = app.state::<NavigationWriter>();
+    deadline.check()?;
     writer.freeze()?;
+    deadline.check()?;
     let current = review(app)?;
     if !approved.review.as_ref().is_some_and(|r| r.covers(&current)) {
         writer.resume();
@@ -303,7 +400,7 @@ fn persist(app: &AppHandle, approved: &ShutdownState) -> Result<Option<ShutdownR
     // thread while holding a lock).
     crate::window::browser_windows::capture_all(app);
     let browser = app.state::<BrowserState>();
-    let _tabs = browser.session().blocking_operation();
+    deadline.check()?;
     let final_review = review(app)?;
     if final_review.tabs.iter().any(|t| {
         (t.form || t.media)
@@ -319,11 +416,22 @@ fn persist(app: &AppHandle, approved: &ShutdownState) -> Result<Option<ShutdownR
     if approved.update_version.is_none() {
         app.state::<crate::updates::UpdateService>()
             .settle_for_exit()?;
+        deadline.check()?;
         downloads.shutdown();
-        crate::downloads::native::stop_for_exit(app)?;
+        deadline.check()?;
+        crate::downloads::native::stop_for_exit(app, deadline.clone())?;
+    }
+    deadline.check()?;
+    let _tabs = browser.session().blocking_operation();
+    deadline.check()?;
+    let latest = review(app)?;
+    if !approved.review.as_ref().is_some_and(|r| r.covers(&latest)) {
+        writer.resume();
+        return Ok(Some(latest));
     }
     downloads.flush(app)?;
-    browser.persist_run_checkpoint(crate::database::recovery_repo::RunCheckpoint::CleanExit)?;
+    deadline.check()?;
+    browser.persist_clean_exit(deadline)?;
     Ok(None)
 }
 fn resume(app: &AppHandle) -> Result<(), String> {

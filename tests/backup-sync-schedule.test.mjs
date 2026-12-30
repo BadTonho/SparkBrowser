@@ -96,7 +96,7 @@ test('startup store hydration and blank New Tabs do not trigger false-positive c
 
 test('the store saves continuously in the background, respects pauses, and warns once after repeated failures', () => {
   const store = read('src/lib/stores/backupStore.ts');
-  assert.match(store, /if \(get\(syncPausedNow\)\) return;\n  lastAutoSyncAt = Date\.now\(\);/, 'background sync skips while paused');
+  assert.match(store, /if \(get\(syncPausedNow\) \|\| !cloud\.begin\(\)\) return;\n  lastAutoSyncAt = Date\.now\(\);/, 'background sync skips while paused');
   assert.match(store, /scheduleLocalAutoBackup\(\);/, 'persistent edits schedule background local backups');
   assert.match(store, /followsEachChange\(options\.interval\)/);
   assert.match(store, /tickShouldSync\(\{/);

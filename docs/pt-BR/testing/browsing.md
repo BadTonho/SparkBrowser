@@ -4,8 +4,14 @@
 
 Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalidade inteira**, por isso 🟡. Windows: W-nativo, 2026-12-01, 0.1.9. No Linux, rodar os mesmos cenários; o suporte deles lá não foi conferido.
 
+Os registros de 2026-12-30 usam Windows x64, Node.js 24.18.0 e Rust 1.100.1 com testes locais automatizados. As pontes da interface e o relógio são simulados. Faltam testes com janelas reais, provedores remotos e Linux.
+
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
+| Limpeza de downloads por data e estado | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust downloads_repo · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Paginação do histórico | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust history_repo · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Restauração de rascunhos e notas salvas | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Cache e lotes de ícones de sites | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
 | Voltar, avançar e troca do escudo sem recarregar | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
 | Motor secundário Lumen, baixado sob demanda | 🟡 0.2.4-beta.1 | ⬜ | `lumen-engine`, `published_lumen` (teste Rust ignorado). Atualização de uma versão instalada para outra mais nova, uso manual em sites reais e cópia instalada pendentes | Alterações sobre `f44481e` |
 | Modo leitura | 🟡 0.2.3-beta.2 | ⬜ | Resposta atrasada após reabrir | Alterações sobre `efc62a1` |
@@ -68,7 +74,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Workflow FFmpeg do spark-tools: compila para Windows e Linux, publica a release e assina o manifesto | ✅ 0.2.2 | 🟡 0.2.2 | Execuções 48089321129 e 48091754956 do Actions do spark-tools, `verify-manifest.sh` | spark-tools `fbb7a6d` |
 | Histórico, favoritos, sugestões, notas e feeds lidos em conexões somente leitura, sem esperar gravações | 🟡 0.2.1 | ⬜ | Testes Rust de `read_pool`, build de desenvolvimento | `5046e64` + working tree |
 | Vídeo em tela cheia e saída dela | ⬜ | 🟡 0.2.0 | — | Linux: `b609d823` + alterações locais |
-| Sugestões do histórico na barra de endereços | ⬜ | 🟡 0.2.0 | — | Linux: `b609d823` + alterações locais |
+| Sugestões do histórico na barra de endereços | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
 | Controles do widget do YouTube na nova guia | ⬜ | 🟡 0.2.0 | — | Linux: `b609d823` + alterações locais |
 | Linux: downloads de páginas registrados, verificados e listados pelo Spark | ➖ | 🟡 0.2.0 | `download-security`, `downloads`, `downloads-list` | Linux: `475a3f01` + alterações locais |
 | Download cancelado mostra um X vermelho; um download novo vai para o topo da lista | ⬜ | ✅ 0.2.0 | Svelte check, testes de download em JavaScript e Rust | `b17ee2c0` + alterações locais |

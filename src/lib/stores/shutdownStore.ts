@@ -1,3 +1,4 @@
+import { logIgnored } from "../services/ignored-error";
 import { createSharedLifecycle } from "../services/lifecycle.js";
 import { get, writable } from "svelte/store";
 import { idleShutdown, fetchShutdown, onShutdown, prepareShutdown, confirmShutdown, cancelShutdown } from "../services/bridge/shutdown";
@@ -5,7 +6,7 @@ import { setOverlayVisibility } from "../services/bridge/overlays";
 import { describeError, UserError } from "../services/user-errors.js";
 import { safeStorage } from "../services/storage.js";
 import { reviewNeedsAttention, shutdownPresentation, SHUTDOWN_REVEAL_DELAY_MS } from "../services/shutdown-skip.js";
-import { cancelPendingBackupTimers } from "./backupStore";
+import { cancelPendingBackupTimers, resumeBackupTimers } from "./backupStore";
 import { noteWriter } from "./notesStore";
 import type { ShutdownState } from "../types/shutdown";
 
@@ -63,7 +64,7 @@ function apply(state: ShutdownState) {
     flushing = state.attempt;
     void retryShutdown();
   }
-  if (state.phase === "idle") flushing = null;
+  if (state.phase === "idle") { if (flushing) resumeBackupTimers(); flushing = null; }
 }
 export { apply as applyShutdownState };
 async function confirmWhileAutoApproved(initial: ShutdownState): Promise<void> {
@@ -90,6 +91,10 @@ export async function retryShutdown() {
   flushing = attempt;
   shutdownBusy.set(true); shutdownError.set("");
   try {
+    if (get(shutdownState).phase === "error") {
+      apply(await prepareShutdown(attempt, true));
+      return;
+    }
     cancelPendingBackupTimers();
     await withTimeout(
       noteWriter.flushAll(),
@@ -105,7 +110,15 @@ export async function retryShutdown() {
     );
     apply(state);
     await confirmWhileAutoApproved(state);
-  } catch (error) { shutdownError.set(describeError(error)); setVisible(true); }
+  } catch (error) {
+    const current = get(shutdownState);
+    if (current.attempt !== attempt || current.phase === "idle") return;
+    if (current.phase === "flushing") {
+      try { apply(await prepareShutdown(attempt, false, true)); }
+      catch (failure) { logIgnored(failure); }
+    }
+    shutdownError.set(describeError(error)); setVisible(true);
+  }
   finally {
     shutdownBusy.set(false);
     const current = get(shutdownState);

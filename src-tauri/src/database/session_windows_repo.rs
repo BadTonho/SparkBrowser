@@ -33,16 +33,26 @@ fn replace(conn: &Connection, windows: &[WindowRecord]) -> Result<(), String> {
     {
         return Err("Invalid session window ID".into());
     }
-    conn.execute("DELETE FROM session_windows", [])
-        .map_err(|e| e.to_string())?;
+    let previous = load_session_windows(conn)?;
+    for old in &previous {
+        if !seen.contains(&old.id.as_str()) {
+            conn.execute("DELETE FROM session_windows WHERE window_id=?1", [&old.id])
+                .map_err(|e| e.to_string())?;
+        }
+    }
     let mut insert = conn
         .prepare_cached(
             "INSERT INTO session_windows
              (window_id, position, x, y, width, height, maximized, monitor, active_tab_id, active_workspace_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT(window_id) DO UPDATE SET
+             position=excluded.position,x=excluded.x,y=excluded.y,width=excluded.width,height=excluded.height,
+             maximized=excluded.maximized,monitor=excluded.monitor,active_tab_id=excluded.active_tab_id,active_workspace_id=excluded.active_workspace_id",
         )
         .map_err(|e| e.to_string())?;
     for (position, window) in windows.iter().enumerate() {
+        if previous.get(position) == Some(window) {
+            continue;
+        }
         insert
             .execute(params![
                 window.id,
@@ -119,6 +129,13 @@ mod tests {
         let windows = vec![window("main", 0), window("window-2", 1920)];
         save_session_windows(&conn, &windows).unwrap();
         assert_eq!(load_session_windows(&conn).unwrap(), windows);
+        let before = conn.total_changes();
+        save_session_windows(&conn, &windows).unwrap();
+        assert_eq!(conn.total_changes(), before);
+        let mut reversed = windows.clone();
+        reversed.reverse();
+        save_session_windows(&conn, &reversed).unwrap();
+        assert_eq!(load_session_windows(&conn).unwrap(), reversed);
         save_session_windows(&conn, &windows[..1]).unwrap();
         assert_eq!(load_session_windows(&conn).unwrap(), windows[..1]);
     }

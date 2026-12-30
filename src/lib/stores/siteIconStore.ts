@@ -23,7 +23,9 @@ const MAX_CACHED_ICONS = 1024;
 const known = new Map<string, string>();
 const asked = new Set<string>();
 let listening = false;
+const BATCH_SIZE = 256;
 let scheduled = false;
+let epoch = 0;
 const pending = new Set<string>();
 
 function touchKey(key: string, url: string) {
@@ -47,8 +49,10 @@ function touchKey(key: string, url: string) {
 
 async function load(urls: string[]) {
   if (!urls.length) return;
+  const version = epoch;
   try {
     const found = await fetchSiteIcons(urls);
+    if (version !== epoch) return;
     const next = { ...get(siteIcons) };
     let changed = false;
     for (const [url, icon] of Object.entries(found)) {
@@ -56,14 +60,19 @@ async function load(urls: string[]) {
       if (key && known.has(key) && next[key] !== icon) { next[key] = icon; changed = true; }
     }
     if (changed) siteIcons.set(next);
-  } catch (error) { logIgnored(error); }
+  } catch (error) {
+    for (const url of urls) asked.delete(siteKey(url)!);
+    logIgnored(error);
+  }
 }
 
-function flush() {
+async function flush() {
+  while (pending.size) {
+    const urls = [...pending].slice(0, BATCH_SIZE);
+    for (const url of urls) pending.delete(url);
+    await load(urls);
+  }
   scheduled = false;
-  const urls = [...pending];
-  pending.clear();
-  void load(urls);
 }
 
 /** Asks for the icon of a page if it has not been asked for yet. Requests from one render are batched. */
@@ -72,11 +81,20 @@ export function ensureSiteIcon(url: string) {
   if (!key) return;
   if (!listening) {
     listening = true;
-    void onSiteIconsChanged(() => {
-      asked.clear();
-      for (const sample of known.values()) { const k = siteKey(sample); if (k) { asked.add(k); pending.add(sample); } }
+    void onSiteIconsChanged(changed => {
+      if (!changed) {
+        epoch++;
+        asked.clear();
+        pending.clear();
+        siteIcons.set({});
+        return;
+      }
+      const sample = known.get(changed);
+      if (!sample) return;
+      asked.add(changed);
+      pending.add(sample);
       if (!scheduled) { scheduled = true; queueMicrotask(flush); }
-    }).catch(logIgnored);
+    }).catch(error => { listening = false; logIgnored(error); });
   }
   touchKey(key, url);
   if (asked.has(key)) return;

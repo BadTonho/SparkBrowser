@@ -48,3 +48,9 @@ O cofre é criptografado pela senha mestra, mas uma cópia que sai do computador
 ## Verificação
 
 Os testes em Rust cobrem ida e volta do envelope, senha incorreta, adulteração, parâmetros KDF hostis, salt e nonce novos por arquivo, ida e volta de arquivos criptografados e da sincronização, comportamento da senha armazenada, validação e persistência do agendamento, nomes de snapshot, rejeição de travessia de diretório, ordenação, unicidade dentro do mesmo segundo e retenção. `npm test` verifica a cobertura de ACL dos comandos e os catálogos espelhados.
+
+## Tarefas em segundo plano entre janelas
+
+A janela principal controla os temporizadores. As outras sinalizam edições sem copiar o conteúdo do backup para as notificações. Cada envio confirma apenas a revisão que iniciou a operação. Edições posteriores continuam na fila. Após falha local, tanto o agendamento quanto o disparo por edição aguardam 15 minutos. Ainda é possível salvar manualmente.
+
+Com o download na abertura ativado, se a leitura falhar ou for pulada, os envios automáticos ficam suspensos até uma nova verificação. Um destino vazio permite o primeiro envio. Um conflito exige uma decisão. Fechar a prévia não autoriza sobrescrever o arquivo. Confirme a revisão ou escolha enviar ou aplicar manualmente. A restauração atualiza as notas salvas nas janelas abertas e preserva rascunhos pendentes.

@@ -170,3 +170,5 @@ pub fn show_overlay_webview(view: &tauri::Webview) -> Result<(), String> {
 mod content_factory;
 #[cfg(any(windows, target_os = "linux"))]
 mod site_popup;
+
+pub(crate) mod shell_events;

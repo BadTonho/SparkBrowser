@@ -5,5 +5,5 @@ import { invoke, isTauriRuntime } from "./runtime";
 export const fetchSiteIcons = (urls: string[]): Promise<Record<string, string>> =>
   isTauriRuntime() ? invoke<Record<string, string>>("site_icons", { urls }) : Promise.resolve({});
 
-export const onSiteIconsChanged = (callback: () => void) =>
-  isTauriRuntime() ? listen("site-icons-changed", () => callback()) : Promise.resolve(() => {});
+export const onSiteIconsChanged = (callback: (key: string | null) => void) =>
+  isTauriRuntime() ? listen<string | null>("site-icons-changed", event => callback(event.payload)) : Promise.resolve(() => {});

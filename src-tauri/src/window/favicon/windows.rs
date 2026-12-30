@@ -153,6 +153,7 @@ fn capture(
             bytes.truncate(read as usize);
             tauri::async_runtime::spawn(async move {
                 let worker_app = app.clone();
+                let changed_key = key.clone();
                 let result = crate::database::executor::run(app.clone(), move |conn| {
                     if generation != navigation.load(Ordering::SeqCst)
                         || !current(&worker_app, &label, &token, &url)
@@ -162,12 +163,15 @@ fn capture(
                     save(&worker_app, conn, epoch, &key, &bytes)
                 })
                 .await;
+                if let Err(error) = &result {
+                    crate::error_log::warn(&format!("favicon: save icon: {error}"));
+                }
                 if matches!(result, Ok(true)) {
                     super::super::new_tab::invalidate(&app);
                     crate::error_log::ignored(crate::security::emit_shell(
                         &app,
                         "site-icons-changed",
-                        (),
+                        changed_key,
                     ));
                 }
             });

@@ -4,7 +4,8 @@
   import { t } from "../../i18n";
   import { selectedNote, openSavedNote } from "../../stores/toolsContentStore";
   import { currentUrl, tabs, addTab } from "../../stores/browserStore";
-  import { noteUrl, noteWriter, notesRevision } from "../../stores/notesStore";
+  import { shutdownState } from "../../stores/shutdownStore";
+  import { noteUrl, noteWriter, notesRevision, notesRestored } from "../../stores/notesStore";
   import { fetchPageNote, searchPageNotes } from "../../services/bridge/notes";
   import type { NoteSummary } from "../../types/browser";
   import { closeTools } from "../../stores/toolsStore";
@@ -14,6 +15,7 @@
   $effect(() => noteWriter.retain(editingUrl));
   const draft = $derived.by(() => { void $notesRevision; const value = noteWriter.drafts.get(editingUrl); return value ? { ...value } : undefined; });
   $effect(() => {
+    void $notesRestored;
     const raw = $selectedNote?.url ?? $currentUrl; const pageTitle = $selectedNote?.title ?? $tabs.find(tab => tab.is_active)?.title ?? raw;
     const revision = ++loadRevision;
     loading = true; error = "";
@@ -28,6 +30,7 @@
     })();
   });
   $effect(() => {
+    void $notesRestored;
     const value = query; let disposed = false;
     const timer = setTimeout(() => { void searchPageNotes(value).then(rows => { if (!disposed) results = rows; }).catch(e => { if (!disposed) error = describeError(e); }); }, 180);
     return () => { disposed = true; clearTimeout(timer); };
@@ -40,7 +43,7 @@
 {#if loading}<p>{$t("tools.loading_note_7d2d")}</p>
 {:else if draft}
   <p>{editingUrl}</p>
-  <textarea data-testid="page-note-editor" aria-label={$t("tools.note_for_current_page_0362")} rows="8" value={draft.text} oninput={(event) => noteWriter.edit(editingUrl, title, event.currentTarget.value)}></textarea>
+  <textarea data-testid="page-note-editor" readonly={$shutdownState.phase !== "idle"} aria-label={$t("tools.note_for_current_page_0362")} rows="8" value={draft.text} oninput={(event) => noteWriter.edit(editingUrl, title, event.currentTarget.value)}></textarea>
   <p role="status">{$t(({ Saved: "common.saved", Saving: "common.saving", Unsaved: "common.unsaved", Error: "common.error" } as const)[draft.status as "Saved" | "Saving" | "Unsaved" | "Error"])}</p>
   <ErrorMessage error={draft.error} />
   {#if draft.status === "Error"}<button onclick={() => noteWriter.flush(editingUrl)}>{$t("tools.retry_save_71fd")}</button>{/if}
@@ -52,6 +55,6 @@
 {#each results as note (note.url)}
   <article class="tool-card"><strong>{note.title}</strong><span>{note.url}</span><p>{note.preview}</p>
     <div class="tool-actions"><button onclick={() => openSavedNote(note.url).catch(e=>error=describeError(e))}>{$t("search.edit_note")}</button><button onclick={async () => { await closeTools(); await addTab(note.url); }}>{$t("tools.open_page_af03")}</button><button onclick={() => confirming = note.url}>{$t("tools.delete_note_b80e")}</button></div>
-    {#if confirming === note.url}<p>{$t("tools.delete_this_note_f806")}</p><div class="tool-actions"><button onclick={() => remove(note.url)}>{$t("tools.confirm_deletion_fa57")}</button><button onclick={() => confirming = null}>{$t("tools.cancel_1976")}</button></div>{/if}
+    {#if confirming === note.url}<p>{$t("tools.delete_this_note_f806")}</p><div class="tool-actions"><button disabled={$shutdownState.phase !== "idle"} onclick={() => remove(note.url)}>{$t("tools.confirm_deletion_fa57")}</button><button onclick={() => confirming = null}>{$t("tools.cancel_1976")}</button></div>{/if}
   </article>
 {/each}

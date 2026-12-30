@@ -65,7 +65,7 @@ Settings categories, shortcut recording, the search catalog and shared scoped CS
 
 ## Local and native validation
 
-Checks run locally and in the pull-request/main CI workflow; the separate release workflow builds signed artifacts. Native WebDriver scenarios remain separate. See [native tests](../contributing/native-tests.md) for setup and scope. Native behavior must be validated on each target platform. Multi-monitor DPI, interactive latency and aggregate RAM comparisons remain measurement work; no savings are inferred from compilation or view counts.
+Pull requests run frontend tests, type checks and architecture checks. Full validation runs manually. A separate release workflow builds signed artifacts. Native WebDriver scenarios remain separate. See [native tests](../contributing/native-tests.md) for setup and scope. Native behavior must be validated on each target platform. Multi-monitor DPI, interactive latency and aggregate RAM comparisons remain measurement work; no savings are inferred from compilation or view counts.
 
 ## Idle and storage work
 
@@ -86,3 +86,9 @@ The panel host reads theme variables only after the root element's style, class 
 Media polling continues for video discovery. It runs every 3 seconds when the focused tab has no audio, video or playing frames, and every second once media is present, so a video added to an idle page can take up to 3 seconds to appear.
 
 SQLite connections set a busy timeout, in-memory temporary storage, an 8 MB page cache and a 256 MB memory-map limit. History and bookmark list queries use cached prepared statements.
+
+## Shared measurements and incremental updates
+
+The native sampler shares a reading for one second for the same resident tab IDs, with a 750 ms budget. Windows groups WebView2 queries by browser process. Linux estimates each resident tab’s share of the observed WebKit processes. The controller skips failed measurements and receives only activity, visibility, protection and recency fields with each ID.
+
+Icon requests use batches of up to 256 addresses and refresh the affected site on notification. Clearing history invalidates pending results. Window persistence skips unchanged records. History pagination uses a separate query for the first page. Download cleanup updates the job queue and history in one transaction and does not remove downloaded files.

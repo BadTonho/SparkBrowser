@@ -47,6 +47,13 @@ export function createNoteWriter(options) {
   }
   return {
     drafts, seed, flush,
+    /** A restore replaces the database. Keep edits that are still in flight or need retry. */
+    invalidateSaved() {
+      for (const [url, draft] of drafts) {
+        if (draft.status === "Saved" && !timers.has(url)) drafts.delete(url);
+      }
+      options.changed();
+    },
     /** Keep the active editor alive until it is released. @param {string} url */
     retain(url) {
       retained.set(url, (retained.get(url) ?? 0) + 1);

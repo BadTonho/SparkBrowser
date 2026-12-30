@@ -51,6 +51,9 @@ pub async fn clear_browsing_history(
         Ok(())
     })
     .await?;
+    if older_than_days.is_none() {
+        crate::error_log::ignored(crate::security::emit_shell(&app, "site-icons-changed", ()));
+    }
     crate::commands::closed_tabs::notify(&app, &state);
     crate::window::new_tab::invalidate(&app);
     Ok(())

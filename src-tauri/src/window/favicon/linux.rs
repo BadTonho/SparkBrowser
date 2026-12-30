@@ -87,6 +87,7 @@ fn capture(app: &AppHandle, label: &str, token: &str, view: &webkit2gtk::WebView
     let (app, label, token) = (app.clone(), label.to_owned(), token.to_owned());
     tauri::async_runtime::spawn(async move {
         let worker_app = app.clone();
+        let changed_key = key.clone();
         let result = crate::database::executor::run(app.clone(), move |conn| {
             if !current(&worker_app, &label, &token, &url) {
                 return Ok(false);
@@ -94,9 +95,16 @@ fn capture(app: &AppHandle, label: &str, token: &str, view: &webkit2gtk::WebView
             save(&worker_app, conn, epoch, &key, &bytes)
         })
         .await;
+        if let Err(error) = &result {
+            crate::error_log::warn(&format!("favicon: save icon: {error}"));
+        }
         if matches!(result, Ok(true)) {
             super::super::new_tab::invalidate(&app);
-            crate::error_log::ignored(crate::security::emit_shell(&app, "site-icons-changed", ()));
+            crate::error_log::ignored(crate::security::emit_shell(
+                &app,
+                "site-icons-changed",
+                changed_key,
+            ));
         }
     });
 }

@@ -98,8 +98,13 @@ pub enum SyncPullResponse {
 pub enum SyncStartResponse {
     /// The option is off, sync is off or paused: nothing was downloaded.
     Skipped { state: SyncStateSnapshot },
+    /// A successful read proved the remote file does not exist.
+    Empty { state: SyncStateSnapshot },
     /// The file in the cloud is the one this computer last sent or applied.
-    UpToDate { state: SyncStateSnapshot },
+    UpToDate {
+        state: SyncStateSnapshot,
+        local_changed: bool,
+    },
     /// Only the cloud changed: its file was applied.
     Applied {
         result: Box<BackupImportResult>,

@@ -1,3 +1,4 @@
+import { ownsSchedule, onSignal, signal } from "./backup/windows";
 /**
  * GitHub backups: a second destination next to the sync target in use. The automatic send runs at
  * most once an hour, counted from the last send saved on disk (or the last attempt of this run), and
@@ -18,7 +19,7 @@ import {
   reviewGithubBackupVersion,
   setGithubBackupAuto,
 } from "../services/bridge/github-backup";
-import { backupBusy, reviewFrom, syncPausedNow } from "./backupStore";
+import { backgroundBackupsPaused, backupBusy, reviewFrom, syncPausedNow } from "./backupStore";
 import type { GitHubBackupState, SyncVersion } from "../types/backup";
 
 /** A repository is sent to at most this often. */
@@ -50,6 +51,7 @@ async function run(work: () => Promise<void>, track = true): Promise<void> {
   if (track) githubRunning.set(true);
   try {
     await work();
+    signal("github");
   } catch (error) {
     githubError.set(describeError(error));
   } finally {
@@ -107,7 +109,7 @@ export const reviewGithubVersion = (id: string) =>
 
 async function tick(): Promise<void> {
   const now = Date.now();
-  if (get(backupBusy) || get(githubRunning)) return;
+  if (backgroundBackupsPaused() || get(backupBusy) || get(githubRunning)) return;
   if (!githubDue(get(githubBackupState), { nowMs: now, lastAttemptMs: lastAttempt, paused: get(syncPausedNow) })) return;
   lastAttempt = now;
   try {
@@ -128,9 +130,13 @@ function startGithubBackup(): () => void {
   fetchGithubBackupState()
     .then((state) => { if (!stopped) githubBackupState.set(state); })
     .catch((error) => githubError.set(describeError(error)));
-  const interval = setInterval(() => void tick(), 60_000);
+  const unlisten = onSignal(kind => {
+    if (kind === "github") void fetchGithubBackupState().then(state => { if (!stopped) githubBackupState.set(state); }).catch(error => githubError.set(describeError(error)));
+  });
+  const interval = ownsSchedule() ? setInterval(() => void tick(), 60_000) : undefined;
   return () => {
     stopped = true;
+    unlisten();
     clearInterval(interval);
     clearTimeout(finishedTimer);
   };

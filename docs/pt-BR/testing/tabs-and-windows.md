@@ -4,8 +4,15 @@
 
 Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalidade inteira**, por isso 🟡. Windows: W-nativo, 2026-12-01, 0.1.9. No Linux, rodar os mesmos cenários; o suporte deles lá não foi conferido.
 
+Os registros de 2026-12-30 usam Windows x64, Node.js 24.18.0 e Rust 1.100.1 com testes locais automatizados. As pontes da interface e o relógio são simulados. Faltam testes com janelas reais, provedores remotos e Linux.
+
 | Funcionalidade | Windows | Linux | Cenários | Commit (Windows) |
 |---|---|---|---|---|
+| Limites de memória entre janelas | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust tab_memory, resource-limits.test.mjs, store-regressions.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Gravação incremental das janelas da sessão | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust session_windows_repo · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Revisão de conflitos na abertura e envios automáticos | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust start_tests, backup-runtime.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Retentativas de backup local e controle dos temporizadores | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · backup-runtime.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
+| Inicialização de serviços independentes | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
 | Encaixe das guias horizontais | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, `tab-drag-visuals.test.mjs`, Edge | `6aa5b407` + árvore de trabalho |
 | Opacidade e desfoque da Barra de Comandos e dos pop-ups | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + árvore de trabalho |
 | Ações e configurações na Barra de Comandos | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + árvore de trabalho |
@@ -17,7 +24,7 @@ Cada cenário passou, mas **o que ele cobre não foi comparado com a funcionalid
 | Persistência da tela dividida | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | A tela dividida mantém o painel selecionado após reiniciar, e um clique seleciona o painel | 🟡 0.2.4 | ⬜ | 2026-12-21, Windows, compilação nativa de release, WebView2 159.0.4402.72. `split-focus` reiniciou três vezes com cada painel selecionado e clicou em cada painel com o mouse real; `persistence-split`, `tab-docking`, `split-tab-groups` e `recovery` passaram. Selecionar um painel digitando nele não foi verificado. Linux: o caminho de foco do GTK não foi compilado nem executado. | Alterações sobre `1350c29b` |
 | Persistência do escudo | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
-| Encerramento protegido | 🟡 0.2.3 | ⬜ | `shutdown`, `shutdown-skip.test.mjs`, testes Rust `shutdown::model` e `content_bridge` | Alterações locais sobre `db20a72` |
+| Encerramento protegido | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust shutdown::model, shutdown::deadline, shutdown-skip.test.mjs, store-regressions.test.mjs · validação nativa pendente | Alterações locais sobre `05dfc37b` |
 | Ajustes de memória do motor WebView (flags de inicialização, aparo de *working set* e Multi-Profile para novos workspaces isolados/containers/Google Drive no Windows; `MemoryPressureSettings` e `CacheModel` do WebKitGTK no Linux) | 🟡 0.2.3 | ⬜ | Testes Rust `engine_flags`, `webkit_memory`, `workspace_data` e `content_profiles` | Alterações locais sobre `HEAD` |
 | Vídeo flutuante (Picture-in-Picture): proporção travada, posicionamento pela janela de origem, arraste por toda a superfície, continuidade após anúncios no YouTube e framerate sem estrangulamento | 🟡 0.2.5 | ⬜ | Testes Rust `pip_window::tests` (3/3), `pip-capture.test.mjs`, `pip-player.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs` | Alterações locais sobre `4dcafb18` |
 | Botão e popover nativo de Pesquisa de Guias (`Ctrl+Shift+A`, guias abertas no workspace em uso, animação de entrada/saída) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, testes Rust `panel_popover` | Alterações locais sobre `HEAD` |

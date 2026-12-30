@@ -4,8 +4,14 @@
 
 Each scenario passed, but **what it covers has not been compared with the whole feature**, hence 🟡. Windows: W-native, 2026-12-01, 0.1.9. On Linux, run the same scenarios; their support there has not been checked.
 
+The 2026-12-30 entries use automated local tests on Windows x64 with Node.js 24.18.0 and Rust 1.100.1. Store tests simulate the bridge and clock. Real windows, remote providers and Linux remain unverified.
+
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
+| Download cleanup by age and status | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust downloads_repo · live desktop check pending | Working tree on `05dfc37b` |
+| History pagination | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust history_repo · live desktop check pending | Working tree on `05dfc37b` |
+| Restoring drafts and saved notes | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
+| Site icon cache and batching | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
 | Back, forward and switching the shield without a reload | 🟡 0.1.9 | ⬜ | `navigation` | `6ff76d5` |
 | Secondary Lumen engine, downloaded on demand | 🟡 0.2.4-beta.1 | ⬜ | `lumen-engine`, `published_lumen` (ignored Rust test). Update from one installed version to a newer one, use by hand on real sites and an installed copy pending | Working tree on `f44481e` |
 | Reader mode | 🟡 0.2.3-beta.2 | ⬜ | Late response after reopening | Working tree on `efc62a1` |
@@ -68,7 +74,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | spark-tools FFmpeg workflow: builds for Windows and Linux, publishes the release and signs the manifest | ✅ 0.2.2 | 🟡 0.2.2 | spark-tools Actions runs 48089321129 and 48091754956, `verify-manifest.sh` | spark-tools `fbb7a6d` |
 | History, bookmarks, suggestions, notes and feeds read on read-only connections, without waiting for writes | 🟡 0.2.1 | ⬜ | Rust `read_pool` tests, development build | `5046e64` + working tree |
 | Video in full screen and leaving it | ⬜ | 🟡 0.2.0 | — | Linux: `b609d823` + working tree |
-| Address bar history suggestions | ⬜ | 🟡 0.2.0 | — | Linux: `b609d823` + working tree |
+| Address bar history suggestions | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
 | YouTube widget controls on the new tab | ⬜ | 🟡 0.2.0 | — | Linux: `b609d823` + working tree |
 | Linux: page downloads recorded, screened and listed by Spark | ➖ | 🟡 0.2.0 | `download-security`, `downloads`, `downloads-list` | Linux: `475a3f01` + working tree |
 | Cancelled download shows a red X; a new download goes to the top of the list | ⬜ | ✅ 0.2.0 | Svelte check, JavaScript and Rust download tests | `b17ee2c0` + working tree |

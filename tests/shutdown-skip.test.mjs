@@ -66,8 +66,9 @@ test('persistent changes save continuously in the background only after startup 
   const backup = readFileSync('src/lib/stores/backupStore.ts', 'utf8');
   const app = readFileSync('src/App.svelte', 'utf8');
   assert.match(app, /markBackupHydrated\(\)/, 'App marks backup stores hydrated after initial SQLite bootstrap');
-  assert.match(backup, /function notifyPersistentDataChanged\(\): void \{\s*if \(!changeTracker\.ready\) return;\s*localChanges \+= 1;/);
-  assert.match(backup, /const changesAtStart = localChanges;[\s\S]*localSavedChanges = changesAtStart;/);
+  assert.match(backup, /function notifyPersistentDataChanged\(\): void \{\s*if \(!changeTracker\.ready\) return;\s*noteLocalChange\(\);/);
+  const local = readFileSync('src/lib/stores/backup/local.ts', 'utf8');
+  assert.match(local, /const changesAtStart = localChanges;[\s\S]*localSavedChanges = changesAtStart;/);
 });
 
 test('shutdown store re-confirms refreshed auto-approved reviews instead of stalling in working state', () => {
@@ -85,7 +86,7 @@ test('backend shutdown wait steps are bounded so closing or updating can never h
   const writer = readFileSync('src-tauri/src/database/navigation_writer.rs', 'utf8');
   const updates = readFileSync('src-tauri/src/updates/service.rs', 'utf8');
   assert.match(shutdown, /tokio::time::timeout\(\s*PERSIST_TIMEOUT/, 'shutdown persist has an outer timeout');
-  assert.match(writer, /recv_timeout\(FLUSH_TIMEOUT\)/, 'NavigationWriter::flush has a bounded timeout');
+  assert.match(writer, /recv_timeout\(FLUSH_TIMEOUT\.saturating_sub\(started\.elapsed\(\)\)\)/, 'NavigationWriter::flush has a bounded timeout');
   assert.match(updates, /SETTLE_TIMEOUT/, 'UpdateService::settle_for_exit has a bounded timeout');
   assert.doesNotMatch(updates, /pub fn settle_for_exit[\s\S]*?blocking_lock\(\)/, 'settle_for_exit never blocks indefinitely on a stuck update request');
   const lib = readFileSync('src-tauri/src/lib.rs', 'utf8');

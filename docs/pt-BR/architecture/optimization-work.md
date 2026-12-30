@@ -64,7 +64,7 @@ Categorias de configurações, gravação de atalhos, catálogo de busca e CSS c
 
 ## Validação local e nativa
 
-As verificações são executadas localmente e no fluxo de CI de pull requests e da branch principal; o fluxo de release separado compila artefatos assinados. Os cenários nativos WebDriver continuam separados. Veja [testes nativos](../contributing/native-tests.md) para configuração e escopo. O comportamento nativo deve ser validado em cada plataforma. DPI entre monitores, latência interativa e comparações de RAM agregada continuam como trabalho de medição; compilação ou contagens de views não comprovam ganhos.
+Os pull requests executam os testes da interface e as verificações de tipos e arquitetura. A validação completa é iniciada manualmente. O fluxo de release separado compila artefatos assinados. Os cenários nativos WebDriver continuam separados. Veja [testes nativos](../contributing/native-tests.md) para configuração e escopo. O comportamento nativo deve ser validado em cada plataforma. DPI entre monitores, latência interativa e comparações de RAM agregada continuam como trabalho de medição; compilação ou contagens de views não comprovam ganhos.
 
 ## Trabalho em repouso e armazenamento
 
@@ -85,3 +85,9 @@ O painel de popover lê as variáveis de tema só depois que o estilo, as classe
 O polling de mídia continua para descobrir vídeos. Ele roda a cada 3 segundos quando a aba em foco não tem áudio, vídeo nem frames tocando, e a cada segundo quando há mídia. Por isso, um vídeo adicionado a uma página ociosa pode levar até 3 segundos para aparecer.
 
 As conexões SQLite definem um tempo limite de ocupado, armazenamento temporário em memória, um cache de páginas de 8 MB e um limite de memória mapeada de 256 MB. As consultas de listagem de histórico e favoritos usam instruções preparadas em cache.
+
+## Medições compartilhadas e atualizações incrementais
+
+O serviço nativo compartilha uma leitura por um segundo para as mesmas abas residentes, com prazo de 750 ms. No Windows as consultas do WebView2 são agrupadas por processo do navegador. No Linux a parcela de cada aba residente é estimada a partir dos processos WebKit observados. O controlador ignora medições com falha e recebe apenas dados de atividade, visibilidade, proteção e último uso junto com cada identificador.
+
+As solicitações de ícones usam lotes de até 256 endereços e atualizam o site indicado na notificação. Limpar o histórico invalida resultados pendentes. A gravação das janelas ignora registros inalterados. A paginação do histórico usa uma consulta separada para a primeira página. A limpeza de downloads atualiza a fila e o histórico em uma transação e preserva os arquivos baixados.

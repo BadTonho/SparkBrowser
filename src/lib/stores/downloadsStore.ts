@@ -46,7 +46,10 @@ const newestFirst = (a: DownloadTask, b: DownloadTask) => b.created_at - a.creat
 
 function applyTask(task: DownloadTask): void {
   if (clearedTasks.has(task.id)) return;
+  // Only entries newer than a pending snapshot matter.
+  changedAt.delete(task.id);
   changedAt.set(task.id, ++taskSequence);
+  if (changedAt.size > 328) changedAt.delete(changedAt.keys().next().value!);
   let justFinished = false;
   confirmedDownloadTasks.update(tasks => {
     const previous = tasks.find(item => item.id === task.id);
@@ -66,7 +69,7 @@ function startDownloadEvents(): () => void {
   const subscriptions = [onDownloadTaskUpdated(task => { if (!disposed) applyTask(task); }), onDownloadsUpdated(() => { if (!disposed) void loadDownloads(() => !disposed).catch(logIgnored); }),
     // A dangerous file waits for an answer only the panel can give, so it opens whatever the setting.
     onDownloadNeedsConfirmation(() => { if (!disposed && !get(isDownloadsDrawerOpen)) void openDownloadsDrawer().catch(logIgnored); })];
-  void Promise.all(subscriptions.map(promise => promise.then(stop => { if (disposed) stop(); else stops.push(stop); })))
+  void Promise.all(subscriptions.map(promise => promise.then(stop => { if (disposed) stop(); else stops.push(stop); }).catch(logIgnored)))
     .then(() => { if (!disposed) return loadDownloads(() => !disposed); }).catch(logIgnored);
   return () => { disposed = true; stops.forEach(stop => stop()); };
 }
@@ -82,8 +85,9 @@ export async function loadDownloads(active = () => true): Promise<void> {
   confirmedDownloads.set(list);
   const ids = new Set(tasks.map(task => task.id));
   confirmedDownloadTasks.update(current => {
+    const byId = new Map(current.map(item => [item.id, item]));
     const fetched = tasks.map(task => {
-      const live = current.find(item => item.id === task.id);
+      const live = byId.get(task.id);
       return live && live.revision > task.revision ? live : task;
     });
     const newer = current.filter(task =>
@@ -106,9 +110,13 @@ export async function startDownloadFromUrl(url: string, expectedSha256: string |
 
 export async function wipeDownloads(olderThanDays: number | null = null): Promise<void> {
   ++loadRevision;
-  const removed = await clearAllDownloads(olderThanDays);
-  removed.forEach(id => clearedTasks.add(id));
-  confirmedDownloadTasks.update(tasks => tasks.filter(task => !clearedTasks.has(task.id)));
+  const removed = new Set(await clearAllDownloads(olderThanDays));
+  for (const id of removed) {
+    changedAt.delete(id);
+    clearedTasks.add(id);
+    if (clearedTasks.size > 328) clearedTasks.delete(clearedTasks.keys().next().value!);
+  }
+  confirmedDownloadTasks.update(tasks => tasks.filter(task => !removed.has(task.id)));
   observeDownloadNotices(get(downloadTasks), "snapshot");
   ++loadRevision;
   if (olderThanDays) confirmedDownloads.set(await fetchDownloads());

@@ -62,6 +62,9 @@ function load(): ResourceLimits {
 }
 
 export const resourceLimits = writable<ResourceLimits>(load());
+if (typeof window !== "undefined") window.addEventListener("storage", event => {
+  if (event.key === STORAGE_KEY) resourceLimits.set(load());
+});
 
 /** Tells the native side what the processor and the network limits are. Memory is enforced by the interface. */
 export async function applyNativeLimits(limits = get(resourceLimits)): Promise<void> {

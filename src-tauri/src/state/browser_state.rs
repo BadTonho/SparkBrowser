@@ -383,6 +383,20 @@ impl BrowserState {
         self.persist_change(&[], None, Some(checkpoint), None, |_| Ok(()))
     }
 
+    pub(crate) fn persist_clean_exit(
+        &self,
+        deadline: &crate::shutdown::Deadline,
+    ) -> Result<(), String> {
+        // Recheck inside the SQLite transaction so a late checkpoint rolls back with its session.
+        self.persist_change(
+            &[],
+            None,
+            Some(crate::database::recovery_repo::RunCheckpoint::CleanExit),
+            None,
+            |_| deadline.check(),
+        )
+    }
+
     pub fn persist_activated_session(
         &self,
         activation: Option<(&str, bool)>,

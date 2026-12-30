@@ -757,13 +757,21 @@ pub fn cancel_view(app: &AppHandle, label: &str) {
 }
 
 /// Called off the UI thread, only after explicit shutdown approval.
-pub fn stop_for_exit(app: &AppHandle) -> Result<(), String> {
+pub(crate) fn stop_for_exit(
+    app: &AppHandle,
+    deadline: crate::shutdown::Deadline,
+) -> Result<(), String> {
     let (send, receive) = std::sync::mpsc::channel();
     let a = app.clone();
     app.run_on_main_thread_isolated(move || {
-        let entries = OPERATIONS.with(|m| m.borrow_mut().drain().collect::<Vec<_>>());
         let result = (|| {
-            for (id, operation) in entries {
+            deadline.check()?;
+            let ids = OPERATIONS.with(|m| m.borrow().keys().cloned().collect::<Vec<_>>());
+            for id in ids {
+                deadline.check()?;
+                let Some(operation) = OPERATIONS.with(|m| m.borrow_mut().remove(&id)) else {
+                    continue;
+                };
                 let manager = a.state::<DownloadManager>();
                 let awaiting = manager.record(&id)?.task.status == DANGEROUS_STATUS;
                 confirm::settle(&id, confirm::Decision::Discard);

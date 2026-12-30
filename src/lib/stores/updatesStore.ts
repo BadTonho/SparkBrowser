@@ -1,3 +1,4 @@
+import { currentWindowId } from "../services/bridge/windows";
 import { createSharedLifecycle } from "../services/lifecycle.js";
 import { tr } from "../i18n";
 import { describeError } from "../services/user-errors.js";
@@ -25,7 +26,7 @@ function startUpdates(): () => void {
     const state = await fetchUpdateState();
     if (disposed) return;
     apply(state);
-    if (state.supported) {
+    if (state.supported && currentWindowId() === "main") {
       const checked = await checkForUpdates(true);
       if (!disposed) apply(checked);
     }

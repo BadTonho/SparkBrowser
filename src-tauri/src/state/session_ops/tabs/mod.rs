@@ -23,71 +23,76 @@ pub async fn get_tabs(
     Ok(state.snapshot_packet_for(&crate::commands::access::caller_window(&webview)))
 }
 
+/// Resource policy needs activity and recency, never page addresses or titles.
+#[derive(serde::Serialize)]
+pub struct MemoryTab {
+    id: String,
+    is_active: bool,
+    is_visible: bool,
+    is_hibernated: bool,
+    is_pinned: bool,
+    last_active_epoch: u64,
+    activity: crate::state::tab_model::TabActivity,
+}
+
+impl From<TabInfo> for MemoryTab {
+    fn from(tab: TabInfo) -> Self {
+        Self {
+            id: tab.id,
+            is_active: tab.is_active,
+            is_visible: tab.is_visible,
+            is_hibernated: tab.is_hibernated,
+            is_pinned: tab.is_pinned,
+            last_active_epoch: tab.last_active_epoch,
+            activity: tab.activity,
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum MemorySnapshot {
+    Values(crate::window::tab_memory::Readings),
+    Policy {
+        memory: crate::window::tab_memory::Readings,
+        tabs: Vec<MemoryTab>,
+    },
+}
+
 #[tauri::command]
 pub async fn get_tabs_memory(
     app: AppHandle,
     state: State<'_, BrowserState>,
-) -> Result<std::collections::HashMap<String, u64>, String> {
-    let _operation = state.session().operation().await;
-    let tabs = state
-        .session()
-        .edit_tabs()
-        .lock()
-        .map_err(|e| e.to_string())?
-        .clone();
-    let resident_tabs: Vec<_> = tabs.iter().filter(|t| !t.is_hibernated).collect();
-    let mut result = std::collections::HashMap::new();
-    for tab in &tabs {
-        if tab.is_hibernated {
-            result.insert(tab.id.clone(), 0);
-        }
-    }
-
-    let isolated_workspaces = state.policies().workspace_isolation();
-    let candidates: Vec<_> = resident_tabs
+    sampler: State<'_, crate::window::tab_memory::Sampler>,
+    policy: Option<bool>,
+) -> Result<MemorySnapshot, String> {
+    let ids = state
+        .snapshot_tabs()
+        .into_iter()
+        .filter(|tab| !tab.is_hibernated)
+        .map(|tab| tab.id)
+        .collect();
+    let readings = sampler.read(&app, ids).await?;
+    let tabs = state.snapshot_tabs();
+    let memory = tabs
         .iter()
-        .filter_map(|tab| {
-            let label = crate::state::tab_model::webview_label_for_tab(&tab.id);
-            let view = app.get_webview(&label)?;
-            let source = crate::window::tab_memory::current_webview_source(&view)?;
-            let environment_group = if isolated_workspaces {
-                tab.workspace_id.clone()
+        .map(|tab| {
+            let bytes = if tab.is_hibernated {
+                0
             } else {
-                String::new()
+                readings.get(&tab.id).copied().unwrap_or_default()
             };
-            Some((tab.id.clone(), view, source, environment_group))
+            (tab.id.clone(), bytes)
         })
         .collect();
-    let mut resident_sources_by_environment =
-        std::collections::HashMap::<String, Vec<String>>::new();
-    for (_, _, source, environment_group) in &candidates {
-        resident_sources_by_environment
-            .entry(environment_group.clone())
-            .or_default()
-            .push(source.clone());
+    if policy == Some(true) {
+        Ok(MemorySnapshot::Policy {
+            memory,
+            tabs: tabs.into_iter().map(MemoryTab::from).collect(),
+        })
+    } else {
+        Ok(MemorySnapshot::Values(memory))
     }
-    let mut measurements = tokio::task::JoinSet::new();
-    for (tab_id, view, source, environment_group) in candidates {
-        let sources = resident_sources_by_environment
-            .get(&environment_group)
-            .cloned()
-            .unwrap_or_default();
-        measurements.spawn(async move {
-            let bytes = crate::window::tab_memory::measure_webview_memory(&view, source, sources)
-                .await
-                .unwrap_or(0);
-            (tab_id, bytes)
-        });
-    }
-    while let Some(measurement) = measurements.join_next().await {
-        if let Ok((tab_id, bytes)) = measurement {
-            result.insert(tab_id, bytes);
-        }
-    }
-    for tab in resident_tabs {
-        result.entry(tab.id.clone()).or_insert(0);
-    }
-    Ok(result)
 }
 
 #[tauri::command]

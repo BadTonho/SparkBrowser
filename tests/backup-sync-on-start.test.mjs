@@ -10,7 +10,8 @@ const readBackupPage = () => ['BackupSettings.svelte', 'backup/BackupSyncCard.sv
 
 test('"Download when Spark opens" reads the cloud before the first automatic send', () => {
   const store = read('src/lib/stores/backupStore.ts');
-  assert.match(store, /if \(state\.config\.mode !== "disabled" && state\.options\.pull_on_start\) \{[\s\S]*?runSyncOnStart\(\)\.finally\(\(\) => \{ if \(scope\.active\(\)\) firstSend\(\); \}\)/);
+  assert.match(store, /cloud\.configure\(state\.options\.pull_on_start\);[\s\S]*?if \(state\.options\.pull_on_start\)[\s\S]*?runSyncOnStart\(\)/);
+  assert.doesNotMatch(store, /runSyncOnStart\(\)\.finally/, "a failed read must not trigger an upload");
   assert.match(store, /async function runSyncOnStart\(\)[\s\S]*?get\(syncPausedNow\)\) return;/, 'a pause also stops the download on start');
   assert.match(store, /res\.kind === "applied"[\s\S]*?applyImportedResult\(res\.result\)/);
   assert.match(store, /res\.kind === "review"[\s\S]*?source = res\.source_token;[\s\S]*?createPreview\(\)/, 'a conflict opens the review instead of applying');

@@ -2,6 +2,8 @@
 
 ## Improvements
 
+- Reduced repeated memory checks and background work across windows. Spark now refreshes only the site icons that changed.
+- Reduced database writes when saving unchanged windows and improved history pagination for large profiles.
 - **Safer payment card autofill:** payment cards are now suggested, filled, and offered to save only on encrypted `https://` pages (or local development addresses), protecting card numbers from unencrypted connections.
 - **Stronger Windows Hello and vault protection:** turning off or re-enrolling Windows Hello for the vault now requires confirmation when "ask every time" is active, and adding Windows Hello to the app lock verifies the current credential before replacing the system key.
 - **Cross-platform encrypted backups:** backup encryption now normalizes passwords in Unicode NFC so passwords with accented characters unlock reliably across operating systems, wipes derived keys and saved contact records from memory when dropped, and enforces stronger minimum key derivation parameters.
@@ -15,6 +17,10 @@
 
 ## Fixes
 
+- Clearing downloads now removes finished entries and their history together, respects the chosen age and keeps resumable transfers.
+- Automatic sync waits for the startup check, keeps edits made during an upload and stops when a conflict needs review. Failed local backups wait 15 minutes before retrying.
+- Restored notes refresh in open editors. Closing Spark waits for notes from every window and isolates timed-out save attempts.
+- Typing in the address bar clears the previous selection immediately. An optional service failing at startup no longer prevents unrelated services from loading.
 - Fixed intermittent low framerate and soft resolution in the floating video (Picture-in-Picture) window by keeping the source tab at normal memory priority, avoiding `visibility: hidden` throttling, recapturing and updating window aspect ratio on video `resize` events, and refreshing DPI scaling when moving across monitors.
 - Fixed Auto skip ads becoming disabled and unclickable on YouTube when ad blocking or site protections were turned off for it. It now works independently, so ads can be allowed (avoiding YouTube's ad blocker warning) and still skipped.
 - Fixed split-view docking and divider resizing in secondary browser windows when they use a different layout from the main window, and skipped pane slide animations during fullscreen transitions.

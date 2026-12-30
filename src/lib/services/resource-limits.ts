@@ -1,12 +1,14 @@
 import type { TabItem } from "../types/browser";
 
+export type MemoryTab = Pick<TabItem, "id" | "activity" | "is_active" | "is_visible" | "is_hibernated" | "is_pinned" | "last_active_epoch">;
+
 /**
  * The tabs to hibernate, in order, when the open tabs use more memory than the limit: the ones the user
  * went to longest ago first. The active tab, the tabs already asleep, and the ones with something going on
  * (a form being edited, media playing, a download) are never offered; the native side refuses the rest of
  * the protected ones, and the caller then tries the next.
  */
-export function hibernationCandidates(tabs: readonly TabItem[]): TabItem[] {
+export function hibernationCandidates(tabs: readonly MemoryTab[]): MemoryTab[] {
   return tabs
     .filter(tab => !tab.is_active && !tab.is_hibernated && !tab.is_visible
       && !tab.activity?.dirty_form && !tab.activity?.playing_media && !tab.activity?.downloading && !tab.activity?.picture_in_picture && !tab.is_pinned)
@@ -14,7 +16,7 @@ export function hibernationCandidates(tabs: readonly TabItem[]): TabItem[] {
 }
 
 /** The open tabs the user is not looking at: not the active one and not one shown in a split. */
-export function backgroundTabIds(tabs: readonly TabItem[]): Set<string> {
+export function backgroundTabIds(tabs: readonly MemoryTab[]): Set<string> {
   return new Set(tabs.filter(tab => !tab.is_active && !tab.is_visible).map(tab => tab.id));
 }
 

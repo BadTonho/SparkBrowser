@@ -49,6 +49,9 @@ function load(): AutoClean {
 }
 
 export const autoClean = writable<AutoClean>(load());
+if (typeof window !== "undefined") window.addEventListener("storage", event => {
+  if (event.key === STORAGE_KEY) autoClean.set(load());
+});
 
 /** Saves what the panel chose. It turns itself off when there is no period or nothing chosen. */
 export function setAutoClean(change: Partial<AutoClean>): void {

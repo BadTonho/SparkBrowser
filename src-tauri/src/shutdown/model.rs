@@ -61,6 +61,8 @@ impl ShutdownReview {
 }
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ShutdownState {
+    #[serde(skip)]
+    pub pending_windows: std::collections::HashSet<String>,
     pub purpose: ShutdownPurpose,
     pub revision: u64,
     pub phase: String,
@@ -70,9 +72,35 @@ pub struct ShutdownState {
     pub error: Option<String>,
 }
 
+impl ShutdownState {
+    pub fn acknowledge(&mut self, attempt: &str, window: &str) -> Result<bool, String> {
+        if self.phase != "flushing"
+            || self.attempt.as_deref() != Some(attempt)
+            || !self.pending_windows.remove(window)
+        {
+            return Err("shutdown.stale_attempt".into());
+        }
+        Ok(self.pending_windows.is_empty())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_window_must_save_once_for_this_attempt() {
+        let mut state = ShutdownState {
+            phase: "flushing".into(),
+            attempt: Some("new".into()),
+            pending_windows: ["main".into(), "window-2".into()].into(),
+            ..Default::default()
+        };
+        assert!(!state.acknowledge("new", "main").unwrap());
+        assert!(state.acknowledge("new", "main").is_err());
+        assert!(state.acknowledge("old", "window-2").is_err());
+        assert!(state.acknowledge("new", "window-2").unwrap());
+    }
 
     fn risk(id: &str, url: &str, form: bool, media: bool, native_download: bool) -> ShutdownRisk {
         ShutdownRisk {

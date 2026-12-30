@@ -95,7 +95,7 @@ test("the controller hibernates one candidate per check, tries the next when one
   const { enforceMemoryLimit } = load("src/lib/stores/resourceLimitsController.ts", {
     "svelte/store": { get },
     "./browserStore": { tabs: stores.tabs, suspendTab: async id => { calls.push(id); if (id === "a") throw new Error("protected"); } },
-    "./tabMemoryStore": { tabsMemory: stores.tabsMemory, refreshTabsMemory: async () => {} },
+    "./tabMemoryStore": { tabsMemory: stores.tabsMemory, refreshTabsMemory: async () => state.failed ? null : { memory: state.memory, tabs: state.tabs } },
     "./resourceLimitsStore": { resourceLimits: stores.resourceLimits, applyNativeLimits: async () => {} },
     "../services/resource-limits": { hibernationCandidates, usedMegabytes, isOverLimit, backgroundTabIds },
     "./performanceModeStore": { performanceState: stores.performanceState },
@@ -103,6 +103,10 @@ test("the controller hibernates one candidate per check, tries the next when one
     "../services/bridge/runtime": { isTauriRuntime: () => true, invoke: async () => {} },
     "../services/ignored-error": { logIgnored() {} },
   });
+  state.failed = true;
+  assert.equal(await enforceMemoryLimit(), false);
+  assert.deepEqual(calls, [], "a failed measurement never hibernates based on stale data");
+  state.failed = false;
   assert.equal(await enforceMemoryLimit(), true);
   assert.deepEqual(calls, ["a", "b"], "a protected tab is skipped, then one tab is hibernated and the check ends");
   calls.length = 0;

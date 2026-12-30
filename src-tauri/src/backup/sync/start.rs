@@ -55,7 +55,7 @@ pub async fn sync_on_start(
                 }
                 snapshot(conn, &backup_service.sync)
             })?;
-            return Ok(SyncStartResponse::Skipped { state });
+            return Ok(SyncStartResponse::Empty { state });
         }
         Err(error) => return Err(error),
     };
@@ -66,7 +66,10 @@ pub async fn sync_on_start(
     match decide_on_start(&remote_fp, &local_fp, last_fp.as_deref()) {
         StartDecision::UpToDate => {
             let state = with_db(app, |conn| snapshot(conn, &backup_service.sync))?;
-            Ok(SyncStartResponse::UpToDate { state })
+            Ok(SyncStartResponse::UpToDate {
+                state,
+                local_changed: local_fp != remote_fp,
+            })
         }
         StartDecision::Apply => {
             let token = backup_service.select(remote)?;

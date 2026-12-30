@@ -108,7 +108,8 @@ export interface SyncVersion {
 
 /** What the check made when Spark opened. */
 export type SyncStartResponse =
-  | { kind: "skipped" | "up_to_date"; state: SyncStateSnapshot }
+  | { kind: "up_to_date"; state: SyncStateSnapshot; local_changed: boolean }
+  | { kind: "skipped" | "empty"; state: SyncStateSnapshot }
   | { kind: "applied"; result: BackupImportResult; state: SyncStateSnapshot }
   | { kind: "review"; source_token: string; preview: BackupPreview; state: SyncStateSnapshot };
 

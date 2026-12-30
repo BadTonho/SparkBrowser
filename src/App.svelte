@@ -25,6 +25,7 @@
   import { logIgnored } from "./lib/services/ignored-error";
   import { initializeGithubBackup } from "./lib/stores/githubBackupStore";
   import { initializePrivateWindow } from "./lib/stores/privateWindowStore";
+  import { startIndependentServices } from "./lib/services/startup";
   import { initializeBrowserSession } from "./lib/stores/browser/lifecycle";
   import { onMount, setContext, type Component } from "svelte";
   import { startGameMode, performanceOn } from "./lib/stores/performanceModeStore";
@@ -266,7 +267,7 @@
     const session = initializeBrowserSession();
     void onSettingsTabLoaded(tabId => {
       if (get(settingsTabSession)?.tabId === tabId) syncSettingsTabSession(tabId, true);
-    }).then(stop => { if (disposed) stop(); else unlistenSettingsTab = stop; });
+    }).then(stop => { if (disposed) stop(); else unlistenSettingsTab = stop; }).catch(logIgnored);
 
     const privacyListener = onPrivacyStatsUpdated((stats) => {
       applyPrivacyStats(stats);
@@ -280,33 +281,49 @@
       if (disposed) fn(); else unlistenBrowserShortcut = fn;
     });
 
-    void Promise.all([session.ready, privacyListener]).then(() => {
+    // Optional subscriptions do not gate independent services or the persistence bootstrap.
+    void shortcutListener.catch(logIgnored);
+    void privacyListener.catch(logIgnored).then(() => {
       if (!disposed) return initializePrivacyStats();
-    });
+    }).catch(logIgnored);
 
-    void Promise.all([session.ready, privacyListener, shortcutListener]).then(async () => {
+    const primary = currentWindowId() === "main";
+    let hydrationRetry: ReturnType<typeof setTimeout> | undefined;
+    const hydrateBookmarks = async () => {
       if (disposed) return;
-      void syncForcedDarkPages();
-      // One clock drives every window; the main one lives as long as the browser.
-      if (currentWindowId() === "main") stopNightLight = startNightLightClock();
-      // The native game watcher is one for the browser, and the main window reports what it sees to every page.
-      if (currentWindowId() === "main") stopGameMode = startGameMode();
-      stopResourceLimits = startResourceLimits();
-      stopAutoClean = startAutoClean();
-      await setHibernationExemptions(get(hibernationExemptions));
-      await setAskDownloadDestination(get(askDownloadDestination));
-      await Promise.all([setResidentTabLimit(get(residentTabLimit)), loadBookmarks(), initializeKeyboardShortcuts()]);
-    }).catch(logIgnored).finally(() => {
-      if (!disposed) markBackupHydrated();
-    });
+      try {
+        await loadBookmarks();
+        if (!disposed) markBackupHydrated();
+      } catch (error) {
+        logIgnored(error);
+        if (!disposed) hydrationRetry = setTimeout(() => void hydrateBookmarks(), 60_000);
+      }
+    };
+    void session.ready.then(async () => {
+      if (disposed) return;
+      void startIndependentServices([
+        syncForcedDarkPages,
+        ...(primary ? [
+          () => { if (!disposed) stopNightLight = startNightLightClock(); },
+          () => { if (!disposed) stopGameMode = startGameMode(); },
+          () => { if (!disposed) stopResourceLimits = startResourceLimits(); },
+          () => { if (!disposed) stopAutoClean = startAutoClean(); },
+        ] : []),
+        () => setHibernationExemptions(get(hibernationExemptions)),
+        () => setAskDownloadDestination(get(askDownloadDestination)),
+        () => setResidentTabLimit(get(residentTabLimit)),
+        initializeKeyboardShortcuts,
+      ]);
+      await hydrateBookmarks();
+    }).catch(logIgnored);
 
     const stopWorkspaceHibernation = initializeWorkspaceHibernation();
 
     // Apply the selected automatic hibernation policy once per minute.
-    const hibernationInterval = setInterval(() => {
+    const hibernationInterval = primary ? setInterval(() => {
       const mode = get(autoHibernateMode);
-      void suspendInactiveTabs(mode);
-    }, 60_000);
+      void suspendInactiveTabs(mode).catch(logIgnored);
+    }, 60_000) : undefined;
 
     const handleGlobalShortcuts = (event: KeyboardEvent) => {
       if (get(shutdownState).phase !== "idle") return;
@@ -402,6 +419,7 @@
       stopUpdates();
       stopClosedTabs();
       stopWallpaperEditor();
+      clearTimeout(hydrationRetry);
       stopBackup();
       stopGithubBackup();
       stopPrivateWindow();

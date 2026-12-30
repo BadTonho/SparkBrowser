@@ -161,10 +161,8 @@ fn reveal_file_blocking(path: &Path) -> Result<(), String> {
     } else {
         return Err("downloads.file_missing".into());
     };
-    if regular {
-        if reveal_with_shell_api(&target).is_ok() {
-            return Ok(());
-        }
+    if regular && reveal_with_shell_api(&target).is_ok() {
+        return Ok(());
     }
     let mut cmd = Command::new("explorer.exe");
     cmd.stdin(Stdio::null())

@@ -4,8 +4,15 @@
 
 Each scenario passed, but **what it covers has not been compared with the whole feature**, hence 🟡. Windows: W-native, 2026-12-01, 0.1.9. On Linux, run the same scenarios; their support there has not been checked.
 
+The 2026-12-30 entries use automated local tests on Windows x64 with Node.js 24.18.0 and Rust 1.100.1. Store tests simulate the bridge and clock. Real windows, remote providers and Linux remain unverified.
+
 | Feature | Windows | Linux | Scenarios | Commit (Windows) |
 |---|---|---|---|---|
+| Memory limits across windows | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust tab_memory, resource-limits.test.mjs, store-regressions.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
+| Incremental session window saves | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust session_windows_repo · live desktop check pending | Working tree on `05dfc37b` |
+| Startup conflict review and automatic uploads | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust start_tests, backup-runtime.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
+| Local backup retries and timer ownership | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · backup-runtime.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
+| Startup of independent services | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · store-regressions.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
 | Horizontal tab snapping | 🟡 0.2.4-beta.2 | ⬜ | `tab-drag-lifecycle.test.mjs`, `tab-drag-visuals.test.mjs`, Edge | `6aa5b407` + working tree |
 | Command Bar and pop-up opacity and blur | 🟡 0.2.4-beta.2 | ⬜ | `command-appearance`, `command-bar-layer.test.mjs`, `themed-tab-bars` | `7325807` + working tree |
 | Command Bar actions and settings | 🟡 0.2.4-beta.2 | ⬜ | `command-intent.test.mjs`, Edge, `command-search` | `67ea791` + working tree |
@@ -17,7 +24,7 @@ Each scenario passed, but **what it covers has not been compared with the whole 
 | Split view persistence | 🟡 0.1.9 | ⬜ | `persistence-split` | `6ff76d5` |
 | Split view keeps the selected pane after a restart, and a click selects a pane | 🟡 0.2.4 | ⬜ | 2026-12-21, Windows, native release build, WebView2 159.0.4402.72. `split-focus` restarted three times with either pane selected and clicked each pane with the real mouse; `persistence-split`, `tab-docking`, `split-tab-groups` and `recovery` passed. Selecting a pane by typing in it was not checked. Linux: the GTK focus path was not compiled or run. | Working tree on `1350c29b` |
 | Shield persistence | 🟡 0.1.9 | ⬜ | `persistence-shield` | `4e2394b` |
-| Protected shutdown | 🟡 0.2.3 | ⬜ | `shutdown`, `shutdown-skip.test.mjs`, Rust `shutdown::model` and `content_bridge` tests | Working tree on `db20a72` |
+| Protected shutdown | 🟡 0.2.5-beta.2 | ⬜ | 2026-12-30 · Windows · Rust shutdown::model, shutdown::deadline, shutdown-skip.test.mjs, store-regressions.test.mjs · live desktop check pending | Working tree on `05dfc37b` |
 | WebView engine memory tuning (Windows startup flags, working-set trim & Multi-Profile for new isolated workspaces/containers/Google Drive; Linux WebKitGTK memory pressure & cache model) | 🟡 0.2.3 | ⬜ | Rust `engine_flags`, `webkit_memory`, `workspace_data` and `content_profiles` tests | Working tree on `HEAD` |
 | Floating video (Picture-in-Picture): aspect-ratio locked resizing, source-window placement, full-surface drag, YouTube ad-transition recovery & non-throttled source framerate | 🟡 0.2.5 | ⬜ | Rust `pip_window::tests` (3/3), `pip-capture.test.mjs`, `pip-player.test.mjs`, `isolation.test.mjs`, `freeze-prevention.test.mjs` | Working tree on `4dcafb18` |
 | Tab Search button & native popover (`Ctrl+Shift+A`, open tabs in active workspace, enter/exit animation) | 🟡 0.2.3 | ⬜ | `tab-search.test.mjs`, Rust `panel_popover` tests | Working tree on `HEAD` |

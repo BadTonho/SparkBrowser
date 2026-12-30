@@ -1,3 +1,5 @@
+import type { MemoryTab } from "../services/resource-limits";
+import { logIgnored } from "../services/ignored-error";
 import { writable } from "svelte/store";
 import { invoke, isTauriRuntime } from "../services/tauri-bridge";
 
@@ -7,30 +9,28 @@ const lastKnownMemory: Record<string, number> = {};
 const DEFAULT_SAVINGS_BYTES = 95 * 1024 * 1024; // ~95 MB typical WebView2 footprint
 
 let lastFetch = 0;
-let isFetching = false;
+interface Sample { memory: Record<string, number>; tabs: MemoryTab[] }
+let current: Promise<Sample | null> | undefined;
 
-export async function refreshTabsMemory(force = false): Promise<void> {
-  const now = Date.now();
-  if (!force && (isFetching || now - lastFetch < 2000)) return;
-  if (!isTauriRuntime()) return;
-
-  isFetching = true;
+async function readSample(): Promise<Sample | null> {
   try {
-    const memory = await invoke<Record<string, number>>("get_tabs_memory");
-    if (memory) {
-      for (const [id, bytes] of Object.entries(memory)) {
-        if (bytes > 0) {
-          lastKnownMemory[id] = bytes;
-        }
-      }
-      tabsMemory.set(memory);
-      lastFetch = Date.now();
-    }
+    const sample = await invoke<Sample>("get_tabs_memory", { policy: true });
+    const { memory } = sample;
+    for (const id of Object.keys(lastKnownMemory)) if (!Object.hasOwn(memory, id)) delete lastKnownMemory[id];
+    for (const [id, bytes] of Object.entries(memory)) if (bytes > 0) lastKnownMemory[id] = bytes;
+    tabsMemory.set(memory);
+    lastFetch = Date.now();
+    return sample;
   } catch (error) {
-    console.warn("Failed to refresh tabs memory:", error);
-  } finally {
-    isFetching = false;
+    logIgnored(error);
+    return null;
   }
+}
+
+export async function refreshTabsMemory(force = false): Promise<Sample | null> {
+  if (!isTauriRuntime() || (!force && Date.now() - lastFetch < 2000)) return null;
+  current ??= readSample().finally(() => { current = undefined; });
+  return current;
 }
 
 export function formatTabMemory(bytes?: number, unavailable = "—"): string {

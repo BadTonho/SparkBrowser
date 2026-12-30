@@ -11,13 +11,13 @@ let ready: Promise<void> = Promise.resolve();
 const retain = createSharedLifecycle(scope => {
   // Register before fetching: live events win against slower initial snapshots.
   ready = Promise.all([
-    onNavigationUpdated(scope.guard(applyNavigationPatch)).then(scope.own),
-    onTabsUpdated(scope.guard(applyTabsSnapshot)).then(scope.own),
+    onNavigationUpdated(scope.guard(applyNavigationPatch)).then(scope.own).catch(logIgnored),
+    onTabsUpdated(scope.guard(applyTabsSnapshot)).then(scope.own).catch(logIgnored),
     (async () => {
       if (isTauriRuntime()) {
         await onTabDividersUpdated(scope.guard(() => { void refreshTabDividers(); })).then(scope.own).catch(logIgnored);
       }
-      if (scope.active()) await refreshTabDividers(true);
+      if (scope.active()) await refreshTabDividers(true).catch(logIgnored);
     })(),
   ]).then(async () => {
     if (!scope.active()) return;

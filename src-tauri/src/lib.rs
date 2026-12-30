@@ -213,7 +213,6 @@ use state::browser_state::BrowserState;
 use tauri::{Manager, WindowEvent};
 use window::tab_drag_preview::set_tab_drag_preview;
 use window::tab_hover_card::{refresh_tab_previews, set_tab_hover_card};
-use window::webview_manager::BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL;
 
 /// Ends a launch whose arguments cannot be used. It runs before the panic hook is installed, so a
 /// panic here would close Spark without a trace: the refusal is written to the error log of the
@@ -433,6 +432,7 @@ pub fn run() {
         .manage(pending_launches)
         .manage(taskbar::TaskbarService::default())
         .manage(BrowserState::default())
+        .manage(window::tab_memory::Sampler::default())
         .manage(lumen::LumenService::default())
         .manage(autofill::AutofillService::default())
         .manage(autofill::popup::AutofillPopup::default())
@@ -485,31 +485,13 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             crate::isolate::run(|| {
-                window::night_light::on_window_event(window, event);
-                if matches!(event, WindowEvent::Destroyed) {
-                    webview_runtime::interface_watch::forget(window.label());
-                }
-                if matches!(
-                    event,
-                    WindowEvent::Moved(_)
-                        | WindowEvent::Resized(_)
-                        | WindowEvent::ScaleFactorChanged { .. }
-                ) {
-                    window::browser_windows::capture_geometry(window);
-                }
-                if state::tab_model::is_window_label(window.label()) {
-                    if let WindowEvent::Resized(size) = event {
-                        if size.width == 0 && size.height == 0 {
-                            resources::memory_level::on_window_minimized(window.app_handle());
-                        }
-                        if window::fullscreen::any_active(window.app_handle()) {
-                            let app = window.app_handle();
-                            if let Some(state) = app.try_state::<BrowserState>() {
-                                crate::error_log::ignored(window::viewport::sync_content_geometry(
-                                    app, &state,
-                                ));
-                            }
-                        }
+                window::shell_events::handle(window, event);
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    if state::tab_model::is_window_label(window.label())
+                        && window.state::<shutdown::ShutdownService>().blocked()
+                    {
+                        api.prevent_close();
+                        return;
                     }
                 }
                 if window.label() != "main"
@@ -571,55 +553,7 @@ pub fn run() {
                                 }
                             }
                         });
-                        return;
                     }
-                }
-                if state::tab_model::is_window_label(window.label())
-                    && matches!(event, WindowEvent::Focused(false))
-                {
-                    window::zoom_popover::focus_lost(window.app_handle());
-                    window::tools_popover::focus_lost(window.app_handle());
-                    window::downloads_popover::focus_lost(window.app_handle());
-                    window::suggestions_popover::focus_lost(window.app_handle());
-                    window::commands_popover::focus_lost(window.app_handle());
-                    window::resources_popover::focus_lost(window.app_handle());
-                    window::video_download_popover::focus_lost(window.app_handle());
-                    window::tab_search_popover::focus_lost(window.app_handle());
-                    window::quick_settings_popover::focus_lost(window.app_handle());
-                    window::titlebar_menu_popover::focus_lost(window.app_handle());
-                    if let Some(state) = window.try_state::<BrowserState>() {
-                        state
-                            .surfaces()
-                            .workspace_alt_pressed()
-                            .store(false, std::sync::atomic::Ordering::SeqCst);
-                        if let Ok(mut token) = state.surfaces().bookmark_context_menu_token().lock()
-                        {
-                            *token = None;
-                        }
-                        if let Ok(mut actions) =
-                            state.surfaces().bookmark_context_menu_actions().lock()
-                        {
-                            actions.clear();
-                        }
-                        if let Ok(mut open) = state.surfaces().bookmark_context_menu_open().lock() {
-                            *open = false;
-                        }
-                        if let Some(webview) = window
-                            .app_handle()
-                            .get_webview(BOOKMARK_CONTEXT_MENU_WEBVIEW_LABEL)
-                        {
-                            crate::error_log::ignored(webview.hide());
-                            crate::window::internal_overlays::release_bookmark_context_menu_later(
-                                window.app_handle(),
-                            );
-                        }
-                    }
-                    crate::error_log::ignored(crate::security::emit_shell_to(
-                        window.app_handle(),
-                        window.label(),
-                        "workspace-shortcut-cancel",
-                        (),
-                    ));
                 }
             });
         })
