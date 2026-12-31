@@ -17,6 +17,7 @@
 
 ## Correções
 
+- Corrigido o problema que fazia as janelas reabrirem no mesmo monitor depois de mover uma janela maximizada para outra tela e sair do Spark.
 - A limpeza de downloads agora remove registros concluídos e o histórico na mesma operação, respeita o período escolhido e mantém transferências que podem ser retomadas.
 - A sincronização automática aguarda a leitura inicial, preserva edições feitas durante o envio e para diante de conflitos. Backups locais com falha aguardam 15 minutos antes de tentar novamente.
 - As notas restauradas são atualizadas nos editores abertos. Ao fechar, o Spark aguarda as notas de todas as janelas e isola tentativas de gravação que excedem o prazo.

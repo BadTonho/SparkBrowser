@@ -1,5 +1,9 @@
 //! Browser windows beyond the first one. Each has its own shell, tabs and page area; the profile,
 //! workspaces and settings are shared.
+mod geometry;
+pub use geometry::apply_geometry;
+
+use crate::database::session_windows_repo::WindowRecord;
 #[allow(unused_imports)] // Used by the code of one platform only.
 use crate::isolate::MainThread as _;
 use crate::state::{
@@ -353,9 +357,6 @@ pub async fn close_main(app: &AppHandle) -> Result<bool, String> {
     state.surfaces().forget_window_geometry(&heir);
     if let Some(main) = app.get_window(MAIN_WINDOW_ID) {
         if let Some(record) = geometry {
-            if !record.maximized && main.is_maximized().unwrap_or(false) {
-                crate::error_log::ignored(main.unmaximize());
-            }
             apply_geometry(&main, &record);
             state.surfaces().set_window_geometry(MAIN_WINDOW_ID, record);
         }
@@ -396,29 +397,44 @@ pub fn capture_geometry(window: &tauri::Window) {
     let Some(state) = app.try_state::<BrowserState>() else {
         return;
     };
-    if window.is_minimized().unwrap_or(false) || state.session().window(window.label()).is_none() {
+    if state.session().window(window.label()).is_none() {
         return;
     }
     let mut record = state
         .surfaces()
         .window_geometry(window.label())
         .unwrap_or_default();
-    let maximized = window.is_maximized().unwrap_or(false);
-    record.maximized = maximized;
-    if !maximized && !window.is_fullscreen().unwrap_or(false) {
-        if let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) {
+    match read_geometry(window, &mut record) {
+        Ok(true) => state.surfaces().set_window_geometry(window.label(), record),
+        Ok(false) => {}
+        Err(error) => crate::error_log::warn(&format!(
+            "Cannot capture window geometry for {}: {error}",
+            window.label()
+        )),
+    }
+}
+
+fn read_geometry(window: &tauri::Window, record: &mut WindowRecord) -> tauri::Result<bool> {
+    if window.is_minimized()? {
+        return Ok(false);
+    }
+    record.maximized = window.is_maximized()?;
+    if !record.maximized && !window.is_fullscreen()? {
+        // Wayland does not provide a global window position.
+        if can_place_windows() {
+            let position = window.outer_position()?;
             record.x = Some(position.x);
             record.y = Some(position.y);
-            record.width = Some(size.width);
-            record.height = Some(size.height);
         }
+        let size = window.inner_size()?;
+        record.width = Some(size.width);
+        record.height = Some(size.height);
     }
-    record.monitor = window
-        .current_monitor()
-        .ok()
-        .flatten()
-        .and_then(|monitor| monitor.name().cloned());
-    state.surfaces().set_window_geometry(window.label(), record);
+    // A maximized window can change monitors without changing its normal bounds.
+    if let Some(monitor) = window.current_monitor()? {
+        record.monitor = monitor.name().cloned();
+    }
+    Ok(true)
 }
 
 /// Refreshes the remembered place of every window, so the final save is exact.
@@ -448,60 +464,22 @@ fn can_place_windows() -> bool {
     }
 }
 
-/// Puts a window back where it was. A place that no monitor shows any more is ignored, so the
-/// window never reopens out of reach.
-pub fn apply_geometry(
-    window: &tauri::Window,
-    record: &crate::database::session_windows_repo::WindowRecord,
-) {
-    use tauri::{PhysicalPosition, PhysicalSize};
-    if let (Some(width), Some(height)) = (record.width, record.height) {
-        if width >= 400 && height >= 300 {
-            crate::error_log::ignored(window.set_size(PhysicalSize::new(width, height)));
-        }
-    }
-    if can_place_windows() {
-        if let (Some(x), Some(y)) = (record.x, record.y) {
-            let visible = window.available_monitors().is_ok_and(|monitors| {
-                monitors.iter().any(|monitor| {
-                    let (origin, size) = (monitor.position(), monitor.size());
-                    x >= origin.x - 50
-                        && y >= origin.y - 50
-                        && x < origin.x + size.width as i32 - 100
-                        && y < origin.y + size.height as i32 - 100
-                })
-            });
-            if visible {
-                crate::error_log::ignored(window.set_position(PhysicalPosition::new(x, y)));
-            }
-        }
-    }
-    if record.maximized {
-        crate::error_log::ignored(window.maximize());
-    }
-}
-
 /// Opens the windows the last session had, each with its own tabs, and puts every window back where
 /// it was. A window that cannot open keeps its tabs: they go to the recently closed list.
-pub async fn restore_saved(app: &AppHandle) {
+pub async fn restore_saved(app: &AppHandle, records: Vec<WindowRecord>) {
     let state = app.state::<BrowserState>();
     let _operation = state.session().operation().await;
-    let ids = state.session().window_ids();
-    for id in ids {
-        let record = state.surfaces().window_geometry(&id);
+    for record in records {
+        let id = record.id.clone();
         if id == MAIN_WINDOW_ID {
             // By now the main window hosts its tabs, so it is only found as a Window.
-            if let (Some(window), Some(record)) = (app.get_window(&id), record) {
+            if let Some(window) = app.get_window(&id) {
                 apply_geometry(&window, &record);
             }
             continue;
         }
         match build(app, &id) {
-            Ok(window) => {
-                if let Some(record) = record {
-                    apply_geometry(&window.as_ref().window(), &record);
-                }
-            }
+            Ok(window) => apply_geometry(&window.as_ref().window(), &record),
             Err(error) => {
                 crate::error_log::warn(&format!("Could not reopen {id}: {error}"));
                 if let Ok(closed) = close_window(&state, &id) {

@@ -26,8 +26,8 @@ No **Wayland**, o compositor não expõe a posição global das janelas, então 
 
 O Spark grava cada janela com as suas abas, a aba e o workspace que estavam selecionados, e onde ela estava na tela (tamanho, posição, maximizada e monitor). Na próxima abertura **todas as janelas reabrem**, também depois de uma queda ou de o processo ser morto à força. Isso protege as abas que ficam em uma janela que não é a primeira.
 
-- As janelas voltam à mesma posição no Windows e no Linux com X11. No **Wayland** quem escolhe onde a janela aparece é o compositor, então o Spark restaura as abas, o tamanho e o estado maximizado, mas não o monitor.
-- Uma posição que nenhum monitor mostra mais (uma tela que foi desligada) é ignorada, para a janela nunca reabrir fora do alcance.
+- No Windows e no Linux com X11, cada janela volta ao monitor salvo. O Spark mantém a posição anterior quando possível. Se você moveu uma janela maximizada e a posição dela em tamanho normal ainda aponta para outra tela, o Spark a centraliza no monitor salvo antes de maximizá-la.
+- Se o monitor estiver desconectado ou não puder ser identificado, o Spark só usa a posição salva se ela ainda estiver visível. No **Wayland**, o compositor escolhe a tela e a posição. O Spark restaura as abas, o tamanho e o estado maximizado.
 - Se uma janela não conseguir reabrir, as abas dela vão para as abas fechadas recentemente e o navegador mostra o erro. Nada some em silêncio.
 
 ## Painéis e menus
@@ -39,6 +39,9 @@ Os popovers (ferramentas, downloads, configurações, histórico, privacidade, p
 ```
 node tools/testing/native-smoke.mjs --case browser-windows
 node tools/testing/native-smoke.mjs --case window-restore
+cargo test --manifest-path src-tauri/Cargo.toml --test window_restore -- --ignored
 ```
+
+O teste em Rust abre duas janelas nativas temporárias no Windows com duas telas em modo estendido. Ele verifica se cada janela maximiza em uma tela diferente mesmo quando as posições salvas em tamanho normal são idênticas.
 
 `browser-windows` abre uma segunda janela, confere que as abas continuam separadas, move uma aba, prepara os painéis nas duas janelas e fecha a janela. `window-restore` reinicia o app, primeiro matando o processo e depois com **Sair do Spark**, e confere que as duas janelas voltam com as suas abas. `close-first-window` fecha a primeira janela com outra aberta e confere que só ela fecha.

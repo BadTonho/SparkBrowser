@@ -10,6 +10,9 @@ use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager};
 
 pub fn start(app: &AppHandle) -> Result<(), String> {
+    // Opening the shell can generate move/resize events at its temporary centered position.
+    // Take a copy before those events can replace the previous session's bounds.
+    let records = app.state::<BrowserState>().window_records();
     crate::error_log::trail("start-up: opening the page view");
     spawn_content_webview(app)?;
     if !cfg!(test) && app.config().identifier != "org.spark.browser.native-tests" {
@@ -19,7 +22,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
     // The other windows of the last session come back once the first one is up.
     let reopening = app.clone();
     tauri::async_runtime::spawn(async move {
-        crate::window::browser_windows::restore_saved(&reopening).await;
+        crate::window::browser_windows::restore_saved(&reopening, records).await;
     });
     app.state::<BrowserState>()
         .infrastructure()

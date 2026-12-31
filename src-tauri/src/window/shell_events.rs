@@ -12,7 +12,12 @@ pub(crate) fn handle(window: &tauri::Window, event: &WindowEvent) {
     if matches!(
         event,
         WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }
-    ) {
+    ) && window.try_state::<BrowserState>().is_some_and(|state| {
+        state
+            .infrastructure()
+            .startup_ready()
+            .load(std::sync::atomic::Ordering::Acquire)
+    }) {
         window::browser_windows::capture_geometry(window);
     }
     if state::tab_model::is_window_label(window.label()) {

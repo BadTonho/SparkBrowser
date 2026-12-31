@@ -26,8 +26,8 @@ On **Wayland**, compositors do not expose global window positions, so dropping o
 
 Spark saves every window with its tabs, the tab and workspace it had selected, and where it was on screen (size, position, maximized and monitor). On the next launch **all windows reopen**, also after a crash or a forced kill. This protects tabs that live in a window other than the first one.
 
-- Windows return to the same position on Windows and on Linux with X11. On **Wayland** the compositor chooses where a window goes, so Spark restores the tabs, the size and the maximized state but not the monitor.
-- A position that no monitor shows any more (a screen that was unplugged) is ignored, so a window never reopens out of reach.
+- On Windows and Linux with X11, each window returns to its saved monitor. Spark keeps its previous position when possible. If you moved a maximized window and its normal position still points to another screen, Spark centers it on the saved monitor before maximizing it.
+- If the monitor is disconnected or cannot be identified, Spark uses the saved position only if it is still visible. On **Wayland**, the compositor chooses the screen and position. Spark restores the tabs, size and maximized state.
 - If a window cannot reopen, its tabs go to recently closed tabs and the browser reports the error. Nothing is dropped silently.
 
 ## Panels and menus
@@ -39,6 +39,9 @@ Popovers (tools, downloads, settings, history, privacy, permissions, zoom, media
 ```
 node tools/testing/native-smoke.mjs --case browser-windows
 node tools/testing/native-smoke.mjs --case window-restore
+cargo test --manifest-path src-tauri/Cargo.toml --test window_restore -- --ignored
 ```
+
+The Rust test opens two temporary native windows on Windows with two extended displays. It checks that they maximize on separate screens even when their saved normal positions are identical.
 
 `browser-windows` opens a second window, checks that tabs stay separate, moves a tab, prepares panels in both windows and closes the window. `window-restore` restarts the app, first by killing it and then with **Quit Spark**, and checks that both windows return with their tabs. `close-first-window` closes the first window while another is open and checks that only it closes.

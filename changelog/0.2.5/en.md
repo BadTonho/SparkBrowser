@@ -17,6 +17,7 @@
 
 ## Fixes
 
+- Fixed windows reopening on the same monitor after you moved a maximized window to another screen and quit Spark.
 - Clearing downloads now removes finished entries and their history together, respects the chosen age and keeps resumable transfers.
 - Automatic sync waits for the startup check, keeps edits made during an upload and stops when a conflict needs review. Failed local backups wait 15 minutes before retrying.
 - Restored notes refresh in open editors. Closing Spark waits for notes from every window and isolates timed-out save attempts.
